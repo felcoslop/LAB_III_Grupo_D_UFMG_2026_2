@@ -468,6 +468,18 @@ inline Ajustes& ajustes() {
 #define WIFI_STA_SENHA    ""
 #define WIFI_NOME_MDNS    "sumo"         // endereço http://sumo.local quando o sistema suporta
 #define WIFI_DESLIGA_SEM_PAINEL 1        // 1: a luta sem painel conectado desliga o rádio
+// Gravação do firmware pelo Wi-Fi (OTA, biblioteca ArduinoOTA que já vem no core do ESP32), só com USAR_WIFI 1. Com o
+// computador na rede do robô, a IDE mostra em Ferramentas > Porta uma porta de rede ("sumo at 192.168.4.1") e pede a
+// senha OTA_SENHA ao carregar. Cuidados: o robô só atende o pedido em ESPERA (sem teste mov/pwm e sem o alinhamento; na
+// luta o pedido nem é lido), os motores param no começo da gravação, e o firmware novo vai para a outra metade da memória:
+// o robô só troca de firmware se ele chegar inteiro e conferido, senão continua com o antigo. Precisa de uma tabela de
+// partições com duas metades para o programa (na IDE, Partition Scheme "Minimal SPIFFS (1.9MB APP with OTA)"; o padrão
+// também serve). Com "Huge APP (No OTA)" o robô avisa no boot e segue sem a gravação pelo Wi-Fi. OTA_WIFI 0 tira a OTA.
+#ifndef OTA_WIFI
+#define OTA_WIFI          1
+#endif
+#define OTA_SENHA         "sumo-ota"     // a IDE pede esta senha a cada gravação pelo Wi-Fi
+#define OTA_PORTA         3232           // porta padrão do ArduinoOTA
 
 // ============================================================================
 // Estratégia: avanço em mm/s, giro em graus/s (positivo é para a esquerda) e tempos em ms.

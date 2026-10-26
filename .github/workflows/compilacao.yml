@@ -73,7 +73,8 @@ jobs:
 
       - name: Compilação
         run: |
-          arduino-cli compile --fqbn esp32:esp32:esp32 --warnings default \
+          # com o WiFi (e a gravação pelo Wi-Fi, OTA) a partição é a recomendada no README: Minimal SPIFFS, 1,9 MB com OTA
+          arduino-cli compile --fqbn "esp32:esp32:esp32${{ matrix.wifi && ':PartitionScheme=min_spiffs' || '' }}" --warnings default \
             --build-property "compiler.cpp.extra_flags=-DQTD_TOF=${{ matrix.sensores }} -DUSAR_MOTORES=${{ matrix.motores }} -DUSAR_WIFI=${{ matrix.wifi || 0 }}" \
             --additional-urls "$URL_ESP32" firmware/sumo_esp32 2>&1 | tee compilacao.log
           exit ${PIPESTATUS[0]}
@@ -82,7 +83,7 @@ jobs:
         if: always()
         run: |
           {
-            echo "### Core ESP32 ${{ matrix.core }}, ${{ matrix.sensores }} sensores, motores ${{ matrix.motores }}, wifi ${{ matrix.wifi || 0 }}"
+            echo "### Core ESP32 ${{ matrix.core }}, ${{ matrix.sensores }} sensores, motores ${{ matrix.motores }}, wifi ${{ matrix.wifi || 0 }}${{ matrix.wifi && ' (partição Minimal SPIFFS com OTA)' || '' }}"
             echo '```'
             grep -E "Sketch uses|Global variables" compilacao.log || echo "sem resumo de memória"
             echo '```'

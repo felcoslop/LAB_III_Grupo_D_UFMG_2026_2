@@ -3,7 +3,8 @@
 // (teste/unidade/stub_wifi) usa sockets de verdade, então o código do firmware conversa aqui com
 // um cliente TCP real: /ping, /cmd, OPTIONS, o /stream em Server-Sent Events, a rede cheia (linha
 // de dados descartada, linha de texto guardada e entregue depois, quadros sempre inteiros) e o
-// desligamento do rádio quando a luta começa sem nenhum painel conectado.
+// desligamento do rádio quando a luta começa sem nenhum painel conectado. Também a gravação pelo Wi-Fi (OTA): só com a
+// partição certa, só em ESPERA, motores parados no começo da gravação e no erro, progresso e desligamento junto com o rádio.
 // Uso (uma linha só):
 //   g++ -std=c++11 -Wall -Wextra -DUSAR_WIFI=1 -I teste/unidade/stub_wifi -I teste/unidade/stub -I firmware/sumo_esp32 teste/unidade/teste_wifi.cpp firmware/sumo_esp32/telemetria.cpp -o t
 //   ./t
@@ -14,6 +15,8 @@
 #include "WiFi.h"
 #include "esp_wifi.h"
 #include "ESPmDNS.h"
+#include "ArduinoOTA.h"
+#include "esp_ota_ops.h"
 #include "config.h"
 #include "telemetria.h"
 #include "estados.h"
@@ -27,8 +30,15 @@ int g_wifi_if_largura = -1, g_wifi_largura = -1;
 int g_envio_max = 0;                          // limite de bytes por send() do firmware (lwip/sockets.h de mentira)
 WiFiFalso WiFi;
 MDNSFalso MDNS;
+ArduinoOTAFalso ArduinoOTA;
+bool g_particao_ota = true;
 static Estado estadoFalso = ESPERA;
 Estado estado_atual() { return estadoFalso; }
+static bool testeAtivo = false, alinhaAtivo = false;
+bool estados_teste_ativo() { return testeAtivo; }
+bool estados_alinha_ativo() { return alinhaAtivo; }
+static int motoresParados = 0;
+void motores_para() { motoresParados++; }
 
 // O que sai pela "USB" (Serial de mentira) fica guardado para o teste conferir.
 static std::string usb;
@@ -279,6 +289,60 @@ int main() {
   umSegundoDeTelemetria(p);
   confere(contaLinhas(p.rx, 'D') >= 45 && contaLinhas(p.rx, 'M') == 4, "completo: D a 50 Hz e o mapa voltam", contaLinhas(p.rx, 'D'));
   p.fecha(); bombeia(20);
+
+  // ---- gravação pelo Wi-Fi (OTA)
+  {
+    const size_t npos = std::string::npos;
+    estadoFalso = ESPERA; ajustes().wifi_leve = false;
+    // partição sem lugar para o firmware novo (Huge APP): avisa no boot e segue sem OTA
+    telemetria_wifi_desliga("teste"); bombeia(5);
+    g_particao_ota = false; usb.clear();
+    int b0 = ArduinoOTA.begins;
+    telemetria_init(); bombeia(5);
+    confere(ArduinoOTA.begins == b0 && usb.find("! OTA: a tabela de particoes") != npos, "OTA: partição sem OTA avisa no boot e não liga a gravação");
+    int h0 = ArduinoOTA.handles; bombeia(50);
+    confere(ArduinoOTA.handles == h0, "OTA: sem a partição, nenhum pedido de gravação é lido", ArduinoOTA.handles - h0);
+    // com a partição certa
+    telemetria_wifi_desliga("teste"); bombeia(5);
+    g_particao_ota = true; usb.clear();
+    telemetria_init(); bombeia(5);
+    confere(ArduinoOTA.begins == b0 + 1 && ArduinoOTA.hostname == WIFI_NOME_MDNS && ArduinoOTA.porta == OTA_PORTA &&
+            ArduinoOTA.senha == OTA_SENHA && !ArduinoOTA.mdns, "OTA: ligada com o nome, a porta e a senha do config.h");
+    confere(MDNS.arduinoPorta == OTA_PORTA && MDNS.arduinoSenha, "OTA: a porta da IDE é anunciada no mDNS, com senha", MDNS.arduinoPorta);
+    confere(usb.find("# OTA: gravacao pelo Wi-Fi pronta") != npos, "OTA: o boot avisa que a gravação pelo Wi-Fi está pronta");
+    h0 = ArduinoOTA.handles; bombeia(100);
+    confere(ArduinoOTA.handles - h0 >= 100, "OTA: em ESPERA o pedido de gravação é lido em toda volta", ArduinoOTA.handles - h0);
+    testeAtivo = true; h0 = ArduinoOTA.handles; bombeia(50); testeAtivo = false;
+    confere(ArduinoOTA.handles == h0, "OTA: com teste mov ou pwm rodando, nenhum pedido é lido", ArduinoOTA.handles - h0);
+    alinhaAtivo = true; h0 = ArduinoOTA.handles; bombeia(50); alinhaAtivo = false;
+    confere(ArduinoOTA.handles == h0, "OTA: com o alinhamento rodando, nenhum pedido é lido", ArduinoOTA.handles - h0);
+    Cliente po; po.abre(); po.manda("GET /stream HTTP/1.1\r\n\r\n"); drena(po, 40);   // painel conectado: o rádio fica na luta
+    estadoFalso = BUSCA; h0 = ArduinoOTA.handles; bombeia(50);
+    confere(telemetria_wifi_ligado() && ArduinoOTA.handles == h0, "OTA: em luta (rádio ligado pelo painel), nenhum pedido é lido", ArduinoOTA.handles - h0);
+    estadoFalso = ESPERA;
+    // uma gravação: motores param no começo, progresso a cada 25%, aviso no fim
+    usb.clear(); int m0 = motoresParados;
+    ArduinoOTA.inicio();
+    for (unsigned i = 0; i <= 100; i += 5) ArduinoOTA.progresso(i * 1000, 100000);
+    ArduinoOTA.fim();
+    confere(motoresParados == m0 + 1 && usb.find("# OTA: gravando o firmware novo") != npos, "OTA: no começo da gravação os motores param e o terminal avisa");
+    int nPct = 0; for (const char* pc : {"# OTA: 25%", "# OTA: 50%", "# OTA: 75%", "# OTA: 100%"}) if (usb.find(pc) != npos) nPct++;
+    confere(nPct == 4 && usb.find("# OTA: 5%") == npos, "OTA: progresso no terminal a cada 25%", nPct);
+    confere(usb.find("firmware novo gravado e conferido") != npos, "OTA: o fim da gravação é avisado");
+    // erro no meio: motores parados de novo e aviso de que o firmware antigo continua
+    usb.clear(); m0 = motoresParados;
+    ArduinoOTA.erro(OTA_RECEIVE_ERROR);
+    confere(motoresParados == m0 + 1 && usb.find("! OTA: erro 3") != npos && usb.find("firmware antigo continua") != npos,
+            "OTA: erro na gravação para os motores e avisa que o firmware antigo continua");
+    // "wifi": mostra o estado da OTA
+    usb.clear(); telemetria_wifi_info();
+    confere(usb.find("# OTA: pronta") != npos, "OTA: o comando wifi mostra a gravação pronta");
+    // rádio desligado: a OTA sai junto
+    int e0 = ArduinoOTA.ends;
+    telemetria_wifi_desliga("teste"); h0 = ArduinoOTA.handles; bombeia(20);
+    confere(ArduinoOTA.ends == e0 + 1 && ArduinoOTA.handles == h0, "OTA: com o rádio desligado a gravação também é desligada");
+    po.fecha();
+  }
 
   printf("\n%s: %d falha(s)\n", falhas ? "ERRO" : "OK", falhas);
   return falhas ? 1 : 0;
