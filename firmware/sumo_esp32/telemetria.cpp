@@ -18,6 +18,8 @@
 // a cada WIFI_LEVE_QA_MS e o mapa M não sai. Menos bytes no ar deixam buffers e rádio livres para os comandos do /cmd.
 // A USB não é afetada. O ponto de acesso trabalha com canal de 20 MHz (HT20), mais estável que o de 40 MHz numa sala cheia
 // de redes de 2,4 GHz.
+// Com OTA_WIFI 1 (config.h), o firmware também pode ser gravado pelo Wi-Fi (ArduinoOTA): só em ESPERA, com os motores
+// parados durante a gravação, senha OTA_SENHA, e só se a tabela de partições tiver lugar para o firmware novo.
 
 #include "telemetria.h"
 #include "config.h"
@@ -79,6 +81,11 @@ int entrada_le() {
 #include <ESPmDNS.h>
 #include <lwip/sockets.h>
 #include <errno.h>
+#if OTA_WIFI
+#include <ArduinoOTA.h>
+#include <esp_ota_ops.h>
+#include "motores.h"
+#endif
 
 #define MAX_PAINEIS   2
 #define WIFI_PASSO_MS 3                  // intervalo mínimo entre duas atendidas da rede
@@ -238,6 +245,47 @@ static void atende() {
   cli.stop();
 }
 
+#if OTA_WIFI
+// Gravação pelo Wi-Fi. O ArduinoOTA.handle() bloqueia o loop durante a gravação (uns 20 s), então os motores param no
+// onStart: nada mais comanda as rodas até o robô reiniciar com o firmware novo (ou voltar ao antigo depois de um erro).
+static bool    otaPronto = false;
+static uint8_t otaPct = 0;
+static void otaInicia() {
+  if (esp_ota_get_next_update_partition(NULL) == NULL) {
+    Log.println(F("! OTA: a tabela de particoes nao tem lugar para gravar pelo Wi-Fi (Partition Scheme sem OTA, como o Huge APP)."));
+    Log.println(F("! OTA: grave uma vez pela USB com Partition Scheme \"Minimal SPIFFS (1.9MB APP with OTA)\"; a USB continua valendo."));
+    return;
+  }
+  ArduinoOTA.setHostname(WIFI_NOME_MDNS);
+  ArduinoOTA.setPort(OTA_PORTA);
+  ArduinoOTA.setPassword(OTA_SENHA);
+  ArduinoOTA.setMdnsEnabled(false);           // o mDNS já foi ligado no telemetria_init; ele só anuncia a porta para a IDE
+  ArduinoOTA.onStart([]() {
+    motores_para();
+    otaPct = 0;
+    Log.println(F("# OTA: gravando o firmware novo pelo Wi-Fi; motores parados, nao desligue o robo"));
+  });
+  ArduinoOTA.onProgress([](unsigned int feito, unsigned int total) {
+    uint8_t p = total ? (uint8_t)((uint64_t)feito * 100 / total) : 0;
+    if (p >= otaPct + 25) { otaPct = p - p % 25; Log.printf("# OTA: %u%%\n", (unsigned)otaPct); }
+  });
+  ArduinoOTA.onEnd([]() { Log.println(F("# OTA: firmware novo gravado e conferido; o robo reinicia agora")); });
+  ArduinoOTA.onError([](ota_error_t e) {
+    motores_para();
+    Log.printf("! OTA: erro %u na gravacao; o firmware antigo continua (tente de novo, perto do robo)\n", (unsigned)e);
+  });
+  ArduinoOTA.begin();
+  MDNS.enableArduino(OTA_PORTA, true);        // a IDE acha a porta de rede por aqui; sem mDNS, vale o IP
+  otaPronto = true;
+  Log.printf("# OTA: gravacao pelo Wi-Fi pronta (porta de rede \"%s\" na IDE, porta %u, senha OTA_SENHA; so com o robo em ESPERA)\n",
+             WIFI_NOME_MDNS, (unsigned)OTA_PORTA);
+}
+// O pedido de gravação só é lido com o robô parado de verdade: em ESPERA, sem teste mov/pwm e sem o alinhamento.
+static void otaPasso() {
+  if (otaPronto && estado_atual() == ESPERA && !estados_teste_ativo() && !estados_alinha_ativo()) ArduinoOTA.handle();
+}
+#endif
+
 // Inicialização do WiFi. Com WIFI_STA_SSID preenchido, o ESP32 tenta o roteador por até 8 s;
 // sem conexão, ele cria a rede própria (modo AP).
 void telemetria_init() {
@@ -266,12 +314,18 @@ void telemetria_init() {
   IPAddress ip = sta ? WiFi.localIP() : WiFi.softAPIP();
   if (sta) Log.printf("# WiFi OK (roteador). Painel: IP %s ou %s.local\n", ip.toString().c_str(), WIFI_NOME_MDNS);
   else     Log.printf("# WiFi OK: conecte na rede \"%s\" (senha %s) e use o endereco %s no painel\n", WIFI_AP_SSID, WIFI_AP_SENHA, ip.toString().c_str());
+#if OTA_WIFI
+  otaInicia();
+#endif
 }
 
 void telemetria_wifi_desliga(const char* motivo) {
   if (!ligado) return;
   Log.printf("# WiFi desligado: %s\n", motivo);   // a linha sai antes de cortar a conexão dos painéis
   ligado = false;
+#if OTA_WIFI
+  if (otaPronto) { ArduinoOTA.end(); otaPronto = false; }
+#endif
   for (uint8_t k = 0; k < MAX_PAINEIS; k++) { painel[k].c.stop(); painel[k].nResto = 0; }
   cli.stop();
   srv.end();
@@ -288,6 +342,10 @@ void telemetria_wifi_info() {
              modoSta ? "roteador" : "rede propria (AP)", modoSta ? WIFI_STA_SSID : WIFI_AP_SSID, ip.toString().c_str(),
              telemetria_paineis(), ajustes().wifi_leve ? "Wi-Fi leve (D a 100 ms, Q e A a 250 ms, mapa a 500 ms)" : "stream completo a 20 ms",
              (unsigned long)descartes);
+#if OTA_WIFI
+  if (otaPronto) Log.printf("# OTA: pronta (porta de rede \"%s\", porta %u; so em ESPERA)\n", WIFI_NOME_MDNS, (unsigned)OTA_PORTA);
+  else           Log.println(F("# OTA: indisponivel (particao sem OTA ou radio desligado)"));
+#endif
 }
 
 // O loop do sumo_esp32.ino chama esta função em toda volta. O servidor aceita no máximo uma
@@ -298,6 +356,9 @@ void telemetria_passo() {
   // a luta começou (saiu da ESPERA) e ninguém está olhando: o rádio não precisa continuar. O ajuste "wifi" do painel
   // (ajuste wifi 1) mantém o rádio ligado na luta, para acompanhar pelo painel mesmo conectando depois do start.
   if (estado_atual() != ESPERA && telemetria_paineis() == 0 && !ajustes().wifi_luta) { telemetria_wifi_desliga("luta iniciada sem painel conectado"); return; }
+#endif
+#if OTA_WIFI
+  otaPasso();
 #endif
   uint32_t agora = millis();
   descarrega();
