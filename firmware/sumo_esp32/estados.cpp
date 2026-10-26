@@ -597,11 +597,11 @@ void estados_passo() {
     else giroSemVer += fabsf(cinematica_w_dps()) * dt;
   }
 
-  // Modo autônomo: o botão BOOT (ou o comando go) no meio da luta para o robô e recomeça a contagem de 5 s.
+  // Modo autônomo: o botão de início (ou o comando go) no meio da luta para o robô e recomeça a contagem de 5 s.
   if (emLuta() && ajustes().autonomo && (P.start || pedidoStart)) {
     pedidoStart = false;
     cinematica_para();
-    Log.println(F("# BOOT: luta interrompida, contagem de 5 s reiniciada"));
+    Log.println(F("# botao de inicio: luta interrompida, contagem de 5 s reiniciada"));
     entra(CONTAGEM);
     contagemFim();                          // limpa o alinhamento anterior; a contagem refaz o dela
     t = 0;
@@ -687,9 +687,9 @@ void estados_passo() {
       break;
 
     case CONTAGEM:                                   // regra da CoRA: 5 s parado (só gira com o ajuste alinha ligado)
-      if (P.start || pedidoStart) {                  // BOOT ou go durante a contagem: os 5 s recomeçam
+      if (P.start || pedidoStart) {                  // botão de início ou go durante a contagem: os 5 s recomeçam
         pedidoStart = false;
-        Log.println(F("# BOOT: contagem de 5 s reiniciada"));
+        Log.println(F("# botao de inicio: contagem de 5 s reiniciada"));
         tEntrada = P.t_ms; t = 0;
         contagemFim();
       }

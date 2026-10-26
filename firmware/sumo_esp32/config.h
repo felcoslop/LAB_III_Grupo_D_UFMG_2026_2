@@ -224,8 +224,8 @@ static const CfgToF TOF[] = {
 // ============================================================================
 // Sensores de borda: 4 módulos TCRT5000 (com LM393, pinos VCC GND D0 A0)
 // O código usa a saída analógica A0 (Blackbook, capítulo 9), porque o D0 do comparador
-// não distingue arranhão de linha; o trimpot azul só mexe no D0. Os pinos 34, 35, 32 e 33
-// são entradas do ADC1. No esquema da placa nova o fio sai do D0: para a leitura analógica
+// não distingue arranhão de linha; o trimpot azul só mexe no D0. Os pinos 34, 35, 32 e 36 (VP)
+// são entradas do ADC1, que funciona com o Wi-Fi ligado. No esquema da placa nova o fio sai do D0: para a leitura analógica
 // funcionar, o fio precisa sair do A0 do módulo. A alimentação é de 3,3 V, assim o A0 nunca passa de 3,3 V. Dohyo: 77 cm, laminado preto e borda branca de
 // 2,5 cm. Altura boa do sensor ao chão: entre 3 e 8 mm.
 // ============================================================================
@@ -248,7 +248,7 @@ static const CfgBorda BORDA[] = {
   {  "BFE",   34,     40,   34,  -1,   true  },   // frente esquerda
   {  "BFD",   35,     55,  -34,  +1,   true  },   // frente direita
   {  "BTE",   32,    -75,   34,  -1,   false },   // trás esquerda
-  {  "BTD",   33,    -60,  -34,  +1,   false },   // trás direita
+  {  "BTD",   36,    -60,  -34,  +1,   false },   // trás direita (VP; o 33 é o botão de início)
 };
 #define BORDA_ALTURA_MM   2.7f     // altura da face do sensor ao chão, só para o painel 3D
 #define BORDA_ATE_RODA_MM 40.0f    // menor distância em x entre um sensor de borda e o centro (rodas)
@@ -262,7 +262,7 @@ static const CfgBorda BORDA[] = {
   {  "BFE",   34,     96,   62,  -1,   true  },
   {  "BFD",   35,     96,  -62,  +1,   true  },
   {  "BTE",   32,    -27,   69,  -1,   false },
-  {  "BTD",   33,    -27,  -69,  +1,   false },
+  {  "BTD",   36,    -27,  -69,  +1,   false },   // VP; o 33 é o botão de início
 };
 #define BORDA_ALTURA_MM   3.0f
 #define BORDA_ATE_RODA_MM 26.5f    // menor distância em x entre um sensor de borda e o eixo das rodas
@@ -351,16 +351,24 @@ inline int16_t borda_y(uint8_t i) {
 // Interface. A telemetria sai pela USB, para o Monitor Serial e para o painel (painel_sumo.html),
 // e também pelo WiFi quando USAR_WIFI vale 1 (mais abaixo). O firmware nunca liga Bluetooth.
 // ============================================================================
-// Botão de start no GPIO 0, o mesmo do botão BOOT da placa, que já tem pull-up. O S1 do
-// esquema fica entre o GPIO 0 e o GND, em paralelo com o BOOT. Com o botão apertado na hora de
-// ligar, o ESP32 entra no modo de gravação, então o botão só pode ser usado com o robô ligado.
-#define PINO_START        0      // nível baixo indica botão apertado (INPUT_PULLUP)
+// Botão de início no GPIO 33 da extensora, só com jumper: uma perna no pino S do trio do 33 e a outra no G (a ordem não
+// importa). O pull-up interno deixa o pino em 3,3 V com o botão solto; nível baixo = apertado. O aperto só vale depois de
+// START_SEGURA_MS seguidos em nível baixo e depois de o botão ter sido visto solto desde o boot (botao.h), então ruído
+// curto dos fios dos motores e um botão em curto (ou o fio no GND errado) não dão a largada; nesse caso o terminal avisa
+// uns 2 s depois do boot. O sensor de borda BTD, que ficava no 33, foi para o GPIO 36 (VP), que lê tensão normalmente.
+// Os GPIO 34 a 39 não servem para o botão sem um resistor externo de 10 kΩ ao 3,3 V (não têm pull-up interno), e o 36 e o
+// 39 ainda dão pulsos curtos para 0 V com o conversor analógico ligado; com o resistor, PINO_START 39 (VN) funciona e o
+// filtro dá conta dos pulsos. Antes o botão ficava no GPIO 0, em paralelo com o BOOT do DevKit: soldado na placa da ESP,
+// ele travava a ESP no modo de gravação se estivesse apertado ao ligar, e o Monitor Serial da IDE, que mexe no GPIO 0,
+// dava a largada sozinho. O comando "go" e o painel continuam valendo.
+#define PINO_START        33     // pull-up interno; o fio vai direto no S do trio, sem resistor
+#define START_SEGURA_MS   20     // aperto contínuo mínimo para valer
 
 // Partida automática, para o robô sem botão de início. Com AUTO_START 1, depois de AUTO_START_ESPERA_MS com
 // os sensores de oponente prontos (pelo menos TOF_MINIMO_PARA_LUTAR funcionando) e o perfil do oponente já
 // aplicado, a ESPERA pede o start sozinha e o robô faz a contagem de T_CONTAGEM_MS e luta, como se o botão
 // tivesse sido apertado. Vale uma vez por ligada: o comando "stop" volta para a ESPERA e o robô fica lá, e o
-// botão BOOT e o comando "go" continuam valendo. Sem a chave DIP ligada, a estratégia é Rush e o oponente é
+// botão de início e o comando "go" continuam valendo. Sem a chave DIP ligada, a estratégia é Rush e o oponente é
 // claro. O padrão é 0, para o robô não andar sozinho quando liga na bancada ou na USB (com os motores
 // ativos); para a competição, ponha 1 (ou compile com -DAUTO_START=1). Um fio do GPIO 0 ao GND NÃO serve
 // de start: com o GPIO 0 em LOW na hora de ligar, o ESP32 entra no modo de gravação.
@@ -372,7 +380,7 @@ inline int16_t borda_y(uint8_t i) {
 // desliga sem regravar o firmware, e a escolha vale a partir da próxima vez que o robô ligar (não larga na hora do clique).
 // Os outros ajustes do painel (menos o wifi_leve, acima) começam desligados:
 //   borda_lateral    BFE e BFD colados de lado, no lugar do encaixe do CAD (posição BORDA_LATERAL_* abaixo)
-//   alinha_contagem  na contagem de 5 s o robô só gira em pulsos até ficar de frente para o oponente, e o botão BOOT
+//   alinha_contagem  na contagem de 5 s o robô só gira em pulsos até ficar de frente para o oponente, e o botão de início
 //                    reinicia a contagem (também no meio da luta, com o modo autônomo ligado). ATENÇÃO: o regulamento
 //                    da CoRA manda o robô ficar parado nos 5 s; use na demonstração e desmarque na competição.
 //   wifi_luta        o rádio continua ligado depois do start sem painel conectado, para acompanhar a luta pelo Wi-Fi

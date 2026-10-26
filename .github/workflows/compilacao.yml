@@ -5,7 +5,7 @@
 # como na bancada e também ligados, e com o WiFi opcional ligado), os testes da cinemática, da
 # máquina de estados, da partida automática, do servidor WiFi (com o Wi-Fi leve), da calibração da borda, do alinhamento
 # com o oponente (demonstração), das opções gravadas na memória do robô (modo autônomo, linha da
-# frente de lado, 5 ou 7 sensores, contagem e WiFi na luta), da contagem de 5 s com o botão BOOT, da
+# frente de lado, 5 ou 7 sensores, contagem e WiFi na luta), da contagem de 5 s com o botão de início, do filtro do botão, da
 # localização no dojô e do PWM dos motores rodando no computador, o painel num navegador de verdade
 # (Chromium sem tela) contra um robô de mentira (conexão pelo WiFi, assistente de calibração da pista,
 # alinhar, controle WASD, guia da configuração e opções do robô), a conta da
@@ -131,12 +131,17 @@ jobs:
         run: |
           g++ -std=c++11 -Wall -Wextra -Werror $INC teste/unidade/teste_ajustes.cpp $FW/ajustes.cpp -o teste_ajustes
           ./teste_ajustes
-      # contagem de 5 s: BOOT reinicia (também no meio da luta no modo autônomo), gira sem andar e só luta depois
-      - name: Contagem de 5 s (BOOT, alinhar girando e modo autônomo)
+      # contagem de 5 s: o botão de início reinicia (também no meio da luta no modo autônomo), gira sem andar e só luta depois
+      - name: Contagem de 5 s (botão de início, alinhar girando e modo autônomo)
         run: |
           g++ -std=c++11 -Wall -Wextra -Werror $INC teste/unidade/teste_contagem.cpp \
             $FW/estados.cpp $FW/cinematica.cpp $FW/arena.cpp $FW/chave.cpp $FW/antitrava.cpp -o teste_contagem
           ./teste_contagem
+      # botão de início: filtro contra pulsos curtos (ruído, GPIO 36 e 39) e contra o pino preso em 0 V desde o boot
+      - name: Botão de início (filtro)
+        run: |
+          g++ -std=c++11 -Wall -Wextra -Werror $INC teste/unidade/teste_botao.cpp -o teste_botao
+          ./teste_botao
       # luta com o dojô vazio: depois de uma volta sem achar ninguém, parado no lugar com um giro curto a cada 2,5 s
       - name: Vigia com o dojô vazio
         run: |

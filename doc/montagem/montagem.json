@@ -1321,7 +1321,7 @@
     ],
     "tipo": "solda"
    },
-   "_nota": "botão BOOT do DevKit (GPIO 0) e o GND, lado de trás do USB; as duas pernas do botão de início vão soldadas nelas, e a ordem não importa"
+   "_nota": "botão BOOT do DevKit (GPIO 0) e o GND, lado de trás do USB (posição aproximada); não é usado: o botão de início vai no trio do GPIO 33 da extensora"
   },
   "extensora": {
    "_nota": "trios S, V, G de cada pino do DevKit, na fileira de trás (x 22 a 26) e da frente (x 63 a 66); S é o mais perto da placa. O modelo do editor tem 22 fileiras de 2,23 mm (placa de 44 pinos); os 15 pinos do DevKit de 30 pinos ficam nas 15 últimas, a partir do lado do USB",
@@ -3117,20 +3117,20 @@
    {
     "item": "Sensores de borda",
     "fritzing": "saída D0 dos módulos nos GPIO 36 (VP), 39 (VN), 34 e 35",
-    "firmware": "saída A0 (analógica) nos GPIO 34, 35, 32 e 33 (BFE, BFD, BTE, BTD)",
+    "firmware": "saída A0 (analógica) nos GPIO 34, 35, 32 e 36 (BFE, BFD, BTE, BTD)",
     "porque": "o firmware mede a tensão para separar a faixa branca de arranhão e poeira; o D0 só dá 0 ou 3,3 V"
    },
    {
     "item": "Chave DIP",
     "fritzing": "vias nos GPIO 15, 14, 33 e 32, com o comum no GND",
     "firmware": "vias nos GPIO 12, 14, 2 e 15, com o comum no 3V3",
-    "porque": "o firmware liga o pull-down interno e lê 1 com a via ligada; com o comum no GND a chave nunca muda a leitura, e os GPIO 32 e 33 são dos sensores de borda"
+    "porque": "o firmware liga o pull-down interno e lê 1 com a via ligada; com o comum no GND a chave nunca muda a leitura, e o GPIO 32 é do sensor de borda BTE e o 33 é do botão de início"
    },
    {
     "item": "Botão de start (S1)",
     "fritzing": "entre o GPIO 2 e o GND",
-    "firmware": "GPIO 0, o mesmo do botão BOOT da placa",
-    "porque": "o GPIO 2 é a via 3 da chave DIP; o DevKit de 30 pinos não tem o GPIO 0 na barra, então o start é o próprio botão BOOT (ou um botão soldado em paralelo com ele)"
+    "firmware": "GPIO 33, com o pull-up interno: botão entre o pino S e o G do trio, sem resistor",
+    "porque": "o GPIO 2 é a via 3 da chave DIP; o GPIO 0 (BOOT) não está na barra do DevKit de 30 pinos e trava a ESP no modo de gravação se estiver apertado ao ligar; os GPIO 34 a 39 não têm pull-up interno e pediriam um resistor de 10 kΩ. O BTD foi do 33 para o 36 (VP), que lê tensão normalmente, e o 33 ficou para o botão"
    },
    {
     "item": "Ponte H",
