@@ -224,8 +224,8 @@ static const CfgToF TOF[] = {
 // ============================================================================
 // Sensores de borda: 4 módulos TCRT5000 (com LM393, pinos VCC GND D0 A0)
 // O código usa a saída analógica A0 (Blackbook, capítulo 9), porque o D0 do comparador
-// não distingue arranhão de linha; o trimpot azul só mexe no D0. Os pinos 34, 35, 32 e 33
-// são entradas do ADC1. No esquema da placa nova o fio sai do D0: para a leitura analógica
+// não distingue arranhão de linha; o trimpot azul só mexe no D0. Os pinos 34, 35, 39 (VN) e
+// 36 (VP) são entradas do ADC1, que funciona com o Wi-Fi ligado; são só entrada, e o sensor não precisa de mais nada. No esquema da placa nova o fio sai do D0: para a leitura analógica
 // funcionar, o fio precisa sair do A0 do módulo. A alimentação é de 3,3 V, assim o A0 nunca passa de 3,3 V. Dohyo: 77 cm, laminado preto e borda branca de
 // 2,5 cm. Altura boa do sensor ao chão: entre 3 e 8 mm.
 // ============================================================================
@@ -247,8 +247,8 @@ static const CfgBorda BORDA[] = {
   //  nome    pino    x     y    lado  frente
   {  "BFE",   34,     40,   34,  -1,   true  },   // frente esquerda
   {  "BFD",   35,     55,  -34,  +1,   true  },   // frente direita
-  {  "BTE",   32,    -75,   34,  -1,   false },   // trás esquerda
-  {  "BTD",   33,    -60,  -34,  +1,   false },   // trás direita
+  {  "BTE",   39,    -75,   34,  -1,   false },   // trás esquerda (VN)
+  {  "BTD",   36,    -60,  -34,  +1,   false },   // trás direita (VP)
 };
 #define BORDA_ALTURA_MM   2.7f     // altura da face do sensor ao chão, só para o painel 3D
 #define BORDA_ATE_RODA_MM 40.0f    // menor distância em x entre um sensor de borda e o centro (rodas)
@@ -261,8 +261,8 @@ static const CfgBorda BORDA[] = {
 static const CfgBorda BORDA[] = {
   {  "BFE",   34,     96,   62,  -1,   true  },
   {  "BFD",   35,     96,  -62,  +1,   true  },
-  {  "BTE",   32,    -27,   69,  -1,   false },
-  {  "BTD",   33,    -27,  -69,  +1,   false },
+  {  "BTE",   39,    -27,   69,  -1,   false },   // VN
+  {  "BTD",   36,    -27,  -69,  +1,   false },   // VP
 };
 #define BORDA_ALTURA_MM   3.0f
 #define BORDA_ATE_RODA_MM 26.5f    // menor distância em x entre um sensor de borda e o eixo das rodas
@@ -351,16 +351,28 @@ inline int16_t borda_y(uint8_t i) {
 // Interface. A telemetria sai pela USB, para o Monitor Serial e para o painel (painel_sumo.html),
 // e também pelo WiFi quando USAR_WIFI vale 1 (mais abaixo). O firmware nunca liga Bluetooth.
 // ============================================================================
-// Botão de start no GPIO 0, o mesmo do botão BOOT da placa, que já tem pull-up. O S1 do
-// esquema fica entre o GPIO 0 e o GND, em paralelo com o BOOT. Com o botão apertado na hora de
-// ligar, o ESP32 entra no modo de gravação, então o botão só pode ser usado com o robô ligado.
-#define PINO_START        0      // nível baixo indica botão apertado (INPUT_PULLUP)
+// Botão de início no GPIO 2 da extensora, só com jumper e sem resistor: uma perna no pino S do trio do 2 e a outra no
+// pino V (3,3 V) do mesmo trio, como uma via da chave DIP (START_ATIVO_ALTO 1: nível alto = apertado, com o pull-down
+// interno). O botão NÃO vai no GND: o GPIO 2 tem o LED azul do DevKit ligado ao GND, que puxa o pino para baixo e, com o
+// pull-up interno, deixa a leitura no limite entre 0 e 1. Ligado ao 3,3 V, o LED ajuda: acende enquanto o botão está
+// apertado. O GPIO 2 em nível alto só atrapalha a gravação pela USB, então não aperte o botão enquanto grava.
+// O aperto só vale depois de START_SEGURA_MS seguidos e depois de o botão ter sido visto solto desde o boot (botao.h),
+// então ruído curto dos fios dos motores e um botão em curto (ou o fio no pino errado) não dão a largada; nesse caso o
+// terminal avisa uns 2 s depois do boot. Os GPIO 34 a 39 não servem para o botão sem um resistor externo (não têm pull-up
+// nem pull-down interno), e por isso ficaram com os sensores de linha de trás. Antes o botão ficava no GPIO 0, em
+// paralelo com o BOOT do DevKit: soldado na placa da ESP, ele travava a ESP no modo de gravação se estivesse apertado ao
+// ligar, e o Monitor Serial da IDE, que mexe no GPIO 0, dava a largada sozinho. Com START_ATIVO_ALTO 0 o botão vai entre
+// o pino e o GND, com o pull-up interno (por exemplo, no GPIO 33, que está livre). O comando "go" e o painel continuam
+// valendo.
+#define PINO_START        2      // S do trio do 2; a outra perna no V (3,3 V)
+#define START_ATIVO_ALTO  1      // 1: botão entre o pino e o 3,3 V (pull-down interno); 0: entre o pino e o GND (pull-up)
+#define START_SEGURA_MS   20     // aperto contínuo mínimo para valer
 
 // Partida automática, para o robô sem botão de início. Com AUTO_START 1, depois de AUTO_START_ESPERA_MS com
 // os sensores de oponente prontos (pelo menos TOF_MINIMO_PARA_LUTAR funcionando) e o perfil do oponente já
 // aplicado, a ESPERA pede o start sozinha e o robô faz a contagem de T_CONTAGEM_MS e luta, como se o botão
 // tivesse sido apertado. Vale uma vez por ligada: o comando "stop" volta para a ESPERA e o robô fica lá, e o
-// botão BOOT e o comando "go" continuam valendo. Sem a chave DIP ligada, a estratégia é Rush e o oponente é
+// botão de início e o comando "go" continuam valendo. Sem a chave DIP ligada, a estratégia é Rush e o oponente é
 // claro. O padrão é 0, para o robô não andar sozinho quando liga na bancada ou na USB (com os motores
 // ativos); para a competição, ponha 1 (ou compile com -DAUTO_START=1). Um fio do GPIO 0 ao GND NÃO serve
 // de start: com o GPIO 0 em LOW na hora de ligar, o ESP32 entra no modo de gravação.
@@ -372,7 +384,7 @@ inline int16_t borda_y(uint8_t i) {
 // desliga sem regravar o firmware, e a escolha vale a partir da próxima vez que o robô ligar (não larga na hora do clique).
 // Os outros ajustes do painel (menos o wifi_leve, acima) começam desligados:
 //   borda_lateral    BFE e BFD colados de lado, no lugar do encaixe do CAD (posição BORDA_LATERAL_* abaixo)
-//   alinha_contagem  na contagem de 5 s o robô só gira em pulsos até ficar de frente para o oponente, e o botão BOOT
+//   alinha_contagem  na contagem de 5 s o robô só gira em pulsos até ficar de frente para o oponente, e o botão de início
 //                    reinicia a contagem (também no meio da luta, com o modo autônomo ligado). ATENÇÃO: o regulamento
 //                    da CoRA manda o robô ficar parado nos 5 s; use na demonstração e desmarque na competição.
 //   wifi_luta        o rádio continua ligado depois do start sem painel conectado, para acompanhar a luta pelo Wi-Fi
@@ -429,11 +441,11 @@ inline Ajustes& ajustes() {
 #define ALINHA_BUSCA_PULSO_MS 230    // 30 graus por pulso, menos que o campo dos três ToF da frente
 #define ALINHA_TEMPO_PADRAO_S 60     // "alinha on" sem tempo
 #define ALINHA_TEMPO_MAX_S    600
-// A chave DIP de 4 vias usa os GPIOs 12, 14, 2 e 15 e liga cada pino no 3V3. Por isso o GPIO 2
-// não serve mais para o LED: com a chave ligada e o pino em LOW, o 3V3 ficaria em curto com o
-// pino. O valor -1 desliga o LED de status. Cuidados no boot: DIP 1 (GPIO 12) desligada na hora
-// de ligar o ESP32, porque nível alto no GPIO 12 muda a tensão da flash e a placa não liga, e
-// DIP 3 (GPIO 2) desligada na hora de gravar o firmware.
+// O GPIO 2, do LED azul do DevKit, é o botão de início (ligado ao 3,3 V), então o firmware não usa o LED de
+// status: com o botão apertado e o pino em LOW, o 3V3 ficaria em curto com o pino. O valor -1 desliga o LED de
+// status (o LED acende sozinho com o botão apertado). A chave DIP usa os GPIOs 12, 14, 32 e 15; cuidado no boot:
+// DIP 1 (GPIO 12) desligada na hora de ligar o ESP32, porque nível alto no GPIO 12 muda a tensão da flash e a placa
+// não liga.
 #define PINO_LED          -1
 // LED de robô travado (opcional, pode comprar depois): acende enquanto o empurrão estiver travado
 // ou a manobra de destravar rodar, e apaga quando o robô se solta. Anodo no pino (resistor de
@@ -538,7 +550,7 @@ inline Ajustes& ajustes() {
 // ============================================================================
 #define PINO_DIP1         12
 #define PINO_DIP2         14
-#define PINO_DIP3         2
+#define PINO_DIP3         32     // antes no GPIO 2, que agora é o botão de início
 #define PINO_DIP4         15
 #define DIP_DEBOUNCE_MS   30
 

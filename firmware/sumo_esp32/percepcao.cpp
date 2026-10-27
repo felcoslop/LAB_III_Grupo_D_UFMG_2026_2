@@ -14,11 +14,12 @@
 #include "chave.h"
 #include "cinematica.h"
 #include <Wire.h>
+#include "botao.h"
 
 Percepcao P;   // foto do mundo, lida pela máquina de estados (estados.cpp) e pelo debug.cpp
 
-static bool     startAnt = false;   // último estado do botão de start
-static uint32_t tStartMud = 0;      // momento da última mudança do botão (debounce)
+static FiltroBotao botaoStart;       // filtro do botão de início (botao.h)
+static bool     avisouBotao = false;
 static uint32_t tCicloAnt = 0;      // início da volta anterior do loop, para medir o ciclo
 static uint32_t tContato = 0;       // última vez em que o oponente estava colado na frente
 static bool     teveContato = false;
@@ -53,7 +54,8 @@ static void atualizaSaude() {
 
 void percepcao_init() {
   memset(&P, 0, sizeof(P));
-  pinMode(PINO_START, INPUT_PULLUP);
+  // botão ao 3,3 V com o pull-down interno, ou ao GND com o pull-up; os GPIO 34 a 39 não têm nenhum dos dois (resistor externo)
+  pinMode(PINO_START, PINO_START >= 34 ? INPUT : (START_ATIVO_ALTO ? INPUT_PULLDOWN : INPUT_PULLUP));
   chave_init();                        // chave DIP: estratégia e perfil do oponente (chave.cpp)
   arena_init();                        // a localização começa no start (estados.cpp)
 
@@ -101,14 +103,15 @@ void percepcao_atualiza() {
   arena_le(P.arena);
   atualizaSaude();
 
-  // Botão de start: nível baixo significa apertado. O debounce ignora mudanças com menos
-  // de 30 ms e só a descida (apertar) gera o evento P.start.
-  bool apertado = digitalRead(PINO_START) == LOW;
-  P.start = false;
-  if (apertado != startAnt && P.t_ms - tStartMud > 30) {
-    tStartMud = P.t_ms;
-    startAnt = apertado;
-    if (apertado) P.start = true;
+  // Botão de início: com START_ATIVO_ALTO, nível alto significa apertado; o evento P.start sai uma vez por aperto, depois
+  // do filtro (botao.h).
+  P.start = botaoStart.atualiza(digitalRead(PINO_START) == (START_ATIVO_ALTO ? HIGH : LOW), P.t_ms, START_SEGURA_MS);
+  if (!avisouBotao && botaoStart.presoDesdeOBoot() && P.t_ms > 2000) {
+    avisouBotao = true;
+    Log.printf("! botao de inicio (GPIO %d) lido como apertado desde o boot: %s. "
+               "Ele so vale depois de ser visto solto; use o comando go ou o painel.\n", (int)PINO_START,
+               START_ATIVO_ALTO ? "botao em curto ou fio no pino errado (uma perna no S do trio, a outra no V)"
+                                : "botao em curto ou fio no pino errado (uma perna no S do trio, a outra no G)");
   }
 }
 

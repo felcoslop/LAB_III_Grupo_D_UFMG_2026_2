@@ -159,10 +159,11 @@ bool passo(double ms) {
   if (R.fim) return false;
   uint64_t alvo = us + (uint64_t)(ms * 1000);
   while (us < alvo && !R.fim) {
-    // botões de start: cada um fica apertado por 50 ms
+    // botões de start: cada um solta 50 ms depois do instante do start. O firmware só aceita o aperto depois de
+    // START_SEGURA_MS seguidos (botao.h), então o dedo desce esse tempo antes e a largada cai no instante tBotao
     for (int k = 0; k < 2; k++) {
       if (apertou[k]) continue;
-      HR[k].botao = us >= tBotao[k];
+      HR[k].botao = us + startSeguraUs >= tBotao[k];
       if (us >= tBotao[k] + 50000) {
         HR[k].botao = false; apertou[k] = true;
         double tl = tBotao[k] * 1e-6 + 5.0;

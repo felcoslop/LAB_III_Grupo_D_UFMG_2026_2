@@ -1321,7 +1321,7 @@
     ],
     "tipo": "solda"
    },
-   "_nota": "botão BOOT do DevKit (GPIO 0) e o GND, lado de trás do USB; as duas pernas do botão de início vão soldadas nelas, e a ordem não importa"
+   "_nota": "botão BOOT do DevKit (GPIO 0) e o GND, lado de trás do USB (posição aproximada); não é usado: o botão de início vai no trio do GPIO 2 da extensora"
   },
   "extensora": {
    "_nota": "trios S, V, G de cada pino do DevKit, na fileira de trás (x 22 a 26) e da frente (x 63 a 66); S é o mais perto da placa. O modelo do editor tem 22 fileiras de 2,23 mm (placa de 44 pinos); os 15 pinos do DevKit de 30 pinos ficam nas 15 últimas, a partir do lado do USB",
@@ -3117,20 +3117,20 @@
    {
     "item": "Sensores de borda",
     "fritzing": "saída D0 dos módulos nos GPIO 36 (VP), 39 (VN), 34 e 35",
-    "firmware": "saída A0 (analógica) nos GPIO 34, 35, 32 e 33 (BFE, BFD, BTE, BTD)",
+    "firmware": "saída A0 (analógica) nos GPIO 34, 35, 39 e 36 (BFE, BFD, BTE, BTD)",
     "porque": "o firmware mede a tensão para separar a faixa branca de arranhão e poeira; o D0 só dá 0 ou 3,3 V"
    },
    {
     "item": "Chave DIP",
     "fritzing": "vias nos GPIO 15, 14, 33 e 32, com o comum no GND",
-    "firmware": "vias nos GPIO 12, 14, 2 e 15, com o comum no 3V3",
-    "porque": "o firmware liga o pull-down interno e lê 1 com a via ligada; com o comum no GND a chave nunca muda a leitura, e os GPIO 32 e 33 são dos sensores de borda"
+    "firmware": "vias nos GPIO 12, 14, 32 e 15, com o comum no 3V3",
+    "porque": "o firmware liga o pull-down interno e lê 1 com a via ligada; com o comum no GND a chave nunca muda a leitura; o GPIO 33 ficou livre e o 2 é do botão de início"
    },
    {
     "item": "Botão de start (S1)",
     "fritzing": "entre o GPIO 2 e o GND",
-    "firmware": "GPIO 0, o mesmo do botão BOOT da placa",
-    "porque": "o GPIO 2 é a via 3 da chave DIP; o DevKit de 30 pinos não tem o GPIO 0 na barra, então o start é o próprio botão BOOT (ou um botão soldado em paralelo com ele)"
+    "firmware": "GPIO 2, com o pull-down interno: botão entre o pino S e o V (3,3 V) do trio, sem resistor",
+    "porque": "o GPIO 2 tem o LED azul do DevKit ligado ao GND, que puxa o pino para baixo: com o botão ao GND e o pull-up interno a leitura fica no limite entre 0 e 1. Ligado ao 3,3 V, o LED acende com o botão apertado. A via 3 da chave DIP foi do 2 para o 32, e os sensores de linha de trás foram para o VN e o VP"
    },
    {
     "item": "Ponte H",

@@ -2,7 +2,7 @@
 // Testes da contagem de 5 s com os ajustes do painel, da máquina de estados de verdade no computador (o mesmo mundo mínimo
 // do teste_alinha.cpp: o robô gira conforme a cinemática estima e os ToF da frente só veem a até 32 graus do centro).
 // Confere que, sem o ajuste "alinha", o robô fica parado nos 5 s (regra da CoRA); com ele, só gira (nunca anda), chega
-// de frente para o oponente e a luta começa na hora; que o BOOT recomeça a contagem (e, com o modo autônomo ligado,
+// de frente para o oponente e a luta começa na hora; que o botão de início recomeça a contagem (e, com o modo autônomo ligado,
 // interrompe a luta e recomeça); e que o modo autônomo ligado no painel só larga depois de o robô ser ligado de novo.
 // Uso (uma linha só, FW = firmware/sumo_esp32):
 //   g++ -std=c++11 -Wall -Wextra -I teste/unidade/stub -I $FW teste/unidade/teste_contagem.cpp $FW/estados.cpp
@@ -138,44 +138,44 @@ int main() {
   passo(T_CONTAGEM_MS + 300);
   confere(estado_atual() == BUSCA && vMax < 5.0f, "sem oponente: começa a luta em BUSCA depois dos 5 s", estado_atual());
 
-  // 5. BOOT na contagem recomeça os 5 s
+  // 5. botão de início na contagem recomeça os 5 s
   ajustes().alinha_contagem = true;
   reinicia(0, 40);
   estados_iniciar(); passo(10);
   passo(3000);
   confere(estado_atual() == CONTAGEM, "3 s depois do go ainda em contagem", estado_atual());
   apertaBoot();
-  confere(contem("contagem de 5 s reiniciada"), "BOOT na contagem: avisa que reiniciou", 0);
+  confere(contem("contagem de 5 s reiniciada"), "botão de início na contagem: avisa que reiniciou", 0);
   passo(T_CONTAGEM_MS - 600);
-  confere(estado_atual() == CONTAGEM, "4,4 s depois do BOOT ainda em contagem (sem o BOOT já teria largado)", estado_atual());
+  confere(estado_atual() == CONTAGEM, "4,4 s depois do botão de início ainda em contagem (sem o botão de início já teria largado)", estado_atual());
   passo(900);
-  confere(estado_atual() >= BUSCA, "e larga 5 s depois do BOOT", estado_atual());
+  confere(estado_atual() >= BUSCA, "e larga 5 s depois do botão de início", estado_atual());
 
-  // 6. BOOT sem alinhamento também recomeça, e o robô continua parado
+  // 6. botão de início sem alinhamento também recomeça, e o robô continua parado
   ajustes().alinha_contagem = false;
   reinicia(0, 40);
   estados_iniciar(); passo(10);
   passo(4000);
   apertaBoot();
   passo(2000);
-  confere(estado_atual() == CONTAGEM && giroTotal < 1.0f, "sem alinha: BOOT recomeça a contagem e o robô segue parado", giroTotal);
+  confere(estado_atual() == CONTAGEM && giroTotal < 1.0f, "sem alinha: botão de início recomeça a contagem e o robô segue parado", giroTotal);
   estados_parar();
 
-  // 7. BOOT no meio da luta: só com o modo autônomo ligado
+  // 7. botão de início no meio da luta: só com o modo autônomo ligado
   ajustes().alinha_contagem = true;
   ajustes().autonomo = false;
   reinicia(0, 0);
   estados_iniciar(); passo(T_CONTAGEM_MS + 500);
   confere(estado_atual() >= BUSCA, "luta em andamento (modo autônomo desligado)", estado_atual());
   apertaBoot(); passo(20);
-  confere(estado_atual() >= BUSCA, "BOOT na luta com o modo autônomo desligado: nada muda", estado_atual());
+  confere(estado_atual() >= BUSCA, "botão de início na luta com o modo autônomo desligado: nada muda", estado_atual());
   estados_parar();
   ajustes().autonomo = true;
   reinicia(0, 0);
   estados_iniciar(); passo(T_CONTAGEM_MS + 500);
   confere(estado_atual() >= BUSCA, "luta em andamento (modo autônomo ligado)", estado_atual());
   apertaBoot(); passo(20);
-  confere(estado_atual() == CONTAGEM && contem("luta interrompida"), "BOOT na luta com o modo autônomo ligado: volta à contagem", estado_atual());
+  confere(estado_atual() == CONTAGEM && contem("luta interrompida"), "botão de início na luta com o modo autônomo ligado: volta à contagem", estado_atual());
   confere((pwmE == 0 && pwmD == 0) || estados_alinha_ativo(), "e o robô para de lutar", pwmE);
   beta = 30; const float psiBoot = psi;               // o oponente foi reposto na mão, 30 graus para o lado
   passo(700); zeraMedidas();                           // o robô ainda freava da luta: a medida começa depois

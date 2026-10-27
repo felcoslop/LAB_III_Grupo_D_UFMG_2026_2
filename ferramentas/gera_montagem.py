@@ -49,7 +49,8 @@ def le_config():
     v = lambda k, i=-1: defs[k][i]
     return {"tof": tof, "borda": borda, "lente": v("LENTE_ALTURA_MM"), "borda_h": v("BORDA_ALTURA_MM"),
             "in": [int(v(f"PINO_IN{k}")) for k in range(1, 5)], "dip": [int(v(f"PINO_DIP{k}")) for k in range(1, 5)],
-            "sda": int(v("PINO_SDA")), "scl": int(v("PINO_SCL")), "start": int(v("PINO_START"))}
+            "sda": int(v("PINO_SDA")), "scl": int(v("PINO_SCL")), "start": int(v("PINO_START")),
+            "start_alto": int(v("START_ATIVO_ALTO"))}
 
 
 # ---------------------------------------------------------------- geometria
@@ -243,9 +244,13 @@ def ligacoes(conf, cfg):
     for k, g in enumerate(conf["dip"]):
         liga(f"dip:B{k + 1}", f"ext:S{g}", f"DIP {k + 1}", "Chave DIP", COR["DIP"], f"GPIO {g} (pull-down interno: via ligada lê 1)")
 
-    # botão de início (furo B da tampa de trás): em paralelo com o BOOT do DevKit (GPIO 0 e GND)
-    liga("botao:A", "esp:BOOT1", "START", "Botão de início", COR["START"], "perna do botão BOOT do DevKit (GPIO 0)")
-    liga("botao:B", "esp:BOOT2", "START", "Botão de início", COR["START"], "outra perna do botão BOOT (GND); a ordem não importa")
+    # botão de início (furo B da tampa de trás): entre o pino S do trio do PINO_START e o V (START_ATIVO_ALTO 1, pull-down
+    # interno) ou o G (pull-up interno), sem resistor
+    g = conf["start"]
+    outro, puxa = ("V", "pull-down") if conf["start_alto"] else ("G", "pull-up")
+    liga("botao:A", f"ext:S{g}", "START", "Botão de início", COR["START"], f"GPIO {g} ({puxa} interno, sem resistor): pino S do trio")
+    liga("botao:B", f"ext:{outro}{g}", "START", "Botão de início", COR["START"],
+         f"GPIO {g}: pino {outro} do trio" + (" (3,3 V, não o GND)" if conf["start_alto"] else "") + "; a ordem das pernas não importa")
 
     # ponte H
     liga("ponte:GND", "ext:GGNDf", "GND", "Ponte H", COR["GND"], "terra comum entre a lógica e os motores")
@@ -392,14 +397,11 @@ def interferencias(pecas, malhas, cfg, passo=1.0):
 
 
 # ---------------------------------------------------------------- rótulos
-def pe_boot(cfg):
-    return cfg["pinos"]["esp32"]["BOOT1"]["p"]
-
-
 def rotulos_gpio(L, P, cfg, M):
     """Rótulos da cena: sensores, GPIO de cada trio da extensora usado, emendas do SDA e do SCL e peças da tampa."""
     pe = cfg["pinos"]["extensora"]
     usados = sorted({r.split(":", 1)[1][1:] for f in L for r in (f["de"], f["para"]) if r.startswith("ext:")})
+    inicio = {f["para"] for f in L if f["de"] == "botao:A"}
     out = []
     for pc in cfg["pecas"]:
         pm = cfg["pinos"].get(pc["modelo"], {})
@@ -409,7 +411,7 @@ def rotulos_gpio(L, P, cfg, M):
         elif "face" in pm:
             q = aplica(M[pc["id"]], pm["face"])
             out.append({"txt": pc["id"], "pos": arred([q[0], q[1], q[2] + 9.0], 2), "cor": "#ffffff", "fundo": "rgba(28,84,150,0.9)", "escala": 1.0})
-    for txt, pos, cor in (("BOOT = START (GPIO 0)", aplica(M["esp"], pe_boot(cfg)), "#ffe9a8"), ("DIP 1 2 3 4", [7.0, 0.0, 51.5], "#cfe0ff"),
+    for txt, pos, cor in (("DIP 1 2 3 4", [7.0, 0.0, 51.5], "#cfe0ff"),
                           ("Botão de início", [-5.0, 0.0, 50.5], "#ffe9a8"), ("KCD1 liga e desliga", [-17.0, 0.0, 56.5], "#ffe9a8")):
         out.append({"txt": txt, "pos": arred([pos[0], pos[1], pos[2] + 4.0], 2), "cor": cor})
     for g in usados:
@@ -417,6 +419,8 @@ def rotulos_gpio(L, P, cfg, M):
             continue
         x, y, z = pe["S" + g]["p"]
         txt = ("GPIO " + g) if g.isdigit() else g.rstrip("f")
+        if "ext:S" + g in inicio:
+            txt += " = START"
         out.append({"txt": txt, "pos": arred([x + (-6.5 if x < 40 else 7.0), y, 46.0], 2), "cor": "#cfe0ff"})
     for nome in ("SDA", "SCL"):
         q = aplica(M["emenda_" + nome.lower()], [0, 0, 4])
