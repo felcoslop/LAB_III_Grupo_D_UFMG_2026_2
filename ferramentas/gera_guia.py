@@ -372,12 +372,12 @@ if QTD == 7:
         ("16", "XSHUT TE", "novo, sem restrição de boot"),
         ("4", "XSHUT TD", "novo, sem restrição de boot"),
         ("34 / 35", "borda BFE / BFD", "ADC1, só entrada; fio no A0 do módulo"),
-        ("32 / 36", "borda BTE / BTD", "ADC1; fio no A0 do módulo; o BTD fica no VP (36)"),
+        ("39 / 36", "borda BTE / BTD", "VN e VP: ADC1, só entrada; fio no A0 do módulo"),
         ("25 / 26", "ponte H IN1 / IN2", "motor esquerdo; PWM de 1 kHz no próprio IN (módulo de 10 A)"),
         ("27 / 13", "ponte H IN3 / IN4", "motor direito; GND do módulo no GND do ESP32"),
-        ("33", "botão de start", "pull-up interno: botão entre o S e o G do trio, sem resistor"),
-        ("12 / 14 / 2 / 15", "chave DIP 1 a 4", "DIP 1 desligada ao ligar; DIP 3 desligada ao gravar"),
-        ("39", "livre", "VN: só entrada e sem pull-up interno"),
+        ("2", "botão de start", "botão entre o S e o V (3,3 V) do trio, sem resistor; não apertar ao gravar"),
+        ("12 / 14 / 32 / 15", "chave DIP 1 a 4", "DIP 1 desligada ao ligar"),
+        ("33", "livre", "entrada e saída"),
         ("1 / 3", "não usar", "serial da USB (gravação e Monitor Serial)"),
     ]
     y = H - 27 * mm

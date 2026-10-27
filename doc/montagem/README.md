@@ -92,8 +92,8 @@ decisão do projeto mecânico.
 Posições dos pinos medidas nas malhas: a ordem dos pinos do VL53L0X (VIN, GND, SCL, SDA, GPIO1,
 XSHUT) vem da foto da placa e supõe a malha sem espelho; os pinos da chave DIP, do botão e da
 KCD1 foram achados pela forma das malhas (pernas embaixo da peça) e valem a posição, não a
-numeração das pernas. O botão de início vai com jumper no trio do GPIO 33 da extensora (uma perna no
-S e a outra no G, sem resistor, porque o 33 tem pull-up interno); o botão BOOT do DevKit não é usado.
+numeração das pernas. O botão de início vai com jumper no trio do GPIO 2 da extensora (uma perna no
+S e a outra no V, 3,3 V, sem resistor, com o pull-down interno); o botão BOOT do DevKit não é usado.
 
 ## Posições dos componentes
 

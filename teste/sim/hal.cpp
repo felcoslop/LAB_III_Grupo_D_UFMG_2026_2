@@ -28,9 +28,9 @@ void pinMode(uint8_t pino, uint8_t modo) {
 }
 void digitalWrite(uint8_t, uint8_t) {}
 int digitalRead(uint8_t pino) {
-  if (pino == PINO_START) return H.botao ? LOW : HIGH;
+  if (pino == PINO_START) return H.botao == (bool)START_ATIVO_ALTO ? HIGH : LOW;
   // chave DIP: cada via liga o pino no 3V3 (nível alto com a via ligada)
-  const uint8_t dips[4] = {12, 14, 2, 15};
+  const uint8_t dips[4] = {PINO_DIP1, PINO_DIP2, PINO_DIP3, PINO_DIP4};
   for (int i = 0; i < 4; i++) if (pino == dips[i]) return (H.dip >> i) & 1 ? HIGH : LOW;
   return HIGH;
 }

@@ -54,7 +54,8 @@ static void atualizaSaude() {
 
 void percepcao_init() {
   memset(&P, 0, sizeof(P));
-  pinMode(PINO_START, PINO_START >= 34 ? INPUT : INPUT_PULLUP);   // GPIO 34 a 39 não têm pull-up interno (resistor externo)
+  // botão ao 3,3 V com o pull-down interno, ou ao GND com o pull-up; os GPIO 34 a 39 não têm nenhum dos dois (resistor externo)
+  pinMode(PINO_START, PINO_START >= 34 ? INPUT : (START_ATIVO_ALTO ? INPUT_PULLDOWN : INPUT_PULLUP));
   chave_init();                        // chave DIP: estratégia e perfil do oponente (chave.cpp)
   arena_init();                        // a localização começa no start (estados.cpp)
 
@@ -102,13 +103,14 @@ void percepcao_atualiza() {
   arena_le(P.arena);
   atualizaSaude();
 
-  // Botão de início: nível baixo significa apertado; o evento P.start sai uma vez por aperto, depois do filtro (botao.h).
-  P.start = botaoStart.atualiza(digitalRead(PINO_START) == LOW, P.t_ms, START_SEGURA_MS);
+  // Botão de início: com START_ATIVO_ALTO, nível alto significa apertado; o evento P.start sai uma vez por aperto, depois
+  // do filtro (botao.h).
+  P.start = botaoStart.atualiza(digitalRead(PINO_START) == (START_ATIVO_ALTO ? HIGH : LOW), P.t_ms, START_SEGURA_MS);
   if (!avisouBotao && botaoStart.presoDesdeOBoot() && P.t_ms > 2000) {
     avisouBotao = true;
     Log.printf("! botao de inicio (GPIO %d) lido como apertado desde o boot: %s. "
                "Ele so vale depois de ser visto solto; use o comando go ou o painel.\n", (int)PINO_START,
-               PINO_START >= 34 ? "falta o resistor de 10k ao 3,3 V ou o botao esta em curto"
+               START_ATIVO_ALTO ? "botao em curto ou fio no pino errado (uma perna no S do trio, a outra no V)"
                                 : "botao em curto ou fio no pino errado (uma perna no S do trio, a outra no G)");
   }
 }

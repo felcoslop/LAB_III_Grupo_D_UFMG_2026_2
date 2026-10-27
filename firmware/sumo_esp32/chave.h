@@ -1,5 +1,5 @@
 // chave.h
-// Chave DIP de 4 vias da placa (GPIOs 12, 14, 2 e 15): as vias 1 a 3 escolhem a estratégia e a
+// Chave DIP de 4 vias da placa (GPIOs 12, 14, 32 e 15): as vias 1 a 3 escolhem a estratégia e a
 // via 4 escolhe o perfil de oponente escuro. A leitura passa por um filtro de 30 ms contra
 // trepidação, e os comandos "estrategia" e "perfil" do terminal podem passar por cima da chave
 // para testes na bancada.

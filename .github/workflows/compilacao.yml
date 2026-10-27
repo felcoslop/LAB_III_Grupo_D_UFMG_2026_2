@@ -5,7 +5,7 @@
 # como na bancada e também ligados, e com o WiFi opcional ligado), os testes da cinemática, da
 # máquina de estados, da partida automática, do servidor WiFi (com o Wi-Fi leve), da calibração da borda, do alinhamento
 # com o oponente (demonstração), das opções gravadas na memória do robô (modo autônomo, linha da
-# frente de lado, 5 ou 7 sensores, contagem e WiFi na luta), da contagem de 5 s com o botão de início, do filtro do botão, da
+# frente de lado, 5 ou 7 sensores, contagem e WiFi na luta), da contagem de 5 s com o botão de início, do filtro do botão e da pinagem, da
 # localização no dojô e do PWM dos motores rodando no computador, o painel num navegador de verdade
 # (Chromium sem tela) contra um robô de mentira (conexão pelo WiFi, assistente de calibração da pista,
 # alinhar, controle WASD, guia da configuração e opções do robô), a conta da
@@ -137,8 +137,9 @@ jobs:
           g++ -std=c++11 -Wall -Wextra -Werror $INC teste/unidade/teste_contagem.cpp \
             $FW/estados.cpp $FW/cinematica.cpp $FW/arena.cpp $FW/chave.cpp $FW/antitrava.cpp -o teste_contagem
           ./teste_contagem
-      # botão de início: filtro contra pulsos curtos (ruído, GPIO 36 e 39) e contra o pino preso em 0 V desde o boot
-      - name: Botão de início (filtro)
+      # botão de início: filtro contra pulsos curtos (ruído, GPIO 36 e 39) e contra o pino preso desde o boot; e a pinagem
+      # do config.h: um uso por GPIO, cada função num pino que dá conta dela
+      - name: Botão de início (filtro) e pinagem
         run: |
           g++ -std=c++11 -Wall -Wextra -Werror $INC teste/unidade/teste_botao.cpp -o teste_botao
           ./teste_botao

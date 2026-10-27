@@ -15,6 +15,11 @@ uint64_t us = 0;
 Mundo*   mundo = nullptr;
 bool     verboso = false;
 void   (*aoLinha)(int, const char*) = nullptr;
+#ifdef START_SEGURA_MS
+const uint64_t startSeguraUs = (uint64_t)START_SEGURA_MS * 1000;
+#else
+const uint64_t startSeguraUs = 0;      // firmware sem o filtro do botão: o aperto vale na descida
+#endif
 
 void halReinicia() {
   for (auto& h : HR) h = HalRobo();
@@ -42,8 +47,8 @@ void pinMode(uint8_t pino, uint8_t modo) {
 }
 void digitalWrite(uint8_t, uint8_t) {}
 int digitalRead(uint8_t pino) {
-  if (pino == PINO_START) return HR[atual].botao ? LOW : HIGH;
-  const uint8_t dips[4] = {12, 14, 2, 15};
+  if (pino == PINO_START) return HR[atual].botao == (bool)START_ATIVO_ALTO ? HIGH : LOW;
+  const uint8_t dips[4] = {PINO_DIP1, PINO_DIP2, PINO_DIP3, PINO_DIP4};
   for (int i = 0; i < 4; i++) if (pino == dips[i]) return (HR[atual].dip >> i) & 1 ? HIGH : LOW;
   return HIGH;
 }

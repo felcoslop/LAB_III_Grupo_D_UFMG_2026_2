@@ -1,9 +1,11 @@
 // teste_botao.cpp
-// Testes do filtro do botão de início (firmware/sumo_esp32/botao.h), no computador. O loop do firmware é imitado
-// com uma leitura por milissegundo. Confere que um aperto de verdade dá exatamente um start, que pulsos curtos para 0 V
-// (ruído dos motores nos jumpers, ou os pulsos de 80 ns do ESP32 nos GPIO 36 e 39) nunca dão start, que um pino preso
-// em 0 V desde o boot (botão em curto ou fio no lugar errado) não dá a largada e é reconhecido, e que o botão
-// trepidando ao ser apertado ainda dá um start só.
+// Testes do filtro do botão de início (firmware/sumo_esp32/botao.h), no computador, e da pinagem do config.h. O loop
+// do firmware é imitado com uma leitura por milissegundo ("apertado" é o nível de START_ATIVO_ALTO). Confere que um
+// aperto de verdade dá exatamente um start, que pulsos curtos (ruído dos motores nos jumpers, ou os pulsos de 80 ns do
+// ESP32 nos GPIO 36 e 39) nunca dão start, que um pino preso em "apertado" desde o boot (botão em curto ou fio no lugar
+// errado) não dá a largada e é reconhecido, e que o botão trepidando ao ser apertado ainda dá um start só. Na pinagem,
+// confere que nenhum GPIO tem dois usos e que cada função está num pino que dá conta dela (sensor de linha no ADC1,
+// botão e chave DIP com resistor interno, saídas fora dos GPIO 34 a 39, nada nos pinos da flash e da USB).
 // Uso: g++ -std=c++11 -Wall -Wextra -I teste/unidade/stub -I firmware/sumo_esp32 teste/unidade/teste_botao.cpp -o t && ./t
 #include <cstdio>
 #include <cstdlib>
@@ -42,7 +44,7 @@ int main() {
     for (uint32_t i = 0; i < 100; i++) { if (l.f.atualiza(true, l.t, SEGURA) && quando < 0) quando = (int)(l.t - t0); l.t++; }
     confere(quando == (int)SEGURA && SEGURA >= 5 && SEGURA <= 50, "o start sai depois de START_SEGURA_MS de aperto contínuo (ms)", quando);
   }
-  // 3. pulsos falsos: uma leitura em 0 V a cada 3 a 40 ms, por 10 minutos, e grupos de até 5 leituras seguidas
+  // 3. pulsos falsos: uma leitura de "apertado" a cada 3 a 40 ms, por 10 minutos, e grupos de até 5 leituras seguidas
   {
     Loop l; l.roda(300, false);
     srand(7);
@@ -57,10 +59,10 @@ int main() {
     l.roda(100, true);
     confere(l.starts == 1, "e logo depois um aperto de verdade ainda funciona", l.starts);
   }
-  // 4. pino preso em 0 V desde o boot (botão em curto ou fio errado): nada de largada, e o firmware sabe disso
+  // 4. pino preso em "apertado" desde o boot (botão em curto ou fio errado): nada de largada, e o firmware sabe disso
   {
     Loop l; l.roda(5000, true);
-    confere(l.starts == 0 && l.f.presoDesdeOBoot(), "pino em 0 V desde o boot: nenhum start e o defeito é reconhecido", l.starts);
+    confere(l.starts == 0 && l.f.presoDesdeOBoot(), "pino apertado desde o boot: nenhum start e o defeito é reconhecido", l.starts);
     l.roda(100, false);                                 // fio corrigido ou botão solto: agora vale
     confere(!l.f.presoDesdeOBoot(), "solto pela primeira vez: o filtro passa a aceitar o botão");
     l.roda(100, true);
@@ -79,6 +81,40 @@ int main() {
     confere(l.starts == 0, "toque de 10 ms: não conta", l.starts);
     l.roda(60, true);
     confere(l.starts == 1, "aperto de 60 ms: conta", l.starts);
+  }
+  // 7. pinagem: um uso por GPIO, cada um num pino que serve
+  {
+    int uso[40] = {0};
+    const char* nome[40] = {0};
+    bool ok = true;
+    auto marca = [&](int p, const char* n) {
+      if (p < 0) return;
+      if (p >= 40 || uso[p]) { printf("       GPIO %d: %s e %s\n", p, p < 40 && nome[p] ? nome[p] : "?", n); ok = false; return; }
+      uso[p] = 1; nome[p] = n;
+    };
+    for (unsigned i = 0; i < sizeof(TOF) / sizeof(TOF[0]); i++) marca(TOF[i].xshut, TOF[i].nome);
+    for (unsigned i = 0; i < N_BORDA; i++) marca(BORDA[i].pino, BORDA[i].nome);
+    marca(PINO_DIP1, "DIP 1"); marca(PINO_DIP2, "DIP 2"); marca(PINO_DIP3, "DIP 3"); marca(PINO_DIP4, "DIP 4");
+    marca(PINO_IN1, "IN1"); marca(PINO_IN2, "IN2"); marca(PINO_IN3, "IN3"); marca(PINO_IN4, "IN4");
+    marca(PINO_SDA, "SDA"); marca(PINO_SCL, "SCL"); marca(PINO_START, "botão de início");
+    marca(PINO_LED, "LED"); marca(PINO_LED_TRAVA, "LED de travado");
+    confere(ok, "pinagem: nenhum GPIO com dois usos");
+    bool adc1 = true;
+    for (unsigned i = 0; i < N_BORDA; i++) adc1 = adc1 && BORDA[i].pino >= 32 && BORDA[i].pino <= 39;
+    confere(adc1, "sensores de linha no ADC1 (GPIO 32 a 39), que funciona com o Wi-Fi ligado");
+    const int dips[4] = {PINO_DIP1, PINO_DIP2, PINO_DIP3, PINO_DIP4};
+    bool comPull = PINO_START < 34;
+    for (int d : dips) comPull = comPull && d < 34;
+    confere(comPull, "botão de início e chave DIP fora dos GPIO 34 a 39 (que não têm resistor interno)", PINO_START);
+    bool saidas = PINO_IN1 < 34 && PINO_IN2 < 34 && PINO_IN3 < 34 && PINO_IN4 < 34;
+    for (unsigned i = 0; i < sizeof(TOF) / sizeof(TOF[0]); i++) saidas = saidas && TOF[i].xshut < 34;
+    confere(saidas, "XSHUT e IN1 a IN4 em pinos de saída (fora dos GPIO 34 a 39)");
+    bool proibidos = true;
+    const int reservados[] = {0, 1, 3, 6, 7, 8, 9, 10, 11};
+    for (int p : reservados) proibidos = proibidos && !uso[p];
+    confere(proibidos, "nada no GPIO 0 (BOOT), 1 e 3 (USB) nem 6 a 11 (flash)");
+    confere(PINO_START != 12 && PINO_START != 15 && PINO_START != 5,
+            "botão de início fora dos pinos de boot que mudam a placa (12, 15 e 5)", PINO_START);
   }
   printf(falhas ? "\nERRO: %d falha(s)\n" : "\nOK: 0 falha(s)\n", falhas);
   return falhas ? 1 : 0;

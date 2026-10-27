@@ -25,6 +25,7 @@ extern uint64_t us;             // relógio da simulação (us), o mesmo para os
 extern Mundo*   mundo;
 extern bool     verboso;
 extern void   (*aoLinha)(int robo, const char* linha);   // cada linha do Log de cada firmware
+extern const uint64_t startSeguraUs;   // aperto contínuo que o firmware exige do botão de início (START_SEGURA_MS)
 
 void   halReinicia();
 double dutyMotor(int robo, bool esquerdo);   // -1 a 1, pelo PWM nos pinos IN

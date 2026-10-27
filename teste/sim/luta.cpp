@@ -224,8 +224,9 @@ int main(int argc, char** argv) {
   bool jaEncostou = false;
   M.t = H.us * 1e-6;
   while (true) {
-    // botão de start: aperta por 50 ms
-    if (!apertou && H.us >= tStart) { H.botao = true; if (H.us >= tStart + 50000) { H.botao = false; apertou = true; tLiberado = H.us * 1e-6 + 5.0; } }
+    // botão de start: solta 50 ms depois do instante do start. O firmware só aceita o aperto depois de START_SEGURA_MS
+    // seguidos (botao.h), então o dedo desce esse tempo antes, e a largada cai no mesmo instante das versões anteriores
+    if (!apertou && H.us + START_SEGURA_MS * 1000ULL >= tStart) { H.botao = true; if (H.us >= tStart + 50000) { H.botao = false; apertou = true; tLiberado = H.us * 1e-6 + 5.0; } }
     // firmware
     percepcao_atualiza();
     estados_passo();

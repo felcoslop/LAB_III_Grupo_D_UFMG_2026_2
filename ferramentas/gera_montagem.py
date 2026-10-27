@@ -49,7 +49,8 @@ def le_config():
     v = lambda k, i=-1: defs[k][i]
     return {"tof": tof, "borda": borda, "lente": v("LENTE_ALTURA_MM"), "borda_h": v("BORDA_ALTURA_MM"),
             "in": [int(v(f"PINO_IN{k}")) for k in range(1, 5)], "dip": [int(v(f"PINO_DIP{k}")) for k in range(1, 5)],
-            "sda": int(v("PINO_SDA")), "scl": int(v("PINO_SCL")), "start": int(v("PINO_START"))}
+            "sda": int(v("PINO_SDA")), "scl": int(v("PINO_SCL")), "start": int(v("PINO_START")),
+            "start_alto": int(v("START_ATIVO_ALTO"))}
 
 
 # ---------------------------------------------------------------- geometria
@@ -243,10 +244,13 @@ def ligacoes(conf, cfg):
     for k, g in enumerate(conf["dip"]):
         liga(f"dip:B{k + 1}", f"ext:S{g}", f"DIP {k + 1}", "Chave DIP", COR["DIP"], f"GPIO {g} (pull-down interno: via ligada lê 1)")
 
-    # botão de início (furo B da tampa de trás): entre o pino S e o G do trio do PINO_START, sem resistor (pull-up interno)
+    # botão de início (furo B da tampa de trás): entre o pino S do trio do PINO_START e o V (START_ATIVO_ALTO 1, pull-down
+    # interno) ou o G (pull-up interno), sem resistor
     g = conf["start"]
-    liga("botao:A", f"ext:S{g}", "START", "Botão de início", COR["START"], f"GPIO {g} (pull-up interno, sem resistor): pino S do trio")
-    liga("botao:B", f"ext:G{g}", "START", "Botão de início", COR["START"], f"GPIO {g}: pino G do trio; a ordem das pernas não importa")
+    outro, puxa = ("V", "pull-down") if conf["start_alto"] else ("G", "pull-up")
+    liga("botao:A", f"ext:S{g}", "START", "Botão de início", COR["START"], f"GPIO {g} ({puxa} interno, sem resistor): pino S do trio")
+    liga("botao:B", f"ext:{outro}{g}", "START", "Botão de início", COR["START"],
+         f"GPIO {g}: pino {outro} do trio" + (" (3,3 V, não o GND)" if conf["start_alto"] else "") + "; a ordem das pernas não importa")
 
     # ponte H
     liga("ponte:GND", "ext:GGNDf", "GND", "Ponte H", COR["GND"], "terra comum entre a lógica e os motores")
