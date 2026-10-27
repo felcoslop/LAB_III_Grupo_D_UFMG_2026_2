@@ -6,7 +6,7 @@
 
 static const char* NS = "ajustes";
 
-static Ajustes fabrica() { return Ajustes{QTD_TOF, AUTO_START != 0, false, false, false, WIFI_LEVE != 0}; }
+static Ajustes fabrica() { return Ajustes{QTD_TOF, AUTO_START != 0, false, false, false, WIFI_LEVE != 0, TOF5_FRENTE_TRAS != 0}; }
 
 void ajustes_carrega() {
   Ajustes& a = ajustes();
@@ -15,6 +15,7 @@ void ajustes_carrega() {
   if (!pr.begin(NS, true)) return;
   uint16_t t = pr.getUShort("tof", a.tof);
   if (t == 5 || t == 7) a.tof = (uint8_t)t;
+  if (pr.isKey("toft")) a.tof_tras = pr.getUShort("toft", 0) != 0;
   if (pr.isKey("auto")) a.autonomo = pr.getUShort("auto", 0) != 0;
   if (pr.isKey("blat")) a.borda_lateral = pr.getUShort("blat", 0) != 0;
   if (pr.isKey("alin")) a.alinha_contagem = pr.getUShort("alin", 0) != 0;
@@ -23,42 +24,56 @@ void ajustes_carrega() {
   pr.end();
 }
 
+// Os sensores em uso (quantidade e, com 5, laterais ou par de trás) só mudam no boot: o resto do firmware configurou
+// os sensores com a escolha antiga. Gravar uma escolha diferente da em uso pede reiniciar; voltar à em uso cancela.
+int8_t ajustes_define_tof(uint8_t n, bool tras) {
+  if (n != 5 && n != 7) return AJUSTE_INVALIDO;
+  if (n == 7) tras = false;                       // com 7 não existe escolha: são todos
+  Preferences pr;
+  if (pr.begin(NS, false)) { pr.putUShort("tof", n); pr.putUShort("toft", tras ? 1 : 0); pr.end(); }
+  const Ajustes& a = ajustes();
+  const bool emUsoTras = a.tof == 5 && a.tof_tras;
+  return (a.tof != n || emUsoTras != tras) ? AJUSTE_REINICIA : AJUSTE_OK;
+}
+
 int8_t ajustes_define(const char* nome, int valor) {
   Ajustes& a = ajustes();
+  if (!strcasecmp(nome, "tof")) return ajustes_define_tof(valor < 0 || valor > 255 ? 0 : (uint8_t)valor, false);
+  if (valor != 0 && valor != 1) return AJUSTE_INVALIDO;
   const char* chave = nullptr;
-  int8_t res = AJUSTE_OK;
-  if (!strcasecmp(nome, "tof")) {
-    if (valor != 5 && valor != 7) return AJUSTE_INVALIDO;
-    chave = "tof";
-    if (a.tof != valor) res = AJUSTE_REINICIA;   // o resto do firmware leu a quantidade no boot; só aplica depois de reiniciar
-  } else {
-    if (valor != 0 && valor != 1) return AJUSTE_INVALIDO;
-    if      (!strcasecmp(nome, "auto"))   { chave = "auto"; a.autonomo = valor; }
-    else if (!strcasecmp(nome, "linha"))  { chave = "blat"; a.borda_lateral = valor; }
-    else if (!strcasecmp(nome, "alinha")) { chave = "alin"; a.alinha_contagem = valor; }
-    else if (!strcasecmp(nome, "wifi"))   { chave = "wifi"; a.wifi_luta = valor; }
-    else if (!strcasecmp(nome, "leve"))   { chave = "leve"; a.wifi_leve = valor; }
-    else return AJUSTE_INVALIDO;
-  }
+  if      (!strcasecmp(nome, "auto"))   { chave = "auto"; a.autonomo = valor; }
+  else if (!strcasecmp(nome, "linha"))  { chave = "blat"; a.borda_lateral = valor; }
+  else if (!strcasecmp(nome, "alinha")) { chave = "alin"; a.alinha_contagem = valor; }
+  else if (!strcasecmp(nome, "wifi"))   { chave = "wifi"; a.wifi_luta = valor; }
+  else if (!strcasecmp(nome, "leve"))   { chave = "leve"; a.wifi_leve = valor; }
+  else return AJUSTE_INVALIDO;
   Preferences pr;
   if (pr.begin(NS, false)) { pr.putUShort(chave, (uint16_t)valor); pr.end(); }
-  // com a quantidade de ToF ainda por reiniciar, o valor em uso (a.tof) continua o antigo até o próximo boot
-  return res;
+  return AJUSTE_OK;
 }
 
 int8_t ajustes_padrao() {
   Preferences pr;
   if (pr.begin(NS, false)) { pr.clear(); pr.end(); }
-  const uint8_t emUso = ajustes().tof;      // a quantidade de ToF em uso só muda no próximo boot
-  ajustes() = fabrica();
-  ajustes().tof = emUso;
-  return emUso != fabrica().tof ? AJUSTE_REINICIA : AJUSTE_OK;
+  const Ajustes emUso = ajustes();            // os sensores em uso só mudam no próximo boot
+  const Ajustes f = fabrica();
+  ajustes() = f;
+  ajustes().tof = emUso.tof;
+  ajustes().tof_tras = emUso.tof_tras;
+  const bool trasEmUso = emUso.tof == 5 && emUso.tof_tras, trasFabrica = f.tof == 5 && f.tof_tras;
+  return (emUso.tof != f.tof || trasEmUso != trasFabrica) ? AJUSTE_REINICIA : AJUSTE_OK;
 }
 
 bool ajustes_gravado() {
   Preferences pr;
   if (!pr.begin(NS, true)) return false;
-  bool g = pr.isKey("tof") || pr.isKey("auto") || pr.isKey("blat") || pr.isKey("alin") || pr.isKey("wifi") || pr.isKey("leve");
+  bool g = pr.isKey("tof") || pr.isKey("toft") || pr.isKey("auto") || pr.isKey("blat") || pr.isKey("alin") || pr.isKey("wifi") ||
+           pr.isKey("leve");
   pr.end();
   return g;
+}
+
+const char* ajustes_tof_nome(const Ajustes& a) {
+  if (a.tof == 7) return "7";
+  return a.tof_tras ? "5t" : "5";
 }

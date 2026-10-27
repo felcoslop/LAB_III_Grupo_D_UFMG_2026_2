@@ -1,8 +1,9 @@
 // config.h
 // Todas as configurações que dependem do hardware ficam neste arquivo: pinos, posição dos
 // sensores, limiares, velocidades e tempos. O resto do código só lê estes valores.
-// As tabelas TOF[] e BORDA[] definem os sensores; o tamanho delas é calculado com sizeof,
-// então um sensor a mais é só uma linha a mais na tabela.
+// As tabelas TOF_TABELA[] e BORDA[] definem os sensores; o tamanho delas é calculado com sizeof,
+// então um sensor a mais é só uma linha a mais na tabela. O resto do código usa TOF[i], os sensores
+// em uso (tof_em_uso(), mais abaixo), que é a TOF_TABELA na ordem da escolha feita no painel.
 //
 // Identidade dos ToF: o ESP32 não sabe qual sensor está em qual lugar. Quem define o nome
 // é o fio XSHUT, ou seja, o sensor ligado no pino XSHUT da linha "FC" passa a ser o FC.
@@ -52,11 +53,14 @@ struct CfgToF {
 // sem piorar a precisão na frente (detalhes no README e no guia de 7 sensores).
 // O par novo fica no fim da tabela para os 5 sensores antigos manterem o mesmo endereço, cor no
 // painel e calibração gravada.
-// QTD_TOF é só o valor de fábrica: a quantidade em uso (N_TOF) é uma das opções do painel, gravada na memória
-// do robô (comando "ajuste tof 5|7", ajustes.cpp), então trocar de 5 para 7 não pede regravar o firmware. As
-// tabelas abaixo trazem sempre os sete sensores; com 5, os dois últimos (TE e TD) ficam fora de tudo e o XSHUT
-// deles é mantido em LOW, para um sensor montado e desligado não atender no endereço padrão.
-// O valor de fábrica também pode vir da compilação (-DQTD_TOF=7), como o CI faz.
+// QTD_TOF é só o valor de fábrica: os sensores em uso são uma das opções do painel, gravada na memória do robô
+// (comando "ajuste tof 5|5t|7", ajustes.cpp), então trocar não pede regravar o firmware. São três escolhas:
+//   5   FE, FC e FD na frente e LE e LD nas laterais (a montagem original);
+//   5t  FE, FC e FD na frente e TE e TD atrás, sem as laterais (TOF5_FRENTE_TRAS 1 como valor de fábrica);
+//   7   todos.
+// As tabelas abaixo trazem sempre os sete sensores; os que ficam de fora não entram em nada e o XSHUT deles é
+// mantido em LOW, para um sensor montado e desligado não atender no endereço padrão.
+// Os valores de fábrica também podem vir da compilação (-DQTD_TOF=7, -DTOF5_FRENTE_TRAS=1), como o CI faz.
 // Com 7 sensores, o I2C a 100 kHz fica ocupado boa parte do tempo; na placa definitiva, com
 // fios curtos, o I2C_CLOCK_HZ pode subir para 400000.
 #ifndef QTD_TOF
@@ -65,9 +69,12 @@ struct CfgToF {
 #if QTD_TOF != 5 && QTD_TOF != 7
 #error "QTD_TOF precisa ser 5 ou 7"
 #endif
+#ifndef TOF5_FRENTE_TRAS
+#define TOF5_FRENTE_TRAS 0       // com 5 sensores: 0 usa as laterais (LE e LD), 1 usa o par de trás (TE e TD)
+#endif
 
 // Opções que o painel muda sem recompilar (ajustes.cpp grava na NVS e lê no boot). O valor de fábrica de cada
-// uma vem das chaves deste arquivo (QTD_TOF, AUTO_START, WIFI_LEVE); as outras começam desligadas.
+// uma vem das chaves deste arquivo (QTD_TOF, TOF5_FRENTE_TRAS, AUTO_START, WIFI_LEVE); as outras começam desligadas.
 struct Ajustes {
   uint8_t tof;               // sensores de oponente em uso: 5 ou 7
   bool    autonomo;          // partida automática depois de ligar (AUTO_START)
@@ -75,6 +82,7 @@ struct Ajustes {
   bool    alinha_contagem;   // durante a contagem de 5 s o robô só gira até ficar de frente para o oponente
   bool    wifi_luta;         // o rádio fica ligado depois do start, mesmo sem painel conectado
   bool    wifi_leve;         // Wi-Fi leve: pelo rádio só o essencial (D, Q em taxa baixa, sem mapa); a USB não muda
+  bool    tof_tras;          // com 5 sensores, o par de trás (TE e TD) no lugar das laterais (LE e LD)
 };
 inline Ajustes& ajustes();
 
@@ -87,7 +95,7 @@ inline Ajustes& ajustes();
 // (doc/pdf/guia_montagem_sensores_7.pdf), nas quinas de trás da protoboard, com o palito colado por
 // fora para não atrapalhar os fios das linhas 1 a 4. Depois de montar, a posição medida
 // substitui estes números.
-static const CfgToF TOF[] = {
+static const CfgToF TOF_TABELA[] = {
   //  nome   xshut  endereço   x     y    ang   offset
   {  "LE",   17,    0x30,     -1,   30,   90,    0  },   // meio da lateral esquerda
   {  "FE",   23,    0x31,     73,   27,   20,    0  },   // canto frente esquerdo
@@ -125,7 +133,7 @@ static const CfgToF TOF[] = {
 //      aceitar o alcance menor.
 //   2. A lente do TE e do TD fica a 29 a 30 mm do chão, 5 mm acima das outras (LENTE_ALTURA_MM é
 //      a altura das lentes da frente e das laterais).
-static const CfgToF TOF[] = {
+static const CfgToF TOF_TABELA[] = {
   //  nome   xshut  endereço   x     y    ang   offset
   {  "LE",   17,    0x30,     46,    70,   90,    0  },   // lateral esquerda, à frente do eixo
   {  "FE",   23,    0x31,     77,    32,   17,    0  },   // face da frente, lado esquerdo
@@ -143,8 +151,34 @@ static const CfgToF TOF[] = {
 #define LENTE_ALTURA_MM   24.0f    // lentes da frente e das laterais; as do TE e do TD ficam a 29 e 30 mm
 #define GEOMETRIA_NOME    "ROBO"
 #endif
-#define TOF_MAX (sizeof(TOF) / sizeof(TOF[0]))  // sensores da tabela (7); tamanho dos vetores por sensor
+#define TOF_MAX (sizeof(TOF_TABELA) / sizeof(TOF_TABELA[0]))  // sensores da tabela (7); tamanho dos vetores por sensor
 #define N_TOF   (ajustes().tof)                 // sensores em uso agora (5 ou 7), escolhidos no painel
+// Sensores em uso, na ordem em que o resto do firmware os vê (TOF[i], com i < N_TOF): com 7, a tabela inteira; com 5,
+// a frente e as laterais (LE, FE, FC, FD e LD, como sempre) ou, com o par de trás no lugar das laterais
+// (ajustes().tof_tras), FE, FC, FD, TE e TD. Os que ficam de fora vêm depois (i de N_TOF a TOF_MAX - 1), e o
+// oponente.cpp mantém o XSHUT deles em LOW. Cada sensor leva junto o nome, o XSHUT, o endereço e a posição, e a
+// calibração gravada é procurada pelo nome, então trocar a escolha não mistura os sensores. A tabela só é montada
+// de novo quando a escolha muda (no boot).
+inline bool tof_lateral(const CfgToF& s) { return abs(s.ang) >= 60 && abs(s.ang) <= 120; }
+inline bool tof_de_tras(const CfgToF& s) { return abs(s.ang) > 120; }
+inline const CfgToF* tof_em_uso() {
+  static CfgToF t[TOF_MAX];
+  static int8_t montada = -1;
+  const Ajustes& a = ajustes();
+  const int8_t modo = a.tof == 7 ? 7 : (a.tof_tras ? 6 : 5);   // 6: cinco sensores com o par de trás
+  if (modo != montada) {
+    uint8_t n = 0;
+    for (uint8_t passo = 0; passo < 2; passo++)                 // primeiro os ligados, depois os de fora
+      for (uint8_t i = 0; i < TOF_MAX; i++) {
+        const CfgToF& s = TOF_TABELA[i];
+        const bool usa = modo == 7 || (modo == 5 ? !tof_de_tras(s) : !tof_lateral(s));
+        if (usa == (passo == 0)) t[n++] = s;
+      }
+    montada = modo;
+  }
+  return t;
+}
+#define TOF (tof_em_uso())
 
 #define TOF_TIMING_US     20000   // 20 ms por medida no perfil de oponente claro (o escuro usa 33 ms)
 #define DOHYO_DIAMETRO_MM 770     // dojô da CoRA: 77 cm, a faixa branca faz parte dele
@@ -404,7 +438,7 @@ inline int16_t borda_y(uint8_t i) {
 #define WIFI_LEVE_QA_MS 250
 #define WIFI_LEVE_M_MS  500   // 0 = sem o mapa de probabilidade no modo leve
 inline Ajustes& ajustes() {
-  static Ajustes a = { QTD_TOF, AUTO_START != 0, false, false, false, WIFI_LEVE != 0 };
+  static Ajustes a = { QTD_TOF, AUTO_START != 0, false, false, false, WIFI_LEVE != 0, TOF5_FRENTE_TRAS != 0 };
   return a;
 }
 // Demonstração de alinhamento (comando "alinha on", botão "Alinhar com o oponente" do painel). Com o robô parado em

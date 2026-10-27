@@ -126,11 +126,15 @@ jobs:
           g++ -std=c++11 -Wall -Wextra -Werror $INC teste/unidade/teste_alinha.cpp \
             $FW/estados.cpp $FW/cinematica.cpp $FW/arena.cpp $FW/chave.cpp $FW/antitrava.cpp -o teste_alinha
           ./teste_alinha
-      # opções do robô gravadas na NVS (comando ajuste do painel): valores aceitos, persistência e reinício do ToF
-      - name: Opções do robô (ajustes na memória)
+      # opções do robô gravadas na NVS (comando ajuste do painel): valores aceitos, persistência e reinício do ToF, e a
+      # ordem dos ToF em cada escolha (5 com as laterais, 5 com o par de trás, 7), com cada valor de fábrica
+      - name: Opções do robô (ajustes na memória e ToF em uso)
         run: |
-          g++ -std=c++11 -Wall -Wextra -Werror $INC teste/unidade/teste_ajustes.cpp $FW/ajustes.cpp -o teste_ajustes
-          ./teste_ajustes
+          for fab in "" "-DQTD_TOF=7" "-DTOF5_FRENTE_TRAS=1"; do
+            echo "== fábrica: ${fab:-padrão}"
+            g++ -std=c++11 -Wall -Wextra -Werror $INC $fab teste/unidade/teste_ajustes.cpp $FW/ajustes.cpp -o teste_ajustes
+            ./teste_ajustes
+          done
       # contagem de 5 s: o botão de início reinicia (também no meio da luta no modo autônomo), gira sem andar e só luta depois
       - name: Contagem de 5 s (botão de início, alinhar girando e modo autônomo)
         run: |
@@ -195,15 +199,28 @@ jobs:
             case "$l" in *CAIU*|*"vigia aos -1.0"*) echo "::error::dojô vazio, dip $d semente $s: $l"; falhou=1;; esac
           done; done
           exit $falhou
+      # 5 ToF com o par de trás no lugar das laterais (ajuste tof 5t): a mesma bateria, falhando só com queda própria. O
+      # tempo mirando pessoas fora do dojô fica no resumo: nessa escolha ele passa de 3 s em algumas lutas (README,
+      # seção Posição dos sensores), então o limite aqui é o round inteiro
+      - name: Bateria com 5 ToF (frente e trás, sem laterais)
+        run: |
+          QTD_TOF=5 TOF5_FRENTE_TRAS=1 bash teste/sim/compila.sh teste/sim/luta_5t
+          python teste/sim/roda_lutas.py teste/sim/luta_5t --sementes 8 --dips 1,2,4 --fora --perfil-pela-cor \
+            --exige --fantasma-max 90 --csv lutas_5t.csv | tee lutas_5t.txt
       - name: Resumo da bateria
         if: always()
         run: |
           { echo "### Lutas simuladas"; echo '```'; cat lutas.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ -f lutas_5t.txt ]; then
+            { echo "### Lutas simuladas com 5 ToF (frente e trás)"; echo '```'; cat lutas_5t.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: lutas-simuladas
-          path: lutas.csv
+          path: |
+            lutas.csv
+            lutas_5t.csv
 
   combate:
     name: Combate com dois firmwares (software in the loop)

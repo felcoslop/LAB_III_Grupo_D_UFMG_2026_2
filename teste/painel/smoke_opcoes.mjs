@@ -23,7 +23,8 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 async function ate(cond, ms = 6000) { const t = Date.now(); while (Date.now() - t < ms) { if (await cond()) return true; await espera(40); } return false; }
 const texto = (pagina, sel) => pagina.textContent(sel);
 // botão pressionado de um seletor (data-aj) e o valor dele
-const marcado = (pagina, nome) => pagina.evaluate((n) => { const b = document.querySelector(`#cardAj .seg[data-aj=${n}] button[aria-pressed=true]`); return b ? +b.dataset.v : null; }, nome);
+// valor do botão marcado: número quando é número ("7" vira 7) e texto quando não é ("5t")
+const marcado = (pagina, nome) => pagina.evaluate((n) => { const b = document.querySelector(`#cardAj .seg[data-aj=${n}] button[aria-pressed=true]`); return b ? (/^\d+$/.test(b.dataset.v) ? +b.dataset.v : b.dataset.v) : null; }, nome);
 const clica = (pagina, nome, v) => pagina.click(`#cardAj .seg[data-aj=${nome}] button[data-v="${v}"]`);
 
 const robo = await iniciaRoboFalso();
@@ -35,7 +36,7 @@ pagina.on("console", (m) => { if (m.type() === "error" && !/WebGL|GPU|GL_|Failed
 await pagina.goto("file://" + painelHtml);
 
 // sem conexão: tudo travado e o aviso pede a conexão
-confere((await pagina.locator("#cardAj .seg button:disabled").count()) === 12, "sem conexão os 12 botões de opção ficam travados");
+confere((await pagina.locator("#cardAj .seg button:disabled").count()) === 13, "sem conexão os 13 botões de opção ficam travados");
 confere(/Conecte ao robô/.test(await texto(pagina, "#ajNota")) && (await texto(pagina, "#ajPill")) === "sem robô", "e o cartão pede a conexão");
 confere(!/GEOMETRIA_BANCADA|QTD_TOF|AUTO_START/.test(await texto(pagina, "#tbCfg")), "o guia do config.h não lista mais AUTO_START, QTD_TOF nem GEOMETRIA_BANCADA");
 
@@ -138,11 +139,33 @@ robo.recebidos.length = 0;
 await clica(pagina, "tof", 5);
 await espera(200);
 confere(!robo.recebidos.some((c) => c.startsWith("ajuste tof")), "clicar no valor que já está em uso não manda nada");
+// 5 com o par de trás (5t): FE, FC, FD, TE e TD, sem as laterais
+const reinicios5t = robo.reinicios;
+await clica(pagina, "tof", "5t");
+confere(await ate(() => robo.recebidos.includes("ajuste tof 5t")), "5: frente e trás manda ajuste tof 5t");
+confere(await ate(() => robo.reinicios === reinicios5t + 1), "o robô reinicia também nessa troca");
+confere(await ate(async () => (await pagina.evaluate(() => S.cfg && S.cfg.tof === 5 && S.cfg.tofTras && S.geo.length === 5 && conectado)), 12000),
+        "o painel reconecta com 5 ToF e a escolha do par de trás");
+const nomes5t = await pagina.evaluate(() => S.geo.map((g) => g.n).join(" "));
+confere(nomes5t === "FE FC FD TE TD", "a tabela traz FE, FC, FD, TE e TD", nomes5t);
+confere(await ate(async () => (await marcado(pagina, "tof")) === "5t"), "e marca 5: frente e trás (e não 5: frente e laterais)");
+await clica(pagina, "tof", 5);
+confere(await ate(async () => (await pagina.evaluate(() => S.cfg && S.cfg.tof === 5 && !S.cfg.tofTras && S.geo.map((g) => g.n).includes("LE") && conectado)), 12000),
+        "de volta a 5 com as laterais: LE e LD voltam para a tabela");
+// firmware sem a escolha 5t (linha F com 11 campos): o botão trava e os outros continuam
+robo.cfg = { semToft: true };
+await pagina.evaluate(() => enviar("s1", true));
+confere(await ate(async () => (await pagina.locator('#cardAj .seg[data-aj=tof] button[data-v="5t"]:disabled').count()) === 1 &&
+                              (await pagina.locator("#cardAj .seg[data-aj=tof] button:disabled").count()) === 1),
+        "firmware sem a escolha 5t: só esse botão trava");
+robo.cfg = {};
+await pagina.evaluate(() => enviar("s1", true));
+await ate(async () => (await pagina.locator("#cardAj .seg[data-aj=tof] button:disabled").count()) === 0);
 
 // fora de ESPERA os seletores travam
 robo.estado = 2;
 confere(await ate(() => pagina.evaluate(() => S.estado === 2)), "robô em BUSCA");
-confere(await ate(async () => (await pagina.locator("#cardAj .seg button:disabled").count()) === 12), "em luta os 12 botões travam");
+confere(await ate(async () => (await pagina.locator("#cardAj .seg button:disabled").count()) === 13), "em luta os 13 botões travam");
 confere(await ate(async () => /só mudam em ESPERA/.test(await texto(pagina, "#ajNota"))), "e a nota manda enviar stop", (await texto(pagina, "#ajNota")).slice(0, 80));
 robo.estado = 0;
 confere(await ate(async () => (await pagina.locator("#cardAj .seg button:disabled").count()) === 0), "de volta em ESPERA os seletores liberam");
@@ -157,7 +180,7 @@ confere(await ate(async () => (await marcado(pagina, "auto")) === 0 && (await ma
 
 // desconectar trava de novo
 await pagina.click("#bDisc");
-confere(await ate(async () => (await pagina.locator("#cardAj .seg button:disabled").count()) === 12 && (await texto(pagina, "#ajPill")) === "sem robô"), "desconectado: os seletores travam outra vez");
+confere(await ate(async () => (await pagina.locator("#cardAj .seg button:disabled").count()) === 13 && (await texto(pagina, "#ajPill")) === "sem robô"), "desconectado: os seletores travam outra vez");
 
 confere(erros.length === 0, "nenhum erro de JavaScript na página", erros.slice(0, 3).join(" | "));
 await navegador.close();
