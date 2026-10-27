@@ -14,6 +14,7 @@ Firmware e painel de telemetria do robô sumô autônomo da classe de 1 kg do **
 
 ## Sumário
 
+- [Guia rápido](#guia-rápido)
 - [Contexto](#contexto)
 - [Funcionalidades](#funcionalidades)
 - [Hardware](#hardware)
@@ -32,6 +33,62 @@ Firmware e painel de telemetria do robô sumô autônomo da classe de 1 kg do **
 - [Integração contínua](#integração-contínua)
 - [Equipe](#equipe)
 - [Referências](#referências)
+
+## Guia rápido
+
+O que se usa no dia a dia com o robô montado. Os detalhes estão nas seções indicadas em cada parte.
+
+### Senhas e endereços
+
+| O quê | Valor | Onde muda (`config.h`) |
+|---|---|---|
+| Rede Wi-Fi do robô | `SUMO-ROBO` | `WIFI_AP_SSID` |
+| Senha do Wi-Fi | `sumo1234` | `WIFI_AP_SENHA` (no mínimo 8 caracteres) |
+| Endereço do robô no painel | `192.168.4.1` | fixo na rede própria do robô |
+| Senha da gravação pelo Wi-Fi (a IDE pede ao carregar) | `sumo-ota` | `OTA_SENHA` |
+| Porta da gravação pelo Wi-Fi | "sumo at 192.168.4.1" na IDE, porta 3232 | `OTA_PORTA` |
+| Monitor Serial | 115200 baud, com "Nova linha" | `SERIAL_BAUD` |
+| Partition Scheme na IDE | Minimal SPIFFS (1.9MB APP with OTA) | menu Ferramentas da IDE |
+
+A senha do Wi-Fi é a do computador ou do celular para entrar na rede do robô. A senha da gravação é a que a IDE pede para carregar o firmware pelo Wi-Fi. Uma senha nova só vale depois de gravar o firmware com ela.
+
+### Ligações
+
+| Peça | Onde liga na extensora |
+|---|---|
+| Botão de início | um fio no S e o outro no V (3,3 V) do trio do GPIO 2; não no G |
+| Chave DIP | as 4 pernas de um lado unidas e ligadas no V; do outro lado, as vias 1 a 4 no S dos GPIO 12, 14, 32 e 15 |
+| Chave liga e desliga KCD1 | em série no + da célula 18650 da lógica, antes do TPS63070 |
+| Sensores de linha BFE, BFD, BTE e BTD | trios dos GPIO 34, 35, 39 (VN) e 36 (VP): A0 no S, VCC no V, GND no G; o D0 fica sem fio |
+| ToF LE, FE, FC, FD e LD (TE e TD com 7) | trios dos GPIO 17, 23, 19, 18 e 5 (16 e 4): XSHUT no S, VIN no V, GND no G; SDA e SCL pelas emendas até os GPIO 21 e 22 |
+| Ponte H | IN1 a IN4 no S dos GPIO 25, 26, 27 e 13; GND no G |
+| Livre | GPIO 33 |
+
+A tabela completa está em [Hardware](#hardware), e a ligação fio a fio na página [Montagem 3D](#montagem-3d).
+
+### Antes de gravar
+
+- Baixe a pasta `firmware/sumo_esp32` inteira, não só o `config.h`.
+- No `config.h`, mude só o que depende do uso: `USAR_MOTORES 1` para as rodas andarem, `USAR_WIFI 1` para o painel e a gravação sem cabo, e `INVERTE_ESQ` e `INVERTE_DIR` conforme o teste com as rodas no ar (no W do painel as duas rodas giram para a frente). Os pinos, `QTD_TOF 5` e `AUTO_START 0` já vêm certos.
+- DIP 1 desligada na hora de ligar o ESP32, e o botão de início solto durante a gravação pela USB.
+- Pelo Wi-Fi: robô em ESPERA, computador na rede `SUMO-ROBO`, porta de rede "sumo at 192.168.4.1" e senha `sumo-ota`. A IDE termina com "Uploading 100% Done"; o robô confere o firmware, reinicia e o Wi-Fi cai por alguns segundos. Detalhes em [Gravação pelo Wi-Fi](#gravação-pelo-wi-fi-ota).
+
+### Ligar e desligar
+
+1. Nos testes, rodas no ar e, para o robô ficar parado, o modo autônomo desligado no painel. DIP 1 desligada.
+2. Ligue a lógica na KCD1 e espere o boot: o robô fica em ESPERA.
+3. Conecte a bateria dos motores (3S).
+
+Para desligar: `stop` (ou o botão PARAR do painel), desconecte a bateria dos motores e desligue a KCD1. Evite o cabo USB com a KCD1 ligada, porque as duas fontes ficam no mesmo 3,3 V da placa: para usar a USB, desligue a KCD1, ou use o Wi-Fi.
+
+### Primeira vez com o robô montado
+
+1. No painel, cartão **Opções do robô**: **Sensores de linha da frente** em **"Como no CAD"** (no chassi final eles ficam virados para a frente) e **Sensores de oponente** conforme os ToF montados.
+2. **Calibração da pista** no dojô, pela USB ou pelo Wi-Fi ([Calibração da pista](#calibração-da-pista-borda-que-alucina)). Refaça quando mover um sensor de linha.
+3. Conferência: o botão de início acende o LED azul do ESP32 e começa a contagem de 5 s (com `USAR_MOTORES 1` o robô luta depois dela; faça com as rodas no ar e mande `stop`), a DIP 3 ligada mostra a estratégia Fan out no painel e os 4 sensores de linha leem perto de 1000 mV ou mais no preto e uns 260 mV no branco.
+4. Na competição: contagem "Parado" e Wi-Fi "Desliga ao largar" (o regulamento proíbe rádio durante a luta).
+
+O painel também abre no celular, pelo Wi-Fi: veja [Painel pelo celular](#painel-pelo-celular).
 
 ## Contexto
 
@@ -608,8 +665,8 @@ Com `USAR_WIFI 1`, o firmware também aceita gravação pelo Wi-Fi (`OTA_WIFI 1`
 
 1. Robô ligado e parado (ESPERA), e o computador conectado na rede `SUMO-ROBO` (senha `sumo1234`).
 2. Na IDE, em Ferramentas > Porta, escolher a porta de rede "sumo at 192.168.4.1". Ela aparece em alguns segundos; se não aparecer (o Windows às vezes bloqueia o mDNS), feche e abra a IDE ou grave pela linha de comando com o `espota.py` do core apontando para 192.168.4.1, porta 3232.
-3. Carregar. A IDE pede a senha `OTA_SENHA` (de fábrica, `sumo-ota`; troque no `config.h`).
-4. O terminal (USB ou painel) mostra "OTA: gravando", o progresso a cada 25% e "firmware novo gravado e conferido", e o robô reinicia com o firmware novo.
+3. Carregar. A IDE pede a senha `OTA_SENHA` (de fábrica, `sumo-ota`; troque no `config.h`). É a senha da gravação, não a do Wi-Fi.
+4. Na IDE, a gravação termina com "Uploading 100% Done", sem outra mensagem; um erro aparece em vermelho. O terminal do painel mostra "OTA: gravando", o progresso a cada 25% e "firmware novo gravado e conferido", e o robô reinicia com o firmware novo. Com o reinício, o Wi-Fi do robô cai por alguns segundos: o computador volta para a rede `SUMO-ROBO` (se não voltar sozinho, reconecte) e o painel reconecta.
 
 Os cuidados do firmware: o pedido de gravação só é lido com o robô em ESPERA, sem teste `mov` ou `pwm` e sem o alinhamento (na luta o rádio nem atende); os motores param no começo da gravação, porque o loop fica parado enquanto ela acontece; e o firmware novo vai para a outra metade da memória, então o robô só troca de firmware se ele chegar inteiro e conferido. Se o Wi-Fi cair no meio, aparece "OTA: erro" e o robô continua com o firmware antigo; é só tentar de novo, mais perto do robô. Com um Partition Scheme sem OTA (Huge APP), o boot avisa e o robô segue funcionando, gravando só pela USB. A USB continua valendo sempre, e as calibrações e os ajustes gravados no robô ficam na NVS, fora das metades do programa.
 
@@ -617,7 +674,7 @@ Os cuidados do firmware: o pedido de gravação só é lido com o robô em ESPER
 
 ### Primeiro teste pela USB
 
-No boot, o terminal mostra a lista de comandos e a tabela de sensores. O comando `lista` deve mostrar todos os ToF como OK; com menos de três, o robô não inicia e o LED azul pisca rápido. O comando `scan` deve encontrar os endereços de 0x30 a 0x34 (até 0x36 com 7 sensores), e um endereço 0x29 indica um sensor sem o fio XSHUT. No modo `id`, a mão cobrindo um sensor por vez faz o terminal escrever o nome dele, o que ajuda a conferir as etiquetas e a cor de cada fio.
+No boot, o terminal mostra a lista de comandos e a tabela de sensores. O comando `lista` deve mostrar todos os ToF como OK; com menos de três, o robô não inicia a luta e o terminal avisa "NAO INICIA" com quantos sensores estão OK (o LED azul do ESP32 é do botão de início, no GPIO 2, e não mostra o estado). O comando `scan` deve encontrar os endereços de 0x30 a 0x34 (até 0x36 com 7 sensores), e um endereço 0x29 indica um sensor sem o fio XSHUT. No modo `id`, a mão cobrindo um sensor por vez faz o terminal escrever o nome dele, o que ajuda a conferir as etiquetas e a cor de cada fio.
 
 ### Comandos
 
@@ -677,6 +734,15 @@ Detalhes que importam no uso:
 - A linha `A` (a 50 Hz) agora conta como dado: antes, com a rede cheia ela era guardada como se fosse texto importante e travava o resto do stream; hoje é descartada como a `D` e a `Q`.
 - `WIFI_DESLIGA_SEM_PAINEL 1` (padrão) desliga o rádio sozinho quando a máquina de estados sai da ESPERA (início da luta) sem nenhum painel conectado, e também quando o último painel sai durante a luta. O comando `wifi off` desliga na hora; para ligar de novo é preciso reiniciar o ESP32.
 - O `teste/unidade/teste_wifi.cpp` roda o `telemetria.cpp` de verdade sobre sockets reais no CI (`/ping`, `/cmd`, `/stream`, rede cheia, envio parcial, desligamento sem painel, Wi-Fi leve com D a 10 Hz, Q e A a 4 Hz e sem mapa, USB completa e canal de 20 MHz), e o `teste/painel/smoke_wifi.mjs` abre o painel versionado num Chromium sem tela contra um robô de mentira e confere a conexão, os quadros, os comandos em ordem e a reconexão. O `teste_wifi.cpp` também confere a entrega do painel em `/` (gzip inteiro e igual ao do firmware, sem a volta do loop passar de 5 ms, outra requisição atendida no meio, 503 fora da ESPERA), e o `teste/painel/smoke_robo_real.mjs` abre num Chromium o painel entregue pelo `telemetria.cpp` de verdade (`teste/painel/robo_real.cpp`, compilado no computador) e confere que ele conecta sozinho, recebe o cabeçalho e os quadros, manda comandos e reconecta.
+
+#### Painel pelo celular
+
+O painel funciona no navegador do celular só pelo Wi-Fi (o celular não tem a Web Serial da USB). A página se ajusta à tela e o cartão do controle remoto tem as setas na tela, que funcionam no toque. O robô não serve a página, então ela precisa chegar ao celular de um destes jeitos:
+
+- **Arquivo copiado (Android):** antes de entrar na rede do robô, que não tem internet, passe o `painel_sumo.html` para o celular (Drive, WhatsApp para você mesmo) e salve em Downloads. Conecte o celular na rede `SUMO-ROBO` (senha `sumo1234`) e, se o Android avisar que a rede não tem internet, escolha manter a conexão (se não conectar, desligue os dados móveis). Abra o arquivo pelo app Arquivos com o Chrome, ou digite `file:///sdcard/Download/painel_sumo.html` na barra do Chrome. No iPhone o app Arquivos não roda o painel; use o outro jeito.
+- **Pelo computador (qualquer celular):** o computador e o celular na rede `SUMO-ROBO`; no computador, na pasta `painel`, `python -m http.server 8000`; o `ipconfig` mostra o endereço do computador nessa rede (normalmente `192.168.4.2`); no celular, `http://192.168.4.2:8000/painel_sumo.html`. Se o Windows perguntar, libere o Python no firewall em rede privada.
+
+No painel, escolha "Wi-Fi", confira o endereço `192.168.4.1` e conecte. Deixe a telemetria em "Leve" (o padrão) para os comandos responderem rápido.
 
 | Oponente à vista (rumo ATACAR) | Arena vazia (rumo PROCURAR) |
 |---|---|
@@ -816,7 +882,7 @@ Este arquivo concentra tudo o que depende do hardware: pinos, posição dos sens
 
 ### `percepcao.h` e `percepcao.cpp`
 
-Estes arquivos definem a struct `P` e as partes dela: `op` (oponente), `rumo`, `borda`, `arena` (localização no dojô), `saude`, o evento `start` e o instante `t_ms`. A função `percepcao_atualiza()` mede a duração do ciclo, lê a chave DIP, pega a estimativa do oponente, calcula o rumo, lê a borda, atualiza a localização no dojô, atualiza a saúde dos sensores e trata o botão de start com debounce de 30 ms. O campo `op.aproximacao` dá a velocidade com que o oponente se aproxima (usada na resposta à investida), o `op.contato` indica o oponente colado na frente e o `op.colados` marca os ToF com algo encostado; com contato, oponente perto ou borda vista por mais de 150 ms, a localização trata o movimento das rodas como incerto. A `percepcao_manutencao()` tenta religar os ToF que falharam a cada 2 s, somente com o robô parado, porque essa operação bloqueia por alguns milissegundos.
+Estes arquivos definem a struct `P` e as partes dela: `op` (oponente), `rumo`, `borda`, `arena` (localização no dojô), `saude`, o evento `start` e o instante `t_ms`. A função `percepcao_atualiza()` mede a duração do ciclo, lê a chave DIP, pega a estimativa do oponente, calcula o rumo, lê a borda, atualiza a localização no dojô, atualiza a saúde dos sensores e trata o botão de início pelo filtro do `botao.h`. O campo `op.aproximacao` dá a velocidade com que o oponente se aproxima (usada na resposta à investida), o `op.contato` indica o oponente colado na frente e o `op.colados` marca os ToF com algo encostado; com contato, oponente perto ou borda vista por mais de 150 ms, a localização trata o movimento das rodas como incerto. A `percepcao_manutencao()` tenta religar os ToF que falharam a cada 2 s, somente com o robô parado, porque essa operação bloqueia por alguns milissegundos.
 
 O rumo é a direção que o robô deve seguir agora e aparece no painel como uma seta:
 
@@ -826,6 +892,10 @@ O rumo é a direção que o robô deve seguir agora e aparece no painel como uma
 | MIRAR | oponente visto fora do centro | até o oponente | laranja |
 | PROVÁVEL | oponente perdido há pouco, mapa ainda concentrado | até onde ele provavelmente está | amarela |
 | PROCURAR | sem pista | giro que leva os cones aos pontos cegos | azul |
+
+### `botao.h`
+
+Filtro do botão de início (`PINO_START`, GPIO 2, ligado ao 3,3 V com `START_ATIVO_ALTO 1`). O aperto só vale depois de `START_SEGURA_MS` (20 ms) seguidos, o que segura o ruído curto dos fios dos motores, e só depois de o botão ter sido visto solto desde o boot, para um botão em curto ou um fio no lugar errado não dar a largada; nesse caso a `percepcao.cpp` avisa no terminal uns 2 s depois do boot. Cada aperto gera um evento `P.start` só, e segurar não repete. O `teste/unidade/teste_botao.cpp` confere no CI o filtro (aperto de verdade, pulsos falsos, pino preso desde o boot, trepidação) e a pinagem do `config.h`: nenhum GPIO com dois usos, sensores de linha no ADC1, botão e chave DIP fora dos GPIO 34 a 39 (sem resistor interno), XSHUT e IN em pinos de saída e nada nos GPIO 0, 1, 3 e 6 a 11.
 
 ### `oponente.h` e `oponente.cpp`
 
@@ -1039,7 +1109,8 @@ LAB_III_Grupo_D_UFMG_2026_2/
   firmware/sumo_esp32/      firmware: abrir o sumo_esp32.ino na Arduino IDE
     sumo_esp32.ino          arquivo principal (setup e loop)
     config.h                pinos, sensores, limiares, velocidades e tempos
-    percepcao.h / .cpp      struct P, rumo, saúde e botão de start
+    percepcao.h / .cpp      struct P, rumo, saúde e botão de início
+    botao.h                 filtro do botão de início (20 ms seguidos, só depois de visto solto)
     oponente.h / .cpp       VL53L0X: endereço, leitura, calibração e fusão
     rastreador.h / .cpp     filtro bayesiano em grade (núcleo 0)
     arena.h / .cpp          localização no dojô: filtro de partículas do centro
