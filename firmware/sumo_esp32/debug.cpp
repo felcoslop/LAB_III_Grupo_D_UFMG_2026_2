@@ -678,8 +678,8 @@ static void executa(char* c) {
   else if (!strcmp(c, "fundo")) {
     if (estado_atual() != ESPERA || estados_teste_ativo()) Log.println(F("! pare o robo antes (stop): o fundo so e medido parado"));
     else {
-      tof_fundo_aprende();
-      Log.printf("# fundo: medindo os ToF por %u s; deixe o robo parado no chao onde vai lutar e nada a menos de 1 m dele (maos tambem)\n",
+      if (!tof_fundo_aprende()) Log.println(F("! fundo: sem memoria livre para as amostras; reinicie o robo e tente de novo"));
+      else Log.printf("# fundo: medindo os ToF por %u s; deixe o robo parado no chao onde vai lutar e nada a menos de 1 m dele (maos tambem)\n",
                  (unsigned)(FUNDO_APRENDE_MS / 1000));
     }
   }
@@ -814,10 +814,12 @@ static void fundoPasso() {
 
 // Comando tofdiag: os contadores do filtro desde o boot são lidos agora e daqui a TOFDIAG_MS; a diferença vira uma tabela.
 #define TOFDIAG_MS 3000
-static TofDiag  dg0[TOF_MAX];
+static TofDiag* dg0 = nullptr;        // contadores do começo da medida, na memória livre só durante o tofdiag
 static uint32_t tDiag = 0;
 static bool     diagLigado = false;
 static void tofDiagComeca() {
+  if (!dg0) dg0 = (TofDiag*)calloc(TOF_MAX, sizeof(TofDiag));
+  if (!dg0) { Log.println(F("! tofdiag: sem memoria livre")); return; }
   for (uint8_t i = 0; i < N_TOF; i++) tof_diag_le(i, dg0[i]);
   tDiag = millis(); diagLigado = true;
   Log.printf("# tofdiag: medindo %u s (o robo pode estar como na luta; para ver o chao, nada na frente)\n", (unsigned)(TOFDIAG_MS / 1000));
@@ -849,6 +851,7 @@ static void tofDiagPasso() {
                (unsigned long)alvo, (unsigned long)st, (unsigned long)fr, (unsigned long)fu, (unsigned long)pu, (unsigned long)okv,
                sOk, sFora, amb, tof_sinal_limiar(i), nPior ? nomeStatus(pior) : "-");
   }
+  free(dg0); dg0 = nullptr;
   Log.println(F("# com nada na frente, 'valem' deve ficar perto de 0; se nao ficar, rode o aprendizado (fundo) no chao da luta."));
   Log.println(F("# ambiente acima de 1 MCPS e luz forte (sol, lampada halogena); sinal em MCPS, quanto maior mais forte o retorno."));
 }

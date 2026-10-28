@@ -49,7 +49,7 @@ float    tof_cal_offset(uint8_t i);
 bool     tof_cal_gravada(uint8_t i);
 
 // fundo: faixa de distância de uma peça do próprio robô no cone do sensor (FUNDO_* no config.h), gravada na NVS
-void     tof_fundo_aprende();         // começa a medir por FUNDO_APRENDE_MS (só com o robô parado em ESPERA)
+bool     tof_fundo_aprende();         // começa a medir por FUNDO_APRENDE_MS (só com o robô parado em ESPERA); false sem memória livre
 void     tof_fundo_cancela();
 bool     tof_fundo_aprendendo();
 bool     tof_fundo_terminou();        // true uma vez, quando a medida termina e o resultado foi gravado

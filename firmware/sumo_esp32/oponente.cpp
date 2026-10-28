@@ -26,6 +26,7 @@
 #include <VL53L0X.h>
 #include <Preferences.h>
 #include <math.h>
+#include <stdlib.h>
 
 #if defined(ARDUINO_ARCH_ESP32) && SENSORES_NUCLEO >= 0
 #include <freertos/FreeRTOS.h>
@@ -69,10 +70,12 @@ static uint32_t          aprendeFim = 0;
 static volatile uint16_t apN[TOF_MAX], apK[TOF_MAX];
 static volatile int16_t  apMin[TOF_MAX], apMax[TOF_MAX];
 // amostras do aprendizado com nada na frente: distância corrigida e sinal (milésimos de MCPS) das medidas que passam
-// no status do chip; apT conta todas as medidas, até as sem alvo
+// no status do chip; apT conta todas as medidas, até as sem alvo. Os dois vetores (uns 5,6 KB) ficam na memória livre
+// só durante o aprendizado: com o Wi-Fi, a memória estática da ESP32 não tem folga para eles o tempo todo.
 #define AP_AMOSTRAS 200
-static int16_t           apC[TOF_MAX][AP_AMOSTRAS];
-static uint16_t          apS[TOF_MAX][AP_AMOSTRAS];
+static int16_t* volatile apC = nullptr;   // [TOF_MAX * AP_AMOSTRAS]
+static uint16_t* volatile apS = nullptr;
+#define AP(i, k) ((uint16_t)(i) * AP_AMOSTRAS + (k))
 static volatile uint16_t apM[TOF_MAX], apT[TOF_MAX];
 // resultado do último aprendizado para o terminal: leituras falsas, sinal mais forte delas e objeto fixo visto
 static uint16_t          apFalsas[TOF_MAX];
@@ -255,7 +258,11 @@ int16_t tof_alcance_preto(float s) {
 }
 
 // ==================== fundo (peças do próprio robô no cone) ====================
-void tof_fundo_aprende() {
+bool tof_fundo_aprende() {
+  if (aprendendo) return true;
+  if (!apC) apC = (int16_t*)malloc(sizeof(int16_t) * TOF_MAX * AP_AMOSTRAS);
+  if (!apS) apS = (uint16_t*)malloc(sizeof(uint16_t) * TOF_MAX * AP_AMOSTRAS);
+  if (!apC || !apS) { free(apC); free(apS); apC = nullptr; apS = nullptr; return false; }
   for (uint8_t i = 0; i < TOF_MAX; i++) {
     apN[i] = apK[i] = apM[i] = apT[i] = 0; apMin[i] = 32767; apMax[i] = 0;
     apFalsas[i] = 0; apSinalMax[i] = 0; apFixo[i] = 0;
@@ -263,8 +270,18 @@ void tof_fundo_aprende() {
   aprendeFim = millis() + FUNDO_APRENDE_MS;
   __sync_synchronize();
   aprendendo = true;
+  return true;
 }
-void tof_fundo_cancela() { aprendendo = false; }
+// Libera as amostras. A tarefa dos sensores só escreve nelas com o I2C reservado e o aprendizado ligado: com o
+// aprendizado desligado e o I2C pego aqui, ela não está no meio de uma escrita.
+static void liberaAmostras() {
+  tof_i2c_pega();
+  int16_t* c = apC; uint16_t* s = apS;
+  apC = nullptr; apS = nullptr;
+  tof_i2c_solta();
+  free(c); free(s);
+}
+void tof_fundo_cancela() { aprendendo = false; liberaAmostras(); }
 bool tof_fundo_aprendendo() { return aprendendo; }
 
 static void ordena(int16_t* v, uint16_t n) {          // inserção: no máximo AP_AMOSTRAS valores, uma vez por aprendizado
@@ -283,7 +300,10 @@ bool tof_fundo_terminou() {
   if (!aprendendo || (int32_t)(millis() - aprendeFim) < 0) return false;
   aprendendo = false;
   __sync_synchronize();
-  static int16_t tmp[AP_AMOSTRAS];
+  tof_i2c_pega();                                  // espera a tarefa dos sensores terminar a volta em que estava
+  tof_i2c_solta();
+  if (!apC || !apS) return true;
+  int16_t tmp[AP_AMOSTRAS];
   prefs.begin("tofcal", false);
   for (uint8_t i = 0; i < N_TOF; i++) {
     char k0[12], k1[12], ks[12];
@@ -293,7 +313,7 @@ bool tof_fundo_terminou() {
     uint16_t m = apM[i] < AP_AMOSTRAS ? apM[i] : AP_AMOSTRAS;
     // fundo: medidas perto, faixa estreita
     uint16_t nPerto = 0;
-    for (uint16_t k = 0; k < m; k++) if (apC[i][k] <= FUNDO_MAX_MM) tmp[nPerto++] = apC[i][k];
+    for (uint16_t k = 0; k < m; k++) if (apC[AP(i, k)] <= FUNDO_MAX_MM) tmp[nPerto++] = apC[AP(i, k)];
     bool temFundo = false;
     if (ok[i] && apN[i] >= 10 && nPerto >= 5 && nPerto >= FUNDO_FRACAO * apN[i]) {
       ordena(tmp, nPerto);
@@ -310,15 +330,15 @@ bool tof_fundo_terminou() {
     // sinal: leituras falsas fora do fundo e dentro do alcance
     uint16_t nF = 0; float sMax = 0;
     for (uint16_t k = 0; k < m; k++) {
-      int16_t c = apC[i][k];
+      int16_t c = apC[AP(i, k)];
       if (c > alcance[i]) continue;
       if (temFundo && c >= fundoMin[i] && c <= fundoMax[i]) continue;
       tmp[nF++] = c;
-      float s = apS[i][k] * 0.001f;
+      float s = apS[AP(i, k)] * 0.001f;
       if (s > sMax) sMax = s;
     }
     uint16_t nLonge = 0;
-    for (uint16_t k = 0; k < m; k++) if (apC[i][k] > alcance[i]) nLonge++;
+    for (uint16_t k = 0; k < m; k++) if (apC[AP(i, k)] > alcance[i]) nLonge++;
     apFalsas[i] = nF; apSinalMax[i] = sMax; apFixo[i] = 0; apCopiado[i] = false;
     bool fixo = false;
     if (nF >= 10 && nF * 2 >= apT[i]) {
@@ -348,6 +368,7 @@ bool tof_fundo_terminou() {
   }
   prefs.end();
   for (uint8_t i = 0; i < N_TOF; i++) { cAnt[i] = cAnt2[i] = -1; nSeg[i] = 0; }
+  liberaAmostras();
   return true;
 }
 void tof_fundo_zera() {
@@ -583,9 +604,10 @@ static void leSensores() {
       if (aprendendo) {                                     // medida do aprendizado: a leitura conta, e nada é escondido
         if (apN[i] < 65535) apN[i]++;
         if (c <= FUNDO_MAX_MM) { if (apK[i] < 65535) apK[i]++; if (c < apMin[i]) apMin[i] = c; if (c > apMax[i]) apMax[i] = c; }
-        if (stOk && apM[i] < AP_AMOSTRAS) {
+        int16_t* vc = apC; uint16_t* vs = apS;
+        if (stOk && vc && vs && apM[i] < AP_AMOSTRAS) {
           float s = sinal * 1000.0f;
-          apC[i][apM[i]] = c; apS[i][apM[i]] = (uint16_t)(s > 65535 ? 65535 : s); apM[i]++;
+          vc[AP(i, apM[i])] = c; vs[AP(i, apM[i])] = (uint16_t)(s > 65535 ? 65535 : s); apM[i]++;
         }
       } else if (filtroLigado && !stOk) motivo = 1;
       else if (c > 0 && fundoMax[i] > 0 && c >= fundoMin[i] && c <= fundoMax[i]) motivo = 3;
