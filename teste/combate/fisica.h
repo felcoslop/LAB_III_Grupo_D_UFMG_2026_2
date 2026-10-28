@@ -149,7 +149,7 @@ public:
   void   ajustaApoioInicial(Robo& rb);   // carga parada nos apoios (nS0)
   // sensores do robô k (posição no referencial do corpo em mm, como no config.h)
   double bordaMv(int k, double bxmm, double bymm);
-  int    tofMede(int k, double sxmm, double symm, double angGraus, const PerfilToF& pf);
+  int    tofMede(int k, double sxmm, double symm, double angGraus, const PerfilToF& pf, double* razao = nullptr);   // razao: sinal / limiar
   double uniforme(double a, double b) { return std::uniform_real_distribution<double>(a, b)(rng); }
   double normal(double s) { return std::normal_distribution<double>(0.0, s)(rng); }
 

@@ -27,6 +27,10 @@
 //               voltou para o branco, o rumo ao fim de cada giro (erro em relação ao centro do dojô e a
 //               distância livre à frente, em % da maior possível), o tempo atacando o oponente caído e se o
 //               robô caiu. O oponente caído fica parado além da borda e continua visível para os ToF (-K esconde)
+//   -V          com -W, o oponente fica longe enquanto o robô aprende (aprendizado com nada na frente) e volta
+//               para o lugar dele antes do start
+//   -g F        chão no cone dos ToF: em F das medidas sem alvo, leitura falsa fraca do chão (hal.h)
+//   -F          filtro de leitura falsa dos ToF desligado (comando tofiltro 0)
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -164,7 +168,7 @@ int main(int argc, char** argv) {
   uint32_t semente = 1;
   std::string tipo = "espelho", cor = "escuro", arqRastro;
   int dip = 0;
-  bool pessoas = false, diag = false, vazio = false, preFase = false, aprendeFundo = false;
+  bool pessoas = false, diag = false, vazio = false, preFase = false, aprendeFundo = false, aprendeVazio = false, semFiltro = false;
   double tRound = 90, vBat = -1, posVitoria = 0;
   bool caidoInvisivel = false;
   for (int i = 1; i < argc; i++) {
@@ -186,6 +190,9 @@ int main(int argc, char** argv) {
     else if (a == "-W") { preFase = true; aprendeFundo = true; }
     else if (a == "-k") posVitoria = atof(prox());
     else if (a == "-K") caidoInvisivel = true;
+    else if (a == "-V") aprendeVazio = true;
+    else if (a == "-g") H.chaoFrac = atof(prox());
+    else if (a == "-F") semFiltro = true;
   }
   Mundo M(semente * 2654435761u + 17);
   H.mundo = &M;
@@ -222,7 +229,9 @@ int main(int argc, char** argv) {
   const double dtFis = 0.00025;
   const uint64_t passoLoop = 1000;      // loop do firmware a cada 1 ms
   uint64_t tStart = H.us + 200000 + (preFase ? (uint64_t)(FUNDO_APRENDE_MS + 400) * 1000 : 0);   // start 0,2 s depois do boot
+  if (semFiltro) tof_filtro_liga(false);
   if (aprendeFundo) { tof_fundo_zera(); tof_fundo_aprende(); }
+  M.opOculto = aprendeFundo && aprendeVazio;      // aprendizado com nada na frente; o oponente volta antes do start
   bool apertou = false;
   double tLiberado = -1;                // instante em que os robôs podem andar (5 s depois do start)
   uint64_t proxRastro = 0, proxIa = 0, proxDiag = 0;
@@ -253,8 +262,13 @@ int main(int argc, char** argv) {
     percepcao_atualiza();
     estados_passo();
     percepcao_manutencao(estado_atual() == ESPERA && !estados_teste_ativo());
-    if (tof_fundo_terminou() && H.verboso)
-      for (uint8_t i = 0; i < N_TOF; i++) printf("# fundo %s: %d a %d mm\n", TOF[i].nome, tof_fundo_min(i), tof_fundo_max(i));
+    if (tof_fundo_terminou()) {
+      M.opOculto = false;
+      if (H.verboso)
+        for (uint8_t i = 0; i < N_TOF; i++)
+          printf("# fundo %s: %d a %d mm, sinal %.2f MCPS (%u falsas, sinal ate %.2f)\n", TOF[i].nome, tof_fundo_min(i), tof_fundo_max(i),
+                 tof_sinal_min(i), tof_fundo_falsas(i), tof_fundo_sinal_max(i));
+    }
     Estado e = estado_atual();
     if (tLiberado > 0 && M.t >= tLiberado && e == ESPERA && tFimFw < 0) { tFimFw = M.t - tLiberado; opForaNoFim = M.op.fora; }
 #if __has_include("arena.h")

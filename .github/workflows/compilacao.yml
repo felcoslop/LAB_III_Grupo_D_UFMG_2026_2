@@ -214,12 +214,31 @@ jobs:
             case "$l $f" in *CAIU*|*"AINDA NO DOJO"*) echo "::error::depois da vitória, dip $d $o semente $s: $l $f"; falhou=1;; esac
           done; done; done
           exit $falhou
+      # chão no cone dos ToF (opção -g do simulador: leituras falsas fracas que pulam, como as medidas no robô em 28/10)
+      # em 60% das medidas sem alvo, com o aprendizado feito antes do start sem nada na frente (comando fundo, -W -V):
+      # nenhuma queda própria e no máximo 3 s mirando gente fora do dojô por luta
+      - name: Chão no cone dos ToF com o aprendizado
+        run: |
+          python teste/sim/roda_lutas.py teste/sim/luta --sementes 4 --dips 1,2,4 --fora --perfil-pela-cor \
+            --extra="-g 0.6 -p -W -V" --exige --fantasma-max 3 --csv lutas_chao.csv | tee lutas_chao.txt
+      # dojô vazio com o chão no cone: o robô não pode correr atrás das leituras do chão (a vigia começa) nem cair
+      - name: Dojô vazio com o chão no cone
+        run: |
+          falhou=0
+          for d in 1 2 4; do for s in 1 2 3 4; do
+            l=$(teste/sim/luta -s $s -d $d -x -f -g 0.6 -p -W -V | tail -1); echo "dip $d semente $s | $l" | tee -a vazio_chao.txt
+            case "$l" in *CAIU*|*"vigia aos -1.0"*) echo "::error::dojô vazio com o chão, dip $d semente $s: $l"; falhou=1;; esac
+          done; done
+          exit $falhou
       - name: Resumo da bateria
         if: always()
         run: |
           { echo "### Lutas simuladas"; echo '```'; cat lutas.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           if [ -f lutas_fio.txt ]; then
             { echo "### Lutas com um fio na frente do LE e o fundo aprendido"; echo '```'; cat lutas_fio.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -f lutas_chao.txt ]; then
+            { echo "### Lutas com o chão no cone dos ToF e o aprendizado"; echo '```'; cat lutas_chao.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           fi
       - uses: actions/upload-artifact@v4
         if: always()
@@ -228,6 +247,7 @@ jobs:
           path: |
             lutas.csv
             lutas_fio.csv
+            lutas_chao.csv
 
   combate:
     name: Combate com dois firmwares (software in the loop)

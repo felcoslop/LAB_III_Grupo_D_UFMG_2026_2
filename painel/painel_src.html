@@ -174,14 +174,20 @@ code{font:12px var(--mono);background:#0d1418;padding:0 4px;border-radius:4px}
       <button data-cmd="init">Religar sensores</button>
     </div>
     <div class="row">
-      <button data-cmd="fundo" title="com o robô parado e nada a menos de 10 cm, mede os ToF por 3 s e grava a distância dos fios e peças do robô que eles enxergam; na luta essa faixa é ignorada">Aprender fios perto dos ToF</button>
-      <button data-cmd="fundo zera" title="apaga o fundo de todos os ToF">Apagar fundo</button>
+      <button data-cmd="fundo" title="com o robô parado no chão onde vai lutar e nada a menos de 1 m, mede os ToF por 3 s: grava a distância dos fios e peças do robô e a força do retorno do chão; na luta isso é ignorado">Aprender com nada na frente</button>
+      <button data-cmd="fundo zera" title="apaga o fundo e o sinal mínimo aprendidos de todos os ToF">Apagar aprendizado</button>
+      <button data-cmd="tofdiag" title="por 3 s conta, para cada ToF, as medidas jogadas fora por status do chip, sinal fraco, fundo e falta de confirmação, com o sinal e a luz ambiente; o resultado sai no terminal">Diagnóstico dos ToF</button>
+    </div>
+    <div class="row">
+      <span class="mut">filtro de leitura falsa:</span>
+      <button data-cmd="tofiltro 1" title="liga o filtro: status do chip, sinal mínimo e confirmação (padrão)">Ligar</button>
+      <button data-cmd="tofiltro 0" title="desliga o filtro sem regravar o firmware: o ToF volta a usar toda medida com distância">Desligar</button>
     </div>
     <div class="row">
       <button data-cmd="go" class="pri">go (5 s)</button><button data-cmd="stop" class="danger">stop</button>
     </div>
     <div class="note">Calibrar = 2 pontos (50 mm e 300 mm, da face do chip). Fica gravado no ESP32 e vale mesmo depois de desligar.
-      Sensor "alucinando" com um fio ou peça do robô na frente: com o robô parado e nada a menos de 10 cm, clique em <b>Aprender fios perto dos ToF</b>. A faixa medida aparece na coluna da calibração e é ignorada na luta; o que chegar mais perto que o fio continua valendo.</div>
+      Sensor "alucinando" sem nada na frente (chão no cone, fio ou peça do robô): com o robô parado <b>no chão onde vai lutar</b> e nada a menos de 1 m, clique em <b>Aprender com nada na frente</b>. A coluna da calibração mostra a faixa do fio (fundo) e o sinal mínimo que o sensor passa a exigir; refaça no dojô antes de lutar. <b>Diagnóstico dos ToF</b> mostra no terminal o que cada filtro jogou fora.</div>
   </div>
 </div>
 
@@ -393,7 +399,7 @@ function linha(l) {
     case "D": return dados(p.slice(1).map(Number));
     case "G": { const i = +p[1]; if (i === 0) S.geo.length = 0; S.geo[i] = {n: p[2], x: +p[3], y: +p[4], a: +p[5]}; S.geo.length = Math.max(S.geo.length, i + 1); montaTabela(); cena3d(); return; }
     case "I": S.ok[+p[1]] = p[2] === "1"; return;
-    case "C": S.cal[+p[1]] = {g: +p[2], o: +p[3], nvs: p[4] === "1", f0: +p[5] || 0, f1: +p[6] || 0}; return;   // f0 e f1: faixa do fundo (firmware antigo não manda)
+    case "C": S.cal[+p[1]] = {g: +p[2], o: +p[3], nvs: p[4] === "1", f0: +p[5] || 0, f1: +p[6] || 0, s: +p[7] || 0}; return;   // f0 e f1: faixa do fundo; s: sinal mínimo aprendido (firmware antigo não manda)
     case "B": S.corpo = {f:+p[1], t:+p[2], e:+p[3], d:+p[4], h:+p[5], lente:+p[6], nome:p[7] || ""}; $("pGeo").textContent = "geometria: " + S.corpo.nome; cena3d(); return;
     case "E": S.estados = p.slice(1); return;
     case "R": { const i = +p[1]; S.bg[i] = {n: p[2], x: +p[3], y: +p[4], alt: +p[5], lim: +p[6], preto: +p[7], branco: +p[8], nvs: p[9] === "1", abaixo: p[10] !== "0", pista: p[11] === "1"};
@@ -1106,7 +1112,8 @@ function painel() {
     $("er" + i).style.color = st && real > 0 ? (Math.abs(st.m - real) <= 5 ? "var(--acc)" : Math.abs(st.m - real) <= 15 ? "var(--warn)" : "var(--err)") : "";
     const c = S.cal[i];
     $("ca" + i).innerHTML = c ? `<span class="tag" style="${c.nvs ? "color:var(--acc)" : ""}">${c.nvs ? "cal" : "sem"} ${c.g.toFixed(2)} ${c.o >= 0 ? "+" : ""}${c.o.toFixed(0)}</span>`
-      + (c.f1 > 0 ? ` <span class="tag" style="color:var(--warn)" title="fio ou peça do robô no cone: leituras nessa faixa são ignoradas (fundo zera apaga)">fundo ${c.f0}–${c.f1} mm</span>` : "") : "-";
+      + (c.f1 > 0 ? ` <span class="tag" style="color:var(--warn)" title="fio ou peça do robô no cone: leituras nessa faixa são ignoradas (fundo zera apaga)">fundo ${c.f0}–${c.f1} mm</span>` : "")
+      + (c.s > 0 ? ` <span class="tag" style="color:var(--warn)" title="aprendido com nada na frente: medidas com retorno mais fraco que isso (o chão) são ignoradas">sinal ≥ ${c.s.toFixed(2).replace(".", ",")} MCPS</span>` : "") : "-";
   }
   $("nJan").textContent = JAN;
   $("pSaude").textContent = `ToF ${k_ok}/${N()}`; $("pSaude").className = "pill " + (k_ok === N() ? "on" : k_ok >= 3 ? "demo" : "bad");

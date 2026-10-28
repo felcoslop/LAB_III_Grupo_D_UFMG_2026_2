@@ -41,7 +41,9 @@ static void ajuda() {
   Log.println(F("# cal NOME [P1 P2]   calibra 2 pontos (padrao 50 e 300 mm), grava no ESP32"));
   Log.println(F("# calver             mostra ganho/offset de cada sensor"));
   Log.println(F("# calzera NOME|todos apaga a calibracao gravada"));
-  Log.println(F("# fundo | fundo zera aprende os fios e pecas do robo perto dos ToF (3 s, parado, nada a menos de 10 cm) / apaga"));
+  Log.println(F("# fundo | fundo zera aprende com nada na frente (3 s, parado, no chao da luta, nada a menos de 1 m): fios, pecas e chao / apaga"));
+  Log.println(F("# tofdiag            3 s de diagnostico dos ToF: o que cada filtro jogou fora, sinal e luz ambiente"));
+  Log.println(F("# tofiltro [0|1]     filtro de leitura falsa dos ToF (status, sinal, confirmacao): mostra / desliga / liga"));
   Log.println(F("# medir NOME MM      confere: media, ruido e erro com alvo a MM"));
   Log.println(F("# borda              liga/desliga leitura dos sensores de borda (mV, limiar)"));
   Log.println(F("# calborda           diagnostico + calibracao da borda: ar, preto e branco"));
@@ -79,6 +81,10 @@ static void lista() {
   for (uint8_t i = 0; i < N_TOF; i++)
     if (tof_fundo_max(i) > 0) Log.printf("# fundo %-3s leituras de %d a %d mm ignoradas (peca do robo no cone; fundo zera apaga)\n", TOF[i].nome,
                                          tof_fundo_min(i), tof_fundo_max(i));
+  Log.printf("# filtro de leitura falsa dos ToF: %s\n", tof_filtro_ligado() ? "LIGADO (tofiltro 0 desliga)" : "DESLIGADO (tofiltro 1 liga)");
+  for (uint8_t i = 0; i < N_TOF; i++)
+    if (tof_sinal_min(i) > 0) Log.printf("# sinal %-3s exige %.2f MCPS (aprendido com nada na frente; oponente preto ate ~%d mm)\n", TOF[i].nome,
+                                         tof_sinal_min(i), tof_alcance_preto(tof_sinal_min(i)));
   Log.printf("# sensor central (decide ataque): %s\n", tof_centro() >= 0 ? TOF[tof_centro()].nome : "-");
   uint8_t b = chave_bits();
   Log.printf("# chave DIP: %d%d%d%d -> estrategia %s, oponente %s (sensores no perfil %s)%s\n", b & 1, (b >> 1) & 1,
@@ -460,7 +466,8 @@ static void bordaLim(const char* arg) {
 // (o painel manda s1 logo depois de abrir a porta USB) e depois de cada calibração:
 //   G,i,nome,x,y,ang            geometria de cada ToF
 //   I,i,ok                      sensor respondendo
-//   C,i,ganho,offset,gravada,fundoMin,fundoMax    calibração do ToF e faixa do fundo (0,0 = sem fundo)
+//   C,i,ganho,offset,gravada,fundoMin,fundoMax,sinalMin    calibração do ToF, faixa do fundo (0,0 = sem fundo) e sinal
+//     mínimo aprendido em MCPS (0 = não aprendido)
 //   R,i,nome,x,y,altura,limiar,preto,branco,gravada,abaixo,limiarDePista    sensores de borda
 //   B,frente,tras,esq,dir,alt_corpo,alt_lente,nomeGeometria  corpo do robô
 //   E,nome0,nome1,...           nomes dos estados
@@ -486,7 +493,8 @@ static void streamCabecalho() {
   for (uint8_t i = 0; i < N_TOF; i++) {
     Log.printf("G,%u,%s,%d,%d,%d\n", i, TOF[i].nome, TOF[i].x, TOF[i].y, TOF[i].ang);
     Log.printf("I,%u,%u\n", i, tof_ok(i) ? 1 : 0);
-    Log.printf("C,%u,%.4f,%.2f,%u,%d,%d\n", i, tof_cal_ganho(i), tof_cal_offset(i), tof_cal_gravada(i) ? 1 : 0, tof_fundo_min(i), tof_fundo_max(i));
+    Log.printf("C,%u,%.4f,%.2f,%u,%d,%d,%.2f\n", i, tof_cal_ganho(i), tof_cal_offset(i), tof_cal_gravada(i) ? 1 : 0, tof_fundo_min(i), tof_fundo_max(i),
+               tof_sinal_min(i));
   }
 #if USAR_BORDA
   for (uint8_t i = 0; i < N_BORDA; i++)
@@ -641,6 +649,7 @@ static void ajuste(const char* arg) {
 
 // Interpretação de uma linha de comando. Uma cópia com as letras originais é guardada para os
 // argumentos (nome do sensor), e a comparação dos comandos é feita em minúsculas.
+static void tofDiagComeca();
 static void executa(char* c) {
   while (*c == ' ') c++;                // espaços no começo são ignorados
   char original[48];
@@ -670,10 +679,17 @@ static void executa(char* c) {
     if (estado_atual() != ESPERA || estados_teste_ativo()) Log.println(F("! pare o robo antes (stop): o fundo so e medido parado"));
     else {
       tof_fundo_aprende();
-      Log.printf("# fundo: medindo os ToF por %u s; deixe o robo parado e nada a menos de 10 cm dele (maos tambem)\n", (unsigned)(FUNDO_APRENDE_MS / 1000));
+      Log.printf("# fundo: medindo os ToF por %u s; deixe o robo parado no chao onde vai lutar e nada a menos de 1 m dele (maos tambem)\n",
+                 (unsigned)(FUNDO_APRENDE_MS / 1000));
     }
   }
-  else if (!strcmp(c, "fundo zera")) { tof_fundo_zera(); Log.println(F("# fundo apagado: todos os ToF usam todas as leituras")); streamCabecalho(); }
+  else if (!strcmp(c, "fundo zera")) { tof_fundo_zera(); Log.println(F("# fundo e sinal aprendidos apagados: os ToF voltam ao padrao do config.h")); streamCabecalho(); }
+  else if (!strcmp(c, "tofdiag")) tofDiagComeca();
+  else if (!strcmp(c, "tofiltro")) Log.printf("# filtro de leitura falsa dos ToF: %s\n", tof_filtro_ligado() ? "LIGADO" : "DESLIGADO");
+  else if (!strcmp(c, "tofiltro 0") || !strcmp(c, "tofiltro 1")) {
+    tof_filtro_liga(c[9] == '1');
+    Log.printf("# filtro de leitura falsa dos ToF %s (gravado no robo)\n", tof_filtro_ligado() ? "LIGADO" : "DESLIGADO: o ToF volta a usar toda medida com distancia");
+  }
   else if (!strcmp(c, "init")) {
     if (estado_atual() != ESPERA) Log.println(F("! pare o robo antes (stop)"));
     else { uint8_t n = tof_reinicia_falhos(); Log.printf("# %u sensor(es) recuperado(s)\n", n); lista(); }
@@ -763,19 +779,78 @@ static void fundoPasso() {
   if (!tof_fundo_aprendendo()) return;
   if (estado_atual() != ESPERA || estados_teste_ativo()) { tof_fundo_cancela(); Log.println(F("! fundo: medida cancelada (o robo saiu da ESPERA)")); return; }
   if (!tof_fundo_terminou()) return;
-  uint8_t n = 0;
+  uint8_t n = 0, nS = 0;
   for (uint8_t i = 0; i < N_TOF; i++) {
     uint16_t tot = tof_fundo_leituras(i), perto = tof_fundo_perto(i);
     unsigned pct = tot ? (unsigned)(100UL * perto / tot) : 0;
-    if (!tof_ok(i)) Log.printf("# fundo %-3s: sensor sem resposta, nada gravado\n", TOF[i].nome);
-    else if (tof_fundo_max(i) > 0) {
+    if (!tof_ok(i)) { Log.printf("# fundo %-3s: sensor sem resposta, nada gravado\n", TOF[i].nome); continue; }
+    if (tof_fundo_max(i) > 0) {
       n++;
       Log.printf("# fundo %-3s: peca a %d-%d mm em %u%% das leituras -> leituras de %d a %d mm ignoradas\n", TOF[i].nome,
                  tof_fundo_min(i) + FUNDO_TOL_MM, tof_fundo_max(i) - FUNDO_TOL_MM, pct, tof_fundo_min(i), tof_fundo_max(i));
-    } else Log.printf("# fundo %-3s: nada perto (%u%% das leituras a ate %d mm)\n", TOF[i].nome, pct, FUNDO_MAX_MM);
+    } else Log.printf("# fundo %-3s: nenhuma peca fixa perto (%u%% das leituras a ate %d mm)\n", TOF[i].nome, pct, FUNDO_MAX_MM);
+    uint16_t med = tof_fundo_medidas(i), f = tof_fundo_falsas(i);
+    unsigned pf = med ? (unsigned)(100UL * f / med) : 0;
+    if (tof_fundo_fixo(i) > 0)
+      Log.printf("! sinal %-3s: algo fixo a %d mm em %u%% das medidas (parede, mao, caixa?): tire da frente e repita; sinal nao aprendido\n",
+                 TOF[i].nome, tof_fundo_fixo(i), pf);
+    else if (tof_fundo_copiado(i)) {
+      nS++;
+      Log.printf("# sinal %-3s: via algo alem do alcance (gente em volta?) e nenhuma leitura falsa -> usa o dos outros sensores, %.2f MCPS\n",
+                 TOF[i].nome, tof_sinal_min(i));
+    }
+    else if (tof_sinal_min(i) > 0) {
+      nS++;
+      Log.printf("# sinal %-3s: %u leituras falsas em %u medidas (%u%%), sinal ate %.2f MCPS -> exige %.2f MCPS%s; oponente preto ate ~%d mm\n",
+                 TOF[i].nome, f, med, pf, tof_fundo_sinal_max(i), tof_sinal_min(i),
+                 tof_sinal_min(i) >= TOF_SINAL_TETO_MCPS ? " (teto do config.h: o chao reflete muito, incline o sensor para cima)" : "",
+                 tof_alcance_preto(tof_sinal_min(i)));
+    } else Log.printf("# sinal %-3s: %u leituras falsas em %u medidas, nada a aprender\n", TOF[i].nome, f, med);
   }
-  Log.printf("# fundo gravado: %u sensor(es) com peca do robo no cone%s\n", n, n ? "; o que aparecer mais perto que a peca continua valendo" : "");
+  Log.printf("# aprendizado gravado: %u sensor(es) com peca do robo no cone e %u com sinal minimo%s\n", n, nS,
+             tof_filtro_ligado() ? "" : " (! filtro DESLIGADO: tofiltro 1 liga o sinal minimo e a confirmacao)");
   streamCabecalho();
+}
+
+// Comando tofdiag: os contadores do filtro desde o boot são lidos agora e daqui a TOFDIAG_MS; a diferença vira uma tabela.
+#define TOFDIAG_MS 3000
+static TofDiag  dg0[TOF_MAX];
+static uint32_t tDiag = 0;
+static bool     diagLigado = false;
+static void tofDiagComeca() {
+  for (uint8_t i = 0; i < N_TOF; i++) tof_diag_le(i, dg0[i]);
+  tDiag = millis(); diagLigado = true;
+  Log.printf("# tofdiag: medindo %u s (o robo pode estar como na luta; para ver o chao, nada na frente)\n", (unsigned)(TOFDIAG_MS / 1000));
+}
+static const char* nomeStatus(uint8_t s) {
+  switch (s) {
+    case 0: return "nenhum"; case 1: case 2: case 3: return "falha do chip"; case 4: return "sem alvo";
+    case 5: return "ruido"; case 6: case 9: return "fase"; case 7: return "sigma"; case 8: case 10: return "perto demais";
+    case 11: return "completa"; case 12: case 13: return "calculo"; default: return "ignorada";
+  }
+}
+static void tofDiagPasso() {
+  if (!diagLigado || millis() - tDiag < TOFDIAG_MS) return;
+  diagLigado = false;
+  Log.printf("# tofdiag (%u s), filtro %s: medidas | com distancia | jogadas fora por status, sinal fraco, fundo, sem confirmacao | valem\n",
+             (unsigned)(TOFDIAG_MS / 1000), tof_filtro_ligado() ? "LIGADO" : "DESLIGADO");
+  Log.println(F("# ToF  medidas  dist  status  fraca  fundo  pulo  valem   sinal(valem) sinal(fora)  ambiente  exige  invalida mais comum"));
+  for (uint8_t i = 0; i < N_TOF; i++) {
+    TofDiag d; tof_diag_le(i, d);
+    TofDiag& a = dg0[i];
+    uint32_t tot = d.tot - a.tot, alvo = d.alvo - a.alvo, st = d.status - a.status, fr = d.fraca - a.fraca,
+             fu = d.fundo - a.fundo, pu = d.pulo - a.pulo, okv = d.ok - a.ok;
+    uint32_t fora = alvo - okv;
+    float amb = tot ? (d.amb - a.amb) / tot : 0, sOk = okv ? (d.sinOk - a.sinOk) / okv : 0, sFora = fora ? (d.sinFalso - a.sinFalso) / fora : 0;
+    uint8_t pior = 0; uint32_t nPior = 0;
+    for (uint8_t k = 0; k < 16; k++) { uint32_t q = d.st[k] - a.st[k]; if (k != 11 && q > nPior) { nPior = q; pior = k; } }
+    if (!tof_ok(i)) { Log.printf("# %-3s  FALHOU\n", TOF[i].nome); continue; }
+    Log.printf("# %-3s  %7lu %5lu  %6lu %6lu %6lu %5lu %6lu   %8.2f    %8.2f   %8.2f  %5.2f  %s\n", TOF[i].nome, (unsigned long)tot,
+               (unsigned long)alvo, (unsigned long)st, (unsigned long)fr, (unsigned long)fu, (unsigned long)pu, (unsigned long)okv,
+               sOk, sFora, amb, tof_sinal_limiar(i), nPior ? nomeStatus(pior) : "-");
+  }
+  Log.println(F("# com nada na frente, 'valem' deve ficar perto de 0; se nao ficar, rode o aprendizado (fundo) no chao da luta."));
+  Log.println(F("# ambiente acima de 1 MCPS e luz forte (sol, lampada halogena); sinal em MCPS, quanto maior mais forte o retorno."));
 }
 
 // O loop do sumo_esp32.ino chama esta função em toda volta. Primeiro o laço junta os caracteres
@@ -792,6 +867,7 @@ void debug_passo() {
   uint32_t t = millis();
   if (tReinicia && (int32_t)(t - tReinicia) >= 0) { Serial.flush(); delay(50); ESP.restart(); }
   fundoPasso();
+  tofDiagPasso();
   if (modoVer    && t - tVer    >= 200) { tVer = t;    imprimeVer(); }
   if (modoId     && t - tId     >= 50)  { tId = t;     imprimeId(); }
   if (modoBorda  && t - tBorda  >= 200) { tBorda = t;  imprimeBorda(); }
