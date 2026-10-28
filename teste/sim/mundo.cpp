@@ -275,7 +275,7 @@ int Mundo::tofMede(double sx, double sy, double angGraus, const PerfilToF& pf, i
     double a = nosso.th + (angGraus + 12.5 * frac) * M_PI / 180;
     double dx = std::cos(a), dy = std::sin(a);
     double tMin = 1e9, cMin = 1; int oMin = -1;
-    if (!op.fora) {
+    if (!op.fora || opForaVisivel) {
       double cx[4], cy[4];
       op.cantos(cx, cy);
       for (int e = 0; e < 4; e++) {

@@ -80,6 +80,7 @@ public:
   void passo(double dt);         // avanço da física
   // sensores do nosso robô
   double bordaMv(double bx, double by);                   // TCRT5000 no ponto do corpo (mm)
+  bool   opForaVisivel = false;   // o oponente caído continua visível para os ToF, parado além da borda (opção -k do luta)
   int    tofMede(double sx, double sy, double angGraus, const PerfilToF& pf, int* quem);   // mm, 8190 sem nada
   double alcanceVisivel(double sx, double sy, double angGraus, int* quem);   // distância geométrica sem ruído
   double uniforme(double a, double b) { return std::uniform_real_distribution<double>(a, b)(rng); }

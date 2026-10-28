@@ -98,6 +98,11 @@ static volatile uint32_t tTrasBranco = 0;          // última vez em que a borda
 static volatile bool     trasBrancoJa = false;
 static uint16_t          evCaiu = 0, evVoltou = 0;  // sensores que caíram ou voltaram (para o Log)
 static volatile uint16_t descartes = 0;             // leituras descartadas por cair fora do dojô
+// memória da borda da frente (BORDA_MEM_*): reta da faixa no referencial da batida e pose do robô nele (núcleo 0)
+static volatile bool     memPedido = false, memAtiva = false;
+static volatile float    memNx = 1, memNy = 0, memL = 0;
+static float             memX = 0, memY = 0, memTh = 0;
+static uint32_t          memT0 = 0;
 
 static const char* MOTIVO = "FALHOU (VCC/GND/SDA/SCL frouxo ou fio XSHUT deste sensor)";
 
@@ -361,6 +366,10 @@ void tof_perfil(bool escuro) { escuroPedido = escuro; }
 bool tof_perfil_escuro() { return escuroAtual; }
 
 bool oponente_borda_tras_recente() { return trasBrancoJa && millis() - tTrasBranco < T_TRAS_BRANCO_MS; }
+void oponente_borda_frente(float nx, float ny, float L) { memNx = nx; memNy = ny; memL = L; __sync_synchronize(); memPedido = true; }
+void oponente_borda_frente_reta(float nx, float ny, float L) { memNx = nx; memNy = ny; memL = L; }
+void oponente_borda_frente_apaga() { memPedido = false; memAtiva = false; }
+bool oponente_borda_frente_ativa() { return memAtiva || memPedido; }
 void oponente_borda_tras(bool branco) {
   if (branco) { tTrasBranco = millis(); trasBrancoJa = true; }
 }
@@ -458,6 +467,18 @@ static bool foraDoDojo(uint8_t i, int16_t z, const Arena& a, uint32_t agora) {
   return false;
 }
 
+// Memória da borda da frente: a leitura cai além da faixa da última batida de frente. O sensor enxergou através do
+// pedaço do dojô até a faixa sem achar nada ali, então a leitura vale como "nada no alcance" (o que está além é de
+// fora), e a crença no oponente empurrado para fora some do mapa em vez de ficar parada perto da faixa.
+static bool alemDaBorda(uint8_t i, int16_t z) {
+  if (!memAtiva) return false;
+  float ang = TOF[i].ang * (float)DEG_TO_RAD;
+  float qx = TOF[i].x + z * cosf(ang), qy = TOF[i].y + z * sinf(ang);
+  float c = cosf(memTh), s = sinf(memTh);
+  float X = memX + qx * c - qy * s, Y = memY + qx * s + qy * c;
+  return X * memNx + Y * memNy > memL + BORDA_MEM_MARGEM_MM;
+}
+
 // Passo do rastreador a cada medida nova (PERIODO): cada sensor entra com "está a z mm" ou
 // "no meu cone não tem nada", menos as leituras de fora do dojô.
 static void passoRastreador() {
@@ -465,6 +486,18 @@ static void passoRastreador() {
   if (agora - tPasso < periodoMs) return;
   float dt = (agora - tPasso) * 0.001f;
   tPasso = agora;
+  // memória da borda: batida nova zera a pose; a pose anda com a cinemática e a memória acaba com o tempo ou a distância
+  if (memPedido) { memPedido = false; memX = memY = memTh = 0; memT0 = agora; memAtiva = true; }
+  if (memAtiva) {
+#if USAR_MOTORES
+    float v = cinematica_v_mms(), w = cinematica_w_dps() * (float)DEG_TO_RAD;
+#else
+    float v = 0, w = 0;
+#endif
+    memTh += w * dt;
+    memX += v * cosf(memTh) * dt; memY += v * sinf(memTh) * dt;
+    if (agora - memT0 > BORDA_MEM_MS || memL - (memX * memNx + memY * memNy) > BORDA_MEM_DIST_MM) memAtiva = false;
+  }
   Arena a;
   arena_le(a);
   int16_t z[TOF_MAX];
@@ -473,7 +506,8 @@ static void passoRastreador() {
     novo[i] = ok[i] && seq[i] != seqUsado[i] && ultZ[i] != -2;
     seqUsado[i] = seq[i];
     z[i] = (ok[i] && ultZ[i] > 0) ? ultZ[i] : -1;
-    if (z[i] > 0 && foraDoDojo(i, z[i], a, agora)) { novo[i] = false; z[i] = -1; descartes++; }
+    if (z[i] > 0 && novo[i] && alemDaBorda(i, z[i])) { z[i] = -1; descartes++; }
+    else if (z[i] > 0 && foraDoDojo(i, z[i], a, agora)) { novo[i] = false; z[i] = -1; descartes++; }
   }
 #if USAR_MOTORES
   // com motores, o giro e o avanço vêm do modelo do acionamento (cinematica.cpp), que já

@@ -296,12 +296,28 @@ A borda vem antes de qualquer estratégia. Cada sensor de borda confirmado no br
 
 | Sensores no branco | Estado | Manobra |
 |---|---|---|
-| só os da frente | RECUO | ré com a tensão toda até o branco sumir, mais 10 ms; um recuo que não tira a frente do branco em 300 ms (robô preso entre a borda e o oponente) vira uma curva de ré que desencaixa a traseira |
+| só os da frente | RECUO | ré com a tensão toda até o branco sumir e mais 60 mm medidos pela cinemática (`RECUO_MIN_MM`, no máximo 400 ms), para o giro caber sem os sensores da frente voltarem à faixa; um recuo que não tira a frente do branco em 300 ms (robô preso entre a borda e o oponente) vira uma curva de ré que desencaixa a traseira |
 | só os de trás | AVANCO_BORDA | avanço com a tensão toda, sem nenhum giro para trás |
 | frente e trás do mesmo lado | SAIDA_LATERAL | curva para dentro com a roda de dentro parada, o movimento que menos joga o canto de trás para fora |
 | frente e trás em lados opostos | GIRO_BORDA | giro direto para o centro do dojô |
 
-Depois do recuo, o GIRO_BORDA vira o robô de frente para o centro do dojô, pela localização, e a busca leva o robô de volta para o meio, já de frente para a outra metade do dojô; sem localização confiável, o giro é de 135° para longe da borda. O giro continua vigiando o oponente e a borda. Com a borda de trás no branco, girar para olhar para trás não faz sentido, porque atrás da faixa só existe o lado de fora e nenhum oponente: o robô avança, e por 400 ms os ToF de trás ignoram qualquer coisa a mais de 120 mm.
+Depois do recuo, o GIRO_BORDA vira o robô de frente para o centro do dojô, pela localização, que é a direção com mais dojô livre pela frente (até o diâmetro menos o tamanho do robô), e a busca leva o robô de volta para o meio. Sem localização confiável, numa batida de frente, com os dois sensores da frente no branco, o giro é de 180° menos o ângulo da batida: a distância que o robô ainda andou entre o toque do primeiro e o do segundo sensor, sobre os 12,4 cm entre eles, dá o ângulo da faixa, e a perpendicular à faixa aponta para o centro. Com um sensor só, o giro é de 135° para longe dele. O giro para na hora em que algum ToF vê o oponente, e continua vigiando a borda.
+
+Antes, a ré parava 10 ms depois de os sensores da frente saírem do branco. Como eles ficam a uns 11 cm do eixo das rodas, girando no eixo logo ali eles varriam para a frente e voltavam para a faixa, e o robô "se arrastava" pela linha. O oponente empurrado para fora também continua visível logo além da faixa: os ToF da frente o viam no começo do giro e, com 7 sensores, o TE e o TD o viam atrás depois do giro, e o robô voltava para cima da faixa atrás dele. A **memória da borda** guarda a reta da faixa de cada batida de frente (pelos dois sensores quando os dois tocam; com um só, inclinada 10° para o lado dele) e, pela cinemática, durante 2,5 s ou até o robô se afastar 30 cm dela, toda leitura de qualquer ToF além da faixa vale como "nada no alcance" (`BORDA_MEM_*`).
+
+#### Fim de luta pela borda
+
+Com `FIM_LUTA_NA_BORDA 1`, os dois sensores de linha da frente no branco com o oponente na frente (encostado, ou visto a até 15 cm e a até 30° do centro) querem dizer que ele foi empurrado para fora: a ponta da rampa já passou da faixa. O robô faz a fuga de sempre, ré mínima e o giro de frente para o centro, agora sem parar o giro pelo que os ToF virem (gente em volta ou o próprio oponente caído atrás, com 7 sensores), e fica parado em ESPERA, com os motores desligados, até o botão de início (ou o `go`) ser apertado de novo, que começa outra contagem de 5 s. O terminal mostra `# fim de luta: ...`. Empurrando torto, o robô começa a ré quando o primeiro sensor toca, e o segundo pode não chegar na faixa: `FIM_DOIS_SENSORES 0` aceita um sensor só.
+
+No simulador, depois de empurrar o oponente para fora (`luta -k 4`: a luta segue 4 s com o oponente caído parado logo além da borda e visível para os ToF; 288 lutas, 3 estratégias, 6 oponentes, claro e escuro, pessoas em volta, 7 ToF, 28/10):
+
+| Firmware | Fugas da borda | Atacando o oponente caído | Rumo ao fim do giro (média e mediana do erro até o centro) | Dojô livre à frente | Parado pelo fim de luta |
+|---|---|---|---|---|---|
+| Anterior | 2772 | 414 s (2,2 s por luta) | 158° e 160° | 24% | nenhuma |
+| Novo | 341 | 112 s | 48° e 32° | 83% | 34 de 184 vitórias |
+| Novo com `FIM_DOIS_SENSORES 0` | 183 | 43 s | 23° e 22° | 95% | 183 de 184 vitórias |
+
+O firmware anterior voltava para cima da faixa atrás do oponente caído o tempo todo, com o rumo quase oposto ao centro, que é o "se arrastar pela linha". Com 5 ToF os números são parecidos (2788 e 293 fugas), e com o oponente caído escondido (`-K`) as fugas caem de 389 para 232. Nenhuma queda própria em nenhum caso. Exigindo os dois sensores, nenhuma parada aconteceu com o oponente ainda no dojô; com um sensor só, 1 das 183. As 288 lutas normais ficaram em 184 vitórias, 64 derrotas e 40 empates (antes 185, 64 e 39) e o combate com o mesmo firmware nos dois robôs em 21, 17 e 34 de 72 (antes 17, 14 e 41), sem queda própria. O CI roda o caso depois da vitória e falha se o robô cair ou parar com o oponente ainda no dojô. Com a borda de trás no branco, girar para olhar para trás não faz sentido, porque atrás da faixa só existe o lado de fora e nenhum oponente: o robô avança, e por 400 ms os ToF de trás ignoram qualquer coisa a mais de 120 mm.
 
 ## Localização no dojô
 
@@ -326,7 +342,7 @@ Os três descartes errados aconteceram com o filtro confiante e errado por mais 
 
 ## Lutas simuladas
 
-A pasta `teste/sim` compila o firmware de verdade (percepção, ToF, rastreador, localização, borda, estados, cinemática e motores) junto com um mundo simulado: física das rodas com atrito e tração, VL53L0X com cone, sinal, ruído e leituras falsas, TCRT5000 com o analógico do preto, do branco e do chão de fora, e um oponente com inteligência própria. Os robôs largam como manda a CoRA, cada um na sua metade, atrás da linha Shikiri e virado para qualquer lado, e a luta dura até alguém sair do dojô ou 90 s. Com a opção `-f`, pessoas paradas a 12 a 80 cm da borda entram na cena, visíveis para os ToF. Com `-x` o oponente some (como depois de cair) e o round vai até o fim: a última linha diz quando a vigia começou, quanto o robô andou e girou nela e se ele caiu.
+A pasta `teste/sim` compila o firmware de verdade (percepção, ToF, rastreador, localização, borda, estados, cinemática e motores) junto com um mundo simulado: física das rodas com atrito e tração, VL53L0X com cone, sinal, ruído e leituras falsas, TCRT5000 com o analógico do preto, do branco e do chão de fora, e um oponente com inteligência própria. Os robôs largam como manda a CoRA, cada um na sua metade, atrás da linha Shikiri e virado para qualquer lado, e a luta dura até alguém sair do dojô ou 90 s. Com a opção `-f`, pessoas paradas a 12 a 80 cm da borda entram na cena, visíveis para os ToF. Com `-x` o oponente some (como depois de cair) e o round vai até o fim: a última linha diz quando a vigia começou, quanto o robô andou e girou nela e se ele caiu. Com `-k 4`, depois que o oponente cai a luta continua 4 s: ele fica parado no chão logo além da borda e continua visível para os ToF (`-K` esconde), e a linha `pos:` diz quantas vezes o robô fugiu da borda, quantas vezes o giro voltou para o branco, o erro do rumo ao fim de cada giro em relação ao centro do dojô, a distância livre à frente em % da maior possível, o tempo atacando o oponente caído e se o robô caiu ou ficou parado (fim de luta pela borda). A linha `fim:` aparece quando o firmware parou sozinho e diz se o oponente já estava fora.
 
 | Oponente | Comportamento |
 |---|---|
@@ -1021,7 +1037,11 @@ Os ajustes principais ficam no `config.h`:
 | `VEL_BUSCA_MMS` e `GIRO_BUSCA_DPS` | 240 e 200 | avanço curto e giro da busca |
 | `K_MIRA`, `ANG_MIRA_CURVA` e `GIRO_MIRA_MAX_DPS` | 6, 40 e 370 | ganho da mira, ângulo até onde a mira é curva e giro máximo da mira |
 | `K_ATAQUE` | 2 | ganho de giro no ataque, menor que o da mira para o robô não perder avanço (ver "Otimização do ataque") |
-| `GIRO_BORDA_DPS`, `ANG_GIRO_BORDA` e `T_GIRO_BORDA_MAX_MS` | 370, 135 e 900 | giro de recuperação na borda (135° só sem localização) e limite de segurança |
+| `GIRO_BORDA_DPS`, `ANG_GIRO_BORDA` e `T_GIRO_BORDA_MAX_MS` | 370, 135 e 900 | giro de recuperação na borda (135° só sem localização e com um sensor da frente) e limite de segurança |
+| `RECUO_MIN_MM` e `T_RECUO_MIN_MAX_MS` | 60 e 400 | ré depois que a frente sai do branco, antes do giro, e limite de tempo dela |
+| `ANG_GIRO_FRENTE` | 180 | giro sem localização numa batida de frente (menos o ângulo da batida) |
+| `FIM_LUTA_NA_BORDA`, `FIM_DOIS_SENSORES`, `FIM_ANG_DEG` e `FIM_DIST_MM` | 1, 1, 30 e 150 | fim de luta pela borda: liga, exige os dois sensores da frente, e o que conta como oponente na frente |
+| `BORDA_MEM_MS`, `BORDA_MEM_DIST_MM`, `BORDA_MEM_MARGEM_MM` e `BORDA_MEM_ANG_UM_DEG` | 2500, 300, 5 e 10 | memória da borda da frente: duração, distância, folga além da faixa e inclinação com um sensor só |
 | `T_CONTAGEM_MS` | 5000 | contagem obrigatória antes da luta |
 | `AUTO_START` e `AUTO_START_ESPERA_MS` | 0 e 1000 | valor de fábrica do modo autônomo (o painel muda sem regravar): 1 faz o start sozinho, depois de 1 s com os sensores prontos, uma vez por ligada (robô sem botão de início) |
 | `ALINHA_TOL_DEG` e `ALINHA_SEGURA_MS` | 3,0 e 250 | demonstração de alinhamento: erro máximo e tempo dentro dele para valer como alinhado (se oscilar, aumente a tolerância) |

@@ -17,6 +17,13 @@ void     tof_perfil(bool escuro);     // perfil do oponente pedido pela chave DI
 bool     tof_perfil_escuro();         // perfil já aplicado nos sensores
 void     oponente_borda_tras(bool branco);  // borda de trás no branco: os ToF de trás ignoram o que fica além dela
 bool     oponente_borda_tras_recente();     // borda de trás vista há menos de T_TRAS_BRANCO_MS
+// Memória da borda da frente (BORDA_MEM_* no config.h). A reta é dada no referencial do robô na hora da batida: um
+// ponto p está além dela quando nx*px + ny*py > L (n de comprimento 1, apontando para fora). oponente_borda_frente
+// marca uma batida nova (o referencial começa ali); oponente_borda_frente_reta só corrige a reta da mesma batida.
+void     oponente_borda_frente(float nx, float ny, float L);
+void     oponente_borda_frente_reta(float nx, float ny, float L);
+void     oponente_borda_frente_apaga();
+bool     oponente_borda_frente_ativa();
 void     tof_i2c_pega();              // reserva do I2C para comandos do terminal (scan, init)
 void     tof_i2c_solta();
 uint16_t tof_descartes();             // leituras descartadas por cair fora do dojô (contador)

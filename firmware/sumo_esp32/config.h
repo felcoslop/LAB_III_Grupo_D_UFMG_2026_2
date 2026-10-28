@@ -535,6 +535,30 @@ inline Ajustes& ajustes() {
 #define T_GIRO_BORDA_MAX_MS 900  // segurança: o giro termina mesmo se a estimativa não chegar lá
 #define T_RECUO_EXTRA_MS  10     // folga depois que a borda some (Blackbook, capítulo 10)
 #define T_RECUO_BLOQ_MS   300    // recuo que não sai do branco nesse tempo vira curva de ré
+// Ré mínima depois que a frente sai do branco, antes do giro. Os sensores de linha da frente ficam a uns 11 cm do eixo
+// das rodas (12,5 cm colados de lado): girando no eixo logo que saem da faixa, eles varrem para a frente e voltam ao
+// branco, e o robô "se arrasta" pela linha, com uma ré curta e um giro de cada vez. Com RECUO_MIN_MM de ré a mais,
+// medida pela cinemática, o giro inteiro cabe sem tocar a faixa. T_RECUO_MIN_MAX_MS é a segurança do tempo; a traseira
+// no branco termina a ré na hora, como antes.
+#define RECUO_MIN_MM      60
+#define T_RECUO_MIN_MAX_MS 400
+// Giro depois da borda sem localização confiável (com ela, o robô gira de frente para o centro do dojô, a direção de
+// maior distância livre). Batendo de frente, os dois sensores da frente tocam o branco quase juntos e o lado oposto do
+// dojô fica atrás: o giro é de 180 graus menos o ângulo da batida, calculado pela distância que o robô andou entre o
+// toque do primeiro e o do segundo sensor (a borda é perpendicular à reta que passa pelo centro). Com um sensor só, o
+// giro é de ANG_GIRO_BORDA, para longe dele. O giro para na hora em que algum ToF vê o oponente.
+#define ANG_GIRO_FRENTE   180
+// Fim de luta pela borda: o oponente na frente (encostado, ou visto a até FIM_DIST_MM e a até FIM_ANG_DEG do centro)
+// quando os dois sensores de linha da frente estão no branco quer dizer que ele foi empurrado para fora (a ponta da
+// rampa já passou da faixa). O robô faz a fuga de sempre (ré mínima e o giro de frente para o centro), sem parar o
+// giro por causa de algo que os ToF vejam, e fica parado em ESPERA até o botão de início (ou o go) ser apertado de
+// novo, que começa outra contagem de 5 s. FIM_LUTA_NA_BORDA 0 desliga: o robô volta a procurar o oponente.
+#define FIM_LUTA_NA_BORDA 1
+// Com 1, o fim exige os dois sensores da frente no branco (batida de frente). Empurrando torto, o robô já começa a ré
+// quando o primeiro toca e o segundo pode não chegar na faixa: com 0, um sensor da frente basta.
+#define FIM_DOIS_SENSORES 1
+#define FIM_ANG_DEG       30
+#define FIM_DIST_MM       150
 #define T_BUSCA_GIRO_MS   1500   // BUSCA: tempo girando nos pontos cegos sem achar nada
 #define T_BUSCA_AVANCO_MS 250    // BUSCA: tempo do avanço curto que muda o ponto de vista
 // Vigia com o dojô vazio (oponente caiu ou não existe). Na BUSCA, depois de VIGIA_SEM_VER_MS sem ver o oponente, de
@@ -643,6 +667,19 @@ inline Ajustes& ajustes() {
 #endif
 #define ARENA_CONTATO_MM     80     // leitura do oponente abaixo disso indica contato (movimento incerto)
 #define T_TRAS_BRANCO_MS     400    // depois da borda traseira, os ToF de trás ignoram o que passa de 120 mm
+// Memória da borda da frente. Depois de uma batida de frente na faixa, o oponente empurrado para fora (ou gente em volta)
+// continua visível além dela: os ToF da frente o veem no começo do giro e, com 7 sensores, o TE e o TD o veem atrás
+// depois do giro, e o robô voltava para cima da faixa. A batida guarda a reta da faixa (pelo sensor que tocou, e pelos
+// dois quando o segundo toca; com um só, a reta fica inclinada BORDA_MEM_ANG_UM_DEG para o lado dele, o menor ângulo
+// em que o segundo sensor não chega na faixa antes da ré: inclinar mais deixaria o oponente caído bem na frente
+// dentro da reta) e, a partir da
+// cinemática, toda leitura de qualquer ToF que cair além dela mais BORDA_MEM_MARGEM_MM vira "sem informação". A
+// memória vale por BORDA_MEM_MS ou até o robô ficar a mais de BORDA_MEM_DIST_MM da reta; a localização do dojô, quando
+// confiável, continua descartando o que fica fora em qualquer direção.
+#define BORDA_MEM_MS          2500
+#define BORDA_MEM_DIST_MM     300
+#define BORDA_MEM_MARGEM_MM   5
+#define BORDA_MEM_ANG_UM_DEG  10
 
 // ============================================================================
 // Estratégias (Rush, Flank e Fan out), baseadas na proposta do Grupo D e no Blackbook
