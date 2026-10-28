@@ -77,7 +77,13 @@ jobs:
           arduino-cli compile --fqbn "esp32:esp32:esp32${{ matrix.wifi && ':PartitionScheme=min_spiffs' || '' }}" --warnings default \
             --build-property "compiler.cpp.extra_flags=-DQTD_TOF=${{ matrix.sensores }} -DUSAR_MOTORES=${{ matrix.motores }} -DUSAR_WIFI=${{ matrix.wifi || 0 }}" \
             --additional-urls "$URL_ESP32" firmware/sumo_esp32 2>&1 | tee compilacao.log
-          exit ${PIPESTATUS[0]}
+          codigo=${PIPESTATUS[0]}
+          # o uso de memória e, na falha, as linhas do erro vão para as anotações do job (aparecem sem abrir o log)
+          grep -E "Sketch uses|Global variables" compilacao.log | while read -r l; do echo "::notice::$l"; done
+          if [ "$codigo" -ne 0 ]; then
+            grep -iE "error|overflow|too big|exceed|não cabe" compilacao.log | head -20 | while read -r l; do echo "::error::$l"; done
+          fi
+          exit $codigo
 
       - name: Uso de memória
         if: always()
