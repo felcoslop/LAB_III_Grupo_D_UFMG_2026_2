@@ -201,6 +201,19 @@ jobs:
         run: |
           python teste/sim/roda_lutas.py teste/sim/luta --sementes 4 --dips 1,2,4 --fora --perfil-pela-cor \
             --extra="-p -w 45 -W" --exige --fantasma-max 3 --csv lutas_fio.csv | tee lutas_fio.txt
+      # depois de empurrar o oponente para fora (opção -k do simulador): a luta continua 4 s com o oponente caído parado
+      # além da borda e visível para os ToF. O robô não pode cair, nem parar com o oponente ainda no dojô (fim de luta
+      # pela borda, FIM_LUTA_NA_BORDA)
+      - name: Depois de empurrar o oponente para fora
+        run: |
+          falhou=0
+          for d in 1 2 4; do for o in parado pesado lento errante; do for s in 1 2 3; do
+            saida=$(teste/sim/luta -s $s -d $d -o $o -c claro -f -k 4)
+            l=$(echo "$saida" | grep '^pos:'); f=$(echo "$saida" | grep '^fim:' || true)
+            echo "dip $d $o semente $s | $l ${f:+| $f}" | tee -a pos_vitoria.txt
+            case "$l $f" in *CAIU*|*"AINDA NO DOJO"*) echo "::error::depois da vitória, dip $d $o semente $s: $l $f"; falhou=1;; esac
+          done; done; done
+          exit $falhou
       - name: Resumo da bateria
         if: always()
         run: |
