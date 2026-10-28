@@ -30,6 +30,9 @@ static uint32_t tBordaLimpa = 0;       // última vez em que a borda ainda estav
 static int8_t   ladoBorda = 0;         // lado da borda que disparou o desvio (-1, 0 ou +1)
 static float    alvoGiro = 0;          // tamanho do GIRO_BORDA em graus (positivo é esquerda)
 static bool     pedidoStart = false;   // start pedido pelo comando "go" (debug ou painel)
+static bool     pedidoAuto = false;    // o pedido de start veio da partida automática (modo autônomo), não do "go"
+// origem de um start, para o terminal dizer quem largou (o botão, o comando go ou o modo autônomo)
+static const char* origemStart() { return P.start ? "botao de inicio" : (pedidoAuto ? "modo autonomo" : "comando go"); }
 static bool     autoFeito = false;     // a partida automática vale uma vez por ligada (qualquer start já conta)
 static bool     autoEspera = false;    // sensores prontos e contando AUTO_START_ESPERA_MS
 static uint32_t tAutoPronto = 0;       // momento em que os sensores ficaram prontos
@@ -150,7 +153,7 @@ uint8_t estados_travado() {
 #endif
   return tEmpurra && P.t_ms - tEmpurra >= T_TRAVA_MS ? 1 : 0;
 }
-void estados_iniciar() { pedidoStart = true; }
+void estados_iniciar() { pedidoStart = true; pedidoAuto = false; }
 void estados_parar()   { entra(ESPERA); movAtivo = false; alinhaAtivo = false; alinhaOk = false; alinhaFase = 0; cinematica_para(); }
 
 // Movimento de teste: o robô parado em ESPERA anda com avanço v e giro w por ms milissegundos e
@@ -599,9 +602,9 @@ void estados_passo() {
 
   // Modo autônomo: o botão de início (ou o comando go) no meio da luta para o robô e recomeça a contagem de 5 s.
   if (emLuta() && ajustes().autonomo && (P.start || pedidoStart)) {
+    Log.printf("# %s: luta interrompida, contagem de 5 s reiniciada\n", origemStart());
     pedidoStart = false;
     cinematica_para();
-    Log.println(F("# botao de inicio: luta interrompida, contagem de 5 s reiniciada"));
     entra(CONTAGEM);
     contagemFim();                          // limpa o alinhamento anterior; a contagem refaz o dela
     t = 0;
@@ -667,6 +670,7 @@ void estados_passo() {
       else if (P.t_ms - tAutoPronto >= AUTO_START_ESPERA_MS) {
         autoEspera = false;
         pedidoStart = true;
+        pedidoAuto = true;
         Log.println(F("# AUTO_START: contagem de 5 s"));
       }
       if (P.start || pedidoStart) {
@@ -680,6 +684,7 @@ void estados_passo() {
           Log.println(F("! NAO INICIA: perfil do oponente ainda sendo aplicado nos sensores, aperte de novo"));
         else {
           if (chave_conflito()) Log.println(F("! chave DIP com mais de uma estrategia ligada: vale a de menor numero"));
+          Log.printf("# largada pelo %s: contagem de 5 s\n", origemStart());
           entra(CONTAGEM);
           autoFeito = true;                          // botão, "go" ou partida automática: só vale uma vez por ligada
         }
@@ -688,8 +693,8 @@ void estados_passo() {
 
     case CONTAGEM:                                   // regra da CoRA: 5 s parado (só gira com o ajuste alinha ligado)
       if (P.start || pedidoStart) {                  // botão de início ou go durante a contagem: os 5 s recomeçam
+        Log.printf("# %s: contagem de 5 s reiniciada\n", origemStart());
         pedidoStart = false;
-        Log.println(F("# botao de inicio: contagem de 5 s reiniciada"));
         tEntrada = P.t_ms; t = 0;
         contagemFim();
       }
