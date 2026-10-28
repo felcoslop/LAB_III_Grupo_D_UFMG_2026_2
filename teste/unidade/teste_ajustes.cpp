@@ -28,7 +28,7 @@ int main() {
   confere(ajustes().autonomo == (AUTO_START != 0), "fábrica: modo autônomo igual ao AUTO_START do config.h", ajustes().autonomo);
   confere(!ajustes().borda_lateral && !ajustes().alinha_contagem && !ajustes().wifi_luta, "fábrica: linha no CAD, contagem parada e Wi-Fi desligado na luta", 0);
   confere(ajustes().wifi_leve == (WIFI_LEVE != 0), "fábrica: Wi-Fi leve igual ao WIFI_LEVE do config.h", ajustes().wifi_leve);
-  confere(ajustes().fim_luta == FIM_LUTA_FABRICA && FIM_LUTA_FABRICA == 1, "fábrica: fim de luta pela borda com um sensor da frente", ajustes().fim_luta);
+  confere(ajustes().fim_luta == FIM_LUTA_FABRICA && FIM_LUTA_FABRICA == 0, "fábrica: fim de luta pela borda desligado", ajustes().fim_luta);
   confere(!ajustes_gravado(), "fábrica: nada gravado na NVS", 0);
 
   // validação
