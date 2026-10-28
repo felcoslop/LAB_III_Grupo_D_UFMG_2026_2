@@ -20,6 +20,8 @@
 // de redes de 2,4 GHz.
 // Com OTA_WIFI 1 (config.h), o firmware também pode ser gravado pelo Wi-Fi (ArduinoOTA): só em ESPERA, com os motores
 // parados durante a gravação, senha OTA_SENHA, e só se a tabela de partições tiver lugar para o firmware novo.
+// Com WIFI_SERVE_PAINEL 1, o endereço / entrega o painel inteiro (src/painel_gz.h, gzip): o navegador abre
+// http://192.168.4.1 e a página conversa com o robô no mesmo endereço.
 
 #include "telemetria.h"
 #include "config.h"
@@ -81,6 +83,9 @@ int entrada_le() {
 #include <ESPmDNS.h>
 #include <lwip/sockets.h>
 #include <errno.h>
+#if WIFI_SERVE_PAINEL
+#include "src/painel_gz.h"
+#endif
 #if OTA_WIFI
 #include <ArduinoOTA.h>
 #include <esp_ota_ops.h>
@@ -98,16 +103,28 @@ struct Painel {
   char       resto[sizeof(lbuf) + 16];
 };
 static WiFiServer srv(80);
-static WiFiClient cli;                   // requisição que está sendo lida
 static Painel     painel[MAX_PAINEIS];
-static char       req[200];              // primeira linha da requisição HTTP
-static uint8_t    nReq = 0;
-static bool       linha1Ok = false, linhaVazia = false;
-static uint32_t   tCli = 0;              // momento em que a requisição atual chegou
+// Requisições sendo lidas, várias ao mesmo tempo: o navegador abre conexões de reserva e às vezes não manda nada por
+// elas, e uma conexão parada não pode segurar as outras (antes era uma por vez, e um comando podia chegar segundos depois).
+#define MAX_REQ 4
+struct Req {
+  WiFiClient c;
+  char       linha[200];                 // primeira linha da requisição HTTP
+  uint8_t    n;
+  bool       linha1Ok, linhaVazia;
+  uint32_t   t0;                         // momento em que a conexão chegou
+};
+static Req        reqs[MAX_REQ];
+static bool algumaReq() { for (uint8_t k = 0; k < MAX_REQ; k++) if (reqs[k].c) return true; return false; }
 static uint32_t   descartes = 0;         // linhas de dados descartadas no WiFi por causa da rede cheia
 static uint32_t   tPasso = 0;
 static bool       ligado = false;        // rádio ligado
 static bool       modoSta = false;       // true quando entrou no roteador, false na rede própria
+#if WIFI_SERVE_PAINEL
+static WiFiClient pag;                   // navegador recebendo o painel (um de cada vez)
+static uint32_t   pagOff = 0;            // bytes do painel já entregues
+static uint32_t   pagT0 = 0;             // começo da entrega
+#endif
 
 uint32_t telemetria_descartes_wifi() { return descartes; }
 bool     telemetria_wifi_ligado() { return ligado; }
@@ -193,8 +210,59 @@ static void responde(WiFiClient& c, const char* status, const char* tipo, const 
 // conversão de um dígito hexadecimal em número, usada para decodificar o %XX da URL
 static int hex(char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : 0; }
 
+// Ordem e atraso dos comandos do painel pelo Wi-Fi. Cada /cmd do painel leva a sessão (número sorteado ao abrir a página),
+// a sequência (1, 2, 3...) e o instante em que o comando foi dado (ms desde que a página abriu). O robô descarta o comando
+// fora de ordem (sequência que não é maior que a última da sessão: um "go" que chega depois do "stop", por exemplo) e o
+// comando de movimento ou de largada (go, mov, pwm, alinha on) que chega mais de CMD_ATRASO_MAX_MS atrasado. O atraso é
+// medido contra o menor (relógio do robô - instante do painel) já visto da sessão, então não depende de os dois relógios
+// estarem acertados. Comando sem esses campos (painel antigo, USB) vale como antes.
+#define CMD_SESSOES       4
+#define CMD_ATRASO_MAX_MS 1000
+struct SessaoCmd { uint32_t id, n, uso; int32_t desvio; };
+static SessaoCmd sessoes[CMD_SESSOES];
+static bool cmdMovimento(const char* c) {
+  return !strcmp(c, "go") || !strncmp(c, "mov ", 4) || !strncmp(c, "pwm ", 4) || !strncmp(c, "alinha on", 9);
+}
+static bool cmdConfere(const char* c, uint32_t id, uint32_t n, int32_t t, uint32_t agora) {
+  if (!id || !n || t < 0) return true;
+  SessaoCmd* e = nullptr;
+  for (uint8_t k = 0; k < CMD_SESSOES && !e; k++) if (sessoes[k].id == id) e = &sessoes[k];
+  if (!e) {                                     // sessão nova: ocupa a vaga usada há mais tempo
+    e = &sessoes[0];
+    for (uint8_t k = 1; k < CMD_SESSOES; k++) if (sessoes[k].uso < e->uso) e = &sessoes[k];
+    *e = SessaoCmd{id, 0, agora, (int32_t)(agora - (uint32_t)t)};
+  }
+  e->uso = agora;
+  const bool continuo = !strncmp(c, "mov ", 4) || !strncmp(c, "pwm ", 4);   // o controle remoto manda um a cada 120 ms
+  if (n <= e->n) {
+    if (!continuo) Log.printf("! comando \"%s\" chegou fora de ordem pelo Wi-Fi: ignorado\n", c);
+    return false;
+  }
+  e->n = n;
+  int32_t d = (int32_t)(agora - (uint32_t)t);
+  if (d < e->desvio) e->desvio = d;
+  int32_t atraso = d - e->desvio;
+  if (atraso > CMD_ATRASO_MAX_MS && cmdMovimento(c)) {
+    if (!continuo) Log.printf("! comando \"%s\" chegou %ld ms atrasado pelo Wi-Fi: ignorado por seguranca (mande de novo)\n", c, (long)atraso);
+    return false;
+  }
+  return true;
+}
+// valor do parâmetro "nome" na consulta (depois do ?), ou nullptr
+static const char* parametro(const char* q, const char* nome) {
+  size_t n = strlen(nome);
+  for (const char* p = q; p && *p; ) {
+    if (!strncmp(p, nome, n) && p[n] == '=') return p + n + 1;
+    p = strchr(p, '&');
+    if (p) p++;
+  }
+  return nullptr;
+}
+
 // Tratamento de uma requisição completa. A primeira linha tem o formato "GET /caminho?consulta HTTP/1.1".
-static void atende() {
+static void atende(Req& r) {
+  WiFiClient& cli = r.c;
+  char* req = r.linha;
   // OPTIONS é a consulta prévia (preflight) que alguns navegadores fazem antes de falar com um endereço da rede local
   if (strncmp(req, "OPTIONS ", 8) == 0) {
     cli.print("HTTP/1.1 204 No Content\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Private-Network: true\r\n"
@@ -219,31 +287,74 @@ static void atende() {
     if (k == MAX_PAINEIS) { painel[0].c.stop(); k = 0; }           // sem vaga: o painel mais antigo sai
     painel[k].c = cli;
     painel[k].nResto = 0;
-    cli = WiFiClient();
+    r.c = WiFiClient();
     return;
   }
   // "/cmd?c=..." decodifica o comando e coloca no anel, como se tivesse sido digitado
   if (!strcmp(caminho, "/cmd")) {
     // c vazio equivale a apertar ENTER
-    const char* p = consulta ? strstr(consulta, "c=") : nullptr;
+    char cmd[100]; uint8_t nc = 0;
+    const char* p = consulta ? parametro(consulta, "c") : nullptr;
     if (p) {
-      p += 2;
       while (*p && *p != '&') {
         char ch = *p++;
         if (ch == '+') ch = ' ';
         else if (ch == '%' && p[0] && p[1]) { ch = (char)(hex(p[0]) * 16 + hex(p[1])); p += 2; }
-        if (ch != '\n' && ch != '\r') anelPoe(ch);
+        if (ch != '\n' && ch != '\r' && nc < sizeof(cmd) - 1) cmd[nc++] = ch;
       }
     }
-    anelPoe('\n');
-    responde(cli, "200 OK", "text/plain", "ok");
+    cmd[nc] = 0;
+    const char* ps = consulta ? parametro(consulta, "s") : nullptr;
+    const char* pn = consulta ? parametro(consulta, "n") : nullptr;
+    const char* pt = consulta ? parametro(consulta, "t") : nullptr;
+    bool vale = cmdConfere(cmd, ps ? (uint32_t)strtoul(ps, nullptr, 10) : 0, pn ? (uint32_t)strtoul(pn, nullptr, 10) : 0,
+                           pt ? (int32_t)strtol(pt, nullptr, 10) : -1, millis());
+    if (vale) { for (uint8_t i = 0; i < nc; i++) anelPoe(cmd[i]); anelPoe('\n'); }
+    responde(cli, "200 OK", "text/plain", vale ? "ok" : "ignorado");
     cli.stop();
     return;
   }
   if (!strcmp(caminho, "/ping")) { responde(cli, "200 OK", "text/plain", "pong"); cli.stop(); return; }
+#if WIFI_SERVE_PAINEL
+  // "/" entrega o painel comprimido. Só com o robô parado (ESPERA): o envio é aos poucos, sem segurar o loop, mas na luta
+  // o rádio fica para o que importa. Um envio de cada vez; o resto sai no enviaPainel(), a cada volta.
+  if (!strcmp(caminho, "/") || !strcmp(caminho, "/index.html")) {
+    if (estado_atual() != ESPERA) {
+      responde(cli, "503 Service Unavailable", "text/plain; charset=utf-8", "o robo so entrega o painel parado (ESPERA): mande stop");
+      cli.stop();
+      return;
+    }
+    if (pag) pag.stop();
+    cli.setNoDelay(true);
+    cli.printf("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Encoding: gzip\r\nContent-Length: %u\r\n"
+               "Cache-Control: no-cache\r\nConnection: close\r\n\r\n", (unsigned)PAINEL_GZ_N);
+    pag = cli;
+    pagOff = 0;
+    pagT0 = millis();
+    r.c = WiFiClient();
+    return;
+  }
+#endif
   responde(cli, "404 Not Found", "text/plain", "nao existe");
   cli.stop();
 }
+
+#if WIFI_SERVE_PAINEL
+// Entrega do painel aos poucos: a cada volta, o que couber no socket sem esperar (MSG_DONTWAIT). O lwIP copia os bytes
+// da flash para os próprios buffers. Navegador que sumiu ou demorou mais de 30 s perde a conexão.
+static void enviaPainel() {
+  if (!pag) return;
+  if (millis() - pagT0 > 30000) { pag.stop(); return; }
+  for (uint8_t k = 0; k < 8 && pagOff < PAINEL_GZ_N; k++) {
+    uint32_t falta = PAINEL_GZ_N - pagOff;
+    int r = send(pag.fd(), PAINEL_GZ + pagOff, falta > 1436 ? 1436 : falta, MSG_DONTWAIT);
+    if (r > 0) { pagOff += (uint32_t)r; continue; }
+    if (r < 0 && errno != EAGAIN && errno != EWOULDBLOCK) { pag.stop(); return; }
+    return;                                   // socket cheio: o resto sai na próxima volta
+  }
+  if (pagOff >= PAINEL_GZ_N) pag.stop();      // tudo na fila do lwIP: o fechamento espera a entrega
+}
+#endif
 
 #if OTA_WIFI
 // Gravação pelo Wi-Fi. O ArduinoOTA.handle() bloqueia o loop durante a gravação (uns 20 s), então os motores param no
@@ -314,6 +425,9 @@ void telemetria_init() {
   IPAddress ip = sta ? WiFi.localIP() : WiFi.softAPIP();
   if (sta) Log.printf("# WiFi OK (roteador). Painel: IP %s ou %s.local\n", ip.toString().c_str(), WIFI_NOME_MDNS);
   else     Log.printf("# WiFi OK: conecte na rede \"%s\" (senha %s) e use o endereco %s no painel\n", WIFI_AP_SSID, WIFI_AP_SENHA, ip.toString().c_str());
+#if WIFI_SERVE_PAINEL
+  Log.printf("# Painel pelo navegador (PC ou celular, na rede do robo): http://%s\n", ip.toString().c_str());
+#endif
 #if OTA_WIFI
   otaInicia();
 #endif
@@ -327,7 +441,10 @@ void telemetria_wifi_desliga(const char* motivo) {
   if (otaPronto) { ArduinoOTA.end(); otaPronto = false; }
 #endif
   for (uint8_t k = 0; k < MAX_PAINEIS; k++) { painel[k].c.stop(); painel[k].nResto = 0; }
-  cli.stop();
+  for (uint8_t k = 0; k < MAX_REQ; k++) reqs[k].c.stop();
+#if WIFI_SERVE_PAINEL
+  pag.stop();
+#endif
   srv.end();
   MDNS.end();
   if (!modoSta) WiFi.softAPdisconnect(true);
@@ -362,24 +479,34 @@ void telemetria_passo() {
 #endif
   uint32_t agora = millis();
   descarrega();
-  if (!cli && agora - tPasso < WIFI_PASSO_MS) return;    // com uma requisição chegando, lê sem esperar o intervalo
+#if WIFI_SERVE_PAINEL
+  enviaPainel();
+#endif
+  if (!algumaReq() && agora - tPasso < WIFI_PASSO_MS) return;   // com uma requisição chegando, lê sem esperar o intervalo
   tPasso = agora;
-  if (!cli) {
-    cli = srv.accept();
-    if (cli) { nReq = 0; linha1Ok = false; linhaVazia = false; tCli = agora; }
+  // conexões novas: todas as que couberem nas vagas (as outras esperam na fila do lwIP)
+  for (uint8_t k = 0; k < MAX_REQ; k++) {
+    if (reqs[k].c) continue;
+    WiFiClient c = srv.accept();
+    if (!c) break;
+    Req& r = reqs[k];
+    r.c = c; r.n = 0; r.linha1Ok = false; r.linhaVazia = false; r.t0 = agora;
   }
-  if (cli) {
-    while (cli.available()) {
-      char ch = cli.read();
-      if (!linha1Ok) {
-        if (ch == '\n') { req[nReq] = 0; linha1Ok = true; linhaVazia = true; }
-        else if (ch != '\r' && nReq < sizeof(req) - 1) req[nReq++] = ch;
-      } else {                                   // cabeçalhos ignorados até a linha vazia
-        if (ch == '\n') { if (linhaVazia) { atende(); break; } linhaVazia = true; }
-        else if (ch != '\r') linhaVazia = false;
+  // cada conexão lê só o que já chegou; a primeira linha fica guardada e os cabeçalhos são pulados até a linha vazia
+  for (uint8_t k = 0; k < MAX_REQ; k++) {
+    Req& r = reqs[k];
+    if (!r.c) continue;
+    while (r.c && r.c.available()) {
+      char ch = r.c.read();
+      if (!r.linha1Ok) {
+        if (ch == '\n') { r.linha[r.n] = 0; r.linha1Ok = true; r.linhaVazia = true; }
+        else if (ch != '\r' && r.n < sizeof(r.linha) - 1) r.linha[r.n++] = ch;
+      } else {
+        if (ch == '\n') { if (r.linhaVazia) { atende(r); break; } r.linhaVazia = true; }
+        else if (ch != '\r') r.linhaVazia = false;
       }
     }
-    if (cli && agora - tCli > 1500) cli.stop();   // requisição incompleta: conexão encerrada
+    if (r.c && agora - r.t0 > 1500) r.c.stop();   // conexão parada ou requisição incompleta: encerrada sem segurar as outras
   }
 }
 
