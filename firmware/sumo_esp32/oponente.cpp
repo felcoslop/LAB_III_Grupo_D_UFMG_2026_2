@@ -61,6 +61,14 @@ static float    calOffset[TOF_MAX];
 static bool     calNvs[TOF_MAX];        // true quando a calibração veio do comando "cal" e está gravada
 static Preferences prefs;             // acesso à memória NVS do ESP32
 
+// fundo (FUNDO_* no config.h): faixa ignorada de cada sensor, já com a folga; 0 = sem fundo. A tarefa dos sensores lê
+// a faixa e, durante a medida, soma as leituras; o loop começa e termina a medida e grava o resultado.
+static volatile int16_t fundoMin[TOF_MAX], fundoMax[TOF_MAX];
+static volatile bool     aprendendo = false;
+static uint32_t          aprendeFim = 0;
+static volatile uint16_t apN[TOF_MAX], apK[TOF_MAX];
+static volatile int16_t  apMin[TOF_MAX], apMax[TOF_MAX];
+
 // estado da fusão (núcleo 1)
 static float    ultAng = 0;
 static int8_t   ultLado = 0;
@@ -160,9 +168,62 @@ static void calCarrega() {
       calOffset[i] = TOF[i].offset_mm;
       calNvs[i] = false;
     }
+    char k0[12], k1[12];
+    snprintf(k0, sizeof(k0), "%s_f0", TOF[i].nome);
+    snprintf(k1, sizeof(k1), "%s_f1", TOF[i].nome);
+    if (prefs.isKey(k0) && prefs.isKey(k1)) { fundoMin[i] = (int16_t)prefs.getUShort(k0, 0); fundoMax[i] = (int16_t)prefs.getUShort(k1, 0); }
+    else fundoMin[i] = fundoMax[i] = 0;
   }
   prefs.end();
 }
+
+// ==================== fundo (peças do próprio robô no cone) ====================
+void tof_fundo_aprende() {
+  for (uint8_t i = 0; i < TOF_MAX; i++) { apN[i] = apK[i] = 0; apMin[i] = 32767; apMax[i] = 0; }
+  aprendeFim = millis() + FUNDO_APRENDE_MS;
+  __sync_synchronize();
+  aprendendo = true;
+}
+void tof_fundo_cancela() { aprendendo = false; }
+bool tof_fundo_aprendendo() { return aprendendo; }
+bool tof_fundo_terminou() {
+  if (!aprendendo || (int32_t)(millis() - aprendeFim) < 0) return false;
+  aprendendo = false;
+  prefs.begin("tofcal", false);
+  for (uint8_t i = 0; i < N_TOF; i++) {
+    char k0[12], k1[12];
+    snprintf(k0, sizeof(k0), "%s_f0", TOF[i].nome);
+    snprintf(k1, sizeof(k1), "%s_f1", TOF[i].nome);
+    if (ok[i] && apN[i] >= 10 && apK[i] >= FUNDO_FRACAO * apN[i]) {
+      int16_t a = apMin[i] - FUNDO_TOL_MM, b = apMax[i] + FUNDO_TOL_MM;
+      fundoMin[i] = a < 1 ? 1 : a;
+      fundoMax[i] = b;
+      prefs.putUShort(k0, (uint16_t)fundoMin[i]);
+      prefs.putUShort(k1, (uint16_t)fundoMax[i]);
+    } else {
+      fundoMin[i] = fundoMax[i] = 0;
+      prefs.remove(k0);
+      prefs.remove(k1);
+    }
+  }
+  prefs.end();
+  return true;
+}
+void tof_fundo_zera() {
+  aprendendo = false;
+  prefs.begin("tofcal", false);
+  for (uint8_t i = 0; i < TOF_MAX; i++) {
+    char k[12];
+    snprintf(k, sizeof(k), "%s_f0", TOF[i].nome); prefs.remove(k);
+    snprintf(k, sizeof(k), "%s_f1", TOF[i].nome); prefs.remove(k);
+    fundoMin[i] = fundoMax[i] = 0;
+  }
+  prefs.end();
+}
+int16_t  tof_fundo_min(uint8_t i)      { return i < N_TOF ? fundoMin[i] : 0; }
+int16_t  tof_fundo_max(uint8_t i)      { return i < N_TOF ? fundoMax[i] : 0; }
+uint16_t tof_fundo_leituras(uint8_t i) { return i < N_TOF ? apN[i] : 0; }
+uint16_t tof_fundo_perto(uint8_t i)    { return i < N_TOF ? apK[i] : 0; }
 
 // gravação da calibração calculada no debug.cpp (comando "cal"), que já passa a valer
 void tof_cal_define(uint8_t i, float ganho, float offset) {
@@ -351,6 +412,16 @@ static void leSensores() {
     if (r > 0 && r < 8000) {                                // 8190 e 8191 significam nada à frente
       bruto[i] = r;
       c = (int16_t)lroundf(calGanho[i] * r + calOffset[i]); // aplicação da calibração
+      if (aprendendo) {                                     // medida do fundo: a leitura conta, e nada é escondido
+        if (apN[i] < 65535) apN[i]++;
+        if (c <= FUNDO_MAX_MM) { if (apK[i] < 65535) apK[i]++; if (c < apMin[i]) apMin[i] = c; if (c > apMax[i]) apMax[i] = c; }
+      }
+    }
+    if (c > 0 && !aprendendo && fundoMax[i] > 0 && c >= fundoMin[i] && c <= fundoMax[i]) {
+      // peça do próprio robô na faixa do fundo: a leitura vira "sem informação" (não é oponente nem vazio)
+      ultZ[i] = -2; c = -1; obstruido[i] = false;
+    }
+    else if (r > 0 && r < 8000) {
       ultZ[i] = c > alcance[i] ? -1 : c;
       if (c < TOF_MIN_MM) {
         // Leitura abaixo do mínimo do VL53L0X: algo encostado no sensor. Com o robô parado antes

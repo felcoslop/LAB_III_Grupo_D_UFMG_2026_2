@@ -41,6 +41,17 @@ float    tof_cal_ganho(uint8_t i);
 float    tof_cal_offset(uint8_t i);
 bool     tof_cal_gravada(uint8_t i);
 
+// fundo: faixa de distância de uma peça do próprio robô no cone do sensor (FUNDO_* no config.h), gravada na NVS
+void     tof_fundo_aprende();         // começa a medir por FUNDO_APRENDE_MS (só com o robô parado em ESPERA)
+void     tof_fundo_cancela();
+bool     tof_fundo_aprendendo();
+bool     tof_fundo_terminou();        // true uma vez, quando a medida termina e o resultado foi gravado
+void     tof_fundo_zera();            // apaga o fundo de todos os sensores
+int16_t  tof_fundo_min(uint8_t i);    // começo da faixa ignorada em mm (0 = sem fundo)
+int16_t  tof_fundo_max(uint8_t i);    // fim da faixa ignorada em mm
+uint16_t tof_fundo_leituras(uint8_t i);   // da última medida: leituras do sensor
+uint16_t tof_fundo_perto(uint8_t i);      // e quantas caíram a até FUNDO_MAX_MM
+
 void     oponente_funde(Oponente& op);// preenchimento de P.op a partir das leituras
 bool     oponente_bayes();            // true quando o rastreador bayesiano está em uso (FUSAO_BAYES 1)
 int16_t  tof_cru(uint8_t i);          // última medida corrigida sem mediana (-1 nada, -2 sem medida)

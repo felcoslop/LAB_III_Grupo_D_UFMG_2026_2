@@ -633,6 +633,7 @@ Os comandos funcionam no Monitor Serial e no terminal do painel.
 | `cal NOME [P1 P2]` | calibração de 2 pontos do ToF (padrão 50 e 300 mm), gravada no ESP32 |
 | `calver` | ganho e offset de cada ToF |
 | `calzera NOME` ou `calzera todos` | remoção da calibração gravada |
+| `fundo` ou `fundo zera` | aprende, em 3 s com o robô parado e nada a menos de 10 cm, a distância dos fios e peças do robô que cada ToF enxerga, e grava no ESP32 (essa faixa passa a ser ignorada); `fundo zera` apaga |
 | `medir NOME MM` | conferência da calibração: média, ruído e erro com o alvo a MM milímetros |
 | `borda` | leitura contínua dos sensores de borda (mV e limiar) |
 | `calborda` | diagnóstico e calibração da borda em três medidas |
@@ -687,6 +688,23 @@ No radar, cada cone colorido é um sensor, a mancha laranja é o mapa de probabi
 ### Calibração
 
 A distância do VL53L0X tem um erro fixo de fábrica que a biblioteca não corrige, e nas placas clone esse erro fica entre +10 e +30 mm. O comando `cal FC` pede um alvo plano e fosco a 50 mm e depois a 300 mm da face do chip; o ganho e o offset calculados ficam gravados na memória não volátil do ESP32 e continuam valendo depois de desligar. O comando `medir FC 100` confere o erro que sobrou.
+
+#### Fundo dos ToF (sensor que "alucina" com um fio na frente)
+
+Um fio, um parafuso ou uma quina do chassi dentro do cone de um VL53L0X (uns 25° de abertura) é medido o tempo todo, e o rastreador toma essa leitura por oponente encostado naquele lado; trocar o sensor não resolve, porque o problema é o que está na frente dele. Antes só o que ficava a menos de 15 mm da lente era descartado. O comando `fundo` (botão **Aprender fios perto dos ToF** no cartão Calibração do painel), com o robô parado em ESPERA e nada a menos de 10 cm dele, mede todos os ToF por 3 s (`FUNDO_APRENDE_MS`). No sensor em que pelo menos 25% das leituras (`FUNDO_FRACAO`) caem a até 90 mm da face (`FUNDO_MAX_MM`), a faixa dessas leituras, com 10 mm de folga de cada lado (`FUNDO_TOL_MM`), fica gravada na memória do ESP32 e passa a valer como "sem informação": não é oponente e também não conta como "nada ali" para o rastreador. O que aparecer mais perto que a peça (o oponente encostando) ou mais longe continua valendo. Os 90 mm ficam abaixo dos 10 cm entre as linhas Shikiri, então o oponente nunca entra nessa conta na largada. O terminal mostra o resultado de cada sensor, o `lista` mostra as faixas gravadas, a coluna da calibração do painel mostra "fundo 27–63 mm" no sensor que tem, e `fundo zera` (botão **Apagar fundo**) apaga. Refaça depois de mexer nos fios perto dos sensores.
+
+No simulador de lutas, `-w 45` põe um fio na frente do LE a 45 mm (±8 mm), `-w 45:0.4` em 40% das medidas, `-p` espera 3,4 s parado antes do start e `-W` aprende o fundo nesse tempo, como o comando `fundo`; o `roda_lutas.py` passa essas opções com `--extra`. Com 144 lutas por caso (3 estratégias, 6 oponentes, claro e escuro, 4 largadas, pessoas em volta do dojô, 27/10):
+
+| Caso | Vitórias | Derrotas | Empates | Fugas da borda |
+|---|---|---|---|---|
+| Sem fio | 96 | 28 | 20 | 223 |
+| Sem fio, com o fundo aprendido | 96 | 28 | 20 | 223 (as 144 lutas iguais, uma por uma) |
+| Fio a 45 mm do LE | 90 | 38 | 16 | 711 |
+| Fio a 45 mm do LE, com o fundo aprendido | 95 | 29 | 20 | 269 |
+| Fio em 40% das medidas | 94 | 34 | 16 | 274 |
+| Fio em 40% das medidas, com o fundo aprendido | 96 | 29 | 19 | 218 |
+
+Sem o fundo, o LE vê o fio como oponente encostado, e o robô gira e foge da borda três vezes mais; com o fundo o resultado volta perto do de sem fio. O CI roda as 144 lutas com o fio e o fundo aprendido, falhando com queda própria ou com mais de 3 s mirando gente fora do dojô.
 
 Os sensores de borda passam pelo `calborda`. A medida no ar revela reflexo indesejado, como o da lateral branca da protoboard, e as medidas no preto e no branco definem a polaridade e o limiar. O limiar fica a 35% do caminho entre o branco e o preto, mais perto do branco, para arranhão e poeira não dispararem a borda [DEDE, s.d.]. Sem calibração vale o limiar fixo de 600 mV, e o `lista` avisa quando isso acontece.
 
@@ -925,7 +943,7 @@ Comandos de teste e calibração, os modos contínuos (`ver`, `id`, `borda`) e o
 
 | Linha | Conteúdo | Quando |
 |---|---|---|
-| `G`, `I`, `C` | geometria, status e calibração de cada ToF | comando `s1`, enviado pelo painel ao conectar |
+| `G`, `I`, `C` | geometria, status e calibração de cada ToF (a `C` traz também a faixa do fundo, `fundo`) | comando `s1`, enviado pelo painel ao conectar |
 | `R` | posição, limiar, preto, branco, calibração gravada, sentido do branco e se o limiar veio da calibração de pista, de cada sensor de borda | comando `s1` e depois de cada calibração |
 | `B`, `E`, `K`, `X` | corpo do robô, nomes dos estados, alcance e parâmetros do rastreador (a `X` traz também `TOF_ALCANCE_LATERAL_MM` e `TOF_ALCANCE_TRAS_MM`) | comando `s1` |
 | `F` | chaves em uso: `USAR_MOTORES`, `USAR_WIFI`, modo autônomo, `USAR_BORDA`, quantidade de ToF em uso, `GEOMETRIA_BANCADA`, se o rádio está ligado e as opções linha de lado, contagem girando, Wi-Fi na luta e Wi-Fi leve | comando `s1` e depois de cada `ajuste` |

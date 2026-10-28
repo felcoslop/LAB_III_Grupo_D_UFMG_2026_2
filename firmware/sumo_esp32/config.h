@@ -183,6 +183,17 @@ static const CfgToF TOF[] = {
 #define TOF_ALCANCE_LATERAL_MM 80
 #define TOF_ALCANCE_TRAS_MM 200
 #define TOF_MIN_MM        15      // leitura menor que isso é descartada
+// Fundo dos ToF: peça do próprio robô dentro do cone de um sensor (fio, parafuso, quina do chassi), que ele mede o tempo
+// todo e o rastreador tomaria por oponente encostado (o sensor "alucina"). O comando "fundo" (botão "Aprender fios perto
+// dos ToF" no painel), com o robô parado em ESPERA e nada a menos de 10 cm dele, mede cada sensor por FUNDO_APRENDE_MS:
+// se pelo menos FUNDO_FRACAO das leituras caem a até FUNDO_MAX_MM da face, a faixa dessas leituras, com FUNDO_TOL_MM de
+// folga de cada lado, fica gravada na memória do robô e passa a valer como "sem informação" para aquele sensor (nem
+// oponente, nem vazio). O que aparecer mais perto que a peça (o oponente encostando) ou mais longe continua valendo.
+// "fundo zera" apaga. FUNDO_MAX_MM fica abaixo dos 10 cm da linha Shikiri: na largada o oponente nunca está tão perto.
+#define FUNDO_MAX_MM      90
+#define FUNDO_TOL_MM      10
+#define FUNDO_APRENDE_MS  3000
+#define FUNDO_FRACAO      0.25f
 #define TOF_TIMEOUT_MS    150     // sem medida nova por esse tempo, a leitura é descartada
 #define TOF_PERDIDO_MS    500     // sem responder por esse tempo, o sensor fica marcado como FALHOU
 #define TOF_RETRY_MS      2000    // com o robô parado, nova tentativa de religar a cada 2 s

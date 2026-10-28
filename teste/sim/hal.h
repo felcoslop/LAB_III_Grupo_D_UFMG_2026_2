@@ -13,6 +13,12 @@ struct Hal {
   uint8_t  dip = 0;             // chave DIP: bit 0 é a DIP 1 (GPIO 12) ... bit 3 é a DIP 4 (GPIO 15)
   bool     botao = false;       // botão de start apertado
   uint16_t tofFalho = 0;        // bit i: ToF i não responde (teste de robustez)
+  // fio na frente de um ToF (opção -w): o sensor de nome fioSensor lê o fio, a fioMm mm da face (±fioVar mm), em
+  // fioFrac das medidas, sempre que o fio estiver mais perto que o que ele veria sem o fio
+  const char* fioSensor = "LE";
+  int      fioMm = 0;
+  int      fioVar = 8;
+  double   fioFrac = 1.0;
   int      duty[40] = {0};      // duty de 0 a 255 em cada GPIO (ledcWrite)
   int      pinoDoCanal[16] = {0};
   // contadores tirados do Log do firmware

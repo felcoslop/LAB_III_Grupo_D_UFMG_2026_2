@@ -195,15 +195,26 @@ jobs:
             case "$l" in *CAIU*|*"vigia aos -1.0"*) echo "::error::dojô vazio, dip $d semente $s: $l"; falhou=1;; esac
           done; done
           exit $falhou
+      # fio na frente do LE a 45 mm (opção -w do simulador), com o fundo aprendido antes do start (comando fundo, -W):
+      # nenhuma queda própria e no máximo 3 s mirando gente fora do dojô por luta, como na bateria sem fio
+      - name: Fio na frente do LE com o fundo aprendido
+        run: |
+          python teste/sim/roda_lutas.py teste/sim/luta --sementes 4 --dips 1,2,4 --fora --perfil-pela-cor \
+            --extra="-p -w 45 -W" --exige --fantasma-max 3 --csv lutas_fio.csv | tee lutas_fio.txt
       - name: Resumo da bateria
         if: always()
         run: |
           { echo "### Lutas simuladas"; echo '```'; cat lutas.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ -f lutas_fio.txt ]; then
+            { echo "### Lutas com um fio na frente do LE e o fundo aprendido"; echo '```'; cat lutas_fio.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: lutas-simuladas
-          path: lutas.csv
+          path: |
+            lutas.csv
+            lutas_fio.csv
 
   combate:
     name: Combate com dois firmwares (software in the loop)
