@@ -67,7 +67,8 @@ struct CfgToF {
 #endif
 
 // Opções que o painel muda sem recompilar (ajustes.cpp grava na NVS e lê no boot). O valor de fábrica de cada
-// uma vem das chaves deste arquivo (QTD_TOF, AUTO_START, WIFI_LEVE); as outras começam desligadas.
+// uma vem das chaves deste arquivo (QTD_TOF, AUTO_START, WIFI_LEVE, FIM_LUTA_NA_BORDA e FIM_DOIS_SENSORES); as outras
+// começam desligadas.
 struct Ajustes {
   uint8_t tof;               // sensores de oponente em uso: 5 ou 7
   bool    autonomo;          // partida automática depois de ligar (AUTO_START)
@@ -75,6 +76,7 @@ struct Ajustes {
   bool    alinha_contagem;   // durante a contagem de 5 s o robô só gira até ficar de frente para o oponente
   bool    wifi_luta;         // o rádio fica ligado depois do start, mesmo sem painel conectado
   bool    wifi_leve;         // Wi-Fi leve: pelo rádio só o essencial (D, Q em taxa baixa, sem mapa); a USB não muda
+  uint8_t fim_luta;          // fim de luta pela borda: 0 desligado, 1 um sensor da frente no branco, 2 os dois
 };
 inline Ajustes& ajustes();
 
@@ -442,10 +444,6 @@ inline int16_t borda_y(uint8_t i) {
 #define WIFI_LEVE_D_MS 100
 #define WIFI_LEVE_QA_MS 250
 #define WIFI_LEVE_M_MS  500   // 0 = sem o mapa de probabilidade no modo leve
-inline Ajustes& ajustes() {
-  static Ajustes a = { QTD_TOF, AUTO_START != 0, false, false, false, WIFI_LEVE != 0 };
-  return a;
-}
 // Demonstração de alinhamento (comando "alinha on", botão "Alinhar com o oponente" do painel). Com o robô parado em
 // ESPERA ele só gira no eixo, em pulsos curtos separados por pausas em que os ToF medem sem o robô girando, até o
 // oponente ficar a no máximo ALINHA_TOL_DEG do centro, e então fica parado e alinhado (a linha Z do painel mostra
@@ -576,17 +574,24 @@ inline Ajustes& ajustes() {
 // toque do primeiro e o do segundo sensor (a borda é perpendicular à reta que passa pelo centro). Com um sensor só, o
 // giro é de ANG_GIRO_BORDA, para longe dele. O giro para na hora em que algum ToF vê o oponente.
 #define ANG_GIRO_FRENTE   180
-// Fim de luta pela borda: o oponente na frente (encostado, ou visto a até FIM_DIST_MM e a até FIM_ANG_DEG do centro)
-// quando os dois sensores de linha da frente estão no branco quer dizer que ele foi empurrado para fora (a ponta da
-// rampa já passou da faixa). O robô faz a fuga de sempre (ré mínima e o giro de frente para o centro), sem parar o
-// giro por causa de algo que os ToF vejam, e fica parado em ESPERA até o botão de início (ou o go) ser apertado de
-// novo, que começa outra contagem de 5 s. FIM_LUTA_NA_BORDA 0 desliga: o robô volta a procurar o oponente.
+// Fim de luta pela borda: o oponente na frente (encostado, ou, no ataque, visto a até FIM_DIST_MM e FIM_ANG_DEG do centro)
+// quando os sensores de linha da frente estão no branco quer dizer que ele foi empurrado para fora (a ponta da rampa já
+// passou da faixa). O robô faz a fuga de sempre (ré mínima e o giro de frente para o centro), sem parar o giro por
+// causa de algo que os ToF vejam, e fica parado em ESPERA até o botão de início (ou o go) ser apertado de novo, que
+// começa outra contagem de 5 s. É uma das opções do painel ("ajuste fim 0|1|2", gravada no robô): 0 desligado (o
+// robô volta a procurar o oponente), 1 basta um sensor da frente no branco, 2 exige os dois. Empurrando torto, o robô
+// já começa a ré quando o primeiro sensor toca e o segundo pode não chegar na faixa: no simulador (288 lutas, oponente
+// caído visível), com um sensor o fim disparou em 182 de 185 vitórias e com os dois em 34, sem nenhuma parada com o
+// oponente ainda no dojô. FIM_LUTA_NA_BORDA e FIM_DOIS_SENSORES dão só o valor de fábrica da opção.
 #define FIM_LUTA_NA_BORDA 1
-// Com 1, o fim exige os dois sensores da frente no branco (batida de frente). Empurrando torto, o robô já começa a ré
-// quando o primeiro toca e o segundo pode não chegar na faixa: com 0, um sensor da frente basta.
-#define FIM_DOIS_SENSORES 1
+#define FIM_DOIS_SENSORES 0
+#define FIM_LUTA_FABRICA  (FIM_LUTA_NA_BORDA ? (FIM_DOIS_SENSORES ? 2 : 1) : 0)
 #define FIM_ANG_DEG       30
 #define FIM_DIST_MM       150
+inline Ajustes& ajustes() {
+  static Ajustes a = { QTD_TOF, AUTO_START != 0, false, false, false, WIFI_LEVE != 0, FIM_LUTA_FABRICA };
+  return a;
+}
 #define T_BUSCA_GIRO_MS   1500   // BUSCA: tempo girando nos pontos cegos sem achar nada
 #define T_BUSCA_AVANCO_MS 250    // BUSCA: tempo do avanço curto que muda o ponto de vista
 // Vigia com o dojô vazio (oponente caiu ou não existe). Na BUSCA, depois de VIGIA_SEM_VER_MS sem ver o oponente, de

@@ -6,7 +6,7 @@
 
 static const char* NS = "ajustes";
 
-static Ajustes fabrica() { return Ajustes{QTD_TOF, AUTO_START != 0, false, false, false, WIFI_LEVE != 0}; }
+static Ajustes fabrica() { return Ajustes{QTD_TOF, AUTO_START != 0, false, false, false, WIFI_LEVE != 0, FIM_LUTA_FABRICA}; }
 
 void ajustes_carrega() {
   Ajustes& a = ajustes();
@@ -20,6 +20,7 @@ void ajustes_carrega() {
   if (pr.isKey("alin")) a.alinha_contagem = pr.getUShort("alin", 0) != 0;
   if (pr.isKey("wifi")) a.wifi_luta = pr.getUShort("wifi", 0) != 0;
   if (pr.isKey("leve")) a.wifi_leve = pr.getUShort("leve", 0) != 0;
+  if (pr.isKey("fim")) { uint16_t f = pr.getUShort("fim", a.fim_luta); if (f <= 2) a.fim_luta = (uint8_t)f; }
   pr.end();
 }
 
@@ -31,6 +32,9 @@ int8_t ajustes_define(const char* nome, int valor) {
     if (valor != 5 && valor != 7) return AJUSTE_INVALIDO;
     chave = "tof";
     if (a.tof != valor) res = AJUSTE_REINICIA;   // o resto do firmware leu a quantidade no boot; só aplica depois de reiniciar
+  } else if (!strcasecmp(nome, "fim")) {
+    if (valor < 0 || valor > 2) return AJUSTE_INVALIDO;
+    chave = "fim"; a.fim_luta = (uint8_t)valor;
   } else {
     if (valor != 0 && valor != 1) return AJUSTE_INVALIDO;
     if      (!strcasecmp(nome, "auto"))   { chave = "auto"; a.autonomo = valor; }
@@ -58,7 +62,8 @@ int8_t ajustes_padrao() {
 bool ajustes_gravado() {
   Preferences pr;
   if (!pr.begin(NS, true)) return false;
-  bool g = pr.isKey("tof") || pr.isKey("auto") || pr.isKey("blat") || pr.isKey("alin") || pr.isKey("wifi") || pr.isKey("leve");
+  bool g = pr.isKey("tof") || pr.isKey("auto") || pr.isKey("blat") || pr.isKey("alin") || pr.isKey("wifi") || pr.isKey("leve") ||
+           pr.isKey("fim");
   pr.end();
   return g;
 }
