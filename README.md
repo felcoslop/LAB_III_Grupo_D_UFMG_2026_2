@@ -44,7 +44,7 @@ O que se usa no dia a dia com o robô montado. Os detalhes estão nas seções i
 |---|---|---|
 | Rede Wi-Fi do robô | `SUMO-ROBO` | `WIFI_AP_SSID` |
 | Senha do Wi-Fi | `sumo1234` | `WIFI_AP_SENHA` (no mínimo 8 caracteres) |
-| Endereço do robô no painel | `192.168.4.1` | fixo na rede própria do robô |
+| Endereço do robô e do painel | `http://192.168.4.1` no navegador (o robô entrega o painel) | fixo na rede própria do robô |
 | Senha da gravação pelo Wi-Fi (a IDE pede ao carregar) | `sumo-ota` | `OTA_SENHA` |
 | Porta da gravação pelo Wi-Fi | "sumo at 192.168.4.1" na IDE, porta 3232 | `OTA_PORTA` |
 | Monitor Serial | 115200 baud, com "Nova linha" | `SERIAL_BAUD` |
@@ -88,7 +88,7 @@ Para desligar: `stop` (ou o botão PARAR do painel), desconecte a bateria dos mo
 3. Conferência: o botão de início acende o LED azul do ESP32 e começa a contagem de 5 s (com `USAR_MOTORES 1` o robô luta depois dela; faça com as rodas no ar e mande `stop`), a DIP 3 ligada mostra a estratégia Fan out no painel e os 4 sensores de linha leem perto de 1000 mV ou mais no preto e uns 260 mV no branco.
 4. Na competição: contagem "Parado" e Wi-Fi "Desliga ao largar" (o regulamento proíbe rádio durante a luta).
 
-O painel também abre no celular, pelo Wi-Fi: veja [Painel pelo celular](#painel-pelo-celular).
+O painel abre no PC e no celular pelo Wi-Fi: na rede `SUMO-ROBO`, abra `http://192.168.4.1` no navegador, e ele conecta sozinho ([Painel pelo celular](#painel-pelo-celular)). Se a rede não aparecer, o rádio está desligado: firmware gravado sem `USAR_WIFI 1` (só a USB grava de novo) ou luta começada sem painel (desligue e ligue a KCD1).
 
 ## Contexto
 
@@ -737,12 +737,12 @@ Detalhes que importam no uso:
 
 #### Painel pelo celular
 
-O painel funciona no navegador do celular só pelo Wi-Fi (o celular não tem a Web Serial da USB). A página se ajusta à tela e o cartão do controle remoto tem as setas na tela, que funcionam no toque. O robô não serve a página, então ela precisa chegar ao celular de um destes jeitos:
+O painel funciona no navegador do celular só pelo Wi-Fi (o celular não tem a Web Serial da USB). A página se ajusta à tela e o cartão do controle remoto tem as setas na tela, que funcionam no toque.
 
-- **Arquivo copiado (Android):** antes de entrar na rede do robô, que não tem internet, passe o `painel_sumo.html` para o celular (Drive, WhatsApp para você mesmo) e salve em Downloads. Conecte o celular na rede `SUMO-ROBO` (senha `sumo1234`) e, se o Android avisar que a rede não tem internet, escolha manter a conexão (se não conectar, desligue os dados móveis). Abra o arquivo pelo app Arquivos com o Chrome, ou digite `file:///sdcard/Download/painel_sumo.html` na barra do Chrome. No iPhone o app Arquivos não roda o painel; use o outro jeito.
-- **Pelo computador (qualquer celular):** o computador e o celular na rede `SUMO-ROBO`; no computador, na pasta `painel`, `python -m http.server 8000`; o `ipconfig` mostra o endereço do computador nessa rede (normalmente `192.168.4.2`); no celular, `http://192.168.4.2:8000/painel_sumo.html`. Se o Windows perguntar, libere o Python no firewall em rede privada.
+1. Conecte o celular na rede `SUMO-ROBO` (senha `sumo1234`). Se o Android avisar que a rede não tem internet, escolha manter a conexão; se a página não abrir, desligue os dados móveis.
+2. Abra `http://192.168.4.1` no navegador. O robô entrega o painel, que escolhe "Wi-Fi" e conecta sozinho.
 
-No painel, escolha "Wi-Fi", confira o endereço `192.168.4.1` e conecte. Deixe a telemetria em "Leve" (o padrão) para os comandos responderem rápido.
+Deixe a telemetria em "Leve" (o padrão) para os comandos responderem rápido. Com firmware sem a página (`WIFI_SERVE_PAINEL 0` ou anterior a ela), o painel precisa chegar ao celular de outro jeito: copiado para o celular e aberto pelo Chrome (Android), ou servido pelo computador na mesma rede (`python -m http.server 8000` na pasta `painel` e `http://IP-do-computador:8000/painel_sumo.html` no celular).
 
 | Oponente à vista (rumo ATACAR) | Arena vazia (rumo PROCURAR) |
 |---|---|
