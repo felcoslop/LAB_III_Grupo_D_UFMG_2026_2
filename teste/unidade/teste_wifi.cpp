@@ -12,6 +12,8 @@
 #include <cstdlib>
 #include <string>
 #include <vector>
+#include <chrono>
+#include <cstring>
 #include "WiFi.h"
 #include "esp_wifi.h"
 #include "ESPmDNS.h"
@@ -20,6 +22,9 @@
 #include "config.h"
 #include "telemetria.h"
 #include "estados.h"
+#if WIFI_SERVE_PAINEL
+#include "src/painel_gz.h"
+#endif
 
 #if !USAR_WIFI
 #error "este teste precisa de -DUSAR_WIFI=1"
@@ -151,6 +156,51 @@ int main() {
   confere(lidoDoAnel() == "\n", "/cmd vazio vale um ENTER");
   c.fecha();
 
+  // ---- conexão parada (o navegador abre conexões de reserva sem mandar nada): não segura as outras requisições
+  {
+    Cliente parado; parado.abre();                    // conecta e não manda nada
+    bombeia(5);
+    Cliente rapido; rapido.abre(); rapido.manda("GET /ping HTTP/1.1\r\n\r\n");
+    int ms = 0; while (ms < 1400 && !rapido.tem("pong")) { bombeia(1); rapido.le(); ms++; }
+    confere(rapido.tem("pong"), "com uma conexão parada aberta, o /ping é atendido na hora (ms)", ms);
+    confere(ms < 50, "sem esperar a conexão parada expirar", ms);
+    bombeia(1600);
+    confere(parado.fechado(), "a conexão parada é encerrada depois de 1,5 s");
+    parado.fecha(); rapido.fecha();
+  }
+
+  // ---- ordem e atraso dos comandos do painel (sessão s, sequência n, instante t em ms desde que a página abriu)
+  {
+    auto cmd = [&](const char* q) { Cliente k; k.abre(); std::string r = std::string("GET /cmd?") + q + " HTTP/1.1\r\n\r\n"; k.manda(r); drena(k, 30); k.fecha(); };
+    usb.clear();
+    uint32_t base = (uint32_t)(relogio_us / 1000);    // a página "abriu" agora: t = ms desde então
+    char q[160];
+    snprintf(q, sizeof(q), "c=s1&s=77&n=1&t=%u", 0u); cmd(q);
+    confere(lidoDoAnel() == "s1\n", "comando com sessão, sequência e instante entra normalmente");
+    uint32_t agora = (uint32_t)(relogio_us / 1000) - base;
+    snprintf(q, sizeof(q), "c=stop&s=77&n=3&t=%u", agora); cmd(q);
+    snprintf(q, sizeof(q), "c=go&s=77&n=2&t=%u", agora > 50 ? agora - 50 : 0); cmd(q);    // o go foi dado antes do stop e chegou depois
+    confere(lidoDoAnel() == "stop\n", "um go que chega depois do stop (sequência menor) é ignorado");
+    confere(usb.find("fora de ordem") != std::string::npos, "e o terminal avisa");
+    snprintf(q, sizeof(q), "c=stop&s=77&n=3&t=%u", agora); cmd(q);
+    confere(lidoDoAnel().empty(), "o mesmo comando repetido (mesma sequência) também é ignorado");
+    bombeia(3000);                                    // 3 s depois de a página abrir
+    agora = (uint32_t)(relogio_us / 1000) - base;
+    snprintf(q, sizeof(q), "c=go&s=77&n=4&t=%u", agora - 2500); cmd(q);  // dado há 2,5 s
+    confere(lidoDoAnel().empty() && usb.find("atrasado") != std::string::npos, "um go que chega 2,5 s atrasado é ignorado por segurança");
+    snprintf(q, sizeof(q), "c=mov+300+0+250+3&s=77&n=5&t=%u", agora - 2500); cmd(q);
+    confere(lidoDoAnel().empty(), "um mov atrasado também é ignorado");
+    snprintf(q, sizeof(q), "c=stop&s=77&n=6&t=%u", agora - 2500); cmd(q);
+    confere(lidoDoAnel() == "stop\n", "o stop atrasado vale (parar nunca é perigoso)");
+    agora = (uint32_t)(relogio_us / 1000) - base;
+    snprintf(q, sizeof(q), "c=go&s=77&n=7&t=%u", agora); cmd(q);
+    confere(lidoDoAnel() == "go\n", "o go na hora vale");
+    snprintf(q, sizeof(q), "c=go&s=99&n=1&t=5"); cmd(q);
+    confere(lidoDoAnel() == "go\n", "outra página (sessão nova) começa a própria sequência");
+    cmd("c=go");
+    confere(lidoDoAnel() == "go\n", "comando sem sessão (painel antigo) vale como antes");
+  }
+
   // ---- OPTIONS (consulta prévia do navegador), caminho inexistente e método errado
   c = Cliente(); c.abre(); c.manda("OPTIONS /cmd HTTP/1.1\r\nOrigin: null\r\n\r\n"); drena(c, 40);
   confere(c.tem("204") && c.tem("Access-Control-Allow-Private-Network: true"), "OPTIONS responde 204 com permissao da rede local");
@@ -162,6 +212,50 @@ int main() {
   confere(c.tem("405"), "POST: 405");
   c.fecha();
   confere(lidoDoAnel().empty(), "as requisições recusadas não deixam comando no anel");
+
+#if WIFI_SERVE_PAINEL
+  // ---- "/" entrega o painel inteiro comprimido (src/painel_gz.h), aos poucos e sem segurar o loop, só em ESPERA
+  {
+    Cliente g; g.abre(); g.manda("GET / HTTP/1.1\r\nHost: 192.168.4.1\r\nAccept-Encoding: gzip\r\n\r\n");
+    double piorPasso = 0; int voltas = 0;
+    Cliente q;                                        // no meio da entrega, um /ping em outra conexão
+    bool pingNoMeio = false;
+    for (int i = 0; i < 20000 && !g.fechado(); i++) {
+      auto t0 = std::chrono::steady_clock::now();
+      bombeia(1);
+      double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
+      if (us > piorPasso) piorPasso = us;
+      voltas++;
+      if (i % 3 == 0) g.le();                         // o navegador lê mais devagar que o robô manda
+      if (i == 30) { q.abre(); q.manda("GET /ping HTTP/1.1\r\n\r\n"); }
+      if (i > 30 && q.fd >= 0) { q.le(); if (q.tem("pong")) { pingNoMeio = true; q.fecha(); } }
+    }
+    g.le();
+    size_t fimCab = g.rx.find("\r\n\r\n");
+    std::string cab = fimCab == std::string::npos ? "" : g.rx.substr(0, fimCab);
+    std::string corpo = fimCab == std::string::npos ? "" : g.rx.substr(fimCab + 4);
+    char tam[64]; snprintf(tam, sizeof(tam), "Content-Length: %u", (unsigned)PAINEL_GZ_N);
+    confere(cab.find("200 OK") != std::string::npos && cab.find("Content-Encoding: gzip") != std::string::npos &&
+            cab.find("text/html") != std::string::npos && cab.find(tam) != std::string::npos, "/ entrega o painel em gzip, com o tamanho certo");
+    confere(corpo.size() == PAINEL_GZ_N && memcmp(corpo.data(), PAINEL_GZ, PAINEL_GZ_N) == 0, "o painel chega inteiro e igual ao do firmware (bytes)", (double)corpo.size());
+    confere(g.fechado(), "e a conexão fecha no fim (Connection: close)");
+    confere(piorPasso < 5000, "o loop nunca espera a rede: pior volta durante a entrega (us)", piorPasso);
+    confere(pingNoMeio, "no meio da entrega, outra requisição (/ping) é atendida");
+    printf("       %u bytes em %d voltas do loop\n", (unsigned)PAINEL_GZ_N, voltas);
+    g.fecha();
+    // /index.html também serve, e fora da ESPERA o robô não entrega a página
+    Cliente h; h.abre(); h.manda("GET /index.html HTTP/1.1\r\n\r\n"); drena(h, 60);
+    confere(h.tem("200 OK") && h.tem("Content-Encoding: gzip"), "/index.html também entrega o painel");
+    h.fecha(); bombeia(5);
+    ajustes().wifi_luta = true;                       // na luta, com o rádio mantido de propósito
+    estadoFalso = BUSCA;
+    Cliente l; l.abre(); l.manda("GET / HTTP/1.1\r\n\r\n"); drena(l, 60);
+    confere(l.tem("503") && !l.tem("Content-Encoding: gzip"), "na luta (fora da ESPERA) o painel não é entregue: 503");
+    l.fecha();
+    estadoFalso = ESPERA; ajustes().wifi_luta = false; bombeia(5);
+    confere(telemetria_wifi_ligado(), "e o rádio continua ligado");
+  }
+#endif
 
   // ---- /stream: cada linha do Log vira um evento "data: ..."
   Cliente p; p.abre(); p.manda("GET /stream HTTP/1.1\r\nAccept: text/event-stream\r\n\r\n"); drena(p, 40);

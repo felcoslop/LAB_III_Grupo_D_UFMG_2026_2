@@ -318,7 +318,10 @@ jobs:
           export CHROME_PATH="$(command -v google-chrome)"
           echo "Chrome: $CHROME_PATH $("$CHROME_PATH" --version 2>&1 | head -1)"
           falhou=0
-          for t in smoke_wifi smoke_calibracao smoke_demo smoke_opcoes; do
+          # o robô com o servidor de verdade (telemetria.cpp), que entrega o painel em http://127.0.0.1:8080/
+          g++ -std=c++11 -O1 -DUSAR_WIFI=1 -I teste/unidade/stub_wifi -I teste/unidade/stub -I firmware/sumo_esp32 \
+            teste/painel/robo_real.cpp firmware/sumo_esp32/telemetria.cpp -o teste/painel/robo_real
+          for t in smoke_wifi smoke_calibracao smoke_demo smoke_opcoes smoke_robo_real; do
             set +e
             node "teste/painel/$t.mjs" > "saida_$t.txt" 2>&1
             codigo=$?
@@ -344,8 +347,8 @@ jobs:
       - name: Geração do painel e comparação com o arquivo versionado
         run: |
           python ferramentas/gera_painel.py
-          git diff --exit-code -- painel/painel_sumo.html || {
-            echo "::error::painel/painel_sumo.html desatualizado: rode python ferramentas/gera_painel.py e faça o commit"
+          git diff --exit-code -- painel/painel_sumo.html firmware/sumo_esp32/src/painel_gz.h || {
+            echo "::error::painel/painel_sumo.html ou firmware/sumo_esp32/src/painel_gz.h desatualizado: rode python ferramentas/gera_painel.py e faça o commit"
             exit 1
           }
       - name: Página do simulador com as constantes do config.h

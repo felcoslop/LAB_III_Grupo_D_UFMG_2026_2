@@ -349,6 +349,10 @@ const JAN = 40;
 let port = null, reader = null, writer = null, conectado = false, demo = false;
 let modo = null;                 // "usb", "wifi" ou null
 let es = null, wifiBase = "", wifiErros = 0, wifiFila = [], wifiBombando = false;
+// Cada comando pelo Wi-Fi leva a sessão (sorteada ao abrir a página), a sequência e o instante em que foi dado: o robô
+// descarta o que chega fora de ordem e o movimento ou a largada que chega mais de 1 s atrasado (telemetria.cpp).
+const WIFI_SESSAO = 1 + Math.floor(Math.random() * 2000000000);
+let wifiSeq = 0;
 const rede = {n: 0, t0: performance.now(), hz: 0, perd: 0, tot: 0, espAnt: null};
 const $ = id => document.getElementById(id);
 if (!("serial" in navigator)) $("nosupport").style.display = "block";
@@ -1549,7 +1553,7 @@ async function conectarWifi() {
   wifiBase = "http://" + ip;
   pararDemo();
   if (location.protocol === "https:") {
-    log("[painel] este painel foi aberto por https e o navegador bloqueia a conexão com o robô (http). Abra o arquivo painel_sumo.html direto do disco.", "e"); return;
+    log("[painel] este painel foi aberto por https e o navegador bloqueia a conexão com o robô (http). Na rede do robô, abra http://192.168.4.1 (o robô entrega o painel) ou o painel_sumo.html direto do disco.", "e"); return;
   }
   log(`[painel] procurando o robô em ${wifiBase} ... (o computador precisa estar na rede do robô)`, "u");
   $("status").textContent = "Wi-Fi: procurando"; $("status").className = "pill demo"; $("bConn").disabled = true;
@@ -1557,8 +1561,9 @@ async function conectarWifi() {
     const r = await fetch(wifiBase + "/ping", {cache: "no-store", signal: AbortSignal.timeout(4000)});
     if ((await r.text()).trim() !== "pong") throw new Error("resposta diferente de pong");
   } catch (e) {
-    log("[painel] o robô não respondeu em " + wifiBase + ": " + e.message + ". Confira: firmware com USAR_WIFI 1, computador na rede SUMO-ROBO (senha sumo1234), "
-        + "e, se o Chrome perguntar sobre acesso à rede local, permita.", "e");
+    log("[painel] o robô não respondeu em " + wifiBase + ": " + e.message + ". Confira: a rede SUMO-ROBO aparece (se não aparece, o rádio está desligado: "
+        + "firmware sem USAR_WIFI 1, ou a luta começou sem painel e só volta reiniciando o robô), o computador ou o celular está nela (senha sumo1234) "
+        + "e, se o Chrome perguntar sobre acesso à rede local, permita. O jeito mais seguro é abrir http://192.168.4.1 no navegador: o robô entrega o painel.", "e");
     $("status").textContent = "desconectado"; $("status").className = "pill"; $("bConn").disabled = false; return;
   }
   wifiErros = 0; wifiFila = []; rede.espAnt = null;
@@ -1579,18 +1584,19 @@ async function conectarWifi() {
 }
 // Fila de comandos do Wi-Fi: um de cada vez e na ordem; um mov ou pwm que ainda não saiu é trocado pelo mais novo.
 function enviaWifi(t) {
-  const mov = /^(mov|pwm) /;
-  if (t === "stop") wifiFila = wifiFila.filter(x => !mov.test(x));      // o stop passa na frente de movimentos que ainda não saíram
-  if (mov.test(t) && wifiFila.length && mov.test(wifiFila[wifiFila.length - 1])) wifiFila[wifiFila.length - 1] = t;
-  else wifiFila.push(t);
+  const mov = /^(mov|pwm) /, item = {c: t, t: Math.round(performance.now())};
+  if (t === "stop") wifiFila = wifiFila.filter(x => !mov.test(x.c) && x.c !== "go");   // o stop passa na frente de movimentos e largadas que ainda não saíram
+  if (mov.test(t) && wifiFila.length && mov.test(wifiFila[wifiFila.length - 1].c)) wifiFila[wifiFila.length - 1] = item;
+  else wifiFila.push(item);
   bombaWifi();
 }
 async function bombaWifi() {
   if (wifiBombando) return; wifiBombando = true;
   while (wifiFila.length && modo === "wifi") {
-    const t = wifiFila.shift();
+    const it = wifiFila.shift();
     try {
-      await fetch(wifiBase + "/cmd?c=" + encodeURIComponent(t), {mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(2500)});
+      await fetch(`${wifiBase}/cmd?c=${encodeURIComponent(it.c)}&s=${WIFI_SESSAO}&n=${++wifiSeq}&t=${it.t}`,
+                  {mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(2500)});
       wifiErros = 0;
     } catch (e) { if (++wifiErros === 1 || wifiErros % 20 === 0) log("[painel] comando não chegou ao robô: " + e.message, "e"); }
   }
@@ -1935,6 +1941,14 @@ if ("serial" in navigator) navigator.serial.addEventListener("disconnect", () =>
 montaTabela(); montaBorda(); cena3d(); vista("persp"); tam2d(); painel(); painelBorda(); calUi(); alUi(); wsUi(); cfgUi(); ajUi();
 (function loop() { desenha2d(); desenha3d(); requestAnimationFrame(loop); })();
 log("[painel] Pronto. Conecte pela USB (Chrome ou Edge) ou pelo Wi-Fi do robô (firmware com USAR_WIFI 1), ou use o modo demo.", "u");
+// Painel entregue pelo próprio robô (http://192.168.4.1/, WIFI_SERVE_PAINEL no config.h): o Wi-Fi já vem escolhido, o endereço é o
+// da página (mesma origem, sem pedido de acesso à rede local) e a conexão começa sozinha.
+const PELO_ROBO = location.protocol === "http:" && (location.pathname === "/" || location.pathname === "/index.html");
+if (PELO_ROBO) {
+  $("selCon").value = "wifi"; $("ip").value = location.host; $("ip").style.display = "";
+  log(`[painel] painel entregue pelo robô (${location.host}): conectando pelo Wi-Fi`, "u");
+  setTimeout(conectar, 300);
+}
 </script>
 </body>
 </html>

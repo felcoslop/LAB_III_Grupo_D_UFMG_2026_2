@@ -514,6 +514,15 @@ inline Ajustes& ajustes() {
 #define WIFI_STA_SENHA    ""
 #define WIFI_NOME_MDNS    "sumo"         // endereço http://sumo.local quando o sistema suporta
 #define WIFI_DESLIGA_SEM_PAINEL 1        // 1: a luta sem painel conectado desliga o rádio
+// O próprio robô entrega o painel: com o computador ou o celular na rede SUMO-ROBO, é só abrir http://192.168.4.1 no
+// navegador, sem copiar o painel_sumo.html e sem servidor no computador. A página já escolhe o Wi-Fi e conecta sozinha.
+// Como a página e o robô ficam no mesmo endereço, o navegador não pede a permissão de acesso à rede local nem bloqueia a
+// conexão, o que pode acontecer com o painel aberto do disco ou de outro computador. O painel vai comprimido no firmware
+// (src/painel_gz.h, uns 200 KB de flash, gerado pelo ferramentas/gera_painel.py) e sai aos poucos, sem segurar o loop, só
+// com o robô em ESPERA. WIFI_SERVE_PAINEL 0 tira a página do firmware (o painel aberto do disco continua valendo).
+#ifndef WIFI_SERVE_PAINEL
+#define WIFI_SERVE_PAINEL 1
+#endif
 // Gravação do firmware pelo Wi-Fi (OTA, biblioteca ArduinoOTA que já vem no core do ESP32), só com USAR_WIFI 1. Com o
 // computador na rede do robô, a IDE mostra em Ferramentas > Porta uma porta de rede ("sumo at 192.168.4.1") e pede a
 // senha OTA_SENHA ao carregar. Cuidados: o robô só atende o pedido em ESPERA (sem teste mov/pwm e sem o alinhamento; na
