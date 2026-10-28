@@ -1,5 +1,7 @@
 // hal.cpp
 // Implementação do Arduino.h, Wire.h e VL53L0X.h de mentira em cima do mundo simulado.
+#include <cstring>
+#include <cmath>
 #include "Arduino.h"
 #include "Wire.h"
 #include "VL53L0X.h"
@@ -118,6 +120,10 @@ void VL53L0X::atualiza() {
     sim::PerfilToF pf = longo ? sim::PerfilToF{0.00165 / 1.7, 1.5, 0.008, 2000}
                               : sim::PerfilToF{0.00165, 1.0, 0.003, 1200};
     valor = (uint16_t)H.mundo->tofMede(TOF[i].x, TOF[i].y, TOF[i].ang, pf, nullptr);
+    if (H.fioMm > 0 && !strcmp(TOF[i].nome, H.fioSensor) && H.mundo->uniforme(0, 1) < H.fioFrac) {
+      int f = H.fioMm + (int)lround(H.mundo->uniforme(-H.fioVar, H.fioVar));
+      if (f < (int)valor) valor = (uint16_t)f;          // o fio fica entre o sensor e o resto
+    }
     pronta = true;
     proxima += orcamento + 1500;           // orçamento mais o tempo de troca de dados do chip
   }

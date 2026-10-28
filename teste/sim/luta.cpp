@@ -19,6 +19,9 @@
 //   -a          diagnóstico a cada 100 ms: arena e oponente estimados contra os de verdade
 //   -x          dojô vazio: o oponente some (como depois de cair) e o round vai até o fim; no fim, uma linha
 //               "vazio:" com o início da vigia, o quanto o robô andou e girou nela e se ele caiu
+//   -w MM[:F]   fio na frente do LE a MM mm da face (±8 mm), em F das medidas (padrão 1): o sensor "alucina"
+//   -p          espera 3,4 s parado antes do start (para comparar com -W na mesma linha do tempo)
+//   -W          com -p, aprende o fundo dos ToF (comando fundo) nesse tempo parado, antes do start
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -29,6 +32,7 @@
 #include "config.h"
 #include "percepcao.h"
 #include "estados.h"
+#include "oponente.h"
 #include "cinematica.h"
 #include "motores.h"
 #include "hal.h"
@@ -155,7 +159,7 @@ int main(int argc, char** argv) {
   uint32_t semente = 1;
   std::string tipo = "espelho", cor = "escuro", arqRastro;
   int dip = 0;
-  bool pessoas = false, diag = false, vazio = false;
+  bool pessoas = false, diag = false, vazio = false, preFase = false, aprendeFundo = false;
   double tRound = 90, vBat = -1;
   for (int i = 1; i < argc; i++) {
     std::string a = argv[i];
@@ -171,6 +175,9 @@ int main(int argc, char** argv) {
     else if (a == "-v") H.verboso = true;
     else if (a == "-a") diag = true;
     else if (a == "-x") vazio = true;
+    else if (a == "-w") { std::string v = prox(); H.fioMm = atoi(v.c_str()); size_t k = v.find(':'); if (k != std::string::npos) H.fioFrac = atof(v.c_str() + k + 1); }
+    else if (a == "-p") preFase = true;
+    else if (a == "-W") { preFase = true; aprendeFundo = true; }
   }
   Mundo M(semente * 2654435761u + 17);
   H.mundo = &M;
@@ -205,7 +212,8 @@ int main(int argc, char** argv) {
 
   const double dtFis = 0.00025;
   const uint64_t passoLoop = 1000;      // loop do firmware a cada 1 ms
-  uint64_t tStart = H.us + 200000;      // start 0,2 s depois do boot
+  uint64_t tStart = H.us + 200000 + (preFase ? (uint64_t)(FUNDO_APRENDE_MS + 400) * 1000 : 0);   // start 0,2 s depois do boot
+  if (aprendeFundo) { tof_fundo_zera(); tof_fundo_aprende(); }
   bool apertou = false;
   double tLiberado = -1;                // instante em que os robôs podem andar (5 s depois do start)
   uint64_t proxRastro = 0, proxIa = 0, proxDiag = 0;
@@ -231,6 +239,8 @@ int main(int argc, char** argv) {
     percepcao_atualiza();
     estados_passo();
     percepcao_manutencao(estado_atual() == ESPERA && !estados_teste_ativo());
+    if (tof_fundo_terminou() && H.verboso)
+      for (uint8_t i = 0; i < N_TOF; i++) printf("# fundo %s: %d a %d mm\n", TOF[i].nome, tof_fundo_min(i), tof_fundo_max(i));
     Estado e = estado_atual();
 #if __has_include("arena.h")
     bool fugaAnt = estAnt == RECUO || estAnt == AVANCO_BORDA || estAnt == SAIDA_LATERAL || estAnt == GIRO_BORDA;
@@ -312,7 +322,7 @@ int main(int argc, char** argv) {
       break;
     }
     if (tLiberado > 0 && M.t >= tLiberado + tRound) { resultado = 0; tFim = tRound; break; }
-    if (!apertou && H.us > 3000000) break;   // start não aceito (sensores faltando)
+    if (!apertou && H.us > tStart + 2800000) break;   // start não aceito (sensores faltando)
   }
   if (rastro) {
     fprintf(rastro, "\n],\"oponente\":\"%s\",\"cor\":\"%s\",\"dip\":%d,\"semente\":%u,\"resultado\":%d,\"tempo\":%.2f,"

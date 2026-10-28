@@ -41,6 +41,7 @@ static void ajuda() {
   Log.println(F("# cal NOME [P1 P2]   calibra 2 pontos (padrao 50 e 300 mm), grava no ESP32"));
   Log.println(F("# calver             mostra ganho/offset de cada sensor"));
   Log.println(F("# calzera NOME|todos apaga a calibracao gravada"));
+  Log.println(F("# fundo | fundo zera aprende os fios e pecas do robo perto dos ToF (3 s, parado, nada a menos de 10 cm) / apaga"));
   Log.println(F("# medir NOME MM      confere: media, ruido e erro com alvo a MM"));
   Log.println(F("# borda              liga/desliga leitura dos sensores de borda (mV, limiar)"));
   Log.println(F("# calborda           diagnostico + calibracao da borda: ar, preto e branco"));
@@ -75,6 +76,9 @@ static void lista() {
                   TOF[i].endereco, TOF[i].x, TOF[i].y, TOF[i].ang, tof_cal_ganho(i), tof_cal_offset(i),
                   tof_cal_gravada(i) ? "ESP32" : "config",
                   !tof_ok(i) ? "FALHOU" : ((tof_obstruidos() >> i) & 1 ? "OBSTRUIDO (le menos de 15 mm parado)" : "OK"));
+  for (uint8_t i = 0; i < N_TOF; i++)
+    if (tof_fundo_max(i) > 0) Log.printf("# fundo %-3s leituras de %d a %d mm ignoradas (peca do robo no cone; fundo zera apaga)\n", TOF[i].nome,
+                                         tof_fundo_min(i), tof_fundo_max(i));
   Log.printf("# sensor central (decide ataque): %s\n", tof_centro() >= 0 ? TOF[tof_centro()].nome : "-");
   uint8_t b = chave_bits();
   Log.printf("# chave DIP: %d%d%d%d -> estrategia %s, oponente %s (sensores no perfil %s)%s\n", b & 1, (b >> 1) & 1,
@@ -456,7 +460,7 @@ static void bordaLim(const char* arg) {
 // (o painel manda s1 logo depois de abrir a porta USB) e depois de cada calibração:
 //   G,i,nome,x,y,ang            geometria de cada ToF
 //   I,i,ok                      sensor respondendo
-//   C,i,ganho,offset,gravada    calibração do ToF
+//   C,i,ganho,offset,gravada,fundoMin,fundoMax    calibração do ToF e faixa do fundo (0,0 = sem fundo)
 //   R,i,nome,x,y,altura,limiar,preto,branco,gravada,abaixo,limiarDePista    sensores de borda
 //   B,frente,tras,esq,dir,alt_corpo,alt_lente,nomeGeometria  corpo do robô
 //   E,nome0,nome1,...           nomes dos estados
@@ -482,7 +486,7 @@ static void streamCabecalho() {
   for (uint8_t i = 0; i < N_TOF; i++) {
     Log.printf("G,%u,%s,%d,%d,%d\n", i, TOF[i].nome, TOF[i].x, TOF[i].y, TOF[i].ang);
     Log.printf("I,%u,%u\n", i, tof_ok(i) ? 1 : 0);
-    Log.printf("C,%u,%.4f,%.2f,%u\n", i, tof_cal_ganho(i), tof_cal_offset(i), tof_cal_gravada(i) ? 1 : 0);
+    Log.printf("C,%u,%.4f,%.2f,%u,%d,%d\n", i, tof_cal_ganho(i), tof_cal_offset(i), tof_cal_gravada(i) ? 1 : 0, tof_fundo_min(i), tof_fundo_max(i));
   }
 #if USAR_BORDA
   for (uint8_t i = 0; i < N_BORDA; i++)
@@ -662,6 +666,14 @@ static void executa(char* c) {
   else if (!strncmp(c, "bordalim ", 9)) bordaLim(original + 9);
   else if (!strncmp(c, "calzera ", 8)) { calzera(original + 8); streamCabecalho(); }
   else if (!strncmp(c, "medir ", 6))   medir(original + 6);
+  else if (!strcmp(c, "fundo")) {
+    if (estado_atual() != ESPERA || estados_teste_ativo()) Log.println(F("! pare o robo antes (stop): o fundo so e medido parado"));
+    else {
+      tof_fundo_aprende();
+      Log.printf("# fundo: medindo os ToF por %u s; deixe o robo parado e nada a menos de 10 cm dele (maos tambem)\n", (unsigned)(FUNDO_APRENDE_MS / 1000));
+    }
+  }
+  else if (!strcmp(c, "fundo zera")) { tof_fundo_zera(); Log.println(F("# fundo apagado: todos os ToF usam todas as leituras")); streamCabecalho(); }
   else if (!strcmp(c, "init")) {
     if (estado_atual() != ESPERA) Log.println(F("! pare o robo antes (stop)"));
     else { uint8_t n = tof_reinicia_falhos(); Log.printf("# %u sensor(es) recuperado(s)\n", n); lista(); }
@@ -745,6 +757,27 @@ static void executa(char* c) {
 
 void debug_init() { ajuda(); lista(); ajustesImprime(); }   // no boot aparecem os comandos, a tabela de sensores e as opções do painel
 
+// Fim da medida do fundo (comando "fundo"): resultado de cada sensor no terminal e cabeçalho novo para o painel. Se o robô
+// sair da ESPERA no meio, a medida é cancelada (o oponente perto ou o robô andando estragariam o resultado).
+static void fundoPasso() {
+  if (!tof_fundo_aprendendo()) return;
+  if (estado_atual() != ESPERA || estados_teste_ativo()) { tof_fundo_cancela(); Log.println(F("! fundo: medida cancelada (o robo saiu da ESPERA)")); return; }
+  if (!tof_fundo_terminou()) return;
+  uint8_t n = 0;
+  for (uint8_t i = 0; i < N_TOF; i++) {
+    uint16_t tot = tof_fundo_leituras(i), perto = tof_fundo_perto(i);
+    unsigned pct = tot ? (unsigned)(100UL * perto / tot) : 0;
+    if (!tof_ok(i)) Log.printf("# fundo %-3s: sensor sem resposta, nada gravado\n", TOF[i].nome);
+    else if (tof_fundo_max(i) > 0) {
+      n++;
+      Log.printf("# fundo %-3s: peca a %d-%d mm em %u%% das leituras -> leituras de %d a %d mm ignoradas\n", TOF[i].nome,
+                 tof_fundo_min(i) + FUNDO_TOL_MM, tof_fundo_max(i) - FUNDO_TOL_MM, pct, tof_fundo_min(i), tof_fundo_max(i));
+    } else Log.printf("# fundo %-3s: nada perto (%u%% das leituras a ate %d mm)\n", TOF[i].nome, pct, FUNDO_MAX_MM);
+  }
+  Log.printf("# fundo gravado: %u sensor(es) com peca do robo no cone%s\n", n, n ? "; o que aparecer mais perto que a peca continua valendo" : "");
+  streamCabecalho();
+}
+
 // O loop do sumo_esp32.ino chama esta função em toda volta. Primeiro o laço junta os caracteres
 // até formar uma linha e executa o comando; depois os modos contínuos ligados são impressos,
 // cada um no seu ritmo. O painel liga o stream sozinho, enviando s1 logo depois de conectar.
@@ -758,6 +791,7 @@ void debug_passo() {
   }
   uint32_t t = millis();
   if (tReinicia && (int32_t)(t - tReinicia) >= 0) { Serial.flush(); delay(50); ESP.restart(); }
+  fundoPasso();
   if (modoVer    && t - tVer    >= 200) { tVer = t;    imprimeVer(); }
   if (modoId     && t - tId     >= 50)  { tId = t;     imprimeId(); }
   if (modoBorda  && t - tBorda  >= 200) { tBorda = t;  imprimeBorda(); }

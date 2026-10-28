@@ -33,7 +33,11 @@ export function iniciaRoboFalso(porta = 0) {
   const cabecalho = (cfg = {}) => {
     const f = Object.assign({motores: 1, wifi: 1, auto: aj.auto, borda: 1, tof: aj.tof, bancada: 0, radio: 1, linha: aj.linha, alinhaC: aj.alinha, wifiLuta: aj.wifi, leve: aj.leve}, cfg);
     const sens = [["FE", 60, 40, 17], ["FC", 70, 0, 0], ["FD", 60, -40, -17], ["LE", 10, 60, 90], ["LD", 10, -60, -90], ["TE", -30, 66, 160], ["TD", -30, -66, -160]];
-    sens.slice(0, f.tof).forEach(([n, x, y, a], i) => { manda(`G,${i},${n},${x},${y},${a}`); manda(`I,${i},1`); manda(`C,${i},1.0000,0.00,0`); });
+    // cfg.fundo = {LE: [27, 63]} imita o fundo gravado pelo comando "fundo" (C com 7 campos); sem ele, a C antiga (5 campos)
+    sens.slice(0, f.tof).forEach(([n, x, y, a], i) => {
+      manda(`G,${i},${n},${x},${y},${a}`); manda(`I,${i},1`);
+      manda(`C,${i},1.0000,0.00,0` + (f.fundo ? `,${(f.fundo[n] || [0, 0]).join(",")}` : ""));
+    });
     const frente = f.linha ? [77, 81] : [60, 40];
     [["BFE", frente[0], frente[1]], ["BFD", frente[0], -frente[1]], ["BTE", -50, 40], ["BTD", -50, -40]].forEach(([n, x, y], i) => {
       const b = bordas[i];
