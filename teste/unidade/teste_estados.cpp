@@ -344,14 +344,34 @@ int main() {
   confere(estado_atual() == CONTAGEM, "fim de luta: botao de inicio comeca outra contagem de 5 s", estado_atual());
   oponente(false, 0);
 
-  // um sensor só da frente com o oponente encostado: com FIM_DOIS_SENSORES 1 não é fim de luta
-  luta(); oponente(true, 2, 20); P.op.contato = true; passo(400);
-  bordaFrente(-1); passo(40);
-  semBorda(); oponente(false, 0); P.op.contato = false;
-  { uint32_t tr = millis(); while (estado_atual() == RECUO && millis() - tr < 800) passo(); }
-  { uint32_t tg = millis(); while (estado_atual() == GIRO_BORDA && millis() - tg < 2000) passo(); }
-  confere(FIM_DOIS_SENSORES ? estado_atual() == BUSCA : estado_atual() == ESPERA,
-          FIM_DOIS_SENSORES ? "um sensor da frente com o oponente: volta a procurar" : "um sensor da frente com o oponente: fim de luta", estado_atual());
+  // um sensor só da frente com o oponente encostado, nas três escolhas da opção do painel (ajuste fim): com 1 (o
+  // padrão) é fim de luta; com 2 (os dois sensores) e com 0 (desligado) o robô volta a procurar
+  const uint8_t fimAntes = ajustes().fim_luta;
+  confere(fimAntes == 1, "opcao de fabrica: fim de luta com um sensor da frente", fimAntes);
+  for (uint8_t modo = 0; modo <= 2; modo++) {
+    ajustes().fim_luta = modo;
+    luta(); oponente(true, 2, 20); P.op.contato = true; passo(400);
+    bordaFrente(-1); passo(40);
+    semBorda(); oponente(false, 0); P.op.contato = false;
+    { uint32_t tr = millis(); while (estado_atual() == RECUO && millis() - tr < 800) passo(); }
+    { uint32_t tg = millis(); while (estado_atual() == GIRO_BORDA && millis() - tg < 2000) passo(); }
+    confere(modo == 1 ? estado_atual() == ESPERA : estado_atual() == BUSCA,
+            modo == 0 ? "um sensor da frente com o oponente, fim desligado: volta a procurar"
+                      : modo == 1 ? "um sensor da frente com o oponente, fim com um sensor: para" : "um sensor da frente com o oponente, fim com os dois: volta a procurar",
+            estado_atual());
+  }
+  // os dois sensores com o oponente: fim de luta com 2, nada com 0
+  for (uint8_t modo = 0; modo <= 2; modo += 2) {
+    ajustes().fim_luta = modo;
+    luta(); oponente(true, 2, 20); P.op.contato = true; passo(400);
+    borda(true, true, false, false); passo(40);
+    semBorda(); oponente(false, 0); P.op.contato = false;
+    { uint32_t tr = millis(); while (estado_atual() == RECUO && millis() - tr < 800) passo(); }
+    { uint32_t tg = millis(); while (estado_atual() == GIRO_BORDA && millis() - tg < 2000) passo(); }
+    confere(modo == 2 ? estado_atual() == ESPERA : estado_atual() == BUSCA,
+            modo == 2 ? "os dois da frente com o oponente, fim com os dois: para" : "os dois da frente com o oponente, fim desligado: volta a procurar", estado_atual());
+  }
+  ajustes().fim_luta = fimAntes;
 
   // DIP 4: perfil escuro pedido aos sensores e travado no start; duas estratégias ligadas valem a de menor número
   dip = 0x08 | 0x06; luta();

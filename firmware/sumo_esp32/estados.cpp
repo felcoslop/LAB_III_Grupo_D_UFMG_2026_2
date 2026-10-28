@@ -474,9 +474,11 @@ static void preparaGiro() {
   alvoGiro = sentido * (float)ANG_GIRO_BORDA;
 }
 
-// Oponente na frente na hora da batida na borda: encostado, ou visto perto e quase centrado (FIM_* no config.h).
+// Oponente na frente na hora da batida na borda: encostado, ou visto perto e quase centrado durante o ataque (FIM_*
+// no config.h). Fora do ataque (mirando, procurando) um oponente perto não está sendo empurrado: no simulador, sem essa
+// condição o robô parou 4 vezes em 288 lutas com o oponente ainda no dojô.
 static bool opNaFrente() {
-  return P.op.contato || (P.op.visto && fabsf(P.op.angulo) <= FIM_ANG_DEG && distOponente() <= FIM_DIST_MM);
+  return P.op.contato || (est == ATAQUE && P.op.visto && fabsf(P.op.angulo) <= FIM_ANG_DEG && distOponente() <= FIM_DIST_MM);
 }
 
 // Fim da fuga da borda: depois do fim de luta pela borda o robô fica parado esperando o botão; senão, procura.
@@ -882,7 +884,8 @@ void estados_passo() {
       }
       toqueFrente |= m;
       // os dois da frente no branco com o oponente na frente: ele foi empurrado para fora, e esta fuga termina a luta
-      if (FIM_LUTA_NA_BORDA && !fimLuta && ((toqueFrente & 3) == 3 || (!FIM_DOIS_SENSORES && toqueFrente)) && opNaBatida) {
+      const uint8_t modoFim = ajustes().fim_luta;              // opção do painel: 0 desligado, 1 um sensor, 2 os dois
+      if (modoFim && !fimLuta && ((toqueFrente & 3) == 3 || (modoFim == 1 && toqueFrente)) && opNaBatida) {
         fimLuta = true;
         Log.println(F("# fim de luta: sensores da frente no branco com o oponente na frente; fuga e parada"));
       }
