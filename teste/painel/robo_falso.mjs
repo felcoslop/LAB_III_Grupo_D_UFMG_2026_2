@@ -22,7 +22,7 @@ export function iniciaRoboFalso(porta = 0) {
   const fluxos = new Set();
   let streamLigado = false, t0 = Date.now(), timer = null, pista = false, seqJ = 0, rng = 12345, alinha = null, tZ = 0;
   const nomes = ["BFE", "BFD", "BTE", "BTD"];
-  const aj = {auto: 0, linha: 0, tof: 5, alinha: 0, wifi: 0, leve: 0, fim: 1};
+  const aj = {auto: 0, linha: 0, tof: 5, alinha: 0, wifi: 0, leve: 0, fim: 0};
   let ultD = 0, ultQA = 0, ultM = 0;
   const bordas = nomes.map((n) => ({lim: 600, preto: 3000, branco: 450, grav: 0, pista: 0}));
   const rand = () => { rng = (rng * 1664525 + 1013904223) >>> 0; return rng / 4294967296; };
@@ -134,7 +134,7 @@ export function iniciaRoboFalso(porta = 0) {
         else if (servidor.estado !== 0) manda("! pare o robo antes (stop): as opcoes so mudam em ESPERA");
         else if (ajc[1] === "padrao") {
           const reinicia = aj.tof !== 5;
-          Object.assign(aj, {auto: 0, linha: 0, alinha: 0, wifi: 0, leve: 0, fim: 1});
+          Object.assign(aj, {auto: 0, linha: 0, alinha: 0, wifi: 0, leve: 0, fim: 0});
           manda("# ajustes: valores de fabrica");
           if (reinicia) reiniciaRobo(5); else { mostra(); cabecalho(servidor.cfg); }
         } else if (!(ajc[1] in aj) || ajc[2] === undefined || (ajc[1] === "tof" ? ![5, 7].includes(+ajc[2]) : ![0, 1].concat(ajc[1] === "fim" ? [2] : []).includes(+ajc[2]))) {

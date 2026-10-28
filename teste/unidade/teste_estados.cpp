@@ -323,8 +323,11 @@ int main() {
   oponente(true, 5); passo(4);
   confere(estado_atual() == ATAQUE || estado_atual() == MIRA, "oponente visto no meio do giro da borda: o giro para", estado_atual());
 
-  // fim de luta pela borda: os dois sensores da frente no branco com o oponente encostado na frente. Fuga, giro inteiro
-  // (o que os ToF veem no giro não para o giro) e ESPERA, até o botão de início
+  // fim de luta pela borda (opção do painel, desligada de fábrica): os dois sensores da frente no branco com o oponente
+  // encostado na frente. Fuga, giro inteiro (o que os ToF veem no giro não para o giro) e ESPERA, até o botão de início
+  const uint8_t fimFabrica = ajustes().fim_luta;
+  confere(fimFabrica == 0, "opcao de fabrica: fim de luta desligado", fimFabrica);
+  ajustes().fim_luta = 1;
   luta(); oponente(true, 2, 20); P.op.contato = true; passo(400);
   borda(true, true, false, false); passo(40);
   confere(estado_atual() == RECUO, "fim de luta: a batida comeca com o RECUO", estado_atual());
@@ -346,8 +349,6 @@ int main() {
 
   // um sensor só da frente com o oponente encostado, nas três escolhas da opção do painel (ajuste fim): com 1 (o
   // padrão) é fim de luta; com 2 (os dois sensores) e com 0 (desligado) o robô volta a procurar
-  const uint8_t fimAntes = ajustes().fim_luta;
-  confere(fimAntes == 1, "opcao de fabrica: fim de luta com um sensor da frente", fimAntes);
   for (uint8_t modo = 0; modo <= 2; modo++) {
     ajustes().fim_luta = modo;
     luta(); oponente(true, 2, 20); P.op.contato = true; passo(400);
@@ -371,7 +372,7 @@ int main() {
     confere(modo == 2 ? estado_atual() == ESPERA : estado_atual() == BUSCA,
             modo == 2 ? "os dois da frente com o oponente, fim com os dois: para" : "os dois da frente com o oponente, fim desligado: volta a procurar", estado_atual());
   }
-  ajustes().fim_luta = fimAntes;
+  ajustes().fim_luta = fimFabrica;
 
   // DIP 4: perfil escuro pedido aos sensores e travado no start; duas estratégias ligadas valem a de menor número
   dip = 0x08 | 0x06; luta();

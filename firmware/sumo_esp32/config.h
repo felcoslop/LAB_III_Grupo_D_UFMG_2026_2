@@ -582,8 +582,10 @@ inline int16_t borda_y(uint8_t i) {
 // robô volta a procurar o oponente), 1 basta um sensor da frente no branco, 2 exige os dois. Empurrando torto, o robô
 // já começa a ré quando o primeiro sensor toca e o segundo pode não chegar na faixa: no simulador (288 lutas, oponente
 // caído visível), com um sensor o fim disparou em 182 de 185 vitórias e com os dois em 34, sem nenhuma parada com o
-// oponente ainda no dojô. FIM_LUTA_NA_BORDA e FIM_DOIS_SENSORES dão só o valor de fábrica da opção.
-#define FIM_LUTA_NA_BORDA 1
+// oponente ainda no dojô. FIM_LUTA_NA_BORDA e FIM_DOIS_SENSORES dão só o valor de fábrica da opção. No robô (28/10) ele
+// parou na borda com o oponente ainda dentro do dojô (encostado nele na hora em que a frente tocou a faixa): de fábrica
+// fica desligado, e o robô só faz a ré e o giro completo na borda; o painel liga quando quiser.
+#define FIM_LUTA_NA_BORDA 0
 #define FIM_DOIS_SENSORES 0
 #define FIM_LUTA_FABRICA  (FIM_LUTA_NA_BORDA ? (FIM_DOIS_SENSORES ? 2 : 1) : 0)
 #define FIM_ANG_DEG       30

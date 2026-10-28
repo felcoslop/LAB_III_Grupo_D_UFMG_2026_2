@@ -47,8 +47,8 @@ confere(await ate(() => pagina.evaluate(() => S.cfg && S.cfg.opcoes && S.estado 
 confere((await pagina.locator("#cardAj .seg button:disabled").count()) === 0 && (await texto(pagina, "#ajPill")) === "no robô", "conectado em ESPERA: os seletores liberam");
 confere((await marcado(pagina, "auto")) === 0 && (await marcado(pagina, "linha")) === 0 && (await marcado(pagina, "tof")) === 5 &&
         (await marcado(pagina, "alinha")) === 0 && (await marcado(pagina, "wifi")) === 0 && (await marcado(pagina, "leve")) === 0 &&
-        (await marcado(pagina, "fim")) === 1,
-        "valores do robô de mentira marcados: autônomo desligado, linha no CAD, 5 ToF, contagem parada, Wi-Fi desliga ao largar, telemetria completa, fim de luta com um sensor");
+        (await marcado(pagina, "fim")) === 0,
+        "valores do robô de mentira marcados: autônomo desligado, linha no CAD, 5 ToF, contagem parada, Wi-Fi desliga ao largar, telemetria completa, fim de luta desligado");
 confere((await pagina.evaluate(() => S.geo.length)) === 5 && (await pagina.evaluate(() => S.bg[0].x + "," + S.bg[0].y)) === "60,40", "tabela com 5 ToF e BFE na posição do CAD");
 
 // modo autônomo
@@ -121,6 +121,8 @@ await clica(pagina, "fim", 0);
 confere(await ate(() => robo.recebidos.includes("ajuste fim 0")) && await ate(async () => (await marcado(pagina, "fim")) === 0), "Fim de luta Desligado: manda ajuste fim 0 e marca");
 await clica(pagina, "fim", 1);
 confere(await ate(() => robo.recebidos.includes("ajuste fim 1")) && await ate(async () => (await marcado(pagina, "fim")) === 1), "Fim de luta Um sensor: manda ajuste fim 1 e marca");
+await clica(pagina, "fim", 0);
+await ate(async () => (await marcado(pagina, "fim")) === 0);
 // firmware sem o fim de luta (linha F de 11 campos): só esse seletor trava, com aviso
 robo.cfg = { semFim: true };
 await clica(pagina, "auto", 1); await clica(pagina, "auto", 0);
