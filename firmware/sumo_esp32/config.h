@@ -194,6 +194,34 @@ static const CfgToF TOF[] = {
 #define FUNDO_TOL_MM      10
 #define FUNDO_APRENDE_MS  3000
 #define FUNDO_FRACAO      0.25f
+// A peça do robô fica parada, então as leituras dela quase não variam. Só vira fundo o que fica numa faixa estreita
+// (FUNDO_ESPALHA_MM entre os 10% mais perto e os 10% mais longe); leitura perto que pula muito é o chão (abaixo).
+#define FUNDO_ESPALHA_MM  30
+
+// Filtro de leitura falsa dos ToF. Sem alvo no alcance, o VL53L0X ainda solta medidas: o retorno fraco do chão que
+// entra pela borda de baixo do cone de 25 graus (robô inclinado, piso claro, faixa branca do dojô), reflexo de parede
+// longe e ruído. Essas medidas pulam dezenas a centenas de mm de uma para a outra, enquanto um alvo de verdade varia
+// poucos mm. Três camadas, nesta ordem (o comando "tofdiag" mostra quantas leituras cada uma jogou fora):
+//   1. status do chip: só vale a medida que o próprio chip marca como completa (status 11). As de alvo perto demais
+//      (8 e 10) valem só até TOF_STATUS_PERTO_MM, para o oponente encostado continuar aparecendo. TOF_FILTRO_STATUS 0
+//      desliga esta camada.
+//   2. força do retorno (sinal, em MCPS): o aprendizado com nada na frente (comando "fundo", botão "Aprender com nada
+//      na frente" no painel), feito no chão onde o robô vai lutar, mede o sinal mais forte das leituras falsas de cada
+//      sensor e passa a exigir TOF_SINAL_MARGEM vezes isso (no máximo TOF_SINAL_TETO_MCPS), gravado na memória do robô.
+//      Sem aprendizado vale TOF_SINAL_MIN_MCPS (0 = só o limite do chip, 0,25 MCPS no perfil claro). Exigir mais sinal
+//      encurta o alcance em oponente preto: o terminal mostra até onde ele continua visível.
+//   3. confirmação: a medida só vale depois de TOF_CONFIRMA medidas seguidas na mesma distância (diferença de até
+//      TOF_SALTO_MM + TOF_SALTO_FRAC vezes a distância); antes disso ela é "sem informação". Com 2, a primeira medida
+//      de um alvo novo espera a seguinte (uns 20 ms). TOF_CONFIRMA 1 desliga esta camada.
+// O comando "tofiltro 0" desliga as três camadas sem regravar (fica gravado; "tofiltro 1" liga de novo).
+#define TOF_FILTRO_STATUS    1
+#define TOF_STATUS_PERTO_MM  60
+#define TOF_SINAL_MIN_MCPS   0.0f
+#define TOF_SINAL_MARGEM     1.25f
+#define TOF_SINAL_TETO_MCPS  1.2f
+#define TOF_CONFIRMA         2      // 1 a 3
+#define TOF_SALTO_MM         40
+#define TOF_SALTO_FRAC       0.10f
 #define TOF_TIMEOUT_MS    150     // sem medida nova por esse tempo, a leitura é descartada
 #define TOF_PERDIDO_MS    500     // sem responder por esse tempo, o sensor fica marcado como FALHOU
 #define TOF_RETRY_MS      2000    // com o robô parado, nova tentativa de religar a cada 2 s

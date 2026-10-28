@@ -19,6 +19,10 @@ struct Hal {
   int      fioMm = 0;
   int      fioVar = 8;
   double   fioFrac = 1.0;
+  // chão no cone (opção -g): em chaoFrac das medidas sem alvo, o ToF lê o retorno fraco do chão, que pula em volta de
+  // uma distância de cada sensor (medida no robô do Grupo D em 28/10: LE 60 ± 16 mm, FE 308 ± 92, FC 361 ± 104,
+  // FD 111 ± 44), com sinal de 1 a 1,6 vezes o limite do chip e status de fase inválida em 30% delas
+  double   chaoFrac = 0;
   int      duty[40] = {0};      // duty de 0 a 255 em cada GPIO (ledcWrite)
   int      pinoDoCanal[16] = {0};
   // contadores tirados do Log do firmware

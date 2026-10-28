@@ -411,7 +411,8 @@ static int facesRobo(const Robo& rb, Face* f) {
 
 // ToF: 9 raios no cone de 25 graus. Cada objeto atingido soma sinal (refletância, incidência e
 // 1/d²); o mais forte define a leitura, e sinal abaixo do limiar (com flutuação) vira 8190.
-int Mundo::tofMede(int k, double sxmm, double symm, double angGraus, const PerfilToF& pf) {
+int Mundo::tofMede(int k, double sxmm, double symm, double angGraus, const PerfilToF& pf, double* razao) {
+  if (razao) *razao = 0;
   const Robo& eu = r[k]; const Robo& op = r[1 - k];
   double wx, wy;
   eu.paraMundo(sxmm / 1000, symm / 1000, wx, wy);
@@ -463,7 +464,11 @@ int Mundo::tofMede(int k, double sxmm, double symm, double angGraus, const Perfi
   }
   int melhor = -1; double sMax = 0;
   for (int o = 0; o < NOBJ; o++) if (sinal[o] > sMax) { sMax = sinal[o]; melhor = o; }
-  if (uniforme(0, 1) < pf.falsa) return (int)uniforme(30, 900);
+  if (uniforme(0, 1) < pf.falsa) {                // leitura falsa, com sinal fraco (sem sorteio a mais)
+    int mm = (int)uniforme(30, 900);
+    if (razao) *razao = 1.0 + (mm % 100) / 100.0;
+    return mm;
+  }
   if (melhor < 0) return 8190;
   double lim = pf.limiar * ambienteToF;
   double sn = sMax / pesoTotal * std::exp(normal(0.2));
@@ -472,6 +477,7 @@ int Mundo::tofMede(int k, double sxmm, double symm, double angGraus, const Perfi
   if (d > pf.alcanceMax) return 8190;
   double sg = pf.ruido * (4 + 0.015 * d) * (1 + lim / sn);
   int mm = (int)std::lround(d + normal(sg));
+  if (razao) *razao = sn / lim;
   return mm < 1 ? 1 : mm;
 }
 

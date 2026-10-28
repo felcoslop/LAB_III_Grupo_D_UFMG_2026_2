@@ -649,7 +649,9 @@ Os comandos funcionam no Monitor Serial e no terminal do painel.
 | `cal NOME [P1 P2]` | calibração de 2 pontos do ToF (padrão 50 e 300 mm), gravada no ESP32 |
 | `calver` | ganho e offset de cada ToF |
 | `calzera NOME` ou `calzera todos` | remoção da calibração gravada |
-| `fundo` ou `fundo zera` | aprende, em 3 s com o robô parado e nada a menos de 10 cm, a distância dos fios e peças do robô que cada ToF enxerga, e grava no ESP32 (essa faixa passa a ser ignorada); `fundo zera` apaga |
+| `fundo` ou `fundo zera` | aprende, em 3 s com o robô parado no chão onde vai lutar e nada a menos de 1 m, a distância dos fios e peças do robô que cada ToF enxerga (essa faixa passa a ser ignorada) e a força do retorno do chão (o sensor passa a exigir mais que isso), e grava no ESP32; `fundo zera` apaga |
+| `tofdiag` | 3 s de diagnóstico dos ToF: medidas jogadas fora pelo status do chip, pelo sinal fraco, pelo fundo e pela falta de confirmação, sinal e luz ambiente de cada sensor |
+| `tofiltro`, `tofiltro 0` ou `tofiltro 1` | filtro de leitura falsa dos ToF: mostra, desliga ou liga (gravado no ESP32) |
 | `medir NOME MM` | conferência da calibração: média, ruído e erro com o alvo a MM milímetros |
 | `borda` | leitura contínua dos sensores de borda (mV e limiar) |
 | `calborda` | diagnóstico e calibração da borda em três medidas |
@@ -707,7 +709,7 @@ A distância do VL53L0X tem um erro fixo de fábrica que a biblioteca não corri
 
 #### Fundo dos ToF (sensor que "alucina" com um fio na frente)
 
-Um fio, um parafuso ou uma quina do chassi dentro do cone de um VL53L0X (uns 25° de abertura) é medido o tempo todo, e o rastreador toma essa leitura por oponente encostado naquele lado; trocar o sensor não resolve, porque o problema é o que está na frente dele. Antes só o que ficava a menos de 15 mm da lente era descartado. O comando `fundo` (botão **Aprender fios perto dos ToF** no cartão Calibração do painel), com o robô parado em ESPERA e nada a menos de 10 cm dele, mede todos os ToF por 3 s (`FUNDO_APRENDE_MS`). No sensor em que pelo menos 25% das leituras (`FUNDO_FRACAO`) caem a até 90 mm da face (`FUNDO_MAX_MM`), a faixa dessas leituras, com 10 mm de folga de cada lado (`FUNDO_TOL_MM`), fica gravada na memória do ESP32 e passa a valer como "sem informação": não é oponente e também não conta como "nada ali" para o rastreador. O que aparecer mais perto que a peça (o oponente encostando) ou mais longe continua valendo. Os 90 mm ficam abaixo dos 10 cm entre as linhas Shikiri, então o oponente nunca entra nessa conta na largada. O terminal mostra o resultado de cada sensor, o `lista` mostra as faixas gravadas, a coluna da calibração do painel mostra "fundo 27–63 mm" no sensor que tem, e `fundo zera` (botão **Apagar fundo**) apaga. Refaça depois de mexer nos fios perto dos sensores.
+Um fio, um parafuso ou uma quina do chassi dentro do cone de um VL53L0X (uns 25° de abertura) é medido o tempo todo, e o rastreador toma essa leitura por oponente encostado naquele lado; trocar o sensor não resolve, porque o problema é o que está na frente dele. Antes só o que ficava a menos de 15 mm da lente era descartado. O comando `fundo` (botão **Aprender com nada na frente** no cartão Calibração do painel; antes "Aprender fios perto dos ToF"), com o robô parado em ESPERA no chão onde vai lutar e nada a menos de 1 m dele, mede todos os ToF por 3 s (`FUNDO_APRENDE_MS`). No sensor em que pelo menos 25% das leituras (`FUNDO_FRACAO`) caem a até 90 mm da face (`FUNDO_MAX_MM`) e numa faixa estreita (no máximo 30 mm entre os 10% mais perto e os 10% mais longe, `FUNDO_ESPALHA_MM`, porque uma peça parada quase não varia), a faixa dessas leituras, com 10 mm de folga de cada lado (`FUNDO_TOL_MM`), fica gravada na memória do ESP32 e passa a valer como "sem informação": não é oponente e também não conta como "nada ali" para o rastreador. O que aparecer mais perto que a peça (o oponente encostando) ou mais longe continua valendo. Os 90 mm ficam abaixo dos 10 cm entre as linhas Shikiri, então o oponente nunca entra nessa conta na largada. O terminal mostra o resultado de cada sensor, o `lista` mostra as faixas gravadas, a coluna da calibração do painel mostra "fundo 27–63 mm" no sensor que tem, e `fundo zera` (botão **Apagar aprendizado**) apaga o fundo e o sinal mínimo abaixo. Refaça depois de mexer nos fios perto dos sensores.
 
 No simulador de lutas, `-w 45` põe um fio na frente do LE a 45 mm (±8 mm), `-w 45:0.4` em 40% das medidas, `-p` espera 3,4 s parado antes do start e `-W` aprende o fundo nesse tempo, como o comando `fundo`; o `roda_lutas.py` passa essas opções com `--extra`. Com 144 lutas por caso (3 estratégias, 6 oponentes, claro e escuro, 4 largadas, pessoas em volta do dojô, 27/10):
 
@@ -721,6 +723,32 @@ No simulador de lutas, `-w 45` põe um fio na frente do LE a 45 mm (±8 mm), `-w
 | Fio em 40% das medidas, com o fundo aprendido | 96 | 29 | 19 | 218 |
 
 Sem o fundo, o LE vê o fio como oponente encostado, e o robô gira e foge da borda três vezes mais; com o fundo o resultado volta perto do de sem fio. O CI roda as 144 lutas com o fio e o fundo aprendido, falhando com queda própria ou com mais de 3 s mirando gente fora do dojô.
+
+#### Filtro de leitura falsa dos ToF (o chão no cone)
+
+Em 28/10, com o robô parado e nada na frente, o LE, o FE, o FC e o FD "viam" oponente com a leitura pulando: média de 60, 308, 361 e 111 mm e desvio de 16, 92, 104 e 44 mm nas últimas 40 leituras, enquanto o LD, com um alvo a 5 cm, variava ±1,9 mm. Levantando o robô a 30 cm do chão a alucinação sumiu. A borda de baixo do cone de 25° bate no chão: com o sensor reto a 3 cm de altura ela já pega o piso a uns 13 cm, e o robô inclinado (no cabo USB, num desnível, empurrando ou sendo empurrado) ou a faixa branca do dojô trazem o chão mais para perto. O retorno do chão é fraco e chega de lado, por isso pula; o de um oponente é forte e estável. Até aqui o firmware lia só a distância. Agora a leitura sai em 12 bytes numa transação só (status do chip, sinal do alvo e luz ambiente em MCPS, e a distância) e passa por três camadas, cada uma ajustável no `config.h`:
+
+1. **Status do chip** (`TOF_FILTRO_STATUS`): só vale a medida que o próprio VL53L0X marca como completa (status 11, a mesma regra da API da ST); as de alvo perto demais (8 e 10) valem até 60 mm (`TOF_STATUS_PERTO_MM`), para o oponente encostado continuar aparecendo. Sinal fraco, fase inconsistente e reflexo de parede longe dobrando a distância caem aqui.
+2. **Sinal mínimo** (`TOF_SINAL_*`): o aprendizado com nada na frente (o mesmo `fundo`), feito no chão da luta, mede o sinal mais forte das leituras falsas de cada sensor e passa a exigir 1,25 vez isso (no máximo 1,2 MCPS), gravado no ESP32. O sensor que passou o aprendizado vendo algo além do alcance (gente em volta do dojô esconde o retorno do chão) e sem nenhuma leitura falsa usa o maior sinal aprendido pelos outros. Uma leitura falsa quase na mesma distância em mais da metade das medidas é um objeto de verdade na frente (parede, mão): o terminal avisa e o sinal daquele sensor não muda. Exigir mais sinal encurta o alcance em oponente preto, e o terminal mostra até onde ele continua visível, pelo 1/d² do retorno (o preto some a 550 mm no limite do chip, 0,25 MCPS no perfil claro).
+3. **Confirmação** (`TOF_CONFIRMA`, `TOF_SALTO_*`): a medida só vale depois de 2 medidas seguidas na mesma distância (diferença de até 40 mm mais 10% da distância); a primeira medida de um alvo novo espera a seguinte, uns 20 ms, e entra no histórico da mediana quando é confirmada.
+
+Medida invalidada pelo status ou pelo sinal vale como "nada à vista" para o rastreador; a que espera confirmação e a que cai no fundo valem como "sem informação". O comando `tofdiag` (botão **Diagnóstico dos ToF**) mede 3 s e mostra, para cada sensor, quantas medidas o chip deu, quantas tinham distância, quantas cada camada jogou fora, quantas valeram, o sinal médio das que valeram e das jogadas fora, a luz ambiente e o status inválido mais comum: com nada na frente, "valem" deve ficar perto de zero, e luz ambiente acima de 1 MCPS é sol ou lâmpada halógena. `tofiltro 0` (botão **Desligar**) desliga as três camadas sem regravar o firmware, gravado no ESP32, e `tofiltro 1` liga de novo. O `lista` mostra o estado do filtro e o sinal exigido de cada sensor, e a coluna da calibração do painel mostra "sinal ≥ 0,49 MCPS" no sensor que aprendeu.
+
+No simulador, `-g 0.6` põe o chão no cone em 60% das medidas sem alvo, com a distância e o desvio medidos no robô, sinal de 1 a 1,6 vez o limite do chip e status de fase inválida em 30% delas; `-V` esconde o oponente durante o aprendizado (com `-p -W`, como no robô antes da luta) e `-F` desliga o filtro. Com 288 lutas por caso:
+
+| Caso | Vitórias | Derrotas | Empates | Fugas da borda | Mirando gente fora do dojô |
+|---|---|---|---|---|---|
+| Sem chão, filtro desligado (`-F`) | 184 | 64 | 40 | 410 | 9,0 s (as 288 lutas iguais às de antes do filtro, uma por uma) |
+| Sem chão, filtro ligado | 185 | 64 | 39 | 482 | 11,3 s |
+| Sem chão, filtro ligado e aprendido | 183 | 66 | 39 | 357 | 8,4 s |
+| Chão em 60% das medidas, filtro desligado | 180 | 71 | 37 | 615 | 38,5 s |
+| Chão em 60%, filtro ligado sem aprender | 184 | 66 | 38 | 499 | 21,9 s |
+| Chão em 60%, filtro ligado e aprendido | 182 | 68 | 38 | 421 | 11,9 s |
+| Chão em 20%, filtro ligado e aprendido | 182 | 67 | 39 | 427 | 10,4 s |
+
+O chão no cone, sem o filtro, dá 7 derrotas a mais e quatro vezes mais tempo mirando gente fora do dojô; com o filtro e o aprendizado, o resultado volta perto do de sem chão. O dojô vazio com o chão (`-x -g 0.6 -p -W -V`, 12 rounds) entrou na vigia em todos, a uma mediana de 4 s, sem cair; sem o filtro o robô corria atrás das leituras do chão e não entrava. O fio no LE com o fundo (144 lutas) deu 97, 30 e 17, e o combate com o mesmo firmware nos dois robôs, 21, 16 e 35 de 72, sem queda própria.
+
+O CI roda 144 lutas com o chão e o aprendizado (`-g 0.6 -p -W -V`), falhando com queda própria ou mais de 3 s mirando gente fora do dojô, e 12 rounds do dojô vazio com o chão, falhando se o robô cair ou não entrar na vigia.
 
 Os sensores de borda passam pelo `calborda`. A medida no ar revela reflexo indesejado, como o da lateral branca da protoboard, e as medidas no preto e no branco definem a polaridade e o limiar. O limiar fica a 35% do caminho entre o branco e o preto, mais perto do branco, para arranhão e poeira não dispararem a borda [DEDE, s.d.]. Sem calibração vale o limiar fixo de 600 mV, e o `lista` avisa quando isso acontece.
 
@@ -959,7 +987,7 @@ Comandos de teste e calibração, os modos contínuos (`ver`, `id`, `borda`) e o
 
 | Linha | Conteúdo | Quando |
 |---|---|---|
-| `G`, `I`, `C` | geometria, status e calibração de cada ToF (a `C` traz também a faixa do fundo, `fundo`) | comando `s1`, enviado pelo painel ao conectar |
+| `G`, `I`, `C` | geometria, status e calibração de cada ToF (a `C` traz também a faixa do fundo e o sinal mínimo aprendidos pelo `fundo`) | comando `s1`, enviado pelo painel ao conectar |
 | `R` | posição, limiar, preto, branco, calibração gravada, sentido do branco e se o limiar veio da calibração de pista, de cada sensor de borda | comando `s1` e depois de cada calibração |
 | `B`, `E`, `K`, `X` | corpo do robô, nomes dos estados, alcance e parâmetros do rastreador (a `X` traz também `TOF_ALCANCE_LATERAL_MM` e `TOF_ALCANCE_TRAS_MM`) | comando `s1` |
 | `F` | chaves em uso: `USAR_MOTORES`, `USAR_WIFI`, modo autônomo, `USAR_BORDA`, quantidade de ToF em uso, `GEOMETRIA_BANCADA`, se o rádio está ligado e as opções linha de lado, contagem girando, Wi-Fi na luta e Wi-Fi leve | comando `s1` e depois de cada `ajuste` |

@@ -49,7 +49,7 @@ float    tof_cal_offset(uint8_t i);
 bool     tof_cal_gravada(uint8_t i);
 
 // fundo: faixa de distância de uma peça do próprio robô no cone do sensor (FUNDO_* no config.h), gravada na NVS
-void     tof_fundo_aprende();         // começa a medir por FUNDO_APRENDE_MS (só com o robô parado em ESPERA)
+bool     tof_fundo_aprende();         // começa a medir por FUNDO_APRENDE_MS (só com o robô parado em ESPERA); false sem memória livre
 void     tof_fundo_cancela();
 bool     tof_fundo_aprendendo();
 bool     tof_fundo_terminou();        // true uma vez, quando a medida termina e o resultado foi gravado
@@ -58,6 +58,27 @@ int16_t  tof_fundo_min(uint8_t i);    // começo da faixa ignorada em mm (0 = se
 int16_t  tof_fundo_max(uint8_t i);    // fim da faixa ignorada em mm
 uint16_t tof_fundo_leituras(uint8_t i);   // da última medida: leituras do sensor
 uint16_t tof_fundo_perto(uint8_t i);      // e quantas caíram a até FUNDO_MAX_MM
+uint16_t tof_fundo_medidas(uint8_t i);    // medidas, contando as sem alvo
+uint16_t tof_fundo_falsas(uint8_t i);     // leituras falsas no alcance (fora do fundo)
+float    tof_fundo_sinal_max(uint8_t i);  // sinal mais forte delas (MCPS)
+int16_t  tof_fundo_fixo(uint8_t i);       // > 0: objeto fixo visto a essa distância (nada aprendido para o sinal)
+bool     tof_fundo_copiado(uint8_t i);    // sinal copiado dos outros sensores (este via algo além do alcance)
+
+// filtro de leitura falsa (TOF_FILTRO_STATUS, TOF_SINAL_*, TOF_CONFIRMA no config.h)
+struct TofDiag {
+  uint32_t tot = 0, alvo = 0, status = 0, fraca = 0, fundo = 0, pulo = 0, ok = 0;
+  uint32_t st[16] = {0};
+  float    amb = 0, sinOk = 0, sinFalso = 0;     // somas, para a média
+};
+void     tof_filtro_liga(bool on);    // liga/desliga as três camadas (gravado na NVS)
+bool     tof_filtro_ligado();
+float    tof_sinal_min(uint8_t i);    // sinal mínimo aprendido (MCPS, 0 = não aprendido)
+float    tof_sinal_limiar(uint8_t i); // sinal exigido agora (aprendido ou TOF_SINAL_MIN_MCPS; 0 com o filtro desligado)
+float    tof_sinal_ult(uint8_t i);    // última medida: sinal e luz ambiente (MCPS) e status do chip
+float    tof_ambiente_ult(uint8_t i);
+uint8_t  tof_status_ult(uint8_t i);
+void     tof_diag_le(uint8_t i, TofDiag& d);   // contadores desde o boot
+int16_t  tof_alcance_preto(float sinal);       // até onde um oponente preto aparece exigindo esse sinal (mm)
 
 void     oponente_funde(Oponente& op);// preenchimento de P.op a partir das leituras
 bool     oponente_bayes();            // true quando o rastreador bayesiano está em uso (FUSAO_BAYES 1)

@@ -26,6 +26,7 @@
 #include <VL53L0X.h>
 #include <Preferences.h>
 #include <math.h>
+#include <stdlib.h>
 
 #if defined(ARDUINO_ARCH_ESP32) && SENSORES_NUCLEO >= 0
 #include <freertos/FreeRTOS.h>
@@ -68,6 +69,33 @@ static volatile bool     aprendendo = false;
 static uint32_t          aprendeFim = 0;
 static volatile uint16_t apN[TOF_MAX], apK[TOF_MAX];
 static volatile int16_t  apMin[TOF_MAX], apMax[TOF_MAX];
+// amostras do aprendizado com nada na frente: distância corrigida e sinal (milésimos de MCPS) das medidas que passam
+// no status do chip; apT conta todas as medidas, até as sem alvo. Os dois vetores (uns 5,6 KB) ficam na memória livre
+// só durante o aprendizado: com o Wi-Fi, a memória estática da ESP32 não tem folga para eles o tempo todo.
+#define AP_AMOSTRAS 200
+static int16_t* volatile apC = nullptr;   // [TOF_MAX * AP_AMOSTRAS]
+static uint16_t* volatile apS = nullptr;
+#define AP(i, k) ((uint16_t)(i) * AP_AMOSTRAS + (k))
+static volatile uint16_t apM[TOF_MAX], apT[TOF_MAX];
+// resultado do último aprendizado para o terminal: leituras falsas, sinal mais forte delas e objeto fixo visto
+static uint16_t          apFalsas[TOF_MAX];
+static float             apSinalMax[TOF_MAX];
+static int16_t           apFixo[TOF_MAX];
+static bool              apCopiado[TOF_MAX];      // sinal copiado dos outros sensores (este via algo além do alcance)
+
+// filtro de leitura falsa (TOF_* no config.h): sinal mínimo aprendido de cada sensor (0 = vale TOF_SINAL_MIN_MCPS),
+// liga/desliga gravado na NVS e estado da confirmação
+static volatile float    sinalMin[TOF_MAX];
+static volatile bool     filtroLigado = true;
+static int16_t           cAnt[TOF_MAX], cAnt2[TOF_MAX];   // duas últimas medidas que passaram no status, no sinal e no fundo
+static uint8_t           nSeg[TOF_MAX];                   // medidas seguidas na mesma distância
+// diagnóstico (comando tofdiag): contadores desde o boot, lidos pelo loop por diferença
+static volatile uint32_t dgTot[TOF_MAX], dgAlvo[TOF_MAX], dgStatus[TOF_MAX], dgFraca[TOF_MAX], dgFundo[TOF_MAX],
+                         dgPulo[TOF_MAX], dgOk[TOF_MAX];
+static volatile uint32_t dgSt[TOF_MAX][16];
+static volatile float    dgAmb[TOF_MAX], dgSinOk[TOF_MAX], dgSinFalso[TOF_MAX];
+static volatile float    ultSinal[TOF_MAX], ultAmb[TOF_MAX];
+static volatile uint8_t  ultSt[TOF_MAX];
 
 // estado da fusão (núcleo 1)
 static float    ultAng = 0;
@@ -116,6 +144,7 @@ static void zeraLeitura(uint8_t i) {
   bruto[i] = filtrado[i] = -1;
   ultZ[i] = -2;
   hist[i][0] = hist[i][1] = hist[i][2] = -1;
+  cAnt[i] = cAnt2[i] = -1; nSeg[i] = 0;
   tUlt[i] = millis();
 }
 
@@ -178,40 +207,168 @@ static void calCarrega() {
     snprintf(k1, sizeof(k1), "%s_f1", TOF[i].nome);
     if (prefs.isKey(k0) && prefs.isKey(k1)) { fundoMin[i] = (int16_t)prefs.getUShort(k0, 0); fundoMax[i] = (int16_t)prefs.getUShort(k1, 0); }
     else fundoMin[i] = fundoMax[i] = 0;
+    char ks[12];
+    snprintf(ks, sizeof(ks), "%s_s", TOF[i].nome);
+    sinalMin[i] = prefs.isKey(ks) ? prefs.getFloat(ks, 0.0f) : 0.0f;
   }
+  filtroLigado = !prefs.isKey("filtro") || prefs.getUChar("filtro", 1) != 0;
   prefs.end();
 }
 
+// ==================== filtro de leitura falsa ====================
+// Status do chip: 11 é medida completa; 8 e 10 são alvo perto demais, que só valem perto (o oponente encostado).
+static bool statusValido(uint8_t st, int16_t c) {
+  if (!TOF_FILTRO_STATUS) return true;
+  if (st == 11) return true;
+  return (st == 8 || st == 10) && c <= TOF_STATUS_PERTO_MM;
+}
+static float limiarSinal(uint8_t i) { return sinalMin[i] > 0 ? sinalMin[i] : TOF_SINAL_MIN_MCPS; }
+static bool mesmaDistancia(int16_t a, int16_t b) {
+  int16_t m = a < b ? a : b;
+  return a > 0 && b > 0 && abs(a - b) <= TOF_SALTO_MM + TOF_SALTO_FRAC * m;
+}
+
+void tof_filtro_liga(bool on) {
+  filtroLigado = on;
+  prefs.begin("tofcal", false);
+  prefs.putUChar("filtro", on ? 1 : 0);
+  prefs.end();
+  for (uint8_t i = 0; i < N_TOF; i++) { cAnt[i] = cAnt2[i] = -1; nSeg[i] = 0; }
+}
+bool  tof_filtro_ligado()        { return filtroLigado; }
+float tof_sinal_min(uint8_t i)   { return i < N_TOF ? sinalMin[i] : 0.0f; }
+float tof_sinal_limiar(uint8_t i){ return i < N_TOF && filtroLigado ? limiarSinal(i) : 0.0f; }
+float tof_sinal_ult(uint8_t i)   { return i < N_TOF ? ultSinal[i] : 0.0f; }
+float tof_ambiente_ult(uint8_t i){ return i < N_TOF ? ultAmb[i] : 0.0f; }
+uint8_t tof_status_ult(uint8_t i){ return i < N_TOF ? ultSt[i] : 0; }
+void tof_diag_le(uint8_t i, TofDiag& d) {
+  d = TofDiag();
+  if (i >= N_TOF) return;
+  d.tot = dgTot[i]; d.alvo = dgAlvo[i]; d.status = dgStatus[i]; d.fraca = dgFraca[i]; d.fundo = dgFundo[i];
+  d.pulo = dgPulo[i]; d.ok = dgOk[i]; d.amb = dgAmb[i]; d.sinOk = dgSinOk[i]; d.sinFalso = dgSinFalso[i];
+  for (uint8_t k = 0; k < 16; k++) d.st[k] = dgSt[i][k];
+}
+// Até onde um oponente preto continua visível exigindo um sinal s (MCPS), pelo 1/d² do retorno: o preto some em
+// ALCANCE_PRETO_MM com o limite do chip (0,25 MCPS no claro; ESCURO_SINAL_MCPS e ESCURO_ALCANCE_MM no escuro).
+int16_t tof_alcance_preto(float s) {
+  float lim = escuroAtual ? ESCURO_SINAL_MCPS : 0.25f;
+  float alc = escuroAtual ? ESCURO_ALCANCE_MM : ALCANCE_PRETO_MM;
+  if (s <= lim) return (int16_t)alc;
+  return (int16_t)lroundf(alc * sqrtf(lim / s));
+}
+
 // ==================== fundo (peças do próprio robô no cone) ====================
-void tof_fundo_aprende() {
-  for (uint8_t i = 0; i < TOF_MAX; i++) { apN[i] = apK[i] = 0; apMin[i] = 32767; apMax[i] = 0; }
+bool tof_fundo_aprende() {
+  if (aprendendo) return true;
+  if (!apC) apC = (int16_t*)malloc(sizeof(int16_t) * TOF_MAX * AP_AMOSTRAS);
+  if (!apS) apS = (uint16_t*)malloc(sizeof(uint16_t) * TOF_MAX * AP_AMOSTRAS);
+  if (!apC || !apS) { free(apC); free(apS); apC = nullptr; apS = nullptr; return false; }
+  for (uint8_t i = 0; i < TOF_MAX; i++) {
+    apN[i] = apK[i] = apM[i] = apT[i] = 0; apMin[i] = 32767; apMax[i] = 0;
+    apFalsas[i] = 0; apSinalMax[i] = 0; apFixo[i] = 0;
+  }
   aprendeFim = millis() + FUNDO_APRENDE_MS;
   __sync_synchronize();
   aprendendo = true;
+  return true;
 }
-void tof_fundo_cancela() { aprendendo = false; }
+// Libera as amostras. A tarefa dos sensores só escreve nelas com o I2C reservado e o aprendizado ligado: com o
+// aprendizado desligado e o I2C pego aqui, ela não está no meio de uma escrita.
+static void liberaAmostras() {
+  tof_i2c_pega();
+  int16_t* c = apC; uint16_t* s = apS;
+  apC = nullptr; apS = nullptr;
+  tof_i2c_solta();
+  free(c); free(s);
+}
+void tof_fundo_cancela() { aprendendo = false; liberaAmostras(); }
 bool tof_fundo_aprendendo() { return aprendendo; }
+
+static void ordena(int16_t* v, uint16_t n) {          // inserção: no máximo AP_AMOSTRAS valores, uma vez por aprendizado
+  for (uint16_t a = 1; a < n; a++) { int16_t x = v[a]; int16_t b = a; while (b > 0 && v[b - 1] > x) { v[b] = v[b - 1]; b--; } v[b] = x; }
+}
+
+// Fim do aprendizado com nada na frente. Para cada sensor, com as medidas que passaram no status do chip:
+//   fundo: se pelo menos FUNDO_FRACAO delas caem a até FUNDO_MAX_MM e ficam numa faixa estreita (FUNDO_ESPALHA_MM entre
+//          os 10% mais perto e os 10% mais longe), é peça do robô: a faixa vira fundo, como antes;
+//   sinal: as que sobram dentro do alcance são leituras falsas (o chão, reflexo). Se forem muitas e quase na mesma
+//          distância, é um objeto de verdade na frente (parede, mão): nada é aprendido e o terminal avisa. Senão o
+//          sensor passa a exigir TOF_SINAL_MARGEM vezes o sinal mais forte delas, no máximo TOF_SINAL_TETO_MCPS.
+//          O retorno de um alvo além do alcance (gente em volta do dojô) esconde o do chão; o sensor que passou pelo
+//          menos um quarto das medidas vendo algo assim, sem leitura falsa, usa o maior sinal aprendido pelos outros.
 bool tof_fundo_terminou() {
   if (!aprendendo || (int32_t)(millis() - aprendeFim) < 0) return false;
   aprendendo = false;
+  __sync_synchronize();
+  tof_i2c_pega();                                  // espera a tarefa dos sensores terminar a volta em que estava
+  tof_i2c_solta();
+  if (!apC || !apS) return true;
+  int16_t tmp[AP_AMOSTRAS];
   prefs.begin("tofcal", false);
   for (uint8_t i = 0; i < N_TOF; i++) {
-    char k0[12], k1[12];
+    char k0[12], k1[12], ks[12];
     snprintf(k0, sizeof(k0), "%s_f0", TOF[i].nome);
     snprintf(k1, sizeof(k1), "%s_f1", TOF[i].nome);
-    if (ok[i] && apN[i] >= 10 && apK[i] >= FUNDO_FRACAO * apN[i]) {
-      int16_t a = apMin[i] - FUNDO_TOL_MM, b = apMax[i] + FUNDO_TOL_MM;
-      fundoMin[i] = a < 1 ? 1 : a;
-      fundoMax[i] = b;
-      prefs.putUShort(k0, (uint16_t)fundoMin[i]);
-      prefs.putUShort(k1, (uint16_t)fundoMax[i]);
-    } else {
-      fundoMin[i] = fundoMax[i] = 0;
-      prefs.remove(k0);
-      prefs.remove(k1);
+    snprintf(ks, sizeof(ks), "%s_s", TOF[i].nome);
+    uint16_t m = apM[i] < AP_AMOSTRAS ? apM[i] : AP_AMOSTRAS;
+    // fundo: medidas perto, faixa estreita
+    uint16_t nPerto = 0;
+    for (uint16_t k = 0; k < m; k++) if (apC[AP(i, k)] <= FUNDO_MAX_MM) tmp[nPerto++] = apC[AP(i, k)];
+    bool temFundo = false;
+    if (ok[i] && apN[i] >= 10 && nPerto >= 5 && nPerto >= FUNDO_FRACAO * apN[i]) {
+      ordena(tmp, nPerto);
+      int16_t p10 = tmp[nPerto / 10], p90 = tmp[nPerto - 1 - nPerto / 10];
+      if (p90 - p10 <= FUNDO_ESPALHA_MM) {
+        int16_t a = p10 - FUNDO_TOL_MM, b = p90 + FUNDO_TOL_MM;
+        fundoMin[i] = a < 1 ? 1 : a;
+        fundoMax[i] = b;
+        temFundo = true;
+      }
     }
+    if (temFundo) { prefs.putUShort(k0, (uint16_t)fundoMin[i]); prefs.putUShort(k1, (uint16_t)fundoMax[i]); }
+    else { fundoMin[i] = fundoMax[i] = 0; prefs.remove(k0); prefs.remove(k1); }
+    // sinal: leituras falsas fora do fundo e dentro do alcance
+    uint16_t nF = 0; float sMax = 0;
+    for (uint16_t k = 0; k < m; k++) {
+      int16_t c = apC[AP(i, k)];
+      if (c > alcance[i]) continue;
+      if (temFundo && c >= fundoMin[i] && c <= fundoMax[i]) continue;
+      tmp[nF++] = c;
+      float s = apS[AP(i, k)] * 0.001f;
+      if (s > sMax) sMax = s;
+    }
+    uint16_t nLonge = 0;
+    for (uint16_t k = 0; k < m; k++) if (apC[AP(i, k)] > alcance[i]) nLonge++;
+    apFalsas[i] = nF; apSinalMax[i] = sMax; apFixo[i] = 0; apCopiado[i] = false;
+    bool fixo = false;
+    if (nF >= 10 && nF * 2 >= apT[i]) {
+      ordena(tmp, nF);
+      int16_t p10 = tmp[nF / 10], p90 = tmp[nF - 1 - nF / 10];
+      if (p90 - p10 <= FUNDO_ESPALHA_MM) { fixo = true; apFixo[i] = tmp[nF / 2]; }
+    }
+    if (ok[i] && !fixo && nF >= 3) {
+      float s = sMax * TOF_SINAL_MARGEM;
+      sinalMin[i] = s > TOF_SINAL_TETO_MCPS ? TOF_SINAL_TETO_MCPS : s;
+      prefs.putFloat(ks, sinalMin[i]);
+    } else if (ok[i] && !fixo) {
+      sinalMin[i] = 0;
+      prefs.remove(ks);
+      apCopiado[i] = nLonge * 4 >= apT[i] && nLonge > 0;   // decidido depois de todos os sensores
+    }                                                  // objeto fixo na frente: o sinal aprendido antes continua
+  }
+  float sGeral = 0;
+  for (uint8_t i = 0; i < N_TOF; i++) if (!apCopiado[i] && sinalMin[i] > sGeral && apFalsas[i] >= 3) sGeral = sinalMin[i];
+  for (uint8_t i = 0; i < N_TOF; i++) {
+    if (!apCopiado[i]) continue;
+    if (sGeral <= 0) { apCopiado[i] = false; continue; }
+    char ks[12];
+    snprintf(ks, sizeof(ks), "%s_s", TOF[i].nome);
+    sinalMin[i] = sGeral;
+    prefs.putFloat(ks, sGeral);
   }
   prefs.end();
+  for (uint8_t i = 0; i < N_TOF; i++) { cAnt[i] = cAnt2[i] = -1; nSeg[i] = 0; }
+  liberaAmostras();
   return true;
 }
 void tof_fundo_zera() {
@@ -221,10 +378,17 @@ void tof_fundo_zera() {
     char k[12];
     snprintf(k, sizeof(k), "%s_f0", TOF[i].nome); prefs.remove(k);
     snprintf(k, sizeof(k), "%s_f1", TOF[i].nome); prefs.remove(k);
+    snprintf(k, sizeof(k), "%s_s", TOF[i].nome);  prefs.remove(k);
     fundoMin[i] = fundoMax[i] = 0;
+    sinalMin[i] = 0;
   }
   prefs.end();
 }
+uint16_t tof_fundo_falsas(uint8_t i)    { return i < N_TOF ? apFalsas[i] : 0; }
+float    tof_fundo_sinal_max(uint8_t i) { return i < N_TOF ? apSinalMax[i] : 0.0f; }
+int16_t  tof_fundo_fixo(uint8_t i)      { return i < N_TOF ? apFixo[i] : 0; }
+bool     tof_fundo_copiado(uint8_t i)   { return i < N_TOF && apCopiado[i]; }
+uint16_t tof_fundo_medidas(uint8_t i)   { return i < N_TOF ? apT[i] : 0; }
 int16_t  tof_fundo_min(uint8_t i)      { return i < N_TOF ? fundoMin[i] : 0; }
 int16_t  tof_fundo_max(uint8_t i)      { return i < N_TOF ? fundoMax[i] : 0; }
 uint16_t tof_fundo_leituras(uint8_t i) { return i < N_TOF ? apN[i] : 0; }
@@ -412,22 +576,63 @@ static void leSensores() {
       if (desde > TOF_TIMEOUT_MS) { bruto[i] = -1; filtrado[i] = -1; ultZ[i] = -2; }
       continue;
     }
-    // a distância fica no registrador RESULT_RANGE_STATUS + 10; depois a interrupção é limpa
-    uint16_t r = sensor[i].readReg16Bit(VL53L0X::RESULT_RANGE_STATUS + 10);
+    // O resultado sai em 12 bytes a partir de RESULT_RANGE_STATUS, numa leitura só: status do chip (bits 3 a 6 do
+    // primeiro byte), sinal do alvo e luz ambiente (MCPS em ponto fixo 9.7, bytes 6-7 e 8-9) e a distância (bytes
+    // 10-11, o mesmo registrador que a biblioteca da Pololu lê). Depois a interrupção é limpa.
+    uint8_t b[12];
+    sensor[i].readMulti(VL53L0X::RESULT_RANGE_STATUS, b, 12);
+    if (sensor[i].last_status != 0) { if (errI2C[i] < 255) errI2C[i]++; continue; }
     sensor[i].writeReg(VL53L0X::SYSTEM_INTERRUPT_CLEAR, 0x01);
     tUlt[i] = agora;
+    uint8_t  stChip = (b[0] & 0x78) >> 3;
+    float    sinal  = (uint16_t)((b[6] << 8) | b[7]) / 128.0f;
+    float    amb    = (uint16_t)((b[8] << 8) | b[9]) / 128.0f;
+    uint16_t r      = (uint16_t)((b[10] << 8) | b[11]);
+    ultSt[i] = stChip; ultSinal[i] = sinal; ultAmb[i] = amb;
+    dgTot[i]++; dgSt[i][stChip & 15]++; dgAmb[i] += amb;
 
+    // motivo da medida: 0 vale, 1 inválida pelo status, 2 sinal fraco, 3 fundo, 4 esperando confirmação
     int16_t c = -1;
+    uint8_t motivo = 0;
+    bool confirmou = false;
+    int16_t antes1 = cAnt[i], antes2 = cAnt2[i];
     if (r > 0 && r < 8000) {                                // 8190 e 8191 significam nada à frente
       bruto[i] = r;
       c = (int16_t)lroundf(calGanho[i] * r + calOffset[i]); // aplicação da calibração
-      if (aprendendo) {                                     // medida do fundo: a leitura conta, e nada é escondido
+      dgAlvo[i]++;
+      bool stOk = statusValido(stChip, c);
+      if (aprendendo) {                                     // medida do aprendizado: a leitura conta, e nada é escondido
         if (apN[i] < 65535) apN[i]++;
         if (c <= FUNDO_MAX_MM) { if (apK[i] < 65535) apK[i]++; if (c < apMin[i]) apMin[i] = c; if (c > apMax[i]) apMax[i] = c; }
+        int16_t* vc = apC; uint16_t* vs = apS;
+        if (stOk && vc && vs && apM[i] < AP_AMOSTRAS) {
+          float s = sinal * 1000.0f;
+          vc[AP(i, apM[i])] = c; vs[AP(i, apM[i])] = (uint16_t)(s > 65535 ? 65535 : s); apM[i]++;
+        }
+      } else if (filtroLigado && !stOk) motivo = 1;
+      else if (c > 0 && fundoMax[i] > 0 && c >= fundoMin[i] && c <= fundoMax[i]) motivo = 3;
+      else if (filtroLigado && limiarSinal(i) > 0 && sinal < limiarSinal(i)) motivo = 2;
+      else if (filtroLigado && TOF_CONFIRMA > 1) {
+        nSeg[i] = mesmaDistancia(c, antes1) ? (nSeg[i] < 255 ? nSeg[i] + 1 : 255) : 1;
+        if (nSeg[i] < TOF_CONFIRMA) motivo = 4;
+        else confirmou = nSeg[i] == TOF_CONFIRMA;
       }
+      if (motivo == 0 || motivo == 4) { cAnt2[i] = antes1; cAnt[i] = c; }
+      else { cAnt[i] = cAnt2[i] = -1; nSeg[i] = 0; }
+      if (motivo == 0) { dgOk[i]++; dgSinOk[i] += sinal; } else dgSinFalso[i] += sinal;
+      if (motivo == 1) dgStatus[i]++;
+      else if (motivo == 2) dgFraca[i]++;
+      else if (motivo == 3) dgFundo[i]++;
+      else if (motivo == 4) dgPulo[i]++;
+    } else { cAnt[i] = cAnt2[i] = -1; nSeg[i] = 0; }
+    if (aprendendo && apT[i] < 65535) apT[i]++;
+
+    if (motivo == 1 || motivo == 2) {
+      // o chip marcou a medida como inválida, ou o retorno é mais fraco que o do chão: nada à vista
+      ultZ[i] = -1; c = -1; obstruido[i] = false;
     }
-    if (c > 0 && !aprendendo && fundoMax[i] > 0 && c >= fundoMin[i] && c <= fundoMax[i]) {
-      // peça do próprio robô na faixa do fundo: a leitura vira "sem informação" (não é oponente nem vazio)
+    else if (motivo == 3 || motivo == 4) {
+      // peça do próprio robô na faixa do fundo, ou alvo novo ainda sem confirmação: "sem informação"
       ultZ[i] = -2; c = -1; obstruido[i] = false;
     }
     else if (r > 0 && r < 8000) {
@@ -445,7 +650,13 @@ static void leSensores() {
     }
     else { bruto[i] = -1; ultZ[i] = r == 0 ? -2 : -1; if (r != 0) obstruido[i] = false; }
 
-    // histórico circular de 3 leituras: a mediana some com uma leitura falsa isolada
+    // histórico circular de 3 leituras: a mediana some com uma leitura falsa isolada. Quando um alvo novo acaba de ser
+    // confirmado, as medidas que esperavam a confirmação entram no histórico no lugar do "sem informação".
+    if (confirmou && c > 0) {
+      uint8_t p1 = (hIdx[i] + 2) % 3, p2 = (hIdx[i] + 1) % 3;
+      if (hist[i][p1] < 0 && antes1 > 0) hist[i][p1] = antes1;
+      if (TOF_CONFIRMA >= 3 && hist[i][p2] < 0 && antes2 > 0) hist[i][p2] = antes2;
+    }
     hist[i][hIdx[i]] = c;
     hIdx[i] = (hIdx[i] + 1) % 3;
     int16_t m = mediana3(hist[i][0], hist[i][1], hist[i][2]);
