@@ -464,12 +464,12 @@ static void bordaLim(const char* arg) {
 // Protocolo de texto entre o ESP32 e o painel (painel_sumo.html).
 // Cada linha começa com uma letra que indica o tipo. O cabeçalho é enviado nos comandos s1 e geo
 // (o painel manda s1 logo depois de abrir a porta USB) e depois de cada calibração:
-//   G,i,nome,x,y,ang            geometria de cada ToF
+//   G,i,nome,x,y,ang,z,pe       geometria de cada ToF (z: altura da lente em mm; pe 1: módulo de pé, como o TE e o TD)
 //   I,i,ok                      sensor respondendo
 //   C,i,ganho,offset,gravada,fundoMin,fundoMax,sinalMin    calibração do ToF, faixa do fundo (0,0 = sem fundo) e sinal
 //     mínimo aprendido em MCPS (0 = não aprendido)
 //   R,i,nome,x,y,altura,limiar,preto,branco,gravada,abaixo,limiarDePista    sensores de borda
-//   B,frente,tras,esq,dir,alt_corpo,alt_lente,nomeGeometria  corpo do robô
+//   B,frente,tras,esq,dir,alt_corpo,alt_lente,nomeGeometria,bitola,diametroRoda,larguraRoda  corpo do robô e rodas
 //   E,nome0,nome1,...           nomes dos estados
 //   K,alcance,map...            mantido para ser compatível com o radar antigo
 //   X,bayes,ladoOponente,alcancePreto,massaMin     parâmetros do rastreador
@@ -492,7 +492,8 @@ static void bordaLim(const char* arg) {
 //   M,40,19,140,40,<mapa>       a cada MAPA_MS (formato explicado no rastreador.h)
 static void streamCabecalho() {
   for (uint8_t i = 0; i < N_TOF; i++) {
-    Log.printf("G,%u,%s,%d,%d,%d\n", i, TOF[i].nome, TOF[i].x, TOF[i].y, TOF[i].ang);
+    Log.printf("G,%u,%s,%d,%d,%d,%.1f,%u\n", i, TOF[i].nome, TOF[i].x, TOF[i].y, TOF[i].ang, tof_lente_z(TOF[i]),
+               tof_de_pe(TOF[i]) ? 1 : 0);
     Log.printf("I,%u,%u\n", i, tof_ok(i) ? 1 : 0);
     Log.printf("C,%u,%.4f,%.2f,%u,%d,%d,%.2f\n", i, tof_cal_ganho(i), tof_cal_offset(i), tof_cal_gravada(i) ? 1 : 0, tof_fundo_min(i), tof_fundo_max(i),
                tof_sinal_min(i));
@@ -503,8 +504,8 @@ static void streamCabecalho() {
                borda_limiar(i), borda_cal_preto(i), borda_cal_branco(i), borda_cal_gravada(i) ? 1 : 0, borda_branco_abaixo(i) ? 1 : 0,
                borda_cal_limiar_gravado(i) ? 1 : 0);
 #endif
-  Log.printf("B,%.2f,%.2f,%.2f,%.2f,%.1f,%.1f,%s\n", CORPO_FRENTE_MM, CORPO_TRAS_MM, CORPO_ESQ_MM, CORPO_DIR_MM,
-                CORPO_ALTURA_MM, LENTE_ALTURA_MM, GEOMETRIA_NOME);
+  Log.printf("B,%.2f,%.2f,%.2f,%.2f,%.1f,%.1f,%s,%.1f,%.1f,%.1f\n", CORPO_FRENTE_MM, CORPO_TRAS_MM, CORPO_ESQ_MM, CORPO_DIR_MM,
+                CORPO_ALTURA_MM, LENTE_ALTURA_MM, GEOMETRIA_NOME, BITOLA_MM, RODA_DIAMETRO_MM, RODA_LARGURA_MM);
   Log.print("E");
   for (uint8_t e = 0; e < N_ESTADOS; e++) Log.printf(",%s", estado_nome((Estado)e));
   Log.println();

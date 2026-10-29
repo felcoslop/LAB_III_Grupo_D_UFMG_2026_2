@@ -205,14 +205,14 @@ jobs:
             case "$l" in *CAIU*|*"vigia aos -1.0"*) echo "::error::dojô vazio, dip $d semente $s: $l"; falhou=1;; esac
           done; done
           exit $falhou
-      # 5 ToF com o par de trás no lugar das laterais (ajuste tof 5t): a mesma bateria, falhando só com queda própria. O
-      # tempo mirando pessoas fora do dojô fica no resumo: nessa escolha ele passa de 3 s em algumas lutas (README,
-      # seção Posição dos sensores), então o limite aqui é o round inteiro
+      # 5 ToF com o par de trás no lugar das laterais (ajuste tof 5t): a mesma bateria e as mesmas exigências (nenhuma
+      # queda própria e no máximo 3 s mirando algo fora do dojô). Com o par atrás das rodas (editor 3D v11) o 5t passava
+      # de 3 s em algumas lutas; com o par no meio da traseira (CAD final) o máximo foi de 0,8 s (README, Posição dos sensores)
       - name: Bateria com 5 ToF (frente e trás, sem laterais)
         run: |
           QTD_TOF=5 TOF5_FRENTE_TRAS=1 bash teste/sim/compila.sh teste/sim/luta_5t
           python teste/sim/roda_lutas.py teste/sim/luta_5t --sementes 8 --dips 1,2,4 --fora --perfil-pela-cor \
-            --exige --fantasma-max 90 --csv lutas_5t.csv | tee lutas_5t.txt
+            --exige --fantasma-max 3 --csv lutas_5t.csv | tee lutas_5t.txt
       # fio na frente do LE a 45 mm (opção -w do simulador), com o fundo aprendido antes do start (comando fundo, -W):
       # nenhuma queda própria e no máximo 3 s mirando gente fora do dojô por luta, como na bateria sem fio
       - name: Fio na frente do LE com o fundo aprendido

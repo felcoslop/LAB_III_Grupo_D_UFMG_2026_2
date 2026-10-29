@@ -45,8 +45,8 @@ struct CfgToF {
 #endif
 
 // Quantidade de sensores de oponente: 5 (montagem original) ou 7, com um par a mais atrás do eixo
-// (TE e TD: a ±160 graus, olhando para trás, nas quinas da bancada e nas janelas das laterais do robô montado,
-// com o suporte inclinado; a largura dele é pendência do chassi, veja PENDENTE NO CHASSI). A frente continua com os 3 sensores de antes e o FC segue
+// (TE e TD: a ±160 graus, olhando para trás, nas quinas da bancada e no meio da traseira do robô montado,
+// nos suportes de pé colados na base). A frente continua com os 3 sensores de antes e o FC segue
 // sozinho no centro, decidindo o ataque, como pede o capítulo 2 do Sumo Robot Blackbook (número
 // ímpar de sensores, com um no centro). Na simulação com o rastreador, o par de trás reduziu os
 // ataques que chegam sem ser vistos de 36% para 8% e o tempo médio de busca de 206 para 35 ms,
@@ -116,41 +116,42 @@ static const CfgToF TOF_TABELA[] = {
 #define CORPO_DIR_MM      27.35f
 #define CORPO_ALTURA_MM   10.2f    // espessura da protoboard
 #define LENTE_ALTURA_MM   23.0f    // centro das lentes, entre 21 e 24 mm acima da base
+#define LENTE_TRAS_ALTURA_MM LENTE_ALTURA_MM
+#define TOF_TRAS_DE_PE    0
 #define GEOMETRIA_NOME    "BANCADA"
 #else
-// Robô montado, com o chassi de dois andares do editor 3D v11 (STL do grupo, 10/2026; a página
-// site/montagem.html confere esta tabela contra o editor). A origem fica no meio do eixo das rodas,
-// que é o centro de giro, no chão, com x para a frente e y para a esquerda: a ponta da rampa fica
-// 118 mm à frente dele, a traseira da base 34 mm atrás, e o corpo tem 151 mm de largura (os suportes
-// de 160 graus do TE e do TD sobram 1 mm de cada lado da lateral; o gabarito da largada é 152 mm).
-// Cada VL53L0X vai no suporte de PLA do grupo, com a lente virada para fora:
-//   - FE, FC e FD ficam na face inclinada da frente (FE e FD a 17 graus para fora);
-//   - LE e LD ficam na lateral à frente do eixo, retos, a 90 graus;
-//   - TE e TD ficam atrás da roda, em suportes inclinados, e olham para trás a 160 graus, como no
-//     estudo de 7 sensores (par atrás, ±160 graus).
-//   PENDENTE NO CHASSI (doc/montagem/README.md, seção Espaço no chassi):
-//   1. Inclinação: o suporte da face da frente deixa os feixes do FE, FC e FD uns 27 graus para
-//      cima. Esta tabela e o firmware supõem feixe horizontal; com a inclinação, o cone passa por
-//      cima de um oponente baixo a partir de uns 150 mm. Corrigir o suporte (calço ou janela) ou
-//      aceitar o alcance menor.
-//   2. A lente do TE e do TD fica a 29 a 30 mm do chão, 5 mm acima das outras (LENTE_ALTURA_MM é
-//      a altura das lentes da frente e das laterais).
+// Robô montado, pelo STEP final do projeto mecânico (LAB3-Modelagem_2.step, 20/10; um STL por peça em cad/stl e as
+// contas em cad/README.md). A origem fica no meio do eixo das rodas, que é o centro de giro, no chão, com x para a
+// frente e y para a esquerda: a ponta da rampa fica 118 mm à frente dele, a traseira da base 31 mm atrás, e o corpo
+// tem 149 mm de largura (o gabarito da largada é 152 mm).
+// Cada VL53L0X fica num suporte de PLA (SS_* no CAD), com a lente atrás de uma janela de 6 x 3 mm numa parede de
+// 1,5 mm; x e y abaixo são o centro dessa janela, e as placas dos sete suportes são verticais (feixe horizontal):
+//   - FE, FC e FD na face da frente, atrás da rampa (FE e FD a 20 graus para fora);
+//   - LE e LD nas laterais, alinhados um com o outro, 54 mm à frente do eixo, retos, a 90 graus;
+//   - TE e TD juntos no meio da traseira, nos suportes altos (SS_TL e SS_TR) colados na base, olhando para trás a
+//     160 graus (par atrás, como no estudo de 7 sensores). No CAD o direito fica 1 mm mais perto do centro (y de
+//     12,5 e -11,5 mm); a tabela usa 12 e -12.
+// Os cinco da frente e das laterais ficam com o módulo deitado (25 mm na horizontal) e a lente a 18,7 mm do chão
+// (LENTE_ALTURA_MM); o TE e o TD ficam com o módulo de pé e a lente a 25 mm (LENTE_TRAS_ALTURA_MM). Só o painel usa
+// as alturas; o firmware supõe todos os feixes horizontais.
 static const CfgToF TOF_TABELA[] = {
   //  nome   xshut  endereço   x     y    ang   offset
-  {  "LE",   17,    0x30,     46,    70,   90,    0  },   // lateral esquerda, à frente do eixo
-  {  "FE",   23,    0x31,     77,    32,   17,    0  },   // face da frente, lado esquerdo
-  {  "FC",   19,    0x32,     83,     0,    0,    0  },   // face da frente, meio, decide o ataque
-  {  "FD",   18,    0x33,     77,   -34,  -17,    0  },   // face da frente, lado direito
-  {  "LD",    5,    0x34,     46,   -70,  -90,    0  },   // lateral direita, à frente do eixo
-  {  "TE",   16,    0x35,    -30,    66,  160,    0  },   // atrás da roda esquerda, para trás (só com 7 sensores)
-  {  "TD",    4,    0x36,    -30,   -66, -160,    0  },   // atrás da roda direita, para trás (só com 7 sensores)
+  {  "LE",   17,    0x30,     54,    72,   90,    0  },   // lateral esquerda, 54 mm à frente do eixo
+  {  "FE",   23,    0x31,     77,    33,   20,    0  },   // face da frente, lado esquerdo
+  {  "FC",   19,    0x32,     85,     0,    0,    0  },   // face da frente, meio, decide o ataque
+  {  "FD",   18,    0x33,     77,   -33,  -20,    0  },   // face da frente, lado direito
+  {  "LD",    5,    0x34,     54,   -72,  -90,    0  },   // lateral direita, alinhado com o LE
+  {  "TE",   16,    0x35,    -27,    12,  160,    0  },   // meio da traseira, de pé, para trás e para a esquerda
+  {  "TD",    4,    0x36,    -27,   -12, -160,    0  },   // meio da traseira, de pé, para trás e para a direita
 };
 #define CORPO_FRENTE_MM   118.0f   // ponta da rampa
-#define CORPO_TRAS_MM     34.0f    // face de trás da base
-#define CORPO_ESQ_MM      75.5f
-#define CORPO_DIR_MM      75.5f
-#define CORPO_ALTURA_MM   55.0f    // topo da tampa da frente em relação ao chão (a de trás fica a 47 mm)
-#define LENTE_ALTURA_MM   24.0f    // lentes da frente e das laterais; as do TE e do TD ficam a 29 e 30 mm
+#define CORPO_TRAS_MM     31.0f    // face de trás da base
+#define CORPO_ESQ_MM      74.5f
+#define CORPO_DIR_MM      74.5f
+#define CORPO_ALTURA_MM   55.0f    // topo da tampa em relação ao chão
+#define LENTE_ALTURA_MM   18.7f    // lentes da frente e das laterais (módulo deitado)
+#define LENTE_TRAS_ALTURA_MM 25.0f // lentes do TE e do TD (módulo de pé)
+#define TOF_TRAS_DE_PE    1        // o TE e o TD ficam com o módulo de pé (só o desenho do painel muda)
 #define GEOMETRIA_NOME    "ROBO"
 #endif
 #define TOF_MAX (sizeof(TOF_TABELA) / sizeof(TOF_TABELA[0]))  // sensores da tabela (7); tamanho dos vetores por sensor
@@ -163,6 +164,8 @@ static const CfgToF TOF_TABELA[] = {
 // de novo quando a escolha muda (no boot).
 inline bool tof_lateral(const CfgToF& s) { return abs(s.ang) >= 60 && abs(s.ang) <= 120; }
 inline bool tof_de_tras(const CfgToF& s) { return abs(s.ang) > 120; }
+inline bool tof_de_pe(const CfgToF& s) { return TOF_TRAS_DE_PE && tof_de_tras(s); }   // módulo de pé (só o painel usa)
+inline float tof_lente_z(const CfgToF& s) { return tof_de_tras(s) ? LENTE_TRAS_ALTURA_MM : LENTE_ALTURA_MM; }
 inline const CfgToF* tof_em_uso() {
   static CfgToF t[TOF_MAX];
   static int8_t montada = -1;
@@ -209,9 +212,9 @@ inline const CfgToF* tof_em_uso() {
 // robô enxerga por trás o oponente que chega a até esta distância do sensor.
 // DISTÂNCIA DA PLATEIA AO DOJÔ: contada da borda de fora da faixa branca, com a plateia plana e de frente
 // para o robô, nenhum ToF lê a plateia a mais de 48 cm do robô com a ponta da rampa na linha olhando para
-// fora (limite de TOF_ALCANCE_MM, 600 mm em volta do eixo), 13 cm com a traseira na linha e o robô de
-// costas para a plateia (TE e TD, com TOF_ALCANCE_TRAS_MM) e 21 cm com o robô de lado (FE ou FD, que
-// apontam 17 graus para fora; TE 11 cm, LE e LD 8 cm). Mudar os alcances muda esses números: a conta
+// fora (limite de TOF_ALCANCE_MM, 600 mm em volta do eixo), 19 cm com a traseira na linha e o robô de
+// costas para a plateia (TE e TD, com TOF_ALCANCE_TRAS_MM) e 24 cm com o robô de lado (FE ou FD, que
+// apontam 20 graus para fora; LE e LD 8 cm, TE e TD 5 cm). Mudar os alcances muda esses números: a conta
 // está no README (seção "Distância da plateia ao dojô"). Pessoa de verdade, mais estreita que uma
 // parede, é lida de menos longe. Com a localização do dojô válida, o firmware ainda ignora leitura
 // mais de ARENA_MARGEM_MM além do raio do dojô; a distância vale na largada, antes de a localização
@@ -328,19 +331,19 @@ static const CfgBorda BORDA[] = {
 #define BORDA_ALTURA_MM   2.7f     // altura da face do sensor ao chão, só para o painel 3D
 #define BORDA_ATE_RODA_MM 40.0f    // menor distância em x entre um sensor de borda e o centro (rodas)
 #else
-// Os quatro TCRT5000 do chassi de dois andares, com a face do par infravermelho a 3 mm do chão e a
-// placa para dentro do chassi: o par da frente fica nos furos da base a 95,5 mm do eixo, bem na
-// frente dos motores e dos sensores laterais; o par de trás fica atrás da roda, a 26,5 mm do eixo
-// e a 69 mm do centro, nas pontas da base. O static_assert da cinemática confere que a distância de
-// parada cabe na margem entre o sensor de trás e o eixo (BORDA_ATE_RODA_MM).
+// Os quatro TCRT5000 do STEP final (Linha_* em cad/stl), com a face do par infravermelho a 3 mm do chão: o par da
+// frente fica nas janelas da base a 71 mm do eixo, à frente dos motores e atrás da face dos ToF; o par de trás fica
+// nas pontas da traseira, 24 mm atrás do eixo e a 71 mm do centro. x e y são o centro do par infravermelho. O
+// static_assert da cinemática confere que a distância de parada cabe na margem entre o sensor de trás e o eixo
+// (BORDA_ATE_RODA_MM).
 static const CfgBorda BORDA[] = {
-  {  "BFE",   34,     96,   62,  -1,   true  },
-  {  "BFD",   35,     96,  -62,  +1,   true  },
-  {  "BTE",   39,    -27,   69,  -1,   false },   // VN
-  {  "BTD",   36,    -27,  -69,  +1,   false },   // VP
+  {  "BFE",   34,     71,   62,  -1,   true  },
+  {  "BFD",   35,     71,  -62,  +1,   true  },
+  {  "BTE",   39,    -24,   71,  -1,   false },   // VN
+  {  "BTD",   36,    -24,  -71,  +1,   false },   // VP
 };
 #define BORDA_ALTURA_MM   3.0f
-#define BORDA_ATE_RODA_MM 26.5f    // menor distância em x entre um sensor de borda e o eixo das rodas
+#define BORDA_ATE_RODA_MM 23.8f    // menor distância em x entre um sensor de borda e o eixo das rodas
 #endif
 #define N_BORDA  (sizeof(BORDA) / sizeof(BORDA[0]))
 
@@ -416,6 +419,7 @@ inline int16_t borda_y(uint8_t i) {
 #define BATERIA_V_CHEIA   12.6f    // V, usado só na conta da distância de parada
 #define PONTE_QUEDA_V     0.2f     // V perdidos na ponte H de MOSFET (estimado; medir)
 #define RODA_DIAMETRO_MM  32.0f
+#define RODA_LARGURA_MM   20.0f    // largura do pneu no STEP (só o desenho do painel usa)
 // distância entre os centros dos pneus, medida no STEP LAB3-Modelagem (10/2026); conferir no chassi
 #define BITOLA_MM         126.8f
 #define ACEL_MAX_MMS2     6000.0f  // limite das manobras normais, abaixo da tração (atrito ~1)

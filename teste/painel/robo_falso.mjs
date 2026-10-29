@@ -32,21 +32,24 @@ export function iniciaRoboFalso(porta = 0) {
 
   const cabecalho = (cfg = {}) => {
     const f = Object.assign({motores: 1, wifi: 1, auto: aj.auto, borda: 1, tof: aj.tof, toft: aj.toft, bancada: 0, radio: 1, linha: aj.linha, alinhaC: aj.alinha, wifiLuta: aj.wifi, leve: aj.leve}, cfg);
-    const todos = [["FE", 60, 40, 17], ["FC", 70, 0, 0], ["FD", 60, -40, -17], ["LE", 10, 60, 90], ["LD", 10, -60, -90], ["TE", -30, 66, 160], ["TD", -30, -66, -160]];
+    // posição, ângulo, altura da lente e módulo de pé do robô montado (config.h); cfg.geoAntiga imita o firmware de antes
+    // da altura por sensor (G com 6 campos e B sem as rodas)
+    const todos = [["FE", 77, 33, 20, 18.7, 0], ["FC", 85, 0, 0, 18.7, 0], ["FD", 77, -33, -20, 18.7, 0], ["LE", 54, 72, 90, 18.7, 0],
+                   ["LD", 54, -72, -90, 18.7, 0], ["TE", -27, 12, 160, 25, 1], ["TD", -27, -12, -160, 25, 1]];
     const sens = f.tof === 5 && f.toft ? todos.filter(([, , , a]) => Math.abs(a) < 60 || Math.abs(a) > 120) : todos;   // 5t: sem as laterais
     // cfg.fundo = {LE: [27, 63]} imita o fundo gravado pelo comando "fundo" (C com 7 campos) e cfg.sinal = {FE: 0.49} o sinal
     // mínimo aprendido junto (C com 8 campos); sem eles, a C antiga (5 campos)
-    sens.slice(0, f.tof).forEach(([n, x, y, a], i) => {
-      manda(`G,${i},${n},${x},${y},${a}`); manda(`I,${i},1`);
+    sens.slice(0, f.tof).forEach(([n, x, y, a, z, pe], i) => {
+      manda(`G,${i},${n},${x},${y},${a}` + (f.geoAntiga ? "" : `,${z},${pe}`)); manda(`I,${i},1`);
       manda(`C,${i},1.0000,0.00,0` + (f.fundo || f.sinal ? `,${((f.fundo || {})[n] || [0, 0]).join(",")}` : "")
             + (f.sinal ? `,${((f.sinal[n] || 0)).toFixed(2)}` : ""));
     });
-    const frente = f.linha ? [77, 81] : [60, 40];
-    [["BFE", frente[0], frente[1]], ["BFD", frente[0], -frente[1]], ["BTE", -50, 40], ["BTD", -50, -40]].forEach(([n, x, y], i) => {
+    const frente = f.linha ? [83, 93] : [71, 62];       // BORDA_LATERAL_X_MM/Y_MM ou a tabela BORDA do config.h
+    [["BFE", frente[0], frente[1]], ["BFD", frente[0], -frente[1]], ["BTE", -24, 71], ["BTD", -24, -71]].forEach(([n, x, y], i) => {
       const b = bordas[i];
       manda(`R,${i},${n},${x},${y},2.7,${b.lim},${b.preto},${b.branco},${b.grav},${b.preto > b.branco ? 1 : 0},${b.pista}`);
     });
-    manda("B,100.00,100.00,60.00,60.00,40.0,30.0,ROBO");
+    manda("B,118.00,31.00,74.50,74.50,55.0,18.7,ROBO" + (f.geoAntiga ? "" : ",126.8,32.0,20.0"));
     manda("E,ESPERA,CONTAGEM,BUSCA,MIRA,ATAQUE,FLANCO,ATAQUE_RE,DESTRAVA,RECUO,GIRO_BORDA,AVANCO_BORDA,SAIDA_LATERAL,LEQUE");
     manda("K,600,0,1,2,3,4,0,0,0,0");
     manda("X,1,152,550,0.25,80,200");

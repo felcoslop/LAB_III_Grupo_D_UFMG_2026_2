@@ -50,7 +50,7 @@ confere((await marcado(pagina, "auto")) === 0 && (await marcado(pagina, "linha")
         (await marcado(pagina, "alinha")) === 0 && (await marcado(pagina, "wifi")) === 0 && (await marcado(pagina, "leve")) === 0 &&
         (await marcado(pagina, "fim")) === 0,
         "valores do robô de mentira marcados: autônomo desligado, linha no CAD, 5 ToF, contagem parada, Wi-Fi desliga ao largar, telemetria completa, fim de luta desligado");
-confere((await pagina.evaluate(() => S.geo.length)) === 5 && (await pagina.evaluate(() => S.bg[0].x + "," + S.bg[0].y)) === "60,40", "tabela com 5 ToF e BFE na posição do CAD");
+confere((await pagina.evaluate(() => S.geo.length)) === 5 && (await pagina.evaluate(() => S.bg[0].x + "," + S.bg[0].y)) === "71,62", "tabela com 5 ToF e BFE na posição do CAD");
 
 // modo autônomo
 robo.recebidos.length = 0;
@@ -65,11 +65,11 @@ confere(await ate(async () => (await marcado(pagina, "auto")) === 0), "Desligado
 // sensores de linha da frente
 await clica(pagina, "linha", 1);
 confere(await ate(() => robo.recebidos.includes("ajuste linha 1")), "De lado (90°) manda ajuste linha 1");
-confere(await ate(() => pagina.evaluate(() => S.bg[0].x === 77 && S.bg[0].y === 81 && S.bg[1].y === -81 && S.bg[2].x === -50)),
+confere(await ate(() => pagina.evaluate(() => S.bg[0].x === 83 && S.bg[0].y === 93 && S.bg[1].y === -93 && S.bg[2].x === -24)),
         "BFE vai para y positivo e BFD para y negativo, e os de trás não mudam");
 confere((await marcado(pagina, "linha")) === 1, "painel marca De lado");
 await clica(pagina, "linha", 0);
-confere(await ate(() => pagina.evaluate(() => S.bg[0].x === 60 && S.bg[0].y === 40)), "Como no CAD devolve a posição do CAD");
+confere(await ate(() => pagina.evaluate(() => S.bg[0].x === 71 && S.bg[0].y === 62)), "Como no CAD devolve a posição do CAD");
 
 // contagem girando e Wi-Fi na luta: avisam do regulamento
 await clica(pagina, "alinha", 1);
@@ -169,9 +169,22 @@ confere(await ate(async () => (await pagina.evaluate(() => S.cfg && S.cfg.tof ==
 const nomes5t = await pagina.evaluate(() => S.geo.map((g) => g.n).join(" "));
 confere(nomes5t === "FE FC FD TE TD", "a tabela traz FE, FC, FD, TE e TD", nomes5t);
 confere(await ate(async () => (await marcado(pagina, "tof")) === "5t"), "e marca 5: frente e trás (e não 5: frente e laterais)");
+// a linha G traz a altura da lente e o módulo de pé: o TE e o TD ficam a 25 mm, de pé; os da frente a 18,7 mm, deitados
+const geo5t = await pagina.evaluate(() => S.geo.map((g) => `${g.n}:${lenteZ(g)}:${g.pe ? 1 : 0}`).join(" "));
+confere(geo5t === "FE:18.7:0 FC:18.7:0 FD:18.7:0 TE:25:1 TD:25:1", "G com a altura da lente e o módulo de pé do TE e do TD", geo5t);
+confere(await pagina.evaluate(() => S.corpo.bitola === 126.8 && S.corpo.roda === 32 && S.corpo.rodaL === 20 && S.corpo.t === 31),
+        "B com a bitola, o diâmetro e a largura das rodas");
 await clica(pagina, "tof", 5);
 confere(await ate(async () => (await pagina.evaluate(() => S.cfg && S.cfg.tof === 5 && !S.cfg.tofTras && S.geo.map((g) => g.n).includes("LE") && conectado)), 12000),
         "de volta a 5 com as laterais: LE e LD voltam para a tabela");
+// firmware de antes da altura por sensor (G com 6 campos, B sem rodas): todos na altura da lente do B, sem rodas
+robo.cfg = { geoAntiga: true };
+await pagina.evaluate(() => enviar("s1", true));
+confere(await ate(() => pagina.evaluate(() => S.geo.length > 0 && S.geo.every((g) => g.z === null && lenteZ(g) === 18.7) && S.corpo.roda === 0)),
+        "firmware antigo: as lentes ficam na altura do B e o painel não desenha rodas");
+robo.cfg = {};
+await pagina.evaluate(() => enviar("s1", true));
+await ate(() => pagina.evaluate(() => S.corpo.roda === 32));
 // firmware sem a escolha 5t (linha F com 12 campos): o botão trava e os outros continuam
 robo.cfg = { semToft: true };
 await pagina.evaluate(() => enviar("s1", true));

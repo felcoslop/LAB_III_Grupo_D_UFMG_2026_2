@@ -56,7 +56,8 @@ DESC = {"LE": "lateral esquerda", "FE": "frente esquerda", "FC": "frente centro"
         "LD": "lateral direita", "TE": "traseira esquerda", "TD": "traseira direita"}
 NOVOS = ("TE", "TD")
 ROBO = 152
-PCB_L, PCB_E = 25.0, 1.6      # placa do sensor vista de cima (em pé): 25 mm x 1,6 mm
+PCB_LARG, PCB_E = 25.0, 1.6   # placa do sensor vista de cima (módulo deitado): 25 mm x 1,6 mm
+PCB_CURTO = 10.7              # lado curto do módulo: o que aparece de cima com o módulo de pé (TE e TD no robô)
 RED, BLU, GRN, YEL = colors.HexColor("#d62828"), colors.HexColor("#1d4ed8"), colors.HexColor("#16a34a"), colors.HexColor("#ca8a04")
 CINZA = colors.HexColor("#555555")
 
@@ -78,8 +79,9 @@ def escala(bx0, by0):
     txt(bx0, by0 - 4 * mm, "0", 7); txt(bx0 + 100 * mm, by0 - 4 * mm, "100 mm", 7, anchor="c")
     txt(bx0 + 108 * mm, by0 - 1 * mm, "a régua precisa marcar exatamente 10,0 cm", 7.5)
 
-def sensor(P, s, cone, rot_off=32, lateral_fora=False, rot=None):
-    """desenha um ToF em pé: cone de 25 graus, placa, seta e rótulo"""
+def sensor(P, s, cone, rot_off=32, lateral_fora=False, rot=None, larg=None):
+    """desenha um ToF: cone de 25 graus, placa (larg: largura vista de cima), seta e rótulo"""
+    PCB_L = larg or PCB_LARG
     col = colors.HexColor(COR[s["nome"]])
     a = math.radians(s["ang"]); ux, uy = math.cos(a), math.sin(a); px, py = -uy, ux
     lx, ly = P(s["x"], s["y"])
@@ -117,12 +119,14 @@ def sensor(P, s, cone, rot_off=32, lateral_fora=False, rot=None):
     txt(rx, ry - 5.6 * mm, f'x={s["x"]} y={s["y"]}', 6.3, "M", colors.HexColor("#444444"), "c")
 
 # ============================ PÁGINA 1: GABARITO 1:1 DO ROBÔ ============================
-# Geometria do robô montado (chassi de dois andares), lida do config.h: origem no meio do eixo das rodas,
+# Geometria do robô montado (STEP final do projeto mecânico, cad/), lida do config.h: origem no meio do eixo das rodas,
 # corpo de CORPO_TRAS_MM atrás até CORPO_FRENTE_MM à frente, e o limite de 152 x 152 mm da classe
 # centrado no corpo.
 F_R, T_R = num("CORPO_FRENTE_MM", BLOCO_ROBO), num("CORPO_TRAS_MM", BLOCO_ROBO)
 E_R, D_R = num("CORPO_ESQ_MM", BLOCO_ROBO), num("CORPO_DIR_MM", BLOCO_ROBO)
 LENTE_R = num("LENTE_ALTURA_MM", BLOCO_ROBO)
+LENTE_TRAS_R = num("LENTE_TRAS_ALTURA_MM", BLOCO_ROBO)
+DE_PE = num("TOF_TRAS_DE_PE", BLOCO_ROBO) > 0
 BITOLA, RODA_D = num("BITOLA_MM", cfg), num("RODA_DIAMETRO_MM", cfg)
 br = lambda v: f"{v:g}".replace(".", ",")
 W, H = A4
@@ -136,7 +140,7 @@ c.setStrokeColor(CINZA); c.setLineWidth(0.8); c.setDash(3, 2)
 x0, y0 = P(xm + ROBO / 2, ym + ROBO / 2)
 c.rect(x0, y0 - ROBO * mm, ROBO * mm, ROBO * mm, stroke=1, fill=0); c.setDash()
 txt(cx, P(xm - ROBO / 2, 0)[1] - 5 * mm,
-    f"tracejado: limite da classe de 1 kg (152 × 152 mm) · contorno cheio: corpo do chassi de dois andares ({br(F_R + T_R)} × {br(E_R + D_R)} mm)",
+    f"tracejado: limite da classe de 1 kg (152 × 152 mm) · contorno cheio: corpo do STEP final ({br(F_R + T_R)} × {br(E_R + D_R)} mm)",
     8, color=CINZA, anchor="c")
 c.setStrokeColor(colors.black); c.setLineWidth(1.2)
 x0, y0 = P(F_R, E_R)
@@ -162,7 +166,10 @@ c.setDash()
 for sg in (1, -1):
     txt(*P(-RODA_D / 2 - 4, sg * BITOLA / 2), "roda", 7, color=colors.HexColor("#999999"), anchor="c")
 for s in TOF:
-    if abs(s["ang"]) >= 60:                              # laterais: rótulo por dentro, na altura do sensor
+    if abs(s["ang"]) > 120:                              # par de trás: rótulo atrás do corpo, do lado do sensor
+        uy = 1 if s["y"] > 0 else -1
+        sensor(P, s, 30, rot=(-T_R - 16, s["y"] + uy * 26), larg=PCB_CURTO if DE_PE else None)
+    elif abs(s["ang"]) >= 60:                            # laterais: rótulo por dentro, na altura do sensor
         uy = 1 if s["y"] > 0 else -1
         sensor(P, s, 24, rot=(s["x"] - 2, s["y"] - uy * 30))
     else:                                                # frente: rótulo fora do corpo, à frente da rampa
@@ -173,11 +180,12 @@ linhas = [
     ("SB", "Uso do gabarito"),
     ("S", "1. Cada VL53L0X vai no suporte de PLA, na janela do chassi: o traço colorido é a placa do sensor e a seta, para onde a lente olha."),
     ("S", f"2. O ponto branco é a lente. No robô montado ela fica a {br(LENTE_R)} mm do chão (LENTE_ALTURA_MM do config.h)."),
-    ("S", "3. Os números x, y e ângulo são os da tabela TOF[] do config.h, com a origem no meio do eixo das rodas. Depois de montar,"),
+    ("S", "3. Os números x, y e ângulo são os da tabela TOF_TABELA do config.h, com a origem no meio do eixo das rodas. Depois de montar,"),
     ("S", "    a posição medida de cada lente substitui a prevista no config.h, e este guia sai de novo com python ferramentas/gera_guia.py."),
     ("S", f"4. Cada sensor leva uma etiqueta ({', '.join(s['nome'] for s in TOF)}) e o fio XSHUT da cor indicada: é esse fio que dá o nome ao sensor."),
 ]
 if QTD == 7:
+    linhas.insert(3, ("S", f"    No TE e no TD o módulo fica de pé, no suporte alto colado na base, com a lente a {br(LENTE_TRAS_R)} mm do chão (LENTE_TRAS_ALTURA_MM)."))
     linhas.append(("S", "5. Com 7 sensores, escolha 7 no painel (Configuração do robô, sensores de oponente) ou ponha #define QTD_TOF 7 no config.h."))
 for f, l in linhas:
     txt(18 * mm, y, l, 8 if f == "S" else 9, f); y -= 4.3 * mm
@@ -451,8 +459,8 @@ if QTD == 7:
     for l in ["Base: 500 ataques em linha reta a 0,4 a 1,2 m/s com o robô parado, 300 buscas seguindo o rumo do firmware e 240 sequências",
               "de rastreio com o oponente andando. O par na frente melhora um pouco a mira nas diagonais, mas não muda o que passa sem ser visto.",
               "Ainda sobra o buraco entre FE e LE (32° a 78°) a mais de 25 cm e uma faixa estreita bem atrás a mais de 30 cm.",
-              "No chassi de dois andares, o par de trás fica em suportes angulares atrás das rodas, também a ±160° (posição atual do",
-              "config.h), então a cobertura de trás do estudo vale para o robô montado, desde que o suporte fique na altura prevista."]:
+              "No robô montado (STEP final), o par de trás fica junto no meio da traseira, também a ±160° (posição atual do config.h),",
+              "então a cobertura de trás do estudo vale para o robô montado; perto do robô, os dois cones ficam 24 mm um do outro."]:
         txt(14 * mm, y - 1 * mm, l, 7.3); y -= 3.9 * mm
     txt(14 * mm, y - 6 * mm, "Referência", 8.6, "SB")
     txt(14 * mm, y - 10.5 * mm, "DEDE, Fırat Faris. Sumo Robot Blackbook: robot sumo strategies, tactics to win! Istambul: JSumo, [s.d.]. E-book.", 7.6)
