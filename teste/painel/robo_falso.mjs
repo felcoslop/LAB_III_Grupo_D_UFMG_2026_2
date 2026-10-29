@@ -38,11 +38,13 @@ export function iniciaRoboFalso(porta = 0) {
                    ["LD", 54, -72, -90, 18.7, 0], ["TE", -27, 12, 160, 25, 1], ["TD", -27, -12, -160, 25, 1]];
     const sens = f.tof === 5 && f.toft ? todos.filter(([, , , a]) => Math.abs(a) < 60 || Math.abs(a) > 120) : todos;   // 5t: sem as laterais
     // cfg.fundo = {LE: [27, 63]} imita o fundo gravado pelo comando "fundo" (C com 7 campos) e cfg.sinal = {FE: 0.49} o sinal
-    // mínimo aprendido junto (C com 8 campos); sem eles, a C antiga (5 campos)
+    // mínimo aprendido junto (C com 8 campos); sem eles, a C antiga (5 campos). Depois de um "tofcal longe NOME" a C sai
+    // com 9 campos, o último até onde o sensor vê o adversário (servidor.tcAlvo)
     sens.slice(0, f.tof).forEach(([n, x, y, a, z, pe], i) => {
       manda(`G,${i},${n},${x},${y},${a}` + (f.geoAntiga ? "" : `,${z},${pe}`)); manda(`I,${i},1`);
-      manda(`C,${i},1.0000,0.00,0` + (f.fundo || f.sinal ? `,${((f.fundo || {})[n] || [0, 0]).join(",")}` : "")
-            + (f.sinal ? `,${((f.sinal[n] || 0)).toFixed(2)}` : ""));
+      const alvo = Object.keys(servidor.tcAlvo).length > 0;
+      manda(`C,${i},1.0000,0.00,0` + (f.fundo || f.sinal || alvo ? `,${((f.fundo || {})[n] || [0, 0]).join(",")}` : "")
+            + (f.sinal || alvo ? `,${(((f.sinal || {})[n] || 0)).toFixed(2)}` : "") + (alvo ? `,${servidor.tcAlvo[n] || 0}` : ""));
     });
     const frente = f.linha ? [83, 93] : [71, 62];       // BORDA_LATERAL_X_MM/Y_MM ou a tabela BORDA do config.h
     [["BFE", frente[0], frente[1]], ["BFD", frente[0], -frente[1]], ["BTE", -24, 71], ["BTD", -24, -71]].forEach(([n, x, y], i) => {
@@ -150,6 +152,23 @@ export function iniciaRoboFalso(porta = 0) {
         else if (ajc[1] === "tof") { mostra(); cabecalho(servidor.cfg); }
         else { aj[ajc[1]] = +ajc[2]; if (ajc[1] === "auto") manda(+ajc[2] ? "# modo autonomo gravado: vale quando o robo for ligado de novo (para largar agora, use go)" : "# modo autonomo desligado: o robo fica em ESPERA ate mandarem"); mostra(); cabecalho(servidor.cfg); }
       }
+      // calibração dos ToF no dojô: responde como o debug.cpp, uns 300 ms depois; cfg.tcNaoVe = "FE" imita o sensor que não vê
+      const tc = /^tofcal (vazio|perto|longe)(?: (\w+))?$/.exec(c);
+      if (tc) {
+        if (servidor.estado !== 0) manda("! pare o robo antes (stop): os ToF so sao calibrados parados");
+        else setTimeout(() => {
+          const n = tc[2] || "";
+          if (tc[1] === "vazio") { manda("# tofcal vazio: ok (agora, sensor por sensor: tofcal perto NOME e tofcal longe NOME)"); cabecalho(servidor.cfg); }
+          else if (servidor.cfg.tcNaoVe === n) manda(`! tofcal ${tc[1]} ${n}: o ${n} nao viu o adversario (3 leituras na janela); confira a posicao e repita`);
+          else if (tc[1] === "perto") manda(`# tofcal perto ${n}: ok, le 51 mm (esperado 50), sinal 18.20 MCPS`);
+          else {
+            servidor.tcAlvo[n] = 480;
+            manda(`# tofcal longe ${n}: ok, le 166 mm (esperado 165), sinal 4.10 MCPS, ruido 0.40 MCPS -> exige 0.50 MCPS (sinal minimo mantido); ve este adversario ate ~480 mm (alcance do sensor 516)`);
+            if (servidor.cfg.tcAviso) manda(`! tofcal longe ${n}: a distancia lida difere da esperada em mais de 15%: confira se o robo esta no centro e o adversario no lugar`);
+            cabecalho(servidor.cfg);
+          }
+        }, 300);
+      }
       if (c === "calpista on") { pista = true; manda("# calpista ON: linhas J com minimo, maximo e media de cada sensor de borda"); }
       if (c === "calpista off") { pista = false; manda("# calpista OFF"); }
       const bl = /^bordalim (\w+) (\d+)(?: (\d+) (\d+))?$/.exec(c);
@@ -174,7 +193,7 @@ export function iniciaRoboFalso(porta = 0) {
     res.writeHead(404, cors); res.end("nao existe");
   });
   const servidor = {
-    recebidos, cfg: {}, srv, bordas, estado: 0, aj, reinicios: 0,
+    recebidos, cfg: {}, srv, bordas, estado: 0, aj, reinicios: 0, tcAlvo: {},
     cena: {faixa: []},
     perfil: {pretoMv: 2800, brancoMv: 300, ruidoMv: 40, arranhaoProb: 0, arranhaoMv: 1700, sujeiraProb: 0, sujeiraMv: 900, invertido: false, digital: false},
     pistaLigada: () => pista,

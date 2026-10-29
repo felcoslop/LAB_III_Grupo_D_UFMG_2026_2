@@ -227,6 +227,33 @@ jobs:
         run: |
           python teste/sim/roda_lutas.py teste/sim/luta --sementes 4 --dips 1,2,4 --fora --perfil-pela-cor \
             --extra="-p -w 45 -W" --exige --fantasma-max 3 --csv lutas_fio.csv | tee lutas_fio.txt
+      # calibração no dojô (tofcal, opção -A do simulador): robô no centro, dojô vazio, e o oponente perto (5 cm) e longe
+      # (face de fora onde começa a faixa branca) de cada sensor. Cada sensor precisa ver o oponente nas duas medidas,
+      # com a distância longe a até 15% da esperada
+      - name: Calibração no dojô (tofcal) em cada sensor
+        run: |
+          falhou=0
+          for d in 1 2 4; do for c in claro escuro; do
+            dd=$d; [ $c = escuro ] && dd=$((d | 8))
+            teste/sim/luta -s 3 -o parado -c $c -d $dd -f -A | grep '^tofcal:' | sed "s/^/dip $dd $c | /" | tee -a tofcal.txt
+          done; done
+          python - <<'FIM' || falhou=1
+          import re, sys
+          ruins = []
+          for l in open("tofcal.txt"):
+              m = re.search(r"tofcal: (\w+) perto (\d+) mm .*\| longe (\d+) mm \(esperado (\d+)\).*\| (\d+) leituras", l)
+              if not m or int(m[5]) < 10 or abs(int(m[3]) - int(m[4])) > 0.15 * int(m[4]) or int(m[2]) <= 0:
+                  ruins.append(l.strip())
+          for r in ruins: print("::error::tofcal: " + r)
+          sys.exit(1 if ruins else 0)
+          FIM
+          exit $falhou
+      # o FE lendo 126 mm firme sem nada na frente (chão visto com o sensor inclinado, como no robô em 29/10), com a
+      # calibração no dojô antes da luta: nenhuma queda própria e no máximo 3 s mirando gente fora do dojô por luta
+      - name: FE com leitura firme a 126 mm e a calibração no dojô
+        run: |
+          python teste/sim/roda_lutas.py teste/sim/luta --sementes 4 --dips 1,2,4 --fora --perfil-pela-cor \
+            --extra="-A -w 126 -e FE -y 3" --exige --fantasma-max 3 --csv lutas_fe126.csv | tee lutas_fe126.txt
       # depois de empurrar o oponente para fora (opção -k do simulador): a luta continua 4 s com o oponente caído parado
       # além da borda e visível para os ToF. O robô não pode cair, nem parar com o oponente ainda no dojô (fim de luta
       # pela borda, FIM_LUTA_NA_BORDA)
@@ -266,6 +293,12 @@ jobs:
           if [ -f lutas_fio.txt ]; then
             { echo "### Lutas com um fio na frente do LE e o fundo aprendido"; echo '```'; cat lutas_fio.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           fi
+          if [ -f tofcal.txt ]; then
+            { echo "### Calibração no dojô (tofcal) no simulador"; echo '```'; cat tofcal.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -f lutas_fe126.txt ]; then
+            { echo "### Lutas com o FE lendo 126 mm firme e a calibração no dojô"; echo '```'; cat lutas_fe126.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
           if [ -f lutas_chao.txt ]; then
             { echo "### Lutas com o chão no cone dos ToF e o aprendizado"; echo '```'; cat lutas_chao.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -278,6 +311,7 @@ jobs:
             lutas_5t.csv
             lutas_fio.csv
             lutas_chao.csv
+            lutas_fe126.csv
 
   combate:
     # só no dev: na main não existem as pastas teste/, site/ e ferramentas/
