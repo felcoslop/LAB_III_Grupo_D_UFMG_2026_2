@@ -31,6 +31,9 @@ int digitalRead(int) { return 0; }
 void tof_perfil(bool) {}
 bool tof_perfil_escuro() { return false; }
 bool oponente_borda_tras_recente() { return false; }
+void oponente_borda_frente(float, float, float) {}
+void oponente_borda_frente_reta(float, float, float) {}
+void oponente_borda_frente_apaga() {}
 
 static int falhas = 0;
 static void confere(bool ok, const char* oque, double valor) {

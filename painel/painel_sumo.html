@@ -88,7 +88,7 @@ code{font:12px var(--mono);background:#0d1418;padding:0 4px;border-radius:4px}
 <header>
   <h1>Painel ToF · Sumô</h1>
   <span id="status" class="pill">desconectado</span>
-  <span id="pGeo" class="pill">geometria: BANCADA</span>
+  <span id="pGeo" class="pill">geometria: ROBO</span>
   <span id="pSaude" class="pill">ToF -/-</span>
   <span id="pEstado" class="pill">estado: -</span>
   <span id="pBorda" class="pill">borda -</span>
@@ -174,9 +174,20 @@ code{font:12px var(--mono);background:#0d1418;padding:0 4px;border-radius:4px}
       <button data-cmd="init">Religar sensores</button>
     </div>
     <div class="row">
+      <button data-cmd="fundo" title="com o robô parado no chão onde vai lutar e nada a menos de 1 m, mede os ToF por 3 s: grava a distância dos fios e peças do robô e a força do retorno do chão; na luta isso é ignorado">Aprender com nada na frente</button>
+      <button data-cmd="fundo zera" title="apaga o fundo e o sinal mínimo aprendidos de todos os ToF">Apagar aprendizado</button>
+      <button data-cmd="tofdiag" title="por 3 s conta, para cada ToF, as medidas jogadas fora por status do chip, sinal fraco, fundo e falta de confirmação, com o sinal e a luz ambiente; o resultado sai no terminal">Diagnóstico dos ToF</button>
+    </div>
+    <div class="row">
+      <span class="mut">filtro de leitura falsa:</span>
+      <button data-cmd="tofiltro 1" title="liga o filtro: status do chip, sinal mínimo e confirmação (padrão)">Ligar</button>
+      <button data-cmd="tofiltro 0" title="desliga o filtro sem regravar o firmware: o ToF volta a usar toda medida com distância">Desligar</button>
+    </div>
+    <div class="row">
       <button data-cmd="go" class="pri">go (5 s)</button><button data-cmd="stop" class="danger">stop</button>
     </div>
-    <div class="note">Calibrar = 2 pontos (50 mm e 300 mm, da face do chip). Fica gravado no ESP32 e vale mesmo depois de desligar.</div>
+    <div class="note">Calibrar = 2 pontos (50 mm e 300 mm, da face do chip). Fica gravado no ESP32 e vale mesmo depois de desligar.
+      Sensor "alucinando" sem nada na frente (chão no cone, fio ou peça do robô): com o robô parado <b>no chão onde vai lutar</b> e nada a menos de 1 m, clique em <b>Aprender com nada na frente</b>. A coluna da calibração mostra a faixa do fio (fundo) e o sinal mínimo que o sensor passa a exigir; refaça no dojô antes de lutar. <b>Diagnóstico dos ToF</b> mostra no terminal o que cada filtro jogou fora.</div>
   </div>
 </div>
 
@@ -233,14 +244,16 @@ code{font:12px var(--mono);background:#0d1418;padding:0 4px;border-radius:4px}
     <div class="seg" data-aj="auto"><button data-v="0">Desligado</button><button data-v="1">Ligado</button></div>
     <div class="ajL"><b>Sensores de linha da frente (BFE e BFD)</b><small>Como estão colados agora: no encaixe do CAD, virados para a frente, ou provisoriamente de lado, 90° anti-horário do encaixe. Muda onde o painel e a localização no dojô consideram esses dois sensores.</small></div>
     <div class="seg" data-aj="linha"><button data-v="0">Como no CAD</button><button data-v="1">De lado (90°)</button></div>
-    <div class="ajL"><b>Sensores de oponente (ToF)</b><small>Quantos estão ligados: 5 (FE, FC, FD, LE e LD) ou 7 (com TE e TD atrás). Ao mudar, o robô reinicia sozinho em 1 s e o painel volta a conectar.</small></div>
-    <div class="seg" data-aj="tof"><button data-v="5">5 sensores</button><button data-v="7">7 sensores</button></div>
+    <div class="ajL"><b>Sensores de oponente (ToF)</b><small>Quais estão ligados: 5 com as laterais (FE, FC, FD, LE e LD), 5 com o par de trás no lugar das laterais (FE, FC, FD, TE e TD) ou os 7. Os que ficam de fora são desligados pelo XSHUT. Ao mudar, o robô reinicia sozinho em 1 s e o painel volta a conectar.</small></div>
+    <div class="seg" data-aj="tof"><button data-v="5">5: frente e laterais</button><button data-v="5t">5: frente e trás</button><button data-v="7">7 sensores</button></div>
     <div class="ajL"><b>Contagem de 5 s</b><small>Com "Gira até alinhar", o robô só gira em pulsos, sem andar, até ficar de frente para o oponente, e o botão de início reinicia a contagem (também no meio da luta, com o modo autônomo ligado).</small><small class="ajReg">O regulamento da CoRA manda o robô ficar parado nesses 5 s: deixe em "Parado" na competição.</small></div>
     <div class="seg" data-aj="alinha"><button data-v="0">Parado</button><button data-v="1">Gira até alinhar</button></div>
     <div class="ajL"><b>Wi-Fi durante a luta</b><small>Com "Fica ligado", o painel acompanha a luta pelo Wi-Fi, mesmo conectando depois do start. Precisa de USAR_WIFI 1 no config.h.</small><small class="ajReg">O regulamento proíbe rádio durante a luta: use só em demonstração e testes.</small></div>
     <div class="seg" data-aj="wifi"><button data-v="0">Desliga ao largar</button><button data-v="1">Fica ligado</button></div>
     <div class="ajL"><b>Telemetria pelo Wi-Fi</b><small>Com "Leve", o robô manda pelo Wi-Fi só o essencial: leituras de todos os sensores a 10 Hz e o mapa de probabilidade a 2 Hz (uns 3,6 KB/s em vez de uns 13 KB/s). O rádio do ESP32 sobra para o controle remoto (WASD), os ajustes e o alinhamento com o oponente, com menos atraso. "Completa" manda tudo a 50 Hz. A USB é sempre completa. Vale na hora.</small></div>
     <div class="seg" data-aj="leve"><button data-v="1">Leve</button><button data-v="0">Completa</button></div>
+    <div class="ajL"><b>Fim de luta pela borda</b><small>Com o oponente na frente e os sensores de linha da frente na faixa branca, ele foi empurrado para fora: o robô dá ré, gira de frente para o centro (sem parar o giro pelo que os ToF virem) e fica parado até o botão de início, que começa outra contagem de 5 s. "Um sensor" basta o primeiro sensor da frente tocar a faixa; "Os dois" exige os dois, só numa batida de frente (empurrando torto, o segundo quase nunca chega na faixa). De fábrica fica desligado: encostado no oponente na borda, o robô pode parar com ele ainda dentro do dojô. Vale na hora.</small></div>
+    <div class="seg" data-aj="fim"><button data-v="0">Desligado</button><button data-v="1">Um sensor</button><button data-v="2">Os dois</button></div>
   </div>
   <div class="row"><button id="ajPadrao">Voltar ao padrão de fábrica</button><span class="mut">GEOMETRIA_BANCADA vale sempre 0 (robô montado).</span></div>
   <div class="note" id="ajNota"></div>
@@ -1442,11 +1455,13 @@ const CORES = ["#b98cff", "#4fa3ff", "#35d49a", "#ff9f43", "#ff6fae", "#6fe3ff",
 const FOV = 25, MEIO = FOV / 2;
 const PCB_L = 24.6, PCB_H = 12, PCB_E = 1.6;
 const S = {
-  geo: [ {n:"LE",x:-1,y:30,a:90},{n:"FE",x:73,y:27,a:20},{n:"FC",x:87,y:-1,a:0},{n:"FD",x:73,y:-27,a:-20},{n:"LD",x:-2,y:-30,a:-90} ],
-  corpo: {f:82.5, t:82.5, e:27.35, d:27.35, h:10.2, lente:23, nome:"BANCADA"},
+  // geometria do robô montado (config.h, GEOMETRIA_BANCADA 0) até o robô mandar a dele no cabeçalho (linhas G, R e B)
+  geo: [ {n:"LE",x:54,y:72,a:90,z:18.7,pe:false},{n:"FE",x:77,y:33,a:20,z:18.7,pe:false},{n:"FC",x:85,y:0,a:0,z:18.7,pe:false},
+         {n:"FD",x:77,y:-33,a:-20,z:18.7,pe:false},{n:"LD",x:54,y:-72,a:-90,z:18.7,pe:false} ],
+  corpo: {f:118, t:31, e:74.5, d:74.5, h:55, lente:18.7, nome:"ROBO", bitola:126.8, roda:32, rodaL:20},
   ok: [null,null,null,null,null], cal: [], estados: ["ESPERA","CONTAGEM","BUSCA","MIRA","ATAQUE","RECUO","GIRO_BORDA","AVANCO_BORDA"],
-  bg: [ {n:"BFE",x:40,y:34,alt:2.7,lim:600,preto:0,branco:0,nvs:false,abaixo:true},{n:"BFD",x:55,y:-34,alt:2.7,lim:600,preto:0,branco:0,nvs:false,abaixo:true},
-        {n:"BTE",x:-75,y:34,alt:2.7,lim:600,preto:0,branco:0,nvs:false,abaixo:true},{n:"BTD",x:-60,y:-34,alt:2.7,lim:600,preto:0,branco:0,nvs:false,abaixo:true} ],
+  bg: [ {n:"BFE",x:71,y:62,alt:3,lim:600,preto:0,branco:0,nvs:false,abaixo:true},{n:"BFD",x:71,y:-62,alt:3,lim:600,preto:0,branco:0,nvs:false,abaixo:true},
+        {n:"BTE",x:-24,y:71,alt:3,lim:600,preto:0,branco:0,nvs:false,abaixo:true},{n:"BTD",x:-24,y:-71,alt:3,lim:600,preto:0,branco:0,nvs:false,abaixo:true} ],
   bmask: 0, bcru: 0, bmv: [], bTempo: 0,
   v: [-1,-1,-1,-1,-1], r: [-1,-1,-1,-1,-1],
   tgt: {visto:false}, acao: 0, lado: 0, estado: 0, saude: 0, alcance: 600, alcLat: 80, alcTras: 200, tD: 0, arena: null, luta: null,
@@ -1466,6 +1481,7 @@ const rede = {n: 0, t0: performance.now(), hz: 0, perd: 0, tot: 0, espAnt: null}
 const $ = id => document.getElementById(id);
 if (!("serial" in navigator)) $("nosupport").style.display = "block";
 const N = () => S.geo.length;
+const lenteZ = g => (g.z != null && g.z > 0 ? g.z : S.corpo.lente);      // altura da lente de cada ToF (o TE e o TD ficam mais altos)
 const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
 const normA = a => { while (a > 180) a -= 360; while (a < -180) a += 360; return a; };
 const okS = i => S.ok[i] !== false;
@@ -1495,10 +1511,14 @@ function linha(l) {
   const p = l.split(",");
   switch (p[0]) {
     case "D": return dados(p.slice(1).map(Number));
-    case "G": { const i = +p[1]; if (i === 0) S.geo.length = 0; S.geo[i] = {n: p[2], x: +p[3], y: +p[4], a: +p[5]}; S.geo.length = Math.max(S.geo.length, i + 1); montaTabela(); cena3d(); return; }
+    case "G": { const i = +p[1]; if (i === 0) S.geo.length = 0;
+      S.geo[i] = {n: p[2], x: +p[3], y: +p[4], a: +p[5], z: p.length > 6 ? +p[6] : null, pe: p[7] === "1"};   // firmware antigo: sem z (vale a lente do B)
+      S.geo.length = Math.max(S.geo.length, i + 1); montaTabela(); cena3d(); return; }
     case "I": S.ok[+p[1]] = p[2] === "1"; return;
-    case "C": S.cal[+p[1]] = {g: +p[2], o: +p[3], nvs: p[4] === "1"}; return;
-    case "B": S.corpo = {f:+p[1], t:+p[2], e:+p[3], d:+p[4], h:+p[5], lente:+p[6], nome:p[7] || ""}; $("pGeo").textContent = "geometria: " + S.corpo.nome; cena3d(); return;
+    case "C": S.cal[+p[1]] = {g: +p[2], o: +p[3], nvs: p[4] === "1", f0: +p[5] || 0, f1: +p[6] || 0, s: +p[7] || 0}; return;   // f0 e f1: faixa do fundo; s: sinal mínimo aprendido (firmware antigo não manda)
+    case "B": S.corpo = {f:+p[1], t:+p[2], e:+p[3], d:+p[4], h:+p[5], lente:+p[6], nome:p[7] || "",
+                         bitola: p.length > 10 ? +p[8] : 0, roda: p.length > 10 ? +p[9] : 0, rodaL: p.length > 10 ? +p[10] : 0};   // firmware antigo: sem as rodas
+              $("pGeo").textContent = "geometria: " + S.corpo.nome; cena3d(); return;
     case "E": S.estados = p.slice(1); return;
     case "R": { const i = +p[1]; S.bg[i] = {n: p[2], x: +p[3], y: +p[4], alt: +p[5], lim: +p[6], preto: +p[7], branco: +p[8], nvs: p[9] === "1", abaixo: p[10] !== "0", pista: p[11] === "1"};
                 if (i === 0) S.bg.length = 1; montaBorda(); cena3d(); return; }
@@ -1517,14 +1537,18 @@ function linha(l) {
   else if (l.startsWith("# ")) { log(l, "i"); if (/CALIBRADO/.test(l)) acao(null); if (/o robo reinicia em 1 s/.test(l)) ajReinicia = true; if (/ROBO SUMO \| ESP32/.test(l)) roboReiniciou(); }
   else log(l);
 }
-// F,usarMotores,usarWifi,autoStart,usarBorda,qtdTof,bancada,wifiLigado,linhaLateral,alinhaContagem,wifiLuta,wifiLeve
-// Os quatro primeiros e a bancada são chaves do config.h compiladas no firmware; autoStart, qtdTof, linhaLateral, alinhaContagem, wifiLuta e wifiLeve são
-// as opções do painel gravadas na memória do robô (ajustes.cpp). Firmware antigo manda só os 7 primeiros campos (sem opções) ou os 10 primeiros (sem Wi-Fi leve).
+// F,usarMotores,usarWifi,autoStart,usarBorda,qtdTof,bancada,wifiLigado,linhaLateral,alinhaContagem,wifiLuta,wifiLeve,fimLuta,tofTras
+// Os quatro primeiros e a bancada são chaves do config.h compiladas no firmware; autoStart, qtdTof, linhaLateral, alinhaContagem, wifiLuta, wifiLeve,
+// fimLuta e tofTras são as opções do painel gravadas na memória do robô (ajustes.cpp). Firmware antigo manda só os 7 primeiros campos (sem opções), os
+// 10 primeiros (sem Wi-Fi leve), os 11 primeiros (sem o fim de luta) ou os 12 primeiros (sem a escolha de 5 sensores com o par de trás).
+// tofTras 1: os 5 ToF são FE, FC, FD, TE e TD.
 const wifiLeve = () => modo === "wifi" && !!S.cfg && !!S.cfg.leveOk && !!S.cfg.leve;     // o corte do robô só vale no rádio; a USB é completa
 function cfgFirmware(v) {
   S.cfg = {motores: v[0] === "1", wifi: v[1] === "1", auto: v[2] === "1", borda: v[3] === "1", tof: +v[4], bancada: v[5] === "1", radio: v[6] === "1",
-           linha: v[7] === "1", alinhaC: v[8] === "1", wifiLuta: v[9] === "1", leve: v[10] === "1", opcoes: v.length >= 10, leveOk: v.length >= 11};
-  log(`[painel] firmware: USAR_MOTORES ${+S.cfg.motores} · USAR_WIFI ${+S.cfg.wifi} · USAR_BORDA ${+S.cfg.borda} · opções gravadas: modo autônomo ${+S.cfg.auto}, ${S.cfg.tof} ToF, linha da frente ${S.cfg.linha ? "de lado" : "como no CAD"}, contagem ${S.cfg.alinhaC ? "gira até alinhar" : "parada"}, Wi-Fi na luta ${S.cfg.wifiLuta ? "ligado" : "desliga ao largar"}, telemetria do Wi-Fi ${S.cfg.leveOk ? (S.cfg.leve ? "leve" : "completa") : "completa (firmware sem a opção)"}`, "u");
+           linha: v[7] === "1", alinhaC: v[8] === "1", wifiLuta: v[9] === "1", leve: v[10] === "1", opcoes: v.length >= 10, leveOk: v.length >= 11,
+           fim: v.length >= 12 ? +v[11] : null, fimOk: v.length >= 12, tofTras: v[12] === "1", tofTrasOk: v.length >= 13};
+  S.cfg.tofNome = S.cfg.tof === 5 && S.cfg.tofTras ? "5t" : String(S.cfg.tof);
+  log(`[painel] firmware: USAR_MOTORES ${+S.cfg.motores} · USAR_WIFI ${+S.cfg.wifi} · USAR_BORDA ${+S.cfg.borda} · opções gravadas: modo autônomo ${+S.cfg.auto}, ${S.cfg.tof} ToF${S.cfg.tof === 5 ? (S.cfg.tofTras ? " (frente e trás)" : " (frente e laterais)") : ""}, linha da frente ${S.cfg.linha ? "de lado" : "como no CAD"}, contagem ${S.cfg.alinhaC ? "gira até alinhar" : "parada"}, Wi-Fi na luta ${S.cfg.wifiLuta ? "ligado" : "desliga ao largar"}, telemetria do Wi-Fi ${S.cfg.leveOk ? (S.cfg.leve ? "leve" : "completa") : "completa (firmware sem a opção)"}, fim de luta pela borda ${S.cfg.fimOk ? ["desligado", "com um sensor da frente", "com os dois sensores da frente"][S.cfg.fim] : "(firmware sem a opção)"}`, "u");
   if (S.cfg.auto) log("[painel] Modo autônomo ligado: quando o robô for ligado, ele faz a contagem de 5 s e luta sozinho. Para demonstração parada, desligue em Opções do robô.", "e");
   if (!S.cfg.motores) log("[painel] USAR_MOTORES 0: os comandos de movimento não acionam as rodas. Ponha USAR_MOTORES 1 no config.h para testar com motores.", "u");
   cfgUi(); alUi(); ajUi();
@@ -1981,16 +2005,24 @@ $("alLiga").onclick = alLiga; $("alPara").onclick = () => enviar("alinha off");
 setInterval(alUi, 500);
 
 // ============================== OPÇÕES DO ROBÔ (gravadas na memória do robô) ==============================
-// O firmware (ajustes.cpp) guarda na NVS seis opções: auto, linha, tof, alinha, wifi e leve. O comando é "ajuste NOME VALOR" (só em ESPERA)
-// e o robô responde reenviando o cabeçalho, de onde a linha F traz o valor em uso. Mudar a quantidade de ToF reinicia o robô.
-const AJ_CAMPO = {auto: "auto", linha: "linha", tof: "tof", alinha: "alinhaC", wifi: "wifiLuta", leve: "leve"};
+// O firmware (ajustes.cpp) guarda na NVS sete opções: auto, linha, tof, alinha, wifi, leve e fim. O comando é "ajuste NOME VALOR" (só em ESPERA)
+// e o robô responde reenviando o cabeçalho, de onde a linha F traz o valor em uso. Mudar os ToF em uso (5, 5t ou 7) reinicia o robô.
+// Os valores dos botões são texto ("5t"), por isso a comparação é sempre entre textos.
+const AJ_CAMPO = {auto: "auto", linha: "linha", tof: "tof", alinha: "alinhaC", wifi: "wifiLuta", leve: "leve", fim: "fim"};
 let ajReinicia = false;                // o painel pediu uma troca de ToF: o robô reinicia e o cabeçalho precisa ser pedido de novo
-function ajValor(nome) { const c = S.cfg; return c ? (nome === "tof" ? c.tof : +c[AJ_CAMPO[nome]]) : null; }
+function ajValor(nome) {
+  const c = S.cfg;
+  if (!c) return null;
+  if (nome === "tof") return c.tofNome;
+  if (nome === "fim") return c.fim == null ? null : String(c.fim);
+  return String(+c[AJ_CAMPO[nome]]);
+}
 function ajUi() {
   const c = S.cfg, parado = !(S.estado > 0), pode = conectado && !!c && c.opcoes && parado;
   document.querySelectorAll("#cardAj .seg").forEach(g => g.querySelectorAll("button").forEach(b => {
-    b.setAttribute("aria-pressed", String(c ? ajValor(g.dataset.aj) === +b.dataset.v : false));
-    b.disabled = !pode || (g.dataset.aj === "leve" && !c.leveOk);       // firmware sem o Wi-Fi leve: a linha F não traz o campo
+    b.setAttribute("aria-pressed", String(c ? ajValor(g.dataset.aj) === b.dataset.v : false));
+    b.disabled = !pode || (g.dataset.aj === "leve" && !c.leveOk) || (g.dataset.aj === "fim" && !c.fimOk)   // firmware sem a opção: a linha F não traz o campo
+               || (b.dataset.v === "5t" && !c.tofTrasOk);               // firmware sem a escolha de 5 com o par de trás
   }));
   $("ajPadrao").disabled = !pode;
   const pl = $("ajPill");
@@ -2004,6 +2036,7 @@ function ajUi() {
     if (c.alinhaC) av.push("Contagem girando: lembre de voltar para Parado na competição (regulamento da CoRA).");
     if (c.wifiLuta && c.wifi) av.push("Wi-Fi na luta ligado: o regulamento proíbe rádio durante a luta, use só em demonstração.");
     if (!c.leveOk) av.push("Este firmware ainda não tem o Wi-Fi leve: grave o firmware atual uma vez pela IDE do Arduino.");
+    else if (!c.fimOk) av.push("Este firmware ainda não tem a opção de fim de luta pela borda: grave o firmware atual uma vez pela IDE do Arduino.");
     if (c.leveOk && c.leve && modo === "wifi") av.push("Wi-Fi leve: o painel recebe os dados dos sensores a 10 Hz e o mapa de probabilidade a 2 Hz. Para tudo a 50 Hz (mapa a 4 Hz), escolha Completa ou use a USB.");
   }
   $("ajNota").innerHTML = av.map(t => `<div class="av">${esc(t)}</div>`).join("") +
@@ -2013,7 +2046,7 @@ function ajEscolhe(nome, v) {
   if (!conectado) { log("[painel] conecte ao robô para mudar as opções", "e"); return; }
   if (S.estado > 0) { log("[painel] o robô não está em ESPERA: envie stop antes de mudar as opções", "e"); return; }
   if (ajValor(nome) === v) return;
-  if (nome === "tof") log("[painel] trocando a quantidade de ToF: o robô vai reiniciar em 1 s", "u");
+  if (nome === "tof") log("[painel] trocando os ToF em uso: o robô vai reiniciar em 1 s", "u");
   enviar(`ajuste ${nome} ${v}`);
 }
 function roboReiniciou() {
@@ -2021,7 +2054,7 @@ function roboReiniciou() {
   ajReinicia = false;
   setTimeout(() => { if (conectado) enviar("s1", true); }, 1800);
 }
-document.querySelectorAll("#cardAj .seg button").forEach(b => b.onclick = () => ajEscolhe(b.parentElement.dataset.aj, +b.dataset.v));
+document.querySelectorAll("#cardAj .seg button").forEach(b => b.onclick = () => ajEscolhe(b.parentElement.dataset.aj, b.dataset.v));
 $("ajPadrao").onclick = () => { if (conectado && !(S.estado > 0)) enviar("ajuste padrao"); };
 setInterval(ajUi, 700);
 
@@ -2209,7 +2242,9 @@ function painel() {
     $("er" + i).textContent = st && real > 0 ? (st.m - real > 0 ? "+" : "") + (st.m - real).toFixed(1) : "-";
     $("er" + i).style.color = st && real > 0 ? (Math.abs(st.m - real) <= 5 ? "var(--acc)" : Math.abs(st.m - real) <= 15 ? "var(--warn)" : "var(--err)") : "";
     const c = S.cal[i];
-    $("ca" + i).innerHTML = c ? `<span class="tag" style="${c.nvs ? "color:var(--acc)" : ""}">${c.nvs ? "cal" : "sem"} ${c.g.toFixed(2)} ${c.o >= 0 ? "+" : ""}${c.o.toFixed(0)}</span>` : "-";
+    $("ca" + i).innerHTML = c ? `<span class="tag" style="${c.nvs ? "color:var(--acc)" : ""}">${c.nvs ? "cal" : "sem"} ${c.g.toFixed(2)} ${c.o >= 0 ? "+" : ""}${c.o.toFixed(0)}</span>`
+      + (c.f1 > 0 ? ` <span class="tag" style="color:var(--warn)" title="fio ou peça do robô no cone: leituras nessa faixa são ignoradas (fundo zera apaga)">fundo ${c.f0}–${c.f1} mm</span>` : "")
+      + (c.s > 0 ? ` <span class="tag" style="color:var(--warn)" title="aprendido com nada na frente: medidas com retorno mais fraco que isso (o chão) são ignoradas">sinal ≥ ${c.s.toFixed(2).replace(".", ",")} MCPS</span>` : "") : "-";
   }
   $("nJan").textContent = JAN;
   $("pSaude").textContent = `ToF ${k_ok}/${N()}`; $("pSaude").className = "pill " + (k_ok === N() ? "on" : k_ok >= 3 ? "demo" : "bad");
@@ -2313,6 +2348,10 @@ function desenha2d() {
   const c = S.corpo;
   x2.fillStyle = "#e9edf0"; x2.strokeStyle = "#9aa7b0"; x2.lineWidth = 1;
   x2.beginPath(); x2.rect(PX(c.f, c.e), PY(c.f, c.e), (c.e + c.d) * E2, (c.f + c.t) * E2); x2.fill(); x2.stroke();
+  if (c.roda > 0 && c.bitola > 0) {     // rodas (bitola e pneu do config.h), por cima do corpo
+    x2.fillStyle = "#2b2f33";
+    [1, -1].forEach(l => { const yc = l * c.bitola / 2; x2.fillRect(PX(c.roda / 2, yc + c.rodaL / 2), PY(c.roda / 2, yc), c.rodaL * E2, c.roda * E2); });
+  }
   if (c.nome === "BANCADA") {           // trilhas da protoboard
     x2.lineWidth = Math.max(1, 1.2 * E2);
     [[c.e - 4, "#d62828"], [c.e - 8, "#1d4ed8"], [-c.d + 8, "#16a34a"], [-c.d + 4, "#ca8a04"]].forEach(([y, col]) => {
@@ -2326,7 +2365,8 @@ function desenha2d() {
   for (let i = 0; i < N(); i++) {
     const g = S.geo[i];
     x2.save(); x2.translate(PX(g.x, g.y), PY(g.x, g.y)); x2.rotate(-rad(g.a));
-    x2.fillStyle = S.ok[i] === false ? "#553" : "#7b2d8e"; x2.fillRect(-PCB_L / 2 * E2, 0, PCB_L * E2, Math.max(2, PCB_E * E2));
+    const lg = g.pe ? PCB_H : PCB_L;     // de cima, o módulo de pé (TE e TD) mostra só o lado curto
+    x2.fillStyle = S.ok[i] === false ? "#553" : "#7b2d8e"; x2.fillRect(-lg / 2 * E2, 0, lg * E2, Math.max(2, PCB_E * E2));
     x2.fillStyle = "#000"; x2.fillRect(-2.2 * E2, -1 * E2, 4.4 * E2, Math.max(1.5, 1 * E2));
     x2.restore();
   }
@@ -2462,7 +2502,7 @@ function capaUnit(meio, seg) {        // calota de raio 1, eixo +x (robô), meio
 function cena3d() {
   cena.remove(grupo); grupo = new THREE.Group(); cena.add(grupo);
   lbls.forEach(l => l.el.remove()); lbls = [];
-  const c = S.corpo, Hl = c.lente;
+  const c = S.corpo;
   // chão com grade e anéis
   const grid = new THREE.GridHelper(2000, 40, 0x22333d, 0x141e25); grupo.add(grid);
   for (let d = 100; d <= 800; d += 100) {
@@ -2471,23 +2511,43 @@ function cena3d() {
   }
   // corpo
   const L = c.f + c.t, Wd = c.e + c.d;
-  const corpo = new THREE.Mesh(new THREE.BoxGeometry(Wd, c.h, L), new THREE.MeshLambertMaterial({color: c.nome === "BANCADA" ? 0xeeeeee : 0x39424a}));
+  const banc = c.nome === "BANCADA";
+  // no robô o corpo fica translúcido, para os sensores dentro do contorno (atrás da rampa e nas laterais) aparecerem
+  const corpo = new THREE.Mesh(new THREE.BoxGeometry(Wd, c.h, L), banc ? new THREE.MeshLambertMaterial({color: 0xeeeeee})
+    : new THREE.MeshLambertMaterial({color: 0x39424a, transparent: true, opacity: 0.28, depthWrite: false}));
   corpo.position.copy(T((c.f - c.t) / 2, (c.e - c.d) / 2, c.h / 2)); grupo.add(corpo);
+  if (!banc) {
+    const ar = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(Wd, c.h, L)), new THREE.LineBasicMaterial({color: 0x6b7a85}));
+    ar.position.copy(corpo.position); grupo.add(ar);
+  }
+  if (c.roda > 0 && c.bitola > 0) {
+    [1, -1].forEach(l => {
+      const r = new THREE.Mesh(new THREE.CylinderGeometry(c.roda / 2, c.roda / 2, c.rodaL, 28), new THREE.MeshLambertMaterial({color: 0x22262a}));
+      r.rotation.z = Math.PI / 2; r.position.copy(T(0, l * c.bitola / 2, c.roda / 2)); grupo.add(r);
+    });
+  }
   const frente = new THREE.Mesh(new THREE.BoxGeometry(Wd, 2, 2), new THREE.MeshLambertMaterial({color: 0x111111}));
   frente.position.copy(T(c.f, (c.e - c.d) / 2, c.h + 1)); grupo.add(frente);
   // sensores, palitos e cones
   caps = [];
   capGeo = capaUnit(MEIO, 8);
   for (let i = 0; i < N(); i++) {
-    const g = S.geo[i], cor = new THREE.Color(CORES[i]);
+    const g = S.geo[i], cor = new THREE.Color(CORES[i]), Hl = lenteZ(g);
     const eixo = new THREE.Group(); eixo.position.copy(T(g.x, g.y, Hl)); eixo.rotation.y = rad(g.a); grupo.add(eixo);
-    // placa (em pé) atrás da lente e palito
-    const pcb = new THREE.Mesh(new THREE.BoxGeometry(PCB_L, PCB_H, PCB_E), new THREE.MeshLambertMaterial({color: 0x7b2d8e}));
+    // placa atrás da lente: deitada (25 mm na horizontal) ou de pé, como o TE e o TD no robô montado
+    const pcb = new THREE.Mesh(g.pe ? new THREE.BoxGeometry(PCB_H, PCB_L, PCB_E) : new THREE.BoxGeometry(PCB_L, PCB_H, PCB_E),
+      new THREE.MeshLambertMaterial({color: 0x7b2d8e}));
     pcb.position.set(0, 0, 1.8); eixo.add(pcb);
-    const chip = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.4, 1), new THREE.MeshLambertMaterial({color: 0x050505}));
+    const chip = new THREE.Mesh(g.pe ? new THREE.BoxGeometry(2.4, 4.4, 1) : new THREE.BoxGeometry(4.4, 2.4, 1), new THREE.MeshLambertMaterial({color: 0x050505}));
     chip.position.set(0, 0, 0.5); eixo.add(chip);
-    const palito = new THREE.Mesh(new THREE.BoxGeometry(12, Hl + 2, 2), new THREE.MeshLambertMaterial({color: 0xd8b98a}));
-    palito.position.set(0, -(Hl + 2) / 2 + 2, 3.6); eixo.add(palito);
+    if (banc) {                             // bancada: palito colado na protoboard
+      const palito = new THREE.Mesh(new THREE.BoxGeometry(12, Hl + 2, 2), new THREE.MeshLambertMaterial({color: 0xd8b98a}));
+      palito.position.set(0, -(Hl + 2) / 2 + 2, 3.6); eixo.add(palito);
+    } else {                                // robô: suporte de PLA (SS_* do CAD), 26 x 16,5 mm deitado ou 13 x 32 mm de pé
+      const sup = new THREE.Mesh(g.pe ? new THREE.BoxGeometry(13, 32, 3.5) : new THREE.BoxGeometry(26, 16.5, 3.5),
+        new THREE.MeshLambertMaterial({color: 0xd8b98a}));
+      sup.position.set(0, g.pe ? 0 : 0.5, 4.4); eixo.add(sup);
+    }
     // cone de visão (vértice na lente)
     const Lc = alcSensor(g);
     const cone = new THREE.Mesh(new THREE.ConeGeometry(Lc * Math.tan(rad(MEIO)), Lc, 40, 1, true),
@@ -2552,7 +2612,7 @@ function mapa3d() {
 function regiao3d() {
   if (regMesh) { dinam.remove(regMesh); regMesh.geometry.dispose(); regMesh = null; }
   const r = S.reg; if (!r) return;
-  const g = S.geo[r.a], Hl = S.corpo.lente, d = r.da;
+  const g = S.geo[r.a], Hl = lenteZ(g), d = r.da;
   const pos = [], idx = [], na = Math.max(2, r.pts.length), nv = 8;
   for (let a = 0; a < na; a++) {
     const th = rad(r.th1 + (r.th2 - r.th1) * a / (na - 1));

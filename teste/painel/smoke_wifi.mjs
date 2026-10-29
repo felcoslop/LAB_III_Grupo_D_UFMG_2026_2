@@ -71,6 +71,27 @@ await pagina.evaluate(() => { for (let i = 1; i <= 30; i++) enviar(`mov ${i} 0 2
 confere(await ate(() => robo.recebidos[robo.recebidos.length - 1] === "stop"), "rajada de mov termina com o stop entregue", `${robo.recebidos.length} comandos`);
 confere(robo.recebidos.length <= 31, "rajada de mov não acumula fila alem do enviado");
 
+// fundo dos ToF: o botão manda "fundo" e a faixa gravada aparece na coluna da calibração do sensor
+robo.recebidos.length = 0;
+await pagina.click('button[data-cmd="fundo"]');
+confere(await ate(() => robo.recebidos.includes("fundo")), "Aprender com nada na frente manda fundo");
+await pagina.click('button[data-cmd="tofdiag"]');
+confere(await ate(() => robo.recebidos.includes("tofdiag")), "Diagnóstico dos ToF manda tofdiag");
+await pagina.click('button[data-cmd="tofiltro 0"]');
+confere(await ate(() => robo.recebidos.includes("tofiltro 0")), "Desligar o filtro manda tofiltro 0");
+robo.cfg = { fundo: { LE: [27, 63] } };
+await pagina.evaluate(() => enviar("s1", true));
+confere(await ate(async () => /fundo 27–63 mm/.test(await pagina.textContent("#ca3"))), "o fundo do LE aparece na tabela (fundo 27–63 mm)");
+confere(!/fundo/.test(await pagina.textContent("#ca0")), "e os outros sensores ficam sem");
+confere(!/sinal/.test(await pagina.textContent("#ca0")), "C com 7 campos: sem sinal mínimo");
+robo.cfg = { fundo: { LE: [27, 63] }, sinal: { FE: 0.49 } };
+await pagina.evaluate(() => enviar("s1", true));
+confere(await ate(async () => /sinal ≥ 0,49 MCPS/.test(await pagina.textContent("#ca0"))), "o sinal mínimo do FE aparece na tabela (sinal ≥ 0,49 MCPS)");
+confere(!/sinal/.test(await pagina.textContent("#ca3")) && /fundo 27–63 mm/.test(await pagina.textContent("#ca3")), "o LE mostra só o fundo");
+robo.cfg = {};
+await pagina.evaluate(() => enviar("s1", true));
+confere(await ate(async () => !/fundo/.test(await pagina.textContent("#ca3"))), "firmware sem fundo (C antiga): nada aparece");
+
 // o fluxo cai e o navegador reconecta; o painel pede o cabeçalho de novo
 const s1Antes = robo.recebidos.filter((c) => c === "s1").length;
 robo.derrubaFluxos();

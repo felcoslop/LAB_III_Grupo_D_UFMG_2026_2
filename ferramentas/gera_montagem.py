@@ -36,7 +36,7 @@ def le_config():
         if m:
             defs.setdefault(m.group(1), []).append(float(m.group(2)))
     # as tabelas e as alturas do robô montado vêm no segundo bloco (#else do GEOMETRIA_BANCADA)
-    blocos = re.findall(r"static const CfgToF TOF\[\] = \{(.*?)\n\};", txt, re.S)
+    blocos = re.findall(r"static const CfgToF TOF_TABELA\[\] = \{(.*?)\n\};", txt, re.S)
     tof = []
     for nome, xs, end, x, y, ang in re.findall(
             r'\{\s*"(\w+)",\s*(\d+),\s*(0x[0-9A-Fa-f]+),\s*(-?\d+),\s*(-?\d+),\s*(-?\d+)', blocos[-1]):
@@ -139,7 +139,8 @@ def monta_pecas(cfg, conf, poses):
 
 
 def confere_sensores(cfg, conf, M):
-    """O config.h e o editor 3D precisam dizer a mesma coisa: lente e ângulo dos ToF, face dos TCRT5000."""
+    """Diferenças entre o editor 3D v11 (esta página) e o config.h, que segue o STEP final (cad/): lente e ângulo dos
+    ToF e face dos TCRT5000. A página continua no chassi do editor; as diferenças vão para o aviso dela."""
     pin, erros = cfg["pinos"], []
     mod = {p["id"]: p["modelo"] for p in cfg["pecas"]}
     for s in conf["tof"]:
@@ -151,15 +152,16 @@ def confere_sensores(cfg, conf, M):
         ang = math.degrees(math.atan2(feixe[1], feixe[0]))
         da = (ang - s["ang"] + 180) % 360 - 180
         if abs(lente[0] - s["x"]) > 2 or abs(lente[1] - s["y"]) > 2 or abs(da) > 1:
-            erros.append(f"{s['nome']}: editor x {lente[0]:.1f}, y {lente[1]:.1f}, ângulo {ang:.1f}; config.h x {s['x']:.0f}, y {s['y']:.0f}, ângulo {s['ang']:.0f}")
+            erros.append(f"{s['nome']} ({lente[0]:.0f}, {lente[1]:.0f}) a {ang:.0f}° aqui e ({s['x']:.0f}, {s['y']:.0f}) a {s['ang']:.0f}° no robô")
     for b in conf["borda"]:
         if b["nome"] not in M:
             continue
         face = aplica(M[b["nome"]], pin["tcrt5000"]["face"])
         if abs(face[0] - b["x"]) > 2 or abs(face[1] - b["y"]) > 2:
-            erros.append(f"{b['nome']}: editor x {face[0]:.1f}, y {face[1]:.1f}; config.h x {b['x']:.0f}, y {b['y']:.0f}")
+            erros.append(f"{b['nome']} ({face[0]:.0f}, {face[1]:.0f}) aqui e ({b['x']:.0f}, {b['y']:.0f}) no robô")
     if erros:
-        raise SystemExit("o editor 3D e o config.h discordam:\n  " + "\n  ".join(erros))
+        print("o editor 3D v11 e o config.h (CAD final) discordam em", len(erros), "sensores (vão para o aviso da página):\n  " + "\n  ".join(erros))
+    return erros
 
 
 # ---------------------------------------------------------------- pinos
@@ -438,7 +440,7 @@ def carrega(com_rotas=True):
     cfg = json.load(open(os.path.join(DADOS, "montagem.json"), encoding="utf-8"))
     conf = le_config()
     pecas, M = monta_pecas(cfg, conf, le_poses())
-    confere_sensores(cfg, conf, M)
+    cfg["_difs"] = confere_sensores(cfg, conf, M)
     P = Pinos(cfg, pecas, M)
     L = ligacoes(conf, cfg)
     arq = os.path.join(DADOS, "rotas_fios.json")
@@ -478,7 +480,10 @@ def main():
     ordem = {"FF": 0, "MF": 1, "MM": 2, "SF": 3, "SM": 4}
     lista = [{"tipo": t, "cm": c / 10 if c else None, "n": n} for (t, c), n in sorted(compras.items(), key=lambda kv: (ordem[kv[0][0]], kv[0][1]))]
     dados = {
-        "sobre": cfg["sobre"], "provisorio": cfg["provisorio"],
+        "sobre": cfg["sobre"], "provisorio": cfg["provisorio"] + (
+            " O robô final segue o STEP do projeto mecânico (pasta cad/), e o config.h usa as posições dele; nesta página, "
+            "feita no editor v11, estes sensores ficam em outro lugar (x e y em mm): " + "; ".join(cfg["_difs"]) + "."
+            if cfg["_difs"] else ""),
         "modelos": {k: v for k, v in cfg["modelos"].items() if "procedural" in v},
         "pecas": [{"id": p["id"], "modelo": p["modelo"], "nome": p.get("nome", p["id"]), "grupo": p.get("grupo", ""),
                    "cor": p.get("cor", "#888"), "opacidade": p.get("opacidade", 1), "visivel": p.get("visivel", True),

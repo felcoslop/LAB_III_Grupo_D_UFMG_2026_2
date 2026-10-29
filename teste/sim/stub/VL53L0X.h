@@ -5,6 +5,8 @@
 // mundo simulado (hal.cpp), que lança raios no cone do sensor contra o oponente e contra os
 // objetos fora do dojô. O perfil de sinal (setSignalRateLimit e setVcselPulsePeriod) muda o
 // alcance em alvo escuro e o ruído, como no chip de verdade.
+// O readMulti devolve os 12 bytes do resultado como o chip: status nos bits 3 a 6 do primeiro, sinal e luz ambiente
+// em MCPS (ponto fixo 9.7) nos bytes 6-7 e 8-9 e a distância nos bytes 10-11.
 #pragma once
 #include "Arduino.h"
 #include "Wire.h"
@@ -26,6 +28,7 @@ public:
   void     writeReg(uint8_t reg, uint8_t value);
   uint8_t  readReg(uint8_t reg);
   uint16_t readReg16Bit(uint8_t reg);
+  void     readMulti(uint8_t reg, uint8_t* dst, uint8_t count);   // resultado: status, sinal, ambiente e distância
   bool     setSignalRateLimit(float mcps) { sinal = mcps; return true; }
   float    getSignalRateLimit() { return sinal; }
   bool     setMeasurementTimingBudget(uint32_t us) { orcamento = us; return true; }
@@ -48,4 +51,7 @@ private:
   uint32_t proxima = 0;          // instante (us) da próxima medida pronta
   bool     pronta = false;
   uint16_t valor = 8190;
+  uint8_t  stChip = 4;           // status do chip da última medida (11 = completa)
+  float    sinalMcps = 0;        // sinal do alvo e luz ambiente da última medida, em MCPS
+  float    ambMcps = 0.02f;
 };

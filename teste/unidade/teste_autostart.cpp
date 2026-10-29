@@ -33,6 +33,9 @@ static bool perfilEscuro = false;
 void tof_perfil(bool escuro) { perfilEscuro = escuro; }
 bool tof_perfil_escuro() { return perfilEscuro; }
 bool oponente_borda_tras_recente() { return false; }
+void oponente_borda_frente(float, float, float) {}
+void oponente_borda_frente_reta(float, float, float) {}
+void oponente_borda_frente_apaga() {}
 
 static int falhas = 0;
 static void confere(bool ok, const char* oque, double valor) {

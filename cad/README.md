@@ -58,31 +58,29 @@ O STEP não diz o material. As dez primeiras seguem o PLA do chassi do grupo, e 
 
 O STEP não traz a ponte H HW-956, o BMS e as três células da bateria 3S, a célula 18650 da lógica, o regulador TPS63070, a chave KCD1, o botão de início, a chave DIP, os módulos VL53L0X nem os fios. Esses itens estão no editor 3D v11 e na página `montagem.html`.
 
-## Diferenças entre o CAD final e o config.h
+## Posição dos sensores no config.h
 
-A tabela compara a tabela `TOF` e a tabela `BORDA` do robô montado (`GEOMETRIA_BANCADA 0`) com o STEP final, no referencial do robô. Nos suportes SS_*, a posição é o centro do suporte e o ângulo é o da normal da placa de 3,5 mm; o módulo dentro do rebaixo pode ficar alguns milímetros fora desse centro. Nos módulos Linha_*, a posição é o centro do sensor (o par infravermelho na ponta da placa).
+Desde 29/10 as tabelas `TOF_TABELA` e `BORDA` do robô montado (`GEOMETRIA_BANCADA 0`) saem deste CAD, no referencial do robô. Cada suporte SS_* tem uma placa vertical de 3,5 mm com um rebaixo de 2 mm por dentro para o módulo, dois furos para os parafusos do módulo e uma janela de 6 x 3 mm, numa parede de 1,5 mm, por onde a lente olha. A posição da tabela é o centro dessa janela e o ângulo é o da normal da placa. Nos módulos Linha_*, a posição é o centro do par infravermelho (na ponta da placa), com a face a 3 mm do chão.
 
-| Sensor | `config.h` (x, y, ângulo) | CAD final (x, y, ângulo) | Diferença |
-|---|---|---|---|
-| FC | 83, 0, 0° | 84,4; 0,0; 0° | 1,4 mm em x |
-| FE | 77, 32, 17° | 76,4; 32,6; 20° | 3° |
-| FD | 77, -34, -17° | 76,5; -32,7; -20° | 3° e 1,3 mm em y |
-| LE | 46, 70, 90° | 54,4; 71,4; 90° | 8,4 mm em x |
-| LD | 46, -70, -90° | 54,4; -71,4; -90° | 8,4 mm em x |
-| TE | -30, 66, 160° | -26,8; 10,0; 160° | 56 mm em y |
-| TD | -30, -66, -160° | -26,8; -9,0; -160° | 57 mm em y |
-| BFE | 96, 62 | 71,4; 61,6 | 24,6 mm em x |
-| BFD | 96, -62 | 71,4; -61,7 | 24,6 mm em x |
-| BTE | -27, 69 | -23,8; 71,0 | 3,2 mm em x |
-| BTD | -27, -69 | -23,8; -71,0 | 3,2 mm em x |
+| Sensor | Suporte | Janela no CAD (x, y, ângulo) | `config.h` | Lente (altura do chão) | Módulo |
+|---|---|---|---|---|---|
+| FC | SS_FM | 84,8; 0,0; 0° | 85, 0, 0° | 18,7 mm | deitado (janela de 6 mm na horizontal) |
+| FE | SS_FL | 76,8; 32,8; 19,9° | 77, 33, 20° | 18,7 mm | deitado |
+| FD | SS_FR | 76,8; -32,8; -19,9° | 77, -33, -20° | 18,7 mm | deitado |
+| LE | SS_L | 54,4; 71,8; 90° | 54, 72, 90° | 18,7 mm | deitado |
+| LD | SS_R | 54,4; -71,8; -90° | 54, -72, -90° | 18,7 mm | deitado |
+| TE | SS_TL | -26,9; 12,5; 160,1° | -27, 12, 160° | 25,0 mm | de pé (janela de 6 mm na vertical) |
+| TD | SS_TR | -27,0; -11,5; -160,1° | -27, -12, -160° | 25,0 mm | de pé |
+| BFE | Linha_LF | 71,4; 61,6 | 71, 62 | face a 3 mm | |
+| BFD | Linha_RF | 71,4; -61,7 | 71, -62 | face a 3 mm | |
+| BTE | Linha_L | -23,8; 71,0 | -24, 71 | face a 3 mm | |
+| BTD | Linha_R | -23,8; -71,0 | -24, -71 | face a 3 mm | |
 
-Três diferenças pedem decisão do projeto, porque mexem no firmware e nas páginas:
+O LE e o LD ficam alinhados um com o outro, 54 mm à frente do eixo. O TE e o TD ficam juntos no meio da traseira, nos dois suportes altos (SS_TL e SS_TR, de 9 a 41 mm do chão) colados na base, com o módulo de pé; o direito fica 1 mm mais perto do centro que o esquerdo, e a tabela usa ±12 mm. O `LENTE_ALTURA_MM` (18,7) e o `LENTE_TRAS_ALTURA_MM` (25) do `config.h` só servem para o desenho do painel: as placas são verticais, então o firmware trata os feixes como horizontais. Com a lente a 18,7 mm, a borda de baixo do cone de 25° chega ao chão a uns 85 mm do sensor, o que ajuda a explicar as leituras falsas do chão no cone (o filtro de leitura falsa do README trata disso).
 
-- **Sensores de trás (TE e TD):** no CAD final ficam juntos no centro da traseira (y de cerca de ±10 mm), a ±160°, e não atrás das rodas (y = ±66 mm). O rastreador e a cobertura do par de trás foram estudados com a posição antiga.
-- **Sensores de borda da frente:** no CAD final ficam a 71,4 mm do eixo, e não a 96 mm. A fuga da borda e a distância de parada dependem dessa medida.
-- **Sensores de borda de trás:** a 23,8 mm do eixo, 2,7 mm mais perto que os 26,5 mm de `BORDA_ATE_RODA_MM`, margem que o `static_assert` da cinemática confere.
+Os sensores de borda de trás ficam a 23,8 mm do eixo (`BORDA_ATE_RODA_MM`), 2,7 mm mais perto que no editor 3D v11; o `static_assert` da cinemática confere que a distância de parada (38,3 mm) ainda cabe na margem da faixa branca (25 mm) mais essa distância. O contorno do corpo no `config.h` vai de -31 a 118 mm em x e de -74,5 a 74,5 mm em y, com 55 mm de altura.
 
-As placas dos sete suportes SS_* são verticais (elevação de 0°), o que resolve a pendência dos três sensores da frente a 27° para cima do chassi anterior, desde que o módulo fique paralelo à placa. O `config.h`, o `doc/montagem/` e a página `montagem.html` continuam com o chassi do editor 3D v11 até essa decisão.
+O `doc/montagem/` e a página `montagem.html` continuam com o chassi do editor 3D v11; o gerador da página lista no aviso dela os sensores que ficam em outro lugar.
 
 ## Conferência das malhas
 

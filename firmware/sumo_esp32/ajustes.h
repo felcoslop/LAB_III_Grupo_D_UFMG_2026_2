@@ -5,10 +5,12 @@
 //   nome     valores   efeito
 //   auto     0 ou 1    modo autônomo: contagem de 5 s e luta sozinho depois de ligar (AUTO_START); vale no próximo boot
 //   linha    0 ou 1    0 sensores de linha da frente como no CAD, 1 colados de lado (BORDA_LATERAL_*); vale na hora
-//   tof      5 ou 7    sensores de oponente em uso; o robô reinicia, porque os sensores são configurados no boot
+//   tof      5, 5t, 7  sensores de oponente em uso: 5 = frente e laterais (LE, FE, FC, FD, LD), 5t = frente e par de
+//                      trás (FE, FC, FD, TE, TD), 7 = todos; o robô reinicia, porque os sensores são configurados no boot
 //   alinha   0 ou 1    na contagem de 5 s só gira até ficar de frente para o oponente; o botão de início reinicia a contagem
 //   wifi     0 ou 1    o rádio continua ligado na luta, mesmo sem painel conectado
 //   leve     0 ou 1    Wi-Fi leve: pelo rádio só o essencial (D e Q em taxa baixa, sem mapa); vale na hora, a USB não muda
+//   fim      0, 1 ou 2 fim de luta pela borda: desligado, um sensor da frente no branco ou os dois; vale na hora
 // O comando do terminal e do painel é "ajuste NOME VALOR" (debug.cpp); "ajuste padrao" apaga tudo e volta ao valor de fábrica.
 #pragma once
 #include "config.h"
@@ -17,5 +19,8 @@ enum AjusteResultado : int8_t { AJUSTE_INVALIDO = -1, AJUSTE_OK = 0, AJUSTE_REIN
 
 void ajustes_carrega();                                // lê a NVS (chamar uma vez, no começo do setup)
 int8_t ajustes_define(const char* nome, int valor);    // valida, aplica e grava; AJUSTE_REINICIA quando o robô precisa reiniciar
+                                                       // ("tof" 5 ou 7 aqui é com as laterais; o 5t vem por ajustes_define_tof)
+int8_t ajustes_define_tof(uint8_t n, bool tras);       // sensores em uso: 5 ou 7 e, com 5, o par de trás no lugar das laterais
 int8_t ajustes_padrao();                               // apaga os ajustes gravados e volta ao valor de fábrica (AJUSTE_REINICIA se a quantidade de ToF muda)
 bool ajustes_gravado();                                // true quando existe algum ajuste na NVS (o robô não está no valor de fábrica)
+const char* ajustes_tof_nome(const Ajustes& a);        // "5", "5t" ou "7", como no comando

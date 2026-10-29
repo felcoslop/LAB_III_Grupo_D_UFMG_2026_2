@@ -28,10 +28,11 @@ def media(v):
     return sum(v) / len(v) if v else 0.0
 
 
-def roda(binario, semente, oponente, cor, dip, fora, tempo):
+def roda(binario, semente, oponente, cor, dip, fora, tempo, extra=()):
     cmd = [binario, "-s", str(semente), "-o", oponente, "-c", cor, "-d", str(dip), "-t", str(tempo)]
     if fora:
         cmd.append("-f")
+    cmd += list(extra)
     saida = subprocess.run(cmd, capture_output=True, text=True, timeout=300).stdout.strip().splitlines()
     linha = saida[-1] if saida else ""
     valores = linha.split(",")
@@ -62,11 +63,12 @@ def main():
     ap.add_argument("--perfil-pela-cor", action="store_true",
                     help="liga a DIP 4 (perfil escuro) quando o oponente não é claro, como na luta de verdade")
     ap.add_argument("--processos", type=int, default=os.cpu_count() or 2)
+    ap.add_argument("--extra", default="", help='opções a mais para cada luta, por exemplo "-p -w 45 -W" (fio no LE e fundo)')
     a = ap.parse_args()
 
     def dip_de(d, cor):
         return int(d) | (8 if a.perfil_pela_cor and cor != "claro" else 0)
-    tarefas = [(a.binario, s, o, c, dip_de(d, c), a.fora, a.tempo)
+    tarefas = [(a.binario, s, o, c, dip_de(d, c), a.fora, a.tempo, tuple(a.extra.split()))
                for d in a.dips.split(",") for o in a.oponentes.split(",") for c in a.cores.split(",")
                for s in range(a.semente0, a.semente0 + a.sementes)]
     res = []

@@ -22,7 +22,7 @@ export function iniciaRoboFalso(porta = 0) {
   const fluxos = new Set();
   let streamLigado = false, t0 = Date.now(), timer = null, pista = false, seqJ = 0, rng = 12345, alinha = null, tZ = 0;
   const nomes = ["BFE", "BFD", "BTE", "BTD"];
-  const aj = {auto: 0, linha: 0, tof: 5, alinha: 0, wifi: 0, leve: 0};
+  const aj = {auto: 0, linha: 0, tof: 5, toft: 0, alinha: 0, wifi: 0, leve: 0, fim: 0};   // toft 1: os 5 ToF são FE, FC, FD, TE e TD
   let ultD = 0, ultQA = 0, ultM = 0;
   const bordas = nomes.map((n) => ({lim: 600, preto: 3000, branco: 450, grav: 0, pista: 0}));
   const rand = () => { rng = (rng * 1664525 + 1013904223) >>> 0; return rng / 4294967296; };
@@ -31,19 +31,31 @@ export function iniciaRoboFalso(porta = 0) {
   const manda = (l) => { for (const r of fluxos) r.write(`data: ${l}\n\n`); };
 
   const cabecalho = (cfg = {}) => {
-    const f = Object.assign({motores: 1, wifi: 1, auto: aj.auto, borda: 1, tof: aj.tof, bancada: 0, radio: 1, linha: aj.linha, alinhaC: aj.alinha, wifiLuta: aj.wifi, leve: aj.leve}, cfg);
-    const sens = [["FE", 60, 40, 17], ["FC", 70, 0, 0], ["FD", 60, -40, -17], ["LE", 10, 60, 90], ["LD", 10, -60, -90], ["TE", -30, 66, 160], ["TD", -30, -66, -160]];
-    sens.slice(0, f.tof).forEach(([n, x, y, a], i) => { manda(`G,${i},${n},${x},${y},${a}`); manda(`I,${i},1`); manda(`C,${i},1.0000,0.00,0`); });
-    const frente = f.linha ? [77, 81] : [60, 40];
-    [["BFE", frente[0], frente[1]], ["BFD", frente[0], -frente[1]], ["BTE", -50, 40], ["BTD", -50, -40]].forEach(([n, x, y], i) => {
+    const f = Object.assign({motores: 1, wifi: 1, auto: aj.auto, borda: 1, tof: aj.tof, toft: aj.toft, bancada: 0, radio: 1, linha: aj.linha, alinhaC: aj.alinha, wifiLuta: aj.wifi, leve: aj.leve}, cfg);
+    // posição, ângulo, altura da lente e módulo de pé do robô montado (config.h); cfg.geoAntiga imita o firmware de antes
+    // da altura por sensor (G com 6 campos e B sem as rodas)
+    const todos = [["FE", 77, 33, 20, 18.7, 0], ["FC", 85, 0, 0, 18.7, 0], ["FD", 77, -33, -20, 18.7, 0], ["LE", 54, 72, 90, 18.7, 0],
+                   ["LD", 54, -72, -90, 18.7, 0], ["TE", -27, 12, 160, 25, 1], ["TD", -27, -12, -160, 25, 1]];
+    const sens = f.tof === 5 && f.toft ? todos.filter(([, , , a]) => Math.abs(a) < 60 || Math.abs(a) > 120) : todos;   // 5t: sem as laterais
+    // cfg.fundo = {LE: [27, 63]} imita o fundo gravado pelo comando "fundo" (C com 7 campos) e cfg.sinal = {FE: 0.49} o sinal
+    // mínimo aprendido junto (C com 8 campos); sem eles, a C antiga (5 campos)
+    sens.slice(0, f.tof).forEach(([n, x, y, a, z, pe], i) => {
+      manda(`G,${i},${n},${x},${y},${a}` + (f.geoAntiga ? "" : `,${z},${pe}`)); manda(`I,${i},1`);
+      manda(`C,${i},1.0000,0.00,0` + (f.fundo || f.sinal ? `,${((f.fundo || {})[n] || [0, 0]).join(",")}` : "")
+            + (f.sinal ? `,${((f.sinal[n] || 0)).toFixed(2)}` : ""));
+    });
+    const frente = f.linha ? [83, 93] : [71, 62];       // BORDA_LATERAL_X_MM/Y_MM ou a tabela BORDA do config.h
+    [["BFE", frente[0], frente[1]], ["BFD", frente[0], -frente[1]], ["BTE", -24, 71], ["BTD", -24, -71]].forEach(([n, x, y], i) => {
       const b = bordas[i];
       manda(`R,${i},${n},${x},${y},2.7,${b.lim},${b.preto},${b.branco},${b.grav},${b.preto > b.branco ? 1 : 0},${b.pista}`);
     });
-    manda("B,100.00,100.00,60.00,60.00,40.0,30.0,ROBO");
+    manda("B,118.00,31.00,74.50,74.50,55.0,18.7,ROBO" + (f.geoAntiga ? "" : ",126.8,32.0,20.0"));
     manda("E,ESPERA,CONTAGEM,BUSCA,MIRA,ATAQUE,FLANCO,ATAQUE_RE,DESTRAVA,RECUO,GIRO_BORDA,AVANCO_BORDA,SAIDA_LATERAL,LEQUE");
     manda("K,600,0,1,2,3,4,0,0,0,0");
     manda("X,1,152,550,0.25,80,200");
-    manda(`F,${f.motores},${f.wifi},${f.auto},${f.borda},${f.tof},${f.bancada},${f.radio},${f.linha},${f.alinhaC},${f.wifiLuta}${f.semLeve ? "" : "," + f.leve}`);   // cfg.semLeve imita o firmware sem o Wi-Fi leve (F com 10 campos)
+    // cfg.semLeve imita o firmware sem o Wi-Fi leve (F com 10 campos), cfg.semFim o sem o fim de luta pela borda (11 campos) e
+    // cfg.semToft o sem a escolha 5t (12 campos)
+    manda(`F,${f.motores},${f.wifi},${f.auto},${f.borda},${f.tof},${f.bancada},${f.radio},${f.linha},${f.alinhaC},${f.wifiLuta}${f.semLeve ? "" : "," + f.leve}${f.semLeve || f.semFim ? "" : "," + aj.fim}${f.semLeve || f.semFim || f.semToft ? "" : "," + (f.tof === 5 && f.toft ? 1 : 0)}`);
   };
   // uma janela de 20 ms: 20 leituras por sensor, na cena atual. cena = {faixa: ["BTE", "BTD"]} põe esses sensores
   // sobre a faixa branca e os outros sobre o preto. perfil: níveis em mV, ruído, arranhões (probabilidade e nível),
@@ -100,10 +112,11 @@ export function iniciaRoboFalso(porta = 0) {
   };
 
   // o robô grava a quantidade de ToF, avisa e reinicia: o fluxo cai e o painel (EventSource) volta a conectar e pede o cabeçalho (s1)
-  const reiniciaRobo = (tof) => {
+  const reiniciaRobo = (tof, toft = 0) => {
     manda("# tof gravado: o robo reinicia em 1 s para configurar os sensores");
-    setTimeout(() => { aj.tof = tof; streamLigado = false; servidor.reinicios++; servidor.derrubaFluxos(); }, 300);
+    setTimeout(() => { aj.tof = tof; aj.toft = toft; streamLigado = false; servidor.reinicios++; servidor.derrubaFluxos(); }, 300);
   };
+  const tofNome = () => (aj.tof === 5 && aj.toft ? "5t" : String(aj.tof));
   const srv = http.createServer((req, res) => {
     const u = new URL(req.url, "http://x");
     if (req.method === "OPTIONS") { res.writeHead(204, {...cors, "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "*"}); res.end(); return; }
@@ -120,19 +133,21 @@ export function iniciaRoboFalso(porta = 0) {
       }
       if (c === "alinha off" && alinha) { alinha = null; manda("# alinha: desligado"); manda("Z,0,0,0,0" + (servidor.cfg.zAntigo ? "" : ",0,0")); }
       if (c === "stop" || c === "go") { if (alinha) { alinha = null; manda("Z,0,0,0,0" + (servidor.cfg.zAntigo ? "" : ",0,0")); } }
-      const ajc = /^ajuste(?: (\w+)(?: (\d+))?)?$/.exec(c);
+      const ajc = /^ajuste(?: (\w+)(?: (\w+))?)?$/.exec(c);
       if (ajc) {
-        const mostra = () => manda(`# ajustes (gravados no robo): auto ${aj.auto} | linha ${aj.linha} | tof ${aj.tof} | alinha ${aj.alinha} | wifi ${aj.wifi} | leve ${aj.leve}`);
+        const mostra = () => manda(`# ajustes (gravados no robo): auto ${aj.auto} | linha ${aj.linha} | tof ${tofNome()} | alinha ${aj.alinha} | wifi ${aj.wifi} | leve ${aj.leve} | fim ${aj.fim}`);
         if (!ajc[1]) mostra();
         else if (servidor.estado !== 0) manda("! pare o robo antes (stop): as opcoes so mudam em ESPERA");
         else if (ajc[1] === "padrao") {
-          const reinicia = aj.tof !== 5;
-          Object.assign(aj, {auto: 0, linha: 0, alinha: 0, wifi: 0, leve: 0});
+          const reinicia = tofNome() !== "5";
+          Object.assign(aj, {auto: 0, linha: 0, alinha: 0, wifi: 0, leve: 0, fim: 0});
           manda("# ajustes: valores de fabrica");
           if (reinicia) reiniciaRobo(5); else { mostra(); cabecalho(servidor.cfg); }
-        } else if (!(ajc[1] in aj) || ajc[2] === undefined || (ajc[1] === "tof" ? ![5, 7].includes(+ajc[2]) : ![0, 1].includes(+ajc[2]))) {
-          manda("! uso: ajuste auto|linha|alinha|wifi|leve 0|1 | ajuste tof 5|7 | ajuste padrao | ajuste (mostra)");
-        } else if (ajc[1] === "tof" && +ajc[2] !== aj.tof) reiniciaRobo(+ajc[2]);
+        } else if (!(ajc[1] in aj) || ajc[1] === "toft" || ajc[2] === undefined
+                   || (ajc[1] === "tof" ? !["5", "5t", "7"].includes(ajc[2]) : !["0", "1"].concat(ajc[1] === "fim" ? ["2"] : []).includes(ajc[2]))) {
+          manda("! uso: ajuste auto|linha|alinha|wifi|leve 0|1 | ajuste tof 5|5t|7 | ajuste fim 0|1|2 | ajuste padrao | ajuste (mostra)");
+        } else if (ajc[1] === "tof" && ajc[2] !== tofNome()) reiniciaRobo(ajc[2] === "7" ? 7 : 5, ajc[2] === "5t" ? 1 : 0);
+        else if (ajc[1] === "tof") { mostra(); cabecalho(servidor.cfg); }
         else { aj[ajc[1]] = +ajc[2]; if (ajc[1] === "auto") manda(+ajc[2] ? "# modo autonomo gravado: vale quando o robo for ligado de novo (para largar agora, use go)" : "# modo autonomo desligado: o robo fica em ESPERA ate mandarem"); mostra(); cabecalho(servidor.cfg); }
       }
       if (c === "calpista on") { pista = true; manda("# calpista ON: linhas J com minimo, maximo e media de cada sensor de borda"); }

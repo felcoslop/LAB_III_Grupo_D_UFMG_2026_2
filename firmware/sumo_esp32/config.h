@@ -1,8 +1,9 @@
 // config.h
 // Todas as configurações que dependem do hardware ficam neste arquivo: pinos, posição dos
 // sensores, limiares, velocidades e tempos. O resto do código só lê estes valores.
-// As tabelas TOF[] e BORDA[] definem os sensores; o tamanho delas é calculado com sizeof,
-// então um sensor a mais é só uma linha a mais na tabela.
+// As tabelas TOF_TABELA[] e BORDA[] definem os sensores; o tamanho delas é calculado com sizeof,
+// então um sensor a mais é só uma linha a mais na tabela. O resto do código usa TOF[i], os sensores
+// em uso (tof_em_uso(), mais abaixo), que é a TOF_TABELA na ordem da escolha feita no painel.
 //
 // Identidade dos ToF: o ESP32 não sabe qual sensor está em qual lugar. Quem define o nome
 // é o fio XSHUT, ou seja, o sensor ligado no pino XSHUT da linha "FC" passa a ser o FC.
@@ -44,19 +45,22 @@ struct CfgToF {
 #endif
 
 // Quantidade de sensores de oponente: 5 (montagem original) ou 7, com um par a mais atrás do eixo
-// (TE e TD: a ±160 graus, olhando para trás, nas quinas da bancada e nas janelas das laterais do robô montado,
-// com o suporte inclinado; a largura dele é pendência do chassi, veja PENDENTE NO CHASSI). A frente continua com os 3 sensores de antes e o FC segue
+// (TE e TD: a ±160 graus, olhando para trás, nas quinas da bancada e no meio da traseira do robô montado,
+// nos suportes de pé colados na base). A frente continua com os 3 sensores de antes e o FC segue
 // sozinho no centro, decidindo o ataque, como pede o capítulo 2 do Sumo Robot Blackbook (número
 // ímpar de sensores, com um no centro). Na simulação com o rastreador, o par de trás reduziu os
 // ataques que chegam sem ser vistos de 36% para 8% e o tempo médio de busca de 206 para 35 ms,
 // sem piorar a precisão na frente (detalhes no README e no guia de 7 sensores).
 // O par novo fica no fim da tabela para os 5 sensores antigos manterem o mesmo endereço, cor no
 // painel e calibração gravada.
-// QTD_TOF é só o valor de fábrica: a quantidade em uso (N_TOF) é uma das opções do painel, gravada na memória
-// do robô (comando "ajuste tof 5|7", ajustes.cpp), então trocar de 5 para 7 não pede regravar o firmware. As
-// tabelas abaixo trazem sempre os sete sensores; com 5, os dois últimos (TE e TD) ficam fora de tudo e o XSHUT
-// deles é mantido em LOW, para um sensor montado e desligado não atender no endereço padrão.
-// O valor de fábrica também pode vir da compilação (-DQTD_TOF=7), como o CI faz.
+// QTD_TOF é só o valor de fábrica: os sensores em uso são uma das opções do painel, gravada na memória do robô
+// (comando "ajuste tof 5|5t|7", ajustes.cpp), então trocar não pede regravar o firmware. São três escolhas:
+//   5   FE, FC e FD na frente e LE e LD nas laterais (a montagem original);
+//   5t  FE, FC e FD na frente e TE e TD atrás, sem as laterais (TOF5_FRENTE_TRAS 1 como valor de fábrica);
+//   7   todos.
+// As tabelas abaixo trazem sempre os sete sensores; os que ficam de fora não entram em nada e o XSHUT deles é
+// mantido em LOW, para um sensor montado e desligado não atender no endereço padrão.
+// Os valores de fábrica também podem vir da compilação (-DQTD_TOF=7, -DTOF5_FRENTE_TRAS=1), como o CI faz.
 // Com 7 sensores, o I2C a 100 kHz fica ocupado boa parte do tempo; na placa definitiva, com
 // fios curtos, o I2C_CLOCK_HZ pode subir para 400000.
 #ifndef QTD_TOF
@@ -65,9 +69,13 @@ struct CfgToF {
 #if QTD_TOF != 5 && QTD_TOF != 7
 #error "QTD_TOF precisa ser 5 ou 7"
 #endif
+#ifndef TOF5_FRENTE_TRAS
+#define TOF5_FRENTE_TRAS 0       // com 5 sensores: 0 usa as laterais (LE e LD), 1 usa o par de trás (TE e TD)
+#endif
 
 // Opções que o painel muda sem recompilar (ajustes.cpp grava na NVS e lê no boot). O valor de fábrica de cada
-// uma vem das chaves deste arquivo (QTD_TOF, AUTO_START, WIFI_LEVE); as outras começam desligadas.
+// uma vem das chaves deste arquivo (QTD_TOF, TOF5_FRENTE_TRAS, AUTO_START, WIFI_LEVE, FIM_LUTA_NA_BORDA e
+// FIM_DOIS_SENSORES); as outras começam desligadas.
 struct Ajustes {
   uint8_t tof;               // sensores de oponente em uso: 5 ou 7
   bool    autonomo;          // partida automática depois de ligar (AUTO_START)
@@ -75,6 +83,8 @@ struct Ajustes {
   bool    alinha_contagem;   // durante a contagem de 5 s o robô só gira até ficar de frente para o oponente
   bool    wifi_luta;         // o rádio fica ligado depois do start, mesmo sem painel conectado
   bool    wifi_leve;         // Wi-Fi leve: pelo rádio só o essencial (D, Q em taxa baixa, sem mapa); a USB não muda
+  bool    tof_tras;          // com 5 sensores, o par de trás (TE e TD) no lugar das laterais (LE e LD)
+  uint8_t fim_luta;          // fim de luta pela borda: 0 desligado, 1 um sensor da frente no branco, 2 os dois
 };
 inline Ajustes& ajustes();
 
@@ -87,7 +97,7 @@ inline Ajustes& ajustes();
 // (doc/pdf/guia_montagem_sensores_7.pdf), nas quinas de trás da protoboard, com o palito colado por
 // fora para não atrapalhar os fios das linhas 1 a 4. Depois de montar, a posição medida
 // substitui estes números.
-static const CfgToF TOF[] = {
+static const CfgToF TOF_TABELA[] = {
   //  nome   xshut  endereço   x     y    ang   offset
   {  "LE",   17,    0x30,     -1,   30,   90,    0  },   // meio da lateral esquerda
   {  "FE",   23,    0x31,     73,   27,   20,    0  },   // canto frente esquerdo
@@ -106,45 +116,74 @@ static const CfgToF TOF[] = {
 #define CORPO_DIR_MM      27.35f
 #define CORPO_ALTURA_MM   10.2f    // espessura da protoboard
 #define LENTE_ALTURA_MM   23.0f    // centro das lentes, entre 21 e 24 mm acima da base
+#define LENTE_TRAS_ALTURA_MM LENTE_ALTURA_MM
+#define TOF_TRAS_DE_PE    0
 #define GEOMETRIA_NOME    "BANCADA"
 #else
-// Robô montado, com o chassi de dois andares do editor 3D v11 (STL do grupo, 10/2026; a página
-// site/montagem.html confere esta tabela contra o editor). A origem fica no meio do eixo das rodas,
-// que é o centro de giro, no chão, com x para a frente e y para a esquerda: a ponta da rampa fica
-// 118 mm à frente dele, a traseira da base 34 mm atrás, e o corpo tem 151 mm de largura (os suportes
-// de 160 graus do TE e do TD sobram 1 mm de cada lado da lateral; o gabarito da largada é 152 mm).
-// Cada VL53L0X vai no suporte de PLA do grupo, com a lente virada para fora:
-//   - FE, FC e FD ficam na face inclinada da frente (FE e FD a 17 graus para fora);
-//   - LE e LD ficam na lateral à frente do eixo, retos, a 90 graus;
-//   - TE e TD ficam atrás da roda, em suportes inclinados, e olham para trás a 160 graus, como no
-//     estudo de 7 sensores (par atrás, ±160 graus).
-//   PENDENTE NO CHASSI (doc/montagem/README.md, seção Espaço no chassi):
-//   1. Inclinação: o suporte da face da frente deixa os feixes do FE, FC e FD uns 27 graus para
-//      cima. Esta tabela e o firmware supõem feixe horizontal; com a inclinação, o cone passa por
-//      cima de um oponente baixo a partir de uns 150 mm. Corrigir o suporte (calço ou janela) ou
-//      aceitar o alcance menor.
-//   2. A lente do TE e do TD fica a 29 a 30 mm do chão, 5 mm acima das outras (LENTE_ALTURA_MM é
-//      a altura das lentes da frente e das laterais).
-static const CfgToF TOF[] = {
+// Robô montado, pelo STEP final do projeto mecânico (LAB3-Modelagem_2.step, 20/10; um STL por peça em cad/stl e as
+// contas em cad/README.md). A origem fica no meio do eixo das rodas, que é o centro de giro, no chão, com x para a
+// frente e y para a esquerda: a ponta da rampa fica 118 mm à frente dele, a traseira da base 31 mm atrás, e o corpo
+// tem 149 mm de largura (o gabarito da largada é 152 mm).
+// Cada VL53L0X fica num suporte de PLA (SS_* no CAD), com a lente atrás de uma janela de 6 x 3 mm numa parede de
+// 1,5 mm; x e y abaixo são o centro dessa janela, e as placas dos sete suportes são verticais (feixe horizontal):
+//   - FE, FC e FD na face da frente, atrás da rampa (FE e FD a 20 graus para fora);
+//   - LE e LD nas laterais, alinhados um com o outro, 54 mm à frente do eixo, retos, a 90 graus;
+//   - TE e TD juntos no meio da traseira, nos suportes altos (SS_TL e SS_TR) colados na base, olhando para trás a
+//     160 graus (par atrás, como no estudo de 7 sensores). No CAD o direito fica 1 mm mais perto do centro (y de
+//     12,5 e -11,5 mm); a tabela usa 12 e -12.
+// Os cinco da frente e das laterais ficam com o módulo deitado (25 mm na horizontal) e a lente a 18,7 mm do chão
+// (LENTE_ALTURA_MM); o TE e o TD ficam com o módulo de pé e a lente a 25 mm (LENTE_TRAS_ALTURA_MM). Só o painel usa
+// as alturas; o firmware supõe todos os feixes horizontais.
+static const CfgToF TOF_TABELA[] = {
   //  nome   xshut  endereço   x     y    ang   offset
-  {  "LE",   17,    0x30,     46,    70,   90,    0  },   // lateral esquerda, à frente do eixo
-  {  "FE",   23,    0x31,     77,    32,   17,    0  },   // face da frente, lado esquerdo
-  {  "FC",   19,    0x32,     83,     0,    0,    0  },   // face da frente, meio, decide o ataque
-  {  "FD",   18,    0x33,     77,   -34,  -17,    0  },   // face da frente, lado direito
-  {  "LD",    5,    0x34,     46,   -70,  -90,    0  },   // lateral direita, à frente do eixo
-  {  "TE",   16,    0x35,    -30,    66,  160,    0  },   // atrás da roda esquerda, para trás (só com 7 sensores)
-  {  "TD",    4,    0x36,    -30,   -66, -160,    0  },   // atrás da roda direita, para trás (só com 7 sensores)
+  {  "LE",   17,    0x30,     54,    72,   90,    0  },   // lateral esquerda, 54 mm à frente do eixo
+  {  "FE",   23,    0x31,     77,    33,   20,    0  },   // face da frente, lado esquerdo
+  {  "FC",   19,    0x32,     85,     0,    0,    0  },   // face da frente, meio, decide o ataque
+  {  "FD",   18,    0x33,     77,   -33,  -20,    0  },   // face da frente, lado direito
+  {  "LD",    5,    0x34,     54,   -72,  -90,    0  },   // lateral direita, alinhado com o LE
+  {  "TE",   16,    0x35,    -27,    12,  160,    0  },   // meio da traseira, de pé, para trás e para a esquerda
+  {  "TD",    4,    0x36,    -27,   -12, -160,    0  },   // meio da traseira, de pé, para trás e para a direita
 };
 #define CORPO_FRENTE_MM   118.0f   // ponta da rampa
-#define CORPO_TRAS_MM     34.0f    // face de trás da base
-#define CORPO_ESQ_MM      75.5f
-#define CORPO_DIR_MM      75.5f
-#define CORPO_ALTURA_MM   55.0f    // topo da tampa da frente em relação ao chão (a de trás fica a 47 mm)
-#define LENTE_ALTURA_MM   24.0f    // lentes da frente e das laterais; as do TE e do TD ficam a 29 e 30 mm
+#define CORPO_TRAS_MM     31.0f    // face de trás da base
+#define CORPO_ESQ_MM      74.5f
+#define CORPO_DIR_MM      74.5f
+#define CORPO_ALTURA_MM   55.0f    // topo da tampa em relação ao chão
+#define LENTE_ALTURA_MM   18.7f    // lentes da frente e das laterais (módulo deitado)
+#define LENTE_TRAS_ALTURA_MM 25.0f // lentes do TE e do TD (módulo de pé)
+#define TOF_TRAS_DE_PE    1        // o TE e o TD ficam com o módulo de pé (só o desenho do painel muda)
 #define GEOMETRIA_NOME    "ROBO"
 #endif
-#define TOF_MAX (sizeof(TOF) / sizeof(TOF[0]))  // sensores da tabela (7); tamanho dos vetores por sensor
+#define TOF_MAX (sizeof(TOF_TABELA) / sizeof(TOF_TABELA[0]))  // sensores da tabela (7); tamanho dos vetores por sensor
 #define N_TOF   (ajustes().tof)                 // sensores em uso agora (5 ou 7), escolhidos no painel
+// Sensores em uso, na ordem em que o resto do firmware os vê (TOF[i], com i < N_TOF): com 7, a tabela inteira; com 5,
+// a frente e as laterais (LE, FE, FC, FD e LD, como sempre) ou, com o par de trás no lugar das laterais
+// (ajustes().tof_tras), FE, FC, FD, TE e TD. Os que ficam de fora vêm depois (i de N_TOF a TOF_MAX - 1), e o
+// oponente.cpp mantém o XSHUT deles em LOW. Cada sensor leva junto o nome, o XSHUT, o endereço e a posição, e a
+// calibração gravada é procurada pelo nome, então trocar a escolha não mistura os sensores. A tabela só é montada
+// de novo quando a escolha muda (no boot).
+inline bool tof_lateral(const CfgToF& s) { return abs(s.ang) >= 60 && abs(s.ang) <= 120; }
+inline bool tof_de_tras(const CfgToF& s) { return abs(s.ang) > 120; }
+inline bool tof_de_pe(const CfgToF& s) { return TOF_TRAS_DE_PE && tof_de_tras(s); }   // módulo de pé (só o painel usa)
+inline float tof_lente_z(const CfgToF& s) { return tof_de_tras(s) ? LENTE_TRAS_ALTURA_MM : LENTE_ALTURA_MM; }
+inline const CfgToF* tof_em_uso() {
+  static CfgToF t[TOF_MAX];
+  static int8_t montada = -1;
+  const Ajustes& a = ajustes();
+  const int8_t modo = a.tof == 7 ? 7 : (a.tof_tras ? 6 : 5);   // 6: cinco sensores com o par de trás
+  if (modo != montada) {
+    uint8_t n = 0;
+    for (uint8_t passo = 0; passo < 2; passo++)                 // primeiro os ligados, depois os de fora
+      for (uint8_t i = 0; i < TOF_MAX; i++) {
+        const CfgToF& s = TOF_TABELA[i];
+        const bool usa = modo == 7 || (modo == 5 ? !tof_de_tras(s) : !tof_lateral(s));
+        if (usa == (passo == 0)) t[n++] = s;
+      }
+    montada = modo;
+  }
+  return t;
+}
+#define TOF (tof_em_uso())
 
 #define TOF_TIMING_US     20000   // 20 ms por medida no perfil de oponente claro (o escuro usa 33 ms)
 #define DOHYO_DIAMETRO_MM 770     // dojô da CoRA: 77 cm, a faixa branca faz parte dele
@@ -173,9 +212,9 @@ static const CfgToF TOF[] = {
 // robô enxerga por trás o oponente que chega a até esta distância do sensor.
 // DISTÂNCIA DA PLATEIA AO DOJÔ: contada da borda de fora da faixa branca, com a plateia plana e de frente
 // para o robô, nenhum ToF lê a plateia a mais de 48 cm do robô com a ponta da rampa na linha olhando para
-// fora (limite de TOF_ALCANCE_MM, 600 mm em volta do eixo), 13 cm com a traseira na linha e o robô de
-// costas para a plateia (TE e TD, com TOF_ALCANCE_TRAS_MM) e 21 cm com o robô de lado (FE ou FD, que
-// apontam 17 graus para fora; TE 11 cm, LE e LD 8 cm). Mudar os alcances muda esses números: a conta
+// fora (limite de TOF_ALCANCE_MM, 600 mm em volta do eixo), 19 cm com a traseira na linha e o robô de
+// costas para a plateia (TE e TD, com TOF_ALCANCE_TRAS_MM) e 24 cm com o robô de lado (FE ou FD, que
+// apontam 20 graus para fora; LE e LD 8 cm, TE e TD 5 cm). Mudar os alcances muda esses números: a conta
 // está no README (seção "Distância da plateia ao dojô"). Pessoa de verdade, mais estreita que uma
 // parede, é lida de menos longe. Com a localização do dojô válida, o firmware ainda ignora leitura
 // mais de ARENA_MARGEM_MM além do raio do dojô; a distância vale na largada, antes de a localização
@@ -183,6 +222,45 @@ static const CfgToF TOF[] = {
 #define TOF_ALCANCE_LATERAL_MM 80
 #define TOF_ALCANCE_TRAS_MM 200
 #define TOF_MIN_MM        15      // leitura menor que isso é descartada
+// Fundo dos ToF: peça do próprio robô dentro do cone de um sensor (fio, parafuso, quina do chassi), que ele mede o tempo
+// todo e o rastreador tomaria por oponente encostado (o sensor "alucina"). O comando "fundo" (botão "Aprender fios perto
+// dos ToF" no painel), com o robô parado em ESPERA e nada a menos de 10 cm dele, mede cada sensor por FUNDO_APRENDE_MS:
+// se pelo menos FUNDO_FRACAO das leituras caem a até FUNDO_MAX_MM da face, a faixa dessas leituras, com FUNDO_TOL_MM de
+// folga de cada lado, fica gravada na memória do robô e passa a valer como "sem informação" para aquele sensor (nem
+// oponente, nem vazio). O que aparecer mais perto que a peça (o oponente encostando) ou mais longe continua valendo.
+// "fundo zera" apaga. FUNDO_MAX_MM fica abaixo dos 10 cm da linha Shikiri: na largada o oponente nunca está tão perto.
+#define FUNDO_MAX_MM      90
+#define FUNDO_TOL_MM      10
+#define FUNDO_APRENDE_MS  3000
+#define FUNDO_FRACAO      0.25f
+// A peça do robô fica parada, então as leituras dela quase não variam. Só vira fundo o que fica numa faixa estreita
+// (FUNDO_ESPALHA_MM entre os 10% mais perto e os 10% mais longe); leitura perto que pula muito é o chão (abaixo).
+#define FUNDO_ESPALHA_MM  30
+
+// Filtro de leitura falsa dos ToF. Sem alvo no alcance, o VL53L0X ainda solta medidas: o retorno fraco do chão que
+// entra pela borda de baixo do cone de 25 graus (robô inclinado, piso claro, faixa branca do dojô), reflexo de parede
+// longe e ruído. Essas medidas pulam dezenas a centenas de mm de uma para a outra, enquanto um alvo de verdade varia
+// poucos mm. Três camadas, nesta ordem (o comando "tofdiag" mostra quantas leituras cada uma jogou fora):
+//   1. status do chip: só vale a medida que o próprio chip marca como completa (status 11). As de alvo perto demais
+//      (8 e 10) valem só até TOF_STATUS_PERTO_MM, para o oponente encostado continuar aparecendo. TOF_FILTRO_STATUS 0
+//      desliga esta camada.
+//   2. força do retorno (sinal, em MCPS): o aprendizado com nada na frente (comando "fundo", botão "Aprender com nada
+//      na frente" no painel), feito no chão onde o robô vai lutar, mede o sinal mais forte das leituras falsas de cada
+//      sensor e passa a exigir TOF_SINAL_MARGEM vezes isso (no máximo TOF_SINAL_TETO_MCPS), gravado na memória do robô.
+//      Sem aprendizado vale TOF_SINAL_MIN_MCPS (0 = só o limite do chip, 0,25 MCPS no perfil claro). Exigir mais sinal
+//      encurta o alcance em oponente preto: o terminal mostra até onde ele continua visível.
+//   3. confirmação: a medida só vale depois de TOF_CONFIRMA medidas seguidas na mesma distância (diferença de até
+//      TOF_SALTO_MM + TOF_SALTO_FRAC vezes a distância); antes disso ela é "sem informação". Com 2, a primeira medida
+//      de um alvo novo espera a seguinte (uns 20 ms). TOF_CONFIRMA 1 desliga esta camada.
+// O comando "tofiltro 0" desliga as três camadas sem regravar (fica gravado; "tofiltro 1" liga de novo).
+#define TOF_FILTRO_STATUS    1
+#define TOF_STATUS_PERTO_MM  60
+#define TOF_SINAL_MIN_MCPS   0.0f
+#define TOF_SINAL_MARGEM     1.25f
+#define TOF_SINAL_TETO_MCPS  1.2f
+#define TOF_CONFIRMA         2      // 1 a 3
+#define TOF_SALTO_MM         40
+#define TOF_SALTO_FRAC       0.10f
 #define TOF_TIMEOUT_MS    150     // sem medida nova por esse tempo, a leitura é descartada
 #define TOF_PERDIDO_MS    500     // sem responder por esse tempo, o sensor fica marcado como FALHOU
 #define TOF_RETRY_MS      2000    // com o robô parado, nova tentativa de religar a cada 2 s
@@ -253,19 +331,19 @@ static const CfgBorda BORDA[] = {
 #define BORDA_ALTURA_MM   2.7f     // altura da face do sensor ao chão, só para o painel 3D
 #define BORDA_ATE_RODA_MM 40.0f    // menor distância em x entre um sensor de borda e o centro (rodas)
 #else
-// Os quatro TCRT5000 do chassi de dois andares, com a face do par infravermelho a 3 mm do chão e a
-// placa para dentro do chassi: o par da frente fica nos furos da base a 95,5 mm do eixo, bem na
-// frente dos motores e dos sensores laterais; o par de trás fica atrás da roda, a 26,5 mm do eixo
-// e a 69 mm do centro, nas pontas da base. O static_assert da cinemática confere que a distância de
-// parada cabe na margem entre o sensor de trás e o eixo (BORDA_ATE_RODA_MM).
+// Os quatro TCRT5000 do STEP final (Linha_* em cad/stl), com a face do par infravermelho a 3 mm do chão: o par da
+// frente fica nas janelas da base a 71 mm do eixo, à frente dos motores e atrás da face dos ToF; o par de trás fica
+// nas pontas da traseira, 24 mm atrás do eixo e a 71 mm do centro. x e y são o centro do par infravermelho. O
+// static_assert da cinemática confere que a distância de parada cabe na margem entre o sensor de trás e o eixo
+// (BORDA_ATE_RODA_MM).
 static const CfgBorda BORDA[] = {
-  {  "BFE",   34,     96,   62,  -1,   true  },
-  {  "BFD",   35,     96,  -62,  +1,   true  },
-  {  "BTE",   39,    -27,   69,  -1,   false },   // VN
-  {  "BTD",   36,    -27,  -69,  +1,   false },   // VP
+  {  "BFE",   34,     71,   62,  -1,   true  },
+  {  "BFD",   35,     71,  -62,  +1,   true  },
+  {  "BTE",   39,    -24,   71,  -1,   false },   // VN
+  {  "BTD",   36,    -24,  -71,  +1,   false },   // VP
 };
 #define BORDA_ALTURA_MM   3.0f
-#define BORDA_ATE_RODA_MM 26.5f    // menor distância em x entre um sensor de borda e o eixo das rodas
+#define BORDA_ATE_RODA_MM 23.8f    // menor distância em x entre um sensor de borda e o eixo das rodas
 #endif
 #define N_BORDA  (sizeof(BORDA) / sizeof(BORDA[0]))
 
@@ -341,6 +419,7 @@ inline int16_t borda_y(uint8_t i) {
 #define BATERIA_V_CHEIA   12.6f    // V, usado só na conta da distância de parada
 #define PONTE_QUEDA_V     0.2f     // V perdidos na ponte H de MOSFET (estimado; medir)
 #define RODA_DIAMETRO_MM  32.0f
+#define RODA_LARGURA_MM   20.0f    // largura do pneu no STEP (só o desenho do painel usa)
 // distância entre os centros dos pneus, medida no STEP LAB3-Modelagem (10/2026); conferir no chassi
 #define BITOLA_MM         126.8f
 #define ACEL_MAX_MMS2     6000.0f  // limite das manobras normais, abaixo da tração (atrito ~1)
@@ -403,10 +482,6 @@ inline int16_t borda_y(uint8_t i) {
 #define WIFI_LEVE_D_MS 100
 #define WIFI_LEVE_QA_MS 250
 #define WIFI_LEVE_M_MS  500   // 0 = sem o mapa de probabilidade no modo leve
-inline Ajustes& ajustes() {
-  static Ajustes a = { QTD_TOF, AUTO_START != 0, false, false, false, WIFI_LEVE != 0 };
-  return a;
-}
 // Demonstração de alinhamento (comando "alinha on", botão "Alinhar com o oponente" do painel). Com o robô parado em
 // ESPERA ele só gira no eixo, em pulsos curtos separados por pausas em que os ToF medem sem o robô girando, até o
 // oponente ficar a no máximo ALINHA_TOL_DEG do centro, e então fica parado e alinhado (a linha Z do painel mostra
@@ -524,6 +599,39 @@ inline Ajustes& ajustes() {
 #define T_GIRO_BORDA_MAX_MS 900  // segurança: o giro termina mesmo se a estimativa não chegar lá
 #define T_RECUO_EXTRA_MS  10     // folga depois que a borda some (Blackbook, capítulo 10)
 #define T_RECUO_BLOQ_MS   300    // recuo que não sai do branco nesse tempo vira curva de ré
+// Ré mínima depois que a frente sai do branco, antes do giro. Os sensores de linha da frente ficam a uns 11 cm do eixo
+// das rodas (12,5 cm colados de lado): girando no eixo logo que saem da faixa, eles varrem para a frente e voltam ao
+// branco, e o robô "se arrasta" pela linha, com uma ré curta e um giro de cada vez. Com RECUO_MIN_MM de ré a mais,
+// medida pela cinemática, o giro inteiro cabe sem tocar a faixa. T_RECUO_MIN_MAX_MS é a segurança do tempo; a traseira
+// no branco termina a ré na hora, como antes.
+#define RECUO_MIN_MM      60
+#define T_RECUO_MIN_MAX_MS 400
+// Giro depois da borda sem localização confiável (com ela, o robô gira de frente para o centro do dojô, a direção de
+// maior distância livre). Batendo de frente, os dois sensores da frente tocam o branco quase juntos e o lado oposto do
+// dojô fica atrás: o giro é de 180 graus menos o ângulo da batida, calculado pela distância que o robô andou entre o
+// toque do primeiro e o do segundo sensor (a borda é perpendicular à reta que passa pelo centro). Com um sensor só, o
+// giro é de ANG_GIRO_BORDA, para longe dele. O giro para na hora em que algum ToF vê o oponente.
+#define ANG_GIRO_FRENTE   180
+// Fim de luta pela borda: o oponente na frente (encostado, ou, no ataque, visto a até FIM_DIST_MM e FIM_ANG_DEG do centro)
+// quando os sensores de linha da frente estão no branco quer dizer que ele foi empurrado para fora (a ponta da rampa já
+// passou da faixa). O robô faz a fuga de sempre (ré mínima e o giro de frente para o centro), sem parar o giro por
+// causa de algo que os ToF vejam, e fica parado em ESPERA até o botão de início (ou o go) ser apertado de novo, que
+// começa outra contagem de 5 s. É uma das opções do painel ("ajuste fim 0|1|2", gravada no robô): 0 desligado (o
+// robô volta a procurar o oponente), 1 basta um sensor da frente no branco, 2 exige os dois. Empurrando torto, o robô
+// já começa a ré quando o primeiro sensor toca e o segundo pode não chegar na faixa: no simulador (288 lutas, oponente
+// caído visível), com um sensor o fim disparou em 182 de 185 vitórias e com os dois em 34, sem nenhuma parada com o
+// oponente ainda no dojô. FIM_LUTA_NA_BORDA e FIM_DOIS_SENSORES dão só o valor de fábrica da opção. No robô (28/10) ele
+// parou na borda com o oponente ainda dentro do dojô (encostado nele na hora em que a frente tocou a faixa): de fábrica
+// fica desligado, e o robô só faz a ré e o giro completo na borda; o painel liga quando quiser.
+#define FIM_LUTA_NA_BORDA 0
+#define FIM_DOIS_SENSORES 0
+#define FIM_LUTA_FABRICA  (FIM_LUTA_NA_BORDA ? (FIM_DOIS_SENSORES ? 2 : 1) : 0)
+#define FIM_ANG_DEG       30
+#define FIM_DIST_MM       150
+inline Ajustes& ajustes() {
+  static Ajustes a = { QTD_TOF, AUTO_START != 0, false, false, false, WIFI_LEVE != 0, TOF5_FRENTE_TRAS != 0, FIM_LUTA_FABRICA };
+  return a;
+}
 #define T_BUSCA_GIRO_MS   1500   // BUSCA: tempo girando nos pontos cegos sem achar nada
 #define T_BUSCA_AVANCO_MS 250    // BUSCA: tempo do avanço curto que muda o ponto de vista
 // Vigia com o dojô vazio (oponente caiu ou não existe). Na BUSCA, depois de VIGIA_SEM_VER_MS sem ver o oponente, de
@@ -632,6 +740,19 @@ inline Ajustes& ajustes() {
 #endif
 #define ARENA_CONTATO_MM     80     // leitura do oponente abaixo disso indica contato (movimento incerto)
 #define T_TRAS_BRANCO_MS     400    // depois da borda traseira, os ToF de trás ignoram o que passa de 120 mm
+// Memória da borda da frente. Depois de uma batida de frente na faixa, o oponente empurrado para fora (ou gente em volta)
+// continua visível além dela: os ToF da frente o veem no começo do giro e, com 7 sensores, o TE e o TD o veem atrás
+// depois do giro, e o robô voltava para cima da faixa. A batida guarda a reta da faixa (pelo sensor que tocou, e pelos
+// dois quando o segundo toca; com um só, a reta fica inclinada BORDA_MEM_ANG_UM_DEG para o lado dele, o menor ângulo
+// em que o segundo sensor não chega na faixa antes da ré: inclinar mais deixaria o oponente caído bem na frente
+// dentro da reta) e, a partir da
+// cinemática, toda leitura de qualquer ToF que cair além dela mais BORDA_MEM_MARGEM_MM vira "sem informação". A
+// memória vale por BORDA_MEM_MS ou até o robô ficar a mais de BORDA_MEM_DIST_MM da reta; a localização do dojô, quando
+// confiável, continua descartando o que fica fora em qualquer direção.
+#define BORDA_MEM_MS          2500
+#define BORDA_MEM_DIST_MM     300
+#define BORDA_MEM_MARGEM_MM   5
+#define BORDA_MEM_ANG_UM_DEG  10
 
 // ============================================================================
 // Estratégias (Rush, Flank e Fan out), baseadas na proposta do Grupo D e no Blackbook

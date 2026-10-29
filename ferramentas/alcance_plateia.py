@@ -25,7 +25,7 @@ def le_config():
     # geometria do robô montado: a segunda tabela e o segundo conjunto de medidas do corpo
     ultimo = lambda n: float(re.findall(r"#define\s+" + n + r"\s+(-?[0-9.]+)", t)[-1])
     d["frente"], d["tras"], d["lado"] = ultimo("CORPO_FRENTE_MM"), ultimo("CORPO_TRAS_MM"), ultimo("CORPO_ESQ_MM")
-    tabela = t[t.rindex("static const CfgToF TOF[] = {"):]
+    tabela = t[t.rindex("static const CfgToF TOF_TABELA[] = {"):]
     tabela = tabela[:tabela.index("};")]
     d["tof"] = [(m.group(1), float(m.group(2)), float(m.group(3)), float(m.group(4)))
                 for m in re.finditer(r'\{\s*"(\w+)",\s*\d+,\s*0x[0-9A-Fa-f]+,\s*(-?\d+),\s*(-?\d+),\s*(-?\d+)', tabela)]

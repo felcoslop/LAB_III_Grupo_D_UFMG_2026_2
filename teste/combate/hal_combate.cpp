@@ -128,7 +128,10 @@ void VL53L0X::atualiza() {
     // infravermelho de fundo
     cb::PerfilToF pf = longo ? cb::PerfilToF{0.00165 / 1.7, 1.5, 0.004, 2000}
                              : cb::PerfilToF{0.00165, 1.0, 0.0015, 1200};
-    valor = (uint16_t)cb::mundo->tofMede(atual, TOF[i].x, TOF[i].y, TOF[i].ang, pf);
+    double razao = 0;
+    valor = (uint16_t)cb::mundo->tofMede(atual, TOF[i].x, TOF[i].y, TOF[i].ang, pf, &razao);
+    stChip = valor >= 8000 ? 4 : 11;
+    sinalMcps = (float)(razao * sinal);
     pronta = true;
     proxima += orcamento + 1500;
   }
@@ -148,6 +151,18 @@ uint16_t VL53L0X::readReg16Bit(uint8_t reg) {
   atualiza();
   if (reg == RESULT_RANGE_STATUS + 10) return valor;
   return 0;
+}
+
+void VL53L0X::readMulti(uint8_t reg, uint8_t* dst, uint8_t count) {
+  last_status = 0;
+  for (uint8_t k = 0; k < count; k++) dst[k] = 0;
+  atualiza();
+  if (reg != RESULT_RANGE_STATUS || count < 12) return;
+  uint16_t s = (uint16_t)(sinalMcps * 128 > 65535 ? 65535 : sinalMcps * 128), a = (uint16_t)(ambMcps * 128);
+  dst[0] = (uint8_t)(stChip << 3);
+  dst[6] = s >> 8; dst[7] = s & 0xFF;
+  dst[8] = a >> 8; dst[9] = a & 0xFF;
+  dst[10] = valor >> 8; dst[11] = valor & 0xFF;
 }
 
 uint16_t VL53L0X::readRangeContinuousMillimeters() {

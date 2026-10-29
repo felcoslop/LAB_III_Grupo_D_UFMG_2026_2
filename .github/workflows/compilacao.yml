@@ -77,7 +77,13 @@ jobs:
           arduino-cli compile --fqbn "esp32:esp32:esp32${{ matrix.wifi && ':PartitionScheme=min_spiffs' || '' }}" --warnings default \
             --build-property "compiler.cpp.extra_flags=-DQTD_TOF=${{ matrix.sensores }} -DUSAR_MOTORES=${{ matrix.motores }} -DUSAR_WIFI=${{ matrix.wifi || 0 }}" \
             --additional-urls "$URL_ESP32" firmware/sumo_esp32 2>&1 | tee compilacao.log
-          exit ${PIPESTATUS[0]}
+          codigo=${PIPESTATUS[0]}
+          # o uso de memória e, na falha, as linhas do erro vão para as anotações do job (aparecem sem abrir o log)
+          grep -E "Sketch uses|Global variables" compilacao.log | while read -r l; do echo "::notice::$l"; done
+          if [ "$codigo" -ne 0 ]; then
+            grep -iE "error|overflow|too big|exceed|não cabe" compilacao.log | head -20 | while read -r l; do echo "::error::$l"; done
+          fi
+          exit $codigo
 
       - name: Uso de memória
         if: always()
@@ -126,11 +132,15 @@ jobs:
           g++ -std=c++11 -Wall -Wextra -Werror $INC teste/unidade/teste_alinha.cpp \
             $FW/estados.cpp $FW/cinematica.cpp $FW/arena.cpp $FW/chave.cpp $FW/antitrava.cpp -o teste_alinha
           ./teste_alinha
-      # opções do robô gravadas na NVS (comando ajuste do painel): valores aceitos, persistência e reinício do ToF
-      - name: Opções do robô (ajustes na memória)
+      # opções do robô gravadas na NVS (comando ajuste do painel): valores aceitos, persistência e reinício do ToF, e a
+      # ordem dos ToF em cada escolha (5 com as laterais, 5 com o par de trás, 7), com cada valor de fábrica
+      - name: Opções do robô (ajustes na memória e ToF em uso)
         run: |
-          g++ -std=c++11 -Wall -Wextra -Werror $INC teste/unidade/teste_ajustes.cpp $FW/ajustes.cpp -o teste_ajustes
-          ./teste_ajustes
+          for fab in "" "-DQTD_TOF=7" "-DTOF5_FRENTE_TRAS=1"; do
+            echo "== fábrica: ${fab:-padrão}"
+            g++ -std=c++11 -Wall -Wextra -Werror $INC $fab teste/unidade/teste_ajustes.cpp $FW/ajustes.cpp -o teste_ajustes
+            ./teste_ajustes
+          done
       # contagem de 5 s: o botão de início reinicia (também no meio da luta no modo autônomo), gira sem andar e só luta depois
       - name: Contagem de 5 s (botão de início, alinhar girando e modo autônomo)
         run: |
@@ -195,15 +205,71 @@ jobs:
             case "$l" in *CAIU*|*"vigia aos -1.0"*) echo "::error::dojô vazio, dip $d semente $s: $l"; falhou=1;; esac
           done; done
           exit $falhou
+      # 5 ToF com o par de trás no lugar das laterais (ajuste tof 5t): a mesma bateria e as mesmas exigências (nenhuma
+      # queda própria e no máximo 3 s mirando algo fora do dojô). Com o par atrás das rodas (editor 3D v11) o 5t passava
+      # de 3 s em algumas lutas; com o par no meio da traseira (CAD final) o máximo foi de 0,8 s (README, Posição dos sensores)
+      - name: Bateria com 5 ToF (frente e trás, sem laterais)
+        run: |
+          QTD_TOF=5 TOF5_FRENTE_TRAS=1 bash teste/sim/compila.sh teste/sim/luta_5t
+          python teste/sim/roda_lutas.py teste/sim/luta_5t --sementes 8 --dips 1,2,4 --fora --perfil-pela-cor \
+            --exige --fantasma-max 3 --csv lutas_5t.csv | tee lutas_5t.txt
+      # fio na frente do LE a 45 mm (opção -w do simulador), com o fundo aprendido antes do start (comando fundo, -W):
+      # nenhuma queda própria e no máximo 3 s mirando gente fora do dojô por luta, como na bateria sem fio
+      - name: Fio na frente do LE com o fundo aprendido
+        run: |
+          python teste/sim/roda_lutas.py teste/sim/luta --sementes 4 --dips 1,2,4 --fora --perfil-pela-cor \
+            --extra="-p -w 45 -W" --exige --fantasma-max 3 --csv lutas_fio.csv | tee lutas_fio.txt
+      # depois de empurrar o oponente para fora (opção -k do simulador): a luta continua 4 s com o oponente caído parado
+      # além da borda e visível para os ToF. O robô não pode cair, nem parar com o oponente ainda no dojô (fim de luta
+      # pela borda, FIM_LUTA_NA_BORDA)
+      - name: Depois de empurrar o oponente para fora
+        run: |
+          falhou=0
+          for d in 1 2 4; do for o in parado pesado lento errante; do for s in 1 2 3; do
+            saida=$(teste/sim/luta -s $s -d $d -o $o -c claro -f -k 4)
+            l=$(echo "$saida" | grep '^pos:'); f=$(echo "$saida" | grep '^fim:' || true)
+            echo "dip $d $o semente $s | $l ${f:+| $f}" | tee -a pos_vitoria.txt
+            case "$l $f" in *CAIU*|*"AINDA NO DOJO"*) echo "::error::depois da vitória, dip $d $o semente $s: $l $f"; falhou=1;; esac
+          done; done; done
+          exit $falhou
+      # chão no cone dos ToF (opção -g do simulador: leituras falsas fracas que pulam, como as medidas no robô em 28/10)
+      # em 60% das medidas sem alvo, com o aprendizado feito antes do start sem nada na frente (comando fundo, -W -V):
+      # nenhuma queda própria e no máximo 3 s mirando gente fora do dojô por luta
+      - name: Chão no cone dos ToF com o aprendizado
+        run: |
+          python teste/sim/roda_lutas.py teste/sim/luta --sementes 4 --dips 1,2,4 --fora --perfil-pela-cor \
+            --extra="-g 0.6 -p -W -V" --exige --fantasma-max 3 --csv lutas_chao.csv | tee lutas_chao.txt
+      # dojô vazio com o chão no cone: o robô não pode correr atrás das leituras do chão (a vigia começa) nem cair
+      - name: Dojô vazio com o chão no cone
+        run: |
+          falhou=0
+          for d in 1 2 4; do for s in 1 2 3 4; do
+            l=$(teste/sim/luta -s $s -d $d -x -f -g 0.6 -p -W -V | tail -1); echo "dip $d semente $s | $l" | tee -a vazio_chao.txt
+            case "$l" in *CAIU*|*"vigia aos -1.0"*) echo "::error::dojô vazio com o chão, dip $d semente $s: $l"; falhou=1;; esac
+          done; done
+          exit $falhou
       - name: Resumo da bateria
         if: always()
         run: |
           { echo "### Lutas simuladas"; echo '```'; cat lutas.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ -f lutas_5t.txt ]; then
+            { echo "### Lutas simuladas com 5 ToF (frente e trás)"; echo '```'; cat lutas_5t.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -f lutas_fio.txt ]; then
+            { echo "### Lutas com um fio na frente do LE e o fundo aprendido"; echo '```'; cat lutas_fio.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -f lutas_chao.txt ]; then
+            { echo "### Lutas com o chão no cone dos ToF e o aprendizado"; echo '```'; cat lutas_chao.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: lutas-simuladas
-          path: lutas.csv
+          path: |
+            lutas.csv
+            lutas_5t.csv
+            lutas_fio.csv
+            lutas_chao.csv
 
   combate:
     name: Combate com dois firmwares (software in the loop)
