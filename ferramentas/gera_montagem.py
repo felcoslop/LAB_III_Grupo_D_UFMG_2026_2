@@ -36,7 +36,7 @@ def le_config():
         if m:
             defs.setdefault(m.group(1), []).append(float(m.group(2)))
     # as tabelas e as alturas do robô montado vêm no segundo bloco (#else do GEOMETRIA_BANCADA)
-    blocos = re.findall(r"static const CfgToF TOF\[\] = \{(.*?)\n\};", txt, re.S)
+    blocos = re.findall(r"static const CfgToF TOF_TABELA\[\] = \{(.*?)\n\};", txt, re.S)
     tof = []
     for nome, xs, end, x, y, ang in re.findall(
             r'\{\s*"(\w+)",\s*(\d+),\s*(0x[0-9A-Fa-f]+),\s*(-?\d+),\s*(-?\d+),\s*(-?\d+)', blocos[-1]):

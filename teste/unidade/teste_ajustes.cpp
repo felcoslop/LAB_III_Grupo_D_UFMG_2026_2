@@ -1,10 +1,13 @@
 // teste_ajustes.cpp
 // Testes das opções do painel gravadas na NVS (ajustes.cpp), no computador, com a NVS de mentira dos stubs: valor de
-// fábrica, validação, gravação que sobrevive a um "boot" (ajustes_carrega), a quantidade de ToF que só muda depois de
-// reiniciar, o volta-ao-padrão e a posição dos sensores de linha da frente (borda_x e borda_y) nas duas disposições.
+// fábrica, validação, gravação que sobrevive a um "boot" (ajustes_carrega), os sensores de oponente em uso (5 com as
+// laterais, 5 com o par de trás ou 7), que só mudam depois de reiniciar, a ordem em que o firmware vê cada escolha
+// (TOF[i]), o volta-ao-padrão e a posição dos sensores de linha da frente (borda_x e borda_y) nas duas disposições.
 // Uso (uma linha só, FW = firmware/sumo_esp32):
 //   g++ -std=c++11 -Wall -Wextra -I teste/unidade/stub -I $FW teste/unidade/teste_ajustes.cpp $FW/ajustes.cpp -o t && ./t
 #include <cstdio>
+#include <cstring>
+#include <string>
 #include "ajustes.h"
 
 uint32_t relogio_us = 0;
@@ -15,11 +18,17 @@ static void confere(bool ok, const char* oque, double valor) {
   if (!ok) falhas++;
 }
 static void boot() { ajustes_carrega(); }   // o setup do robô lê a NVS antes de qualquer módulo
+// nomes de TOF[0] a TOF[TOF_MAX - 1], separados por espaço, e uma barra depois dos N_TOF em uso
+static std::string ordem() {
+  std::string s;
+  for (uint8_t i = 0; i < TOF_MAX; i++) { if (i == N_TOF) s += "|"; else if (i) s += " "; s += TOF[i].nome; }
+  return s;
+}
 
 int main() {
   // a tabela sempre traz os sete sensores; os dois últimos são o par de trás
   confere(TOF_MAX == 7, "a tabela de ToF tem sempre 7 sensores", TOF_MAX);
-  confere(!strcmp(TOF[5].nome, "TE") && !strcmp(TOF[6].nome, "TD"), "e os dois últimos são TE e TD", 0);
+  confere(!strcmp(TOF_TABELA[5].nome, "TE") && !strcmp(TOF_TABELA[6].nome, "TD"), "e os dois últimos são TE e TD", 0);
   confere(GEOMETRIA_BANCADA == 0, "GEOMETRIA_BANCADA vale 0", GEOMETRIA_BANCADA);
 
   // valor de fábrica
@@ -51,7 +60,7 @@ int main() {
   confere(ajustes_define("fim", 2) == AJUSTE_OK && ajustes().fim_luta == 2, "fim 2 (os dois sensores): grava e vale", ajustes().fim_luta);
 
   // sobrevive ao boot
-  ajustes() = Ajustes{QTD_TOF, false, false, false, false, leveFabrica, 0};     // RAM zerada pelo reset
+  ajustes() = Ajustes{QTD_TOF, false, false, false, false, leveFabrica, TOF5_FRENTE_TRAS != 0, 0};     // RAM zerada pelo reset
   boot();
   confere(ajustes().autonomo && ajustes().borda_lateral && ajustes().alinha_contagem && ajustes().wifi_luta && ajustes().wifi_leve == !leveFabrica &&
           ajustes().fim_luta == 2, "depois do boot as seis opções voltam da NVS", 0);
@@ -61,16 +70,46 @@ int main() {
 
   // quantidade de ToF: só vale depois de reiniciar
   const uint8_t outra = QTD_TOF == 5 ? 7 : 5;
-  confere(ajustes_define("tof", QTD_TOF) == AJUSTE_OK, "tof igual ao em uso: não pede reiniciar", QTD_TOF);
+  const bool trasF = TOF5_FRENTE_TRAS != 0;               // a escolha de fábrica (5, 5t ou 7)
+  confere(ajustes_define_tof(QTD_TOF, trasF) == AJUSTE_OK, "tof igual ao em uso: não pede reiniciar", QTD_TOF);
   confere(ajustes_define("tof", outra) == AJUSTE_REINICIA, "tof diferente do em uso: pede reiniciar", outra);
   confere((uint8_t)N_TOF == QTD_TOF, "e a quantidade em uso só muda no boot", N_TOF);
-  confere(ajustes_define("tof", QTD_TOF) == AJUSTE_OK, "voltar ao valor em uso cancela o pedido", QTD_TOF);
+  confere(ajustes_define_tof(QTD_TOF, trasF) == AJUSTE_OK, "voltar ao valor em uso cancela o pedido", QTD_TOF);
   boot();
   confere((uint8_t)N_TOF == QTD_TOF, "depois do boot continua a quantidade original", N_TOF);
   ajustes_define("tof", outra);
   boot();
   confere((uint8_t)N_TOF == outra, "depois do boot a quantidade gravada passa a valer", N_TOF);
   confere(N_TOF <= TOF_MAX, "e cabe na tabela", N_TOF);
+
+  // 5 sensores com o par de trás no lugar das laterais (5t)
+  ajustes_define("tof", 5); boot();
+  confere((uint8_t)N_TOF == 5 && !ajustes().tof_tras, "tof 5: frente e laterais", N_TOF);
+  printf("       ordem com 5: %s\n", ordem().c_str());
+  confere(ordem() == "LE FE FC FD LD|TE TD", "com 5 e laterais: LE FE FC FD LD em uso, TE e TD de fora (a ordem de sempre)", 0);
+  confere(ajustes_define_tof(5, true) == AJUSTE_REINICIA, "5t com 5 laterais em uso: pede reiniciar", 0);
+  confere(ordem() == "LE FE FC FD LD|TE TD", "e a escolha em uso só muda no boot", 0);
+  boot();
+  confere((uint8_t)N_TOF == 5 && ajustes().tof_tras, "depois do boot: 5 sensores com o par de trás", N_TOF);
+  printf("       ordem com 5t: %s\n", ordem().c_str());
+  confere(ordem() == "FE FC FD TE TD|LE LD", "com 5t: FE FC FD TE TD em uso, LE e LD de fora (XSHUT em LOW)", 0);
+  bool igual = true;                                      // cada sensor leva o próprio XSHUT, endereço e posição
+  for (uint8_t i = 0; i < TOF_MAX; i++)
+    for (uint8_t k = 0; k < TOF_MAX; k++)
+      if (!strcmp(TOF[i].nome, TOF_TABELA[k].nome))
+        igual = igual && TOF[i].xshut == TOF_TABELA[k].xshut && TOF[i].endereco == TOF_TABELA[k].endereco &&
+                TOF[i].x == TOF_TABELA[k].x && TOF[i].y == TOF_TABELA[k].y && TOF[i].ang == TOF_TABELA[k].ang;
+  confere(igual, "cada sensor mantém o XSHUT, o endereço e a posição da tabela", 0);
+  bool semLateral = true;
+  for (uint8_t i = 0; i < N_TOF; i++) semLateral = semLateral && !tof_lateral(TOF[i]);
+  confere(semLateral, "nenhum lateral (60 a 120 graus) entre os em uso", 0);
+  confere(ajustes_define_tof(5, true) == AJUSTE_OK, "5t de novo: nada a reiniciar", 0);
+  confere(ajustes_define("tof", 5) == AJUSTE_REINICIA, "tof 5 (laterais) com 5t em uso: pede reiniciar", 0);
+  confere(ajustes_define_tof(7, true) == AJUSTE_REINICIA, "tof 7 com 5t em uso: pede reiniciar", 0);
+  boot();
+  confere((uint8_t)N_TOF == 7 && ordem() == "LE FE FC FD LD TE TD", "7: todos, na ordem da tabela", N_TOF);
+  ajustes_define_tof(5, true); boot();
+  confere(ordem() == "FE FC FD TE TD|LE LD", "volta para 5t depois do 7", 0);
 
   // sensores de linha da frente
   ajustes().borda_lateral = false;
@@ -91,9 +130,12 @@ int main() {
   const int8_t r = ajustes_padrao();
   confere(!ajustes_gravado() && ajustes().autonomo == (AUTO_START != 0) && !ajustes().borda_lateral && !ajustes().wifi_luta && ajustes().wifi_leve == leveFabrica &&
           ajustes().fim_luta == FIM_LUTA_FABRICA, "ajuste padrao: apaga tudo e volta ao valor de fábrica", 0);
-  confere(r == AJUSTE_REINICIA && (uint8_t)N_TOF == outra, "ajuste padrao com outra quantidade de ToF em uso: pede reiniciar e mantém a em uso", N_TOF);
+  const bool fabricaTras = QTD_TOF == 5 && TOF5_FRENTE_TRAS;
+  confere(r == (fabricaTras ? AJUSTE_OK : AJUSTE_REINICIA) && ordem() == "FE FC FD TE TD|LE LD",
+          "ajuste padrao com 5t em uso: pede reiniciar (se a fábrica for outra) e mantém a em uso", N_TOF);
   boot();
-  confere((uint8_t)N_TOF == QTD_TOF, "e depois do boot volta à quantidade de fábrica", N_TOF);
+  confere((uint8_t)N_TOF == QTD_TOF && ajustes().tof_tras == (TOF5_FRENTE_TRAS != 0), "e depois do boot volta aos sensores de fábrica", N_TOF);
+  confere(!strcmp(ajustes_tof_nome(ajustes()), QTD_TOF == 7 ? "7" : (TOF5_FRENTE_TRAS ? "5t" : "5")), "e o nome da escolha confere", 0);
 
   printf(falhas ? "\nERRO: %d falha(s)\n" : "\nOK: 0 falha(s)\n", falhas);
   return falhas ? 1 : 0;

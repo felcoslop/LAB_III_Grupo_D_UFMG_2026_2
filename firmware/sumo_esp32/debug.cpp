@@ -473,8 +473,9 @@ static void bordaLim(const char* arg) {
 //   E,nome0,nome1,...           nomes dos estados
 //   K,alcance,map...            mantido para ser compatível com o radar antigo
 //   X,bayes,ladoOponente,alcancePreto,massaMin     parâmetros do rastreador
-//   F,usarMotores,usarWifi,autoStart,usarBorda,qtdTof,bancada,wifiLigado,linhaLateral,alinhaContagem,wifiLuta,wifiLeve,fimLuta
-//     (chaves do config.h compiladas no firmware e, de autoStart em diante, as opções do painel gravadas na NVS: ajustes.h)
+//   F,usarMotores,usarWifi,autoStart,usarBorda,qtdTof,bancada,wifiLigado,linhaLateral,alinhaContagem,wifiLuta,wifiLeve,fimLuta,
+//     tofTras (chaves do config.h compiladas no firmware e, de autoStart em diante, as opções do painel gravadas na NVS:
+//     ajustes.h; tofTras 1: os 5 ToF são FE, FC, FD, TE e TD, sem as laterais)
 // Dados enviados a cada STREAM_MS:
 //   D,mm0..mmN,bruto0..brutoN,visto,ang*10,dist,conf,mascara,cx,cy,acao,lado,estado,saude,millis,
 //     sigma*10,confianca*100,existe*100,rumoModo,rumoAng*10,buscaGanho*100
@@ -513,9 +514,9 @@ static void streamCabecalho() {
   Log.printf("X,%d,%d,%d,%.2f,%d,%d\n", oponente_bayes() ? 1 : 0, OPONENTE_LADO_MM, ALCANCE_PRETO_MM, FUSAO_MASSA_MIN,
                 TOF_ALCANCE_LATERAL_MM, TOF_ALCANCE_TRAS_MM);
   const Ajustes& aj = ajustes();
-  Log.printf("F,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u\n", USAR_MOTORES, USAR_WIFI, aj.autonomo ? 1 : 0, USAR_BORDA, (int)aj.tof, GEOMETRIA_BANCADA,
-             telemetria_wifi_ligado() ? 1 : 0, aj.borda_lateral ? 1 : 0, aj.alinha_contagem ? 1 : 0, aj.wifi_luta ? 1 : 0, aj.wifi_leve ? 1 : 0,
-             (unsigned)aj.fim_luta);
+  Log.printf("F,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u,%d\n", USAR_MOTORES, USAR_WIFI, aj.autonomo ? 1 : 0, USAR_BORDA, (int)aj.tof,
+             GEOMETRIA_BANCADA, telemetria_wifi_ligado() ? 1 : 0, aj.borda_lateral ? 1 : 0, aj.alinha_contagem ? 1 : 0,
+             aj.wifi_luta ? 1 : 0, aj.wifi_leve ? 1 : 0, (unsigned)aj.fim_luta, aj.tof == 5 && aj.tof_tras ? 1 : 0);
 }
 
 // Linha M com o mapa de probabilidade comprimido pelo rastreador.cpp.
@@ -621,8 +622,9 @@ static uint32_t tReinicia = 0;       // diferente de zero: reinicia o ESP32 ness
 static void ajustesImprime() {
   const Ajustes& a = ajustes();
   static const char* FIM[] = {"desligado", "um sensor da frente", "os dois sensores da frente"};
-  Log.printf("# ajustes (gravados no robo): auto %d | linha %d (%s) | tof %u | alinha %d | wifi %d | leve %d | fim %u (%s)%s\n", a.autonomo ? 1 : 0,
-             a.borda_lateral ? 1 : 0, a.borda_lateral ? "colados de lado" : "como no CAD", (unsigned)a.tof, a.alinha_contagem ? 1 : 0,
+  Log.printf("# ajustes (gravados no robo): auto %d | linha %d (%s) | tof %s (%s) | alinha %d | wifi %d | leve %d | fim %u (%s)%s\n",
+             a.autonomo ? 1 : 0, a.borda_lateral ? 1 : 0, a.borda_lateral ? "colados de lado" : "como no CAD", ajustes_tof_nome(a),
+             a.tof == 7 ? "todos" : (a.tof_tras ? "frente e tras, sem laterais" : "frente e laterais"), a.alinha_contagem ? 1 : 0,
              a.wifi_luta ? 1 : 0, a.wifi_leve ? 1 : 0, (unsigned)a.fim_luta, FIM[a.fim_luta <= 2 ? a.fim_luta : 0],
              ajustes_gravado() ? "" : " | valores de fabrica");
 }
@@ -632,11 +634,21 @@ static void ajuste(const char* arg) {
   if (!*arg) { ajustesImprime(); return; }
   if (estado_atual() != ESPERA) { Log.println(F("! pare o robo antes (stop): as opcoes so mudam em ESPERA")); return; }
   int8_t r = AJUSTE_OK;
-  char nome[10] = ""; int v = -1;
+  char nome[10] = "", val[8] = ""; int v = -1;
   if (!strcmp(arg, "padrao")) { r = ajustes_padrao(); Log.println(F("# ajustes: valores de fabrica")); }
   else {
-    if (sscanf(arg, "%9s %d", nome, &v) != 2 || (r = ajustes_define(nome, v)) == AJUSTE_INVALIDO) {
-      Log.println(F("! uso: ajuste auto|linha|alinha|wifi|leve 0|1 | ajuste tof 5|7 | ajuste fim 0|1|2 | ajuste padrao | ajuste (mostra)"));
+    // tof aceita 5 (frente e laterais), 5t (frente e par de trás) e 7; fim, 0, 1 ou 2; as outras opções, 0 ou 1
+    if (sscanf(arg, "%9s %7s", nome, val) == 2) {
+      if (!strcasecmp(nome, "tof"))
+        r = !strcmp(val, "5") ? ajustes_define_tof(5, false) : !strcasecmp(val, "5t") ? ajustes_define_tof(5, true)
+          : !strcmp(val, "7") ? ajustes_define_tof(7, false) : (int8_t)AJUSTE_INVALIDO;
+      else {
+        v = (val[0] >= '0' && val[0] <= '2' && !val[1]) ? val[0] - '0' : -1;
+        r = ajustes_define(nome, v);
+      }
+    } else r = AJUSTE_INVALIDO;
+    if (r == AJUSTE_INVALIDO) {
+      Log.println(F("! uso: ajuste auto|linha|alinha|wifi|leve 0|1 | ajuste tof 5|5t|7 | ajuste fim 0|1|2 | ajuste padrao | ajuste (mostra)"));
       return;
     }
     if (!strcmp(nome, "auto"))

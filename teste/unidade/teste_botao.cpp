@@ -92,7 +92,7 @@ int main() {
       if (p >= 40 || uso[p]) { printf("       GPIO %d: %s e %s\n", p, p < 40 && nome[p] ? nome[p] : "?", n); ok = false; return; }
       uso[p] = 1; nome[p] = n;
     };
-    for (unsigned i = 0; i < sizeof(TOF) / sizeof(TOF[0]); i++) marca(TOF[i].xshut, TOF[i].nome);
+    for (unsigned i = 0; i < TOF_MAX; i++) marca(TOF_TABELA[i].xshut, TOF_TABELA[i].nome);
     for (unsigned i = 0; i < N_BORDA; i++) marca(BORDA[i].pino, BORDA[i].nome);
     marca(PINO_DIP1, "DIP 1"); marca(PINO_DIP2, "DIP 2"); marca(PINO_DIP3, "DIP 3"); marca(PINO_DIP4, "DIP 4");
     marca(PINO_IN1, "IN1"); marca(PINO_IN2, "IN2"); marca(PINO_IN3, "IN3"); marca(PINO_IN4, "IN4");
@@ -107,7 +107,7 @@ int main() {
     for (int d : dips) comPull = comPull && d < 34;
     confere(comPull, "botão de início e chave DIP fora dos GPIO 34 a 39 (que não têm resistor interno)", PINO_START);
     bool saidas = PINO_IN1 < 34 && PINO_IN2 < 34 && PINO_IN3 < 34 && PINO_IN4 < 34;
-    for (unsigned i = 0; i < sizeof(TOF) / sizeof(TOF[0]); i++) saidas = saidas && TOF[i].xshut < 34;
+    for (unsigned i = 0; i < TOF_MAX; i++) saidas = saidas && TOF_TABELA[i].xshut < 34;
     confere(saidas, "XSHUT e IN1 a IN4 em pinos de saída (fora dos GPIO 34 a 39)");
     bool proibidos = true;
     const int reservados[] = {0, 1, 3, 6, 7, 8, 9, 10, 11};
