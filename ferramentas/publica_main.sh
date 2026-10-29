@@ -13,7 +13,7 @@ git fetch -q origin main dev
 b=${1:-publica-$(date +%Y%m%d-%H%M)}
 git switch -q -c "$b" origin/main
 git read-tree -u --reset origin/dev            # índice e pasta iguais ao dev
-git rm -r -q --ignore-unmatch $SO_DEV          # menos as pastas que ficam só no dev
+git rm -r -q -f --ignore-unmatch $SO_DEV       # menos as pastas que ficam só no dev
 if git diff --cached --quiet origin/main; then
   echo "a main já está igual ao dev (sem $SO_DEV)"; git switch -q -; git branch -q -D "$b"; exit 0
 fi
