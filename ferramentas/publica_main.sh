@@ -20,4 +20,5 @@ fi
 git commit -q -m "Publica o dev na main ($(git rev-parse --short origin/dev), sem ${SO_DEV// /, })"
 git push -q -u origin "$b"
 echo "branch $b enviado: abra o pull request dele para a main"
+echo "depois do merge, leve o histórico da main para o dev sem mudar arquivos: git merge -s ours origin/main (num branch do dev)"
 git diff --stat origin/main "$b" | tail -1

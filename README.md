@@ -1202,6 +1202,8 @@ Para gravar o robô, abrir o painel ou ler a documentação, a `main` basta. Os 
 
 O trabalho novo entra no `dev`, por pull request ligado a uma issue, com o CI completo. Para levar à `main`, `bash ferramentas/publica_main.sh` (no `dev`) cria um branch a partir da `main` com a árvore do `dev` sem as três pastas e o envia ao GitHub; o pull request desse branch para a `main` passa pela compilação do firmware. O painel (`painel/painel_sumo.html` e `firmware/sumo_esp32/src/painel_gz.h`) e os PDFs são gerados no `dev` e chegam prontos à `main`.
 
+Não faça merge da `main` no `dev`: a `main` não tem as três pastas, e um merge comum as apagaria no `dev`. Depois de cada publicação, o histórico da `main` entra no `dev` com `git merge -s ours origin/main`, que não muda nenhum arquivo do `dev`.
+
 O GitHub Pages publica as páginas do `dev`. O `pages.yml` fica na `main`, porque o ambiente `github-pages` só aceita o branch padrão, e roda sozinho quando o CI de um push no `dev` termina verde, ou à mão (Actions > Página do simulador > Run workflow).
 
 ## Estrutura de pastas
