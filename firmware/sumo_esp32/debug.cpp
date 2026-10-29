@@ -514,8 +514,7 @@ static void streamCabecalho() {
   Log.printf("X,%d,%d,%d,%.2f,%d,%d\n", oponente_bayes() ? 1 : 0, OPONENTE_LADO_MM, ALCANCE_PRETO_MM, FUSAO_MASSA_MIN,
                 TOF_ALCANCE_LATERAL_MM, TOF_ALCANCE_TRAS_MM);
   const Ajustes& aj = ajustes();
-  Log.printf("F,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u,%d
-", USAR_MOTORES, USAR_WIFI, aj.autonomo ? 1 : 0, USAR_BORDA, (int)aj.tof,
+  Log.printf("F,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u,%d\n", USAR_MOTORES, USAR_WIFI, aj.autonomo ? 1 : 0, USAR_BORDA, (int)aj.tof,
              GEOMETRIA_BANCADA, telemetria_wifi_ligado() ? 1 : 0, aj.borda_lateral ? 1 : 0, aj.alinha_contagem ? 1 : 0,
              aj.wifi_luta ? 1 : 0, aj.wifi_leve ? 1 : 0, (unsigned)aj.fim_luta, aj.tof == 5 && aj.tof_tras ? 1 : 0);
 }
@@ -623,8 +622,7 @@ static uint32_t tReinicia = 0;       // diferente de zero: reinicia o ESP32 ness
 static void ajustesImprime() {
   const Ajustes& a = ajustes();
   static const char* FIM[] = {"desligado", "um sensor da frente", "os dois sensores da frente"};
-  Log.printf("# ajustes (gravados no robo): auto %d | linha %d (%s) | tof %s (%s) | alinha %d | wifi %d | leve %d | fim %u (%s)%s
-",
+  Log.printf("# ajustes (gravados no robo): auto %d | linha %d (%s) | tof %s (%s) | alinha %d | wifi %d | leve %d | fim %u (%s)%s\n",
              a.autonomo ? 1 : 0, a.borda_lateral ? 1 : 0, a.borda_lateral ? "colados de lado" : "como no CAD", ajustes_tof_nome(a),
              a.tof == 7 ? "todos" : (a.tof_tras ? "frente e tras, sem laterais" : "frente e laterais"), a.alinha_contagem ? 1 : 0,
              a.wifi_luta ? 1 : 0, a.wifi_leve ? 1 : 0, (unsigned)a.fim_luta, FIM[a.fim_luta <= 2 ? a.fim_luta : 0],
