@@ -47,6 +47,9 @@ td.n{font-family:var(--mono);text-align:right} th.n{text-align:right}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px}
 .kv b{font-family:var(--mono);font-weight:600}
 .note{font-size:12px;color:var(--mut);margin-top:6px}
+#tcBox{border:1px solid #2a3a44;border-radius:8px;padding:8px 10px;margin:8px 0}
+#tcBox h3{margin:0 0 4px;font-size:13px} #tcTexto{font-size:13px;margin:4px 0} #tcTexto b{color:var(--acc)}
+#tcPasso{font-size:12px;color:var(--mut)} #tcErro{font-size:12px;color:var(--err)}
 .tag{font:11px var(--mono);padding:1px 6px;border-radius:5px;border:1px solid var(--line)}
 #bordaAviso{border-radius:10px;padding:10px 12px;font-weight:700;font-size:18px;text-align:center;margin-bottom:8px;border:1px solid var(--line);background:var(--panel2);color:var(--mut)}
 #bordaAviso.alerta{background:#3a0f12;border-color:var(--err);color:#ffc2c2;animation:pisca .5s steps(2) infinite}
@@ -172,6 +175,17 @@ code{font:12px var(--mono);background:#0d1418;padding:0 4px;border-radius:4px}
       <button data-cmd="lista">Lista</button>
       <button data-cmd="scan">Scan I2C</button>
       <button data-cmd="init">Religar sensores</button>
+    </div>
+    <div id="tcBox">
+      <h3>Calibração dos ToF no dojô (passo a passo)</h3>
+      <div id="tcPasso">Robô com o centro no centro do dojô, parado em ESPERA.</div>
+      <div id="tcTexto">Elimina o que os sensores veem sem nada no dojô (chão, peças, leitura firme) e mede o adversário perto e longe em cada sensor, para o limiar ficar entre o ruído e o adversário.</div>
+      <div id="tcErro"></div>
+      <div class="row">
+        <button id="tcVai" class="pri">Começar</button>
+        <button id="tcPula" title="passa para o próximo sensor sem medir este">Pular sensor</button>
+        <button id="tcRecomeca" title="volta ao primeiro passo">Recomeçar</button>
+      </div>
     </div>
     <div class="row">
       <button data-cmd="fundo" title="com o robô parado no chão onde vai lutar e nada a menos de 1 m, mede os ToF por 3 s: grava a distância dos fios e peças do robô e a força do retorno do chão; na luta isso é ignorado">Aprender com nada na frente</button>
@@ -406,7 +420,7 @@ function linha(l) {
       S.geo[i] = {n: p[2], x: +p[3], y: +p[4], a: +p[5], z: p.length > 6 ? +p[6] : null, pe: p[7] === "1"};   // firmware antigo: sem z (vale a lente do B)
       S.geo.length = Math.max(S.geo.length, i + 1); montaTabela(); cena3d(); return; }
     case "I": S.ok[+p[1]] = p[2] === "1"; return;
-    case "C": S.cal[+p[1]] = {g: +p[2], o: +p[3], nvs: p[4] === "1", f0: +p[5] || 0, f1: +p[6] || 0, s: +p[7] || 0}; return;   // f0 e f1: faixa do fundo; s: sinal mínimo aprendido (firmware antigo não manda)
+    case "C": S.cal[+p[1]] = {g: +p[2], o: +p[3], nvs: p[4] === "1", f0: +p[5] || 0, f1: +p[6] || 0, s: +p[7] || 0, a: +p[8] || 0}; return;   // f0 e f1: faixa do fundo; s: sinal mínimo aprendido; a: até onde vê o adversário do tofcal (firmware antigo não manda)
     case "B": S.corpo = {f:+p[1], t:+p[2], e:+p[3], d:+p[4], h:+p[5], lente:+p[6], nome:p[7] || "",
                          bitola: p.length > 10 ? +p[8] : 0, roda: p.length > 10 ? +p[9] : 0, rodaL: p.length > 10 ? +p[10] : 0};   // firmware antigo: sem as rodas
               $("pGeo").textContent = "geometria: " + S.corpo.nome; cena3d(); return;
@@ -424,8 +438,8 @@ function linha(l) {
     case "H": return;
   }
   if (l.startsWith("> ")) { log(l, "a"); acao(l.slice(2)); }
-  else if (l.startsWith("! ")) { log(l, "e"); if (/cancelad|esgotado|nada foi gravado|Nada gravado/.test(l)) acao(null); }
-  else if (l.startsWith("# ")) { log(l, "i"); if (/CALIBRADO/.test(l)) acao(null); if (/o robo reinicia em 1 s/.test(l)) ajReinicia = true; if (/ROBO SUMO \| ESP32/.test(l)) roboReiniciou(); }
+  else if (l.startsWith("! ")) { log(l, "e"); tcLinha(l); if (/cancelad|esgotado|nada foi gravado|Nada gravado/.test(l)) acao(null); }
+  else if (l.startsWith("# ")) { log(l, "i"); tcLinha(l); if (/CALIBRADO/.test(l)) acao(null); if (/o robo reinicia em 1 s/.test(l)) ajReinicia = true; if (/ROBO SUMO \| ESP32/.test(l)) roboReiniciou(); }
   else log(l);
 }
 // F,usarMotores,usarWifi,autoStart,usarBorda,qtdTof,bancada,wifiLigado,linhaLateral,alinhaContagem,wifiLuta,wifiLeve,fimLuta,tofTras
@@ -895,6 +909,100 @@ document.querySelectorAll("#cardWasd input[type=range]").forEach(r => r.addEvent
 $("alLiga").onclick = alLiga; $("alPara").onclick = () => enviar("alinha off");
 setInterval(alUi, 500);
 
+// ============================== CALIBRAÇÃO DOS ToF NO DOJÔ (comando tofcal) ==============================
+// Passo a passo, com o robô parado e o centro do corpo no centro do dojô (77 cm, faixa branca de 2,5 cm): 1) "tofcal
+// vazio", sem ninguém no dojô; 2) para cada sensor em uso, "tofcal perto NOME" (adversário de frente para o sensor, a 5 cm
+// do chip, centralizado no eixo) e "tofcal longe NOME" (mesma direção, face de fora do adversário onde começa a faixa
+// branca). O painel passa ao próximo passo quando o firmware responde "# tofcal ...: ok" e fica no passo com "! tofcal".
+// No radar aparecem o dojô em volta do robô e, tracejado, onde pôr o adversário.
+const DOJO_R = 385, DOJO_FAIXA = 25, TC_PERTO = 50, TC_ESPERA_MS = 9000;
+const TC = {etapa: "inicio", i: 0, esperando: false, t0: 0, ult: ""};
+function tcCentro() { const c = S.corpo; return {x: (c.f - c.t) / 2, y: (c.e - c.d) / 2}; }
+function tcAteCirculo(g, r) {          // a mesma conta do tof_ate_circulo do config.h
+  const c0 = tcCentro(), px = g.x - c0.x, py = g.y - c0.y, a = rad(g.a), ux = Math.cos(a), uy = Math.sin(a);
+  const b = px * ux + py * uy, c = px * px + py * py - r * r;
+  return c > 0 ? -1 : -b + Math.sqrt(b * b - c);
+}
+function tcLonge(g) { return tcAteCirculo(g, DOJO_R - DOJO_FAIXA) - (S.opLado || 152); }
+const tcMedindo = () => TC.etapa === "perto" || TC.etapa === "longe";
+const cm = (mm) => (mm / 10).toFixed(1).replace(".", ",");
+function tcUi() {
+  const n = N(), g = S.geo[TC.i], vai = $("tcVai"), pode = conectado && !(S.estado > 0) && !TC.esperando;
+  let passo, texto;
+  if (TC.etapa === "inicio") {
+    passo = "Passo 1: sem nada no dojô";
+    texto = "Ponha o robô com o <b>centro do corpo no centro do dojô</b> (a frente para qualquer lado), em ESPERA. Todo mundo para fora do dojô e nada dentro dele. Em 3 s o robô aprende o que cada sensor vê assim (chão, peças, fios, leitura firme) e passa a ignorar; o que fica além da borda do dojô não atrapalha.";
+    vai.textContent = "Medir sem nada no dojô (3 s)";
+  } else if (tcMedindo() && g) {
+    passo = `Passo 2: sensor ${TC.i + 1} de ${n}, ${g.n}, ${TC.etapa}`;
+    texto = TC.etapa === "perto"
+      ? `Coloque o adversário <b>de frente para o quadradinho preto do ${g.n}</b>, a <b>5 cm</b> dele, centralizado no eixo do sensor (o quadrado tracejado no radar). Não mexa no robô.`
+      : `Agora na mesma direção, de frente para o <b>${g.n}</b>, com a <b>face de fora do adversário na linha onde começa a faixa branca</b>: a face que olha para o robô fica a <b>${cm(tcLonge(g))} cm</b> da lente do ${g.n} (confira com a régua).`;
+    vai.textContent = `Medir o ${g.n} ${TC.etapa} (2 s)`;
+  } else {
+    passo = "Pronto";
+    texto = "Calibração terminada e gravada no robô: a tabela de sensores mostra, em cada um, o fundo ignorado, o sinal mínimo e até onde ele vê o adversário. Refaça se mexer num sensor ou trocar de dojô.";
+    vai.textContent = "Calibrar de novo";
+  }
+  if (TC.esperando) vai.textContent = "Medindo...";
+  $("tcPasso").textContent = passo; $("tcTexto").innerHTML = texto;
+  vai.disabled = !pode; $("tcPula").disabled = !pode || !tcMedindo(); $("tcRecomeca").disabled = TC.esperando;
+}
+function tcVai() {
+  if (!conectado) { log("[painel] conecte ao robô para calibrar", "e"); return; }
+  if (S.estado > 0) { log("[painel] o robô não está em ESPERA: envie stop antes de calibrar", "e"); return; }
+  $("tcErro").textContent = "";
+  if (!tcMedindo()) { TC.etapa = "inicio"; TC.i = 0; enviar("tofcal vazio"); }
+  else enviar(`tofcal ${TC.etapa} ${S.geo[TC.i].n}`);
+  TC.esperando = true; TC.t0 = performance.now();
+  tcUi();
+}
+function tcAvanca(pula) {
+  if (TC.etapa === "inicio") { TC.etapa = "perto"; TC.i = 0; }
+  else if (TC.etapa === "perto" && !pula) TC.etapa = "longe";
+  else { TC.i++; TC.etapa = "perto"; }
+  if (tcMedindo() && !S.geo[TC.i]) TC.etapa = "fim";
+}
+function tcLinha(l) {
+  const m = /^([#!]) tofcal (vazio|perto|longe)(?: (\w+))?: (.*)$/.exec(l);
+  if (!m) return;
+  const chave = m[2] + (m[3] || "");
+  if (!TC.esperando) {                     // aviso que chega depois do "ok" do passo que acabou
+    if (m[1] === "!" && chave === TC.ult) $("tcErro").textContent = "Aviso: " + l.slice(2);
+    return;
+  }
+  const esperada = TC.etapa === "inicio" ? "vazio" : TC.etapa;
+  if (m[2] !== esperada || (m[2] !== "vazio" && (!S.geo[TC.i] || m[3] !== S.geo[TC.i].n))) return;
+  if (m[1] === "#" && /^ok/.test(m[4])) { TC.esperando = false; TC.ult = chave; tcAvanca(false); }
+  else if (m[1] === "!") { TC.esperando = false; $("tcErro").textContent = l.slice(2); }
+  tcUi();
+}
+$("tcVai").onclick = tcVai;
+$("tcPula").onclick = () => { if (tcMedindo()) { tcAvanca(true); $("tcErro").textContent = ""; tcUi(); } };
+$("tcRecomeca").onclick = () => { TC.etapa = "inicio"; TC.i = 0; TC.esperando = false; $("tcErro").textContent = ""; tcUi(); };
+setInterval(() => {
+  if (TC.esperando && (!conectado || performance.now() - TC.t0 > TC_ESPERA_MS)) {
+    TC.esperando = false;
+    $("tcErro").textContent = conectado ? "O robô não respondeu a medida: confira a conexão e tente de novo." : "Desconectado: conecte e repita o passo.";
+  }
+  tcUi();
+}, 500);
+// No radar: o dojô em volta do centro do corpo e, tracejado, onde pôr o adversário no passo atual.
+function tcDesenha() {
+  if (!tcMedindo() || !S.geo[TC.i]) return;
+  const c0 = tcCentro(), g = S.geo[TC.i], L = S.opLado || 152, d = TC.etapa === "perto" ? TC_PERTO : tcLonge(g);
+  x2.save(); x2.setLineDash([5, 5]); x2.strokeStyle = "rgba(255,255,255,.35)"; x2.lineWidth = 1;
+  [DOJO_R - DOJO_FAIXA, DOJO_R].forEach(r => { x2.beginPath(); x2.arc(PX(c0.x, c0.y), PY(c0.x, c0.y), r * E2, 0, 7); x2.stroke(); });
+  const a = rad(g.a), ux = Math.cos(a), uy = Math.sin(a), vx = -uy, vy = ux;
+  const cx = g.x + (d + L / 2) * ux, cy = g.y + (d + L / 2) * uy, h = L / 2;
+  const q = [[h, h], [h, -h], [-h, -h], [-h, h]].map(([p, r]) => [cx + p * ux + r * vx, cy + p * uy + r * vy]);
+  x2.strokeStyle = "#ffb020"; x2.lineWidth = 2; x2.beginPath();
+  q.forEach(([x, y], k) => (k ? x2.lineTo(PX(x, y), PY(x, y)) : x2.moveTo(PX(x, y), PY(x, y)))); x2.closePath(); x2.stroke();
+  x2.setLineDash([]); x2.fillStyle = "#ffb020"; x2.font = "bold 11px system-ui"; x2.textAlign = "center";
+  x2.fillText(`adversário: ${cm(d)} cm do ${g.n}`, PX(cx, cy), PY(cx, cy) + 4);
+  x2.restore(); x2.textAlign = "left";
+}
+
 // ============================== OPÇÕES DO ROBÔ (gravadas na memória do robô) ==============================
 // O firmware (ajustes.cpp) guarda na NVS sete opções: auto, linha, tof, alinha, wifi, leve e fim. O comando é "ajuste NOME VALOR" (só em ESPERA)
 // e o robô responde reenviando o cabeçalho, de onde a linha F traz o valor em uso. Mudar os ToF em uso (5, 5t ou 7) reinicia o robô.
@@ -1135,7 +1243,8 @@ function painel() {
     const c = S.cal[i];
     $("ca" + i).innerHTML = c ? `<span class="tag" style="${c.nvs ? "color:var(--acc)" : ""}">${c.nvs ? "cal" : "sem"} ${c.g.toFixed(2)} ${c.o >= 0 ? "+" : ""}${c.o.toFixed(0)}</span>`
       + (c.f1 > 0 ? ` <span class="tag" style="color:var(--warn)" title="fio ou peça do robô no cone: leituras nessa faixa são ignoradas (fundo zera apaga)">fundo ${c.f0}–${c.f1} mm</span>` : "")
-      + (c.s > 0 ? ` <span class="tag" style="color:var(--warn)" title="aprendido com nada na frente: medidas com retorno mais fraco que isso (o chão) são ignoradas">sinal ≥ ${c.s.toFixed(2).replace(".", ",")} MCPS</span>` : "") : "-";
+      + (c.s > 0 ? ` <span class="tag" style="color:var(--warn)" title="aprendido com nada na frente: medidas com retorno mais fraco que isso (o chão) são ignoradas">sinal ≥ ${c.s.toFixed(2).replace(".", ",")} MCPS</span>` : "")
+      + (c.a > 0 ? ` <span class="tag" style="color:var(--acc)" title="medido na calibração no dojô (tofcal longe): até onde este sensor vê o adversário com o limiar atual">adversário até ${(c.a / 10).toFixed(0)} cm</span>` : "") : "-";
   }
   $("nJan").textContent = JAN;
   $("pSaude").textContent = `ToF ${k_ok}/${N()}`; $("pSaude").className = "pill " + (k_ok === N() ? "on" : k_ok >= 3 ? "demo" : "bad");
@@ -1261,6 +1370,7 @@ function desenha2d() {
     x2.fillStyle = "#000"; x2.fillRect(-2.2 * E2, -1 * E2, 4.4 * E2, Math.max(1.5, 1 * E2));
     x2.restore();
   }
+  tcDesenha();
   // SETA do rumo: do centro do robô para onde ele deve virar (oponente ou busca)
   if (S.rumo && S.rumo.modo) {
     const ru = S.rumo, cor = corRumo(ru.modo), alvo = ru.modo <= 3 && S.tgt.cx !== undefined ? Math.hypot(S.tgt.cx, S.tgt.cy) : 0;

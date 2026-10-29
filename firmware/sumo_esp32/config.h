@@ -236,6 +236,32 @@ inline const CfgToF* tof_em_uso() {
 // A peça do robô fica parada, então as leituras dela quase não variam. Só vira fundo o que fica numa faixa estreita
 // (FUNDO_ESPALHA_MM entre os 10% mais perto e os 10% mais longe); leitura perto que pula muito é o chão (abaixo).
 #define FUNDO_ESPALHA_MM  30
+// Leitura firme mais longe que FUNDO_MAX_MM no aprendizado com nada na frente (mais da metade das medidas na mesma
+// distância). Na calibração no dojô (tofcal vazio, robô no centro, dojô vazio), até FUNDO_FIXO_MAX_MM ela só pode ser o
+// chão visto com o sensor um pouco inclinado para baixo, a quina da rampa ou um fio longe, e vira fundo do mesmo jeito (a
+// faixa dessas leituras, com FUNDO_TOL_MM de folga). No comando fundo, fora do centro, ou mais longe, pode ser uma pessoa
+// ou parede perto do robô: nada é aprendido, com aviso no terminal. Um oponente dentro da faixa some só para aquele
+// sensor; os vizinhos continuam vendo.
+#define FUNDO_FIXO_MAX_MM 250
+
+// Calibração dos ToF no dojô, passo a passo (comando "tofcal", cartão Calibração do painel). O robô fica com o centro
+// do corpo no centro do dojô, parado em ESPERA:
+//   1. "tofcal vazio": ninguém dentro do dojô e nada perto. Como o "fundo", por FUNDO_APRENDE_MS, mas o que cada sensor
+//      lê além da borda do dojô (gente em volta, parede) é ignorado; o resto é ruído e vira fundo ou sinal mínimo.
+//   2. para cada sensor, "tofcal perto NOME": o adversário de frente para o sensor, a ALVO_PERTO_MM da face do chip e
+//      centralizado no eixo dele; e "tofcal longe NOME": na mesma direção, com a face de fora na linha onde começa a
+//      faixa branca (o centro dele a raio - faixa - meio lado do centro do dojô). Cada medida leva ALVO_MEDE_MS.
+//      O retorno do adversário (sinal vezes distância ao quadrado, que não muda com a distância) sai da medida longe.
+//      Se o sinal mínimo do passo 1 esconderia esse adversário antes do alcance do sensor, ele baixa para ALVO_FOLGA
+//      vezes o sinal do adversário no alcance, sem ficar abaixo de ALVO_RUIDO_MIN vezes o ruído. A medida perto
+//      confere que o sensor vê o adversário encostado; um erro de distância de mais de ALVO_ERRO_OFFSET_MM só é
+//      mostrado (a calibração de distância continua sendo a de 2 pontos, comando cal: o adversário posto à mão não
+//      fica a 5 cm exatos, e no FE e no FD ele encosta na quina da rampa antes disso).
+#define ALVO_PERTO_MM       50
+#define ALVO_MEDE_MS        2000
+#define ALVO_FOLGA          0.80f
+#define ALVO_RUIDO_MIN      1.10f
+#define ALVO_ERRO_OFFSET_MM 5
 
 // Filtro de leitura falsa dos ToF. Sem alvo no alcance, o VL53L0X ainda solta medidas: o retorno fraco do chão que
 // entra pela borda de baixo do cone de 25 graus (robô inclinado, piso claro, faixa branca do dojô), reflexo de parede
@@ -425,6 +451,19 @@ inline int16_t borda_y(uint8_t i) {
 #define ACEL_MAX_MMS2     6000.0f  // limite das manobras normais, abaixo da tração (atrito ~1)
 #define FREIO_MIN_MMS2    4400.0f  // pior frenagem: roda patinando, atrito 0,7 e 80% do peso nas rodas
 #define BORDA_FAIXA_MM    25.0f    // largura da faixa branca da borda (regra RoboCore)
+// Robô com o centro do corpo no centro do dojô (calibração "tofcal"): distância, ao longo do eixo do sensor s, da lente
+// até o círculo de raio r em volta do centro do corpo. -1 se a lente já estiver fora do círculo.
+inline float tof_ate_circulo(const CfgToF& s, float r) {
+  const float cx = (CORPO_FRENTE_MM - CORPO_TRAS_MM) / 2.0f, cy = (CORPO_ESQ_MM - CORPO_DIR_MM) / 2.0f;
+  const float px = s.x - cx, py = s.y - cy, a = s.ang * 3.14159265f / 180.0f, ux = cosf(a), uy = sinf(a);
+  const float b = px * ux + py * uy, c = px * px + py * py - r * r;
+  if (c > 0) return -1.0f;
+  return -b + sqrtf(b * b - c);
+}
+// Distância da lente à face do adversário na medida longe: a face de fora dele na linha onde começa a faixa branca.
+inline float tof_alvo_longe_mm(const CfgToF& s) {
+  return tof_ate_circulo(s, DOHYO_DIAMETRO_MM / 2.0f - BORDA_FAIXA_MM) - OPONENTE_LADO_MM;
+}
 
 // ============================================================================
 // Interface. A telemetria sai pela USB, para o Monitor Serial e para o painel (painel_sumo.html),
