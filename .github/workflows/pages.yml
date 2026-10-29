@@ -1,18 +1,24 @@
-# Publicação das páginas do simulador (pasta site/) no GitHub Pages, no endereço
-# https://felcoslop.github.io/LAB_III_Grupo_D_UFMG_2026_2/ depois de cada mudança na main:
+# Publicação das páginas do simulador (pasta site/ do branch dev) no GitHub Pages, no endereço
+# https://felcoslop.github.io/LAB_III_Grupo_D_UFMG_2026_2/:
 #   - index.html: cinemática das rodas, com as mesmas contas do firmware rodando no navegador;
 #   - lutas.html: lutas simuladas com o firmware de verdade (teste/sim), cujos rastros e placar
 #     este workflow gera na hora, então a página acompanha qualquer mudança no código;
 #   - combate.html: combate em 3D com o firmware nos dois robôs em WebAssembly, versionado no
-#     repositório (o CI confere que ele bate com o código);
+#     dev (o CI confere que ele bate com o código);
 #   - montagem.html: montagem 3D com os jumpers, também versionada.
+# As pastas site/, teste/ e ferramentas/ ficam só no branch dev (README, seção Branches). Este
+# workflow fica na main, que é o branch padrão: ele roda quando o CI do dev termina com sucesso
+# (workflow_run, que só existe no branch padrão) ou à mão, e publica o dev. Rodando na main, a
+# publicação passa pela regra do ambiente github-pages, que só aceita o branch padrão.
 # O GitHub Pages precisa estar ligado em Settings > Pages com a fonte "GitHub Actions"
 # (uma vez só, pelo dono do repositório; é de graça em repositório público).
 name: Página do simulador
 
 on:
-  push:
-    branches: [main]
+  workflow_run:
+    workflows: [Compilação]
+    types: [completed]
+    branches: [dev]
   workflow_dispatch:
 
 permissions:
@@ -28,6 +34,8 @@ concurrency:
 jobs:
   publica:
     name: Publicação no GitHub Pages
+    # pelo workflow_run, só depois de um CI verde de um push no dev
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment:
@@ -35,6 +43,8 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || 'dev' }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
