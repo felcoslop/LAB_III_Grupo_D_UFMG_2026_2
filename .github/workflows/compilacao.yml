@@ -15,7 +15,7 @@
 # (site/combate.html) e a da montagem (site/montagem.html) foram gerados a partir do código
 # atual e de que a página do simulador (site) usa as mesmas constantes do config.h. Mais um
 # job roda o simulador de combate com a física do MuJoCo (empurrão frente a frente e uma bateria).
-# O mesmo arquivo vale nos dois branches (README, seção Branches). As pastas teste/, site/ e ferramentas/ ficam só no
+# O mesmo arquivo vale nos dois branches (README, seção Branches e pastas). As pastas teste/, site/ e ferramentas/ ficam só no
 # dev, então na main (push na main e pull request para ela) roda só a compilação do firmware e os outros jobs aparecem
 # como pulados; no dev, e em pull request para o dev ou empilhado sobre outro, roda tudo. Quando o CI de um push no dev
 # termina verde, o pages.yml (na main) publica as páginas do dev.
@@ -215,7 +215,7 @@ jobs:
           exit $falhou
       # 5 ToF com o par de trás no lugar das laterais (ajuste tof 5t): a mesma bateria e as mesmas exigências (nenhuma
       # queda própria e no máximo 3 s mirando algo fora do dojô). Com o par atrás das rodas (editor 3D v11) o 5t passava
-      # de 3 s em algumas lutas; com o par no meio da traseira (CAD final) o máximo foi de 0,8 s (README, Posição dos sensores)
+      # de 3 s em algumas lutas; com o par no meio da traseira (CAD final) o máximo foi de 0,8 s (teste/README.md, 5, 5t ou 7 sensores)
       - name: Bateria com 5 ToF (frente e trás, sem laterais)
         run: |
           QTD_TOF=5 TOF5_FRENTE_TRAS=1 bash teste/sim/compila.sh teste/sim/luta_5t
