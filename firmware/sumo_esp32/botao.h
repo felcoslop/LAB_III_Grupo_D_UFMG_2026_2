@@ -1,16 +1,17 @@
 // botao.h
-// Filtro do botão de início (PINO_START). O aperto só vale depois de START_SEGURA_MS seguidos em nível baixo, e só
+// Filtro do botão de início (PINO_START). O aperto só vale depois de START_SEGURA_MS seguidos no nível de apertado (alto com
+// START_ATIVO_ALTO 1, o padrão, com o botão ligado ao 3,3 V; baixo com 0), e só
 // depois de o botão ter sido visto solto desde o boot. O primeiro cuidado segura o ruído curto que os fios dos motores
 // induzem nos jumpers (e, se o botão for para os GPIO 36 ou 39 com resistor externo, os pulsos de uns 80 ns para 0 V que
 // o ESP32 dá nesses pinos com o conversor analógico ligado); uma leitura que caísse num pulso daria a largada sem
-// ninguém apertar. O segundo evita a largada no boot com o pino preso em 0 V (botão em curto, fio no pino errado ou,
-// nos GPIO 34 a 39, o resistor ao 3,3 V faltando).
+// ninguém apertar. O segundo evita a largada no boot com o pino preso no nível de apertado (botão em curto, fio no pino
+// errado ou, nos GPIO 34 a 39, o resistor externo faltando).
 // Tudo em uma estrutura sem dependências, para o teste no computador (teste/unidade/teste_botao.cpp).
 #pragma once
 #include <stdint.h>
 
 struct FiltroBotao {
-  bool     cru = true;          // última leitura (true = nível baixo); começa "apertado" para exigir ver o botão solto
+  bool     cru = true;          // última leitura (true = apertado); começa "apertado" para exigir ver o botão solto
   bool     firme = true;        // estado aceito depois do filtro
   bool     jaSolto = false;     // o botão já foi visto solto desde o boot
   uint32_t tCru = 0;            // momento da última mudança da leitura

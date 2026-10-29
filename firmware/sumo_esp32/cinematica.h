@@ -29,7 +29,7 @@ constexpr float CIN_KV        = (MOTOR_V_NOMINAL - MOTOR_V_PARTIDA) / (CIN_W_LIV
 constexpr float CIN_KA        = MOTOR_KA / 1000.0f;                                       // V por mm/s²
 constexpr float CIN_V_DISP    = BATERIA_V - PONTE_QUEDA_V;                                // V no motor com PWM 100%
 constexpr float VEL_MAX_MMS   = (CIN_V_DISP - CIN_KS) / CIN_KV;                           // cerca de 480 mm/s
-constexpr float GIRO_MAX_DPS  = 2.0f * VEL_MAX_MMS / BITOLA_MM * 180.0f / (float)PI;     // cerca de 415 graus/s
+constexpr float GIRO_MAX_DPS  = 2.0f * VEL_MAX_MMS / BITOLA_MM * 180.0f / (float)PI;     // cerca de 432 graus/s
 
 // Distância de parada na borda, no pior caso: bateria cheia, robô na velocidade máxima, tempo
 // de reação (confirmação da borda e volta do loop) e roda patinando para trás na frenagem.

@@ -15,7 +15,7 @@
 //   o aceite de conexões e a leitura de requisições rodam no máximo a cada WIFI_PASSO_MS (e sem esperar enquanto uma
 //   requisição está chegando, para o comando do controle remoto não perder tempo).
 // Com o "Wi-Fi leve" (ajuste leve, config.h) só o essencial vai para o rádio: a linha D sai a cada WIFI_LEVE_D_MS, a Q e a A
-// a cada WIFI_LEVE_QA_MS e o mapa M não sai. Menos bytes no ar deixam buffers e rádio livres para os comandos do /cmd.
+// a cada WIFI_LEVE_QA_MS e o mapa M a cada WIFI_LEVE_M_MS (0 tira o mapa). Menos bytes no ar deixam buffers e rádio livres para os comandos do /cmd.
 // A USB não é afetada. O ponto de acesso trabalha com canal de 20 MHz (HT20), mais estável que o de 40 MHz numa sala cheia
 // de redes de 2,4 GHz.
 // Com OTA_WIFI 1 (config.h), o firmware também pode ser gravado pelo Wi-Fi (ArduinoOTA): só em ESPERA, com os motores
