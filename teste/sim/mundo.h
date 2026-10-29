@@ -80,7 +80,10 @@ public:
   void passo(double dt);         // avanço da física
   // sensores do nosso robô
   double bordaMv(double bx, double by);                   // TCRT5000 no ponto do corpo (mm)
-  int    tofMede(double sx, double sy, double angGraus, const PerfilToF& pf, int* quem);   // mm, 8190 sem nada
+  bool   opForaVisivel = false;   // o oponente caído continua visível para os ToF, parado além da borda (opção -k do luta)
+  bool   opOculto = false;   // o oponente some para os ToF (aprendizado com nada na frente, opção -V do luta)
+  // mm, 8190 sem nada; razao (opcional): sinal do alvo dividido pelo limiar do perfil (1 = no limite do chip)
+  int    tofMede(double sx, double sy, double angGraus, const PerfilToF& pf, int* quem, double* razao = nullptr);
   double alcanceVisivel(double sx, double sy, double angGraus, int* quem);   // distância geométrica sem ruído
   double uniforme(double a, double b) { return std::uniform_real_distribution<double>(a, b)(rng); }
   double normal(double s) { return std::normal_distribution<double>(0.0, s)(rng); }

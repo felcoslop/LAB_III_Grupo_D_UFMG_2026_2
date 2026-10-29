@@ -38,6 +38,9 @@ void tof_perfil(bool escuro) { perfilEscuro = escuro; }
 bool tof_perfil_escuro() { return perfilEscuro; }
 static bool trasRecente = false;
 bool oponente_borda_tras_recente() { return trasRecente; }
+void oponente_borda_frente(float, float, float) {}
+void oponente_borda_frente_reta(float, float, float) {}
+void oponente_borda_frente_apaga() {}
 
 static int falhas = 0;
 static void confere(bool ok, const char* oque, double valor) {
@@ -113,17 +116,25 @@ int main() {
   // a borda continua enquanto houver branco, e o oponente centrado não tira o robô do RECUO
   passo(100);
   confere(estado_atual() == RECUO && pwmE == -255, "RECUO continua enquanto a frente ve branco (mesmo com oponente)", pwmE);
-  // o branco some: mais 10 ms e GIRO_BORDA para a direita (borda estava na esquerda)
+  // o branco some: a ré continua por RECUO_MIN_MM (cinemática) e só então GIRO_BORDA para a direita (borda na esquerda)
   semBorda(); oponente(false, 0); passo(8);
-  confere(estado_atual() == RECUO, "branco sumiu: RECUO ainda segue a folga de 10 ms", estado_atual());
-  passo(6);
-  confere(estado_atual() == GIRO_BORDA, "folga cumprida: GIRO_BORDA", estado_atual());
+  confere(estado_atual() == RECUO, "branco sumiu: RECUO continua (re minima)", estado_atual());
+  {
+    // a entrada no GIRO_BORDA zera a odometria: a ré é medida até a última volta do RECUO
+    float d0 = cinematica_dist(), dAnt = d0; uint32_t tr = millis();
+    while (estado_atual() == RECUO && millis() - tr < 600) { dAnt = cinematica_dist(); passo(); }
+    float re = d0 - dAnt;
+    confere(estado_atual() == GIRO_BORDA, "re minima cumprida: GIRO_BORDA", estado_atual());
+    confere(re >= RECUO_MIN_MM - 15 && re < RECUO_MIN_MM + 40, "re depois do branco perto de RECUO_MIN_MM (mm)", re);
+  }
   passo(100);
   confere(pwmE > 0 && pwmD < 0, "GIRO_BORDA com a borda na esquerda: gira para a direita", pwmE);
   // borda volta na frente no meio do giro: RECUO de novo (a borda é vigiada no giro)
   bordaFrente(+1); passo();
   confere(estado_atual() == RECUO, "borda de novo no meio do GIRO_BORDA: volta ao RECUO", estado_atual());
-  semBorda(); passo(20);
+  semBorda();
+  { uint32_t tr = millis(); while (estado_atual() == RECUO && millis() - tr < 600) passo(); }
+  passo(20);
   // giro termina pelo ângulo estimado (135 graus), e não por tempo fixo
   uint32_t t0 = millis();
   while (estado_atual() == GIRO_BORDA && millis() - t0 < 2000) passo();
@@ -177,8 +188,9 @@ int main() {
   // giro da borda para o centro do dojô quando a localização é confiável
   luta(); oponente(false, 0); bordaFrente(0); passo(4);
   P.arena = Arena{}; P.arena.valida = P.arena.confiavel = true; P.arena.ang = 100; P.arena.dist = 260; P.arena.sigma = 20;
-  semBorda(); passo(14);
-  confere(estado_atual() == GIRO_BORDA, "recuo terminado: GIRO_BORDA", estado_atual());
+  semBorda();
+  { uint32_t tr = millis(); while (estado_atual() == RECUO && millis() - tr < 600) passo(); }
+  confere(estado_atual() == GIRO_BORDA, "recuo terminado (re minima): GIRO_BORDA", estado_atual());
   passo(60);
   confere(pwmD > 0 && pwmE < 0, "GIRO_BORDA com o centro a +100 graus: gira para a esquerda", pwmD);
 
@@ -277,6 +289,90 @@ int main() {
   oponente(true, 2, 100); passo(4);
   confere(estado_atual() == ATAQUE, "LEQUE perto do oponente: ataque direto", estado_atual());
   P.op.aproximacao = 0; dip = 0;
+
+  // batida de frente (os dois sensores da frente juntos), sem localização e sem oponente: giro de 180 graus e BUSCA
+  luta(); oponente(true, 2); passo(400);
+  borda(true, true, false, false); oponente(false, 0); passo(60);
+  confere(estado_atual() == RECUO, "batida de frente: RECUO", estado_atual());
+  semBorda();
+  { uint32_t tr = millis(); while (estado_atual() == RECUO && millis() - tr < 800) passo(); }
+  confere(estado_atual() == GIRO_BORDA, "batida de frente: GIRO_BORDA depois da re minima", estado_atual());
+  { uint32_t tg = millis(); while (estado_atual() == GIRO_BORDA && millis() - tg < 2000) passo(); }
+  confere(estado_atual() == BUSCA, "batida de frente sem oponente: volta a procurar", estado_atual());
+  confere(fabsf(cinematica_giro()) >= ANG_GIRO_FRENTE - 12, "batida de frente: giro de cerca de 180 graus (estimado)", fabsf(cinematica_giro()));
+
+  // batida torta: o sensor da esquerda toca, o robô ainda anda no embalo e o da direita toca depois; o giro fica
+  // entre o de um sensor (135) e o de frente (180), para a direita
+  luta(); oponente(true, 2); passo(400);
+  bordaFrente(-1); oponente(false, 0); passo(20);
+  borda(true, true, false, false); passo(40);
+  semBorda();
+  { uint32_t tr = millis(); while (estado_atual() == RECUO && millis() - tr < 800) passo(); }
+  passo(60);
+  confere(estado_atual() == GIRO_BORDA && pwmE > 0 && pwmD < 0, "batida torta pela esquerda: giro para a direita", pwmE);
+  { uint32_t tg = millis(); while (estado_atual() == GIRO_BORDA && millis() - tg < 2000) passo(); }
+  confere(fabsf(cinematica_giro()) > ANG_GIRO_BORDA - 5 && fabsf(cinematica_giro()) < ANG_GIRO_FRENTE - 5,
+          "batida torta: giro entre 135 e 180 graus (180 menos o angulo da batida)", fabsf(cinematica_giro()));
+
+  // giro da borda com o oponente aparecendo no meio: o giro para e o robô vai atrás dele
+  luta(); oponente(true, 2); passo(400);
+  bordaFrente(-1); oponente(false, 0); passo(40);
+  semBorda();
+  { uint32_t tr = millis(); while (estado_atual() == RECUO && millis() - tr < 800) passo(); }
+  passo(60);
+  oponente(true, 5); passo(4);
+  confere(estado_atual() == ATAQUE || estado_atual() == MIRA, "oponente visto no meio do giro da borda: o giro para", estado_atual());
+
+  // fim de luta pela borda (opção do painel, desligada de fábrica): os dois sensores da frente no branco com o oponente
+  // encostado na frente. Fuga, giro inteiro (o que os ToF veem no giro não para o giro) e ESPERA, até o botão de início
+  const uint8_t fimFabrica = ajustes().fim_luta;
+  confere(fimFabrica == 0, "opcao de fabrica: fim de luta desligado", fimFabrica);
+  ajustes().fim_luta = 1;
+  luta(); oponente(true, 2, 20); P.op.contato = true; passo(400);
+  borda(true, true, false, false); passo(40);
+  confere(estado_atual() == RECUO, "fim de luta: a batida comeca com o RECUO", estado_atual());
+  semBorda(); oponente(false, 0); P.op.contato = false;
+  { uint32_t tr = millis(); while (estado_atual() == RECUO && millis() - tr < 800) passo(); }
+  confere(estado_atual() == GIRO_BORDA, "fim de luta: GIRO_BORDA depois da re minima", estado_atual());
+  passo(100); oponente(true, 10, 300); passo(20);
+  confere(estado_atual() == GIRO_BORDA, "fim de luta: algo visto no giro nao para o giro", estado_atual());
+  oponente(false, 0);
+  { uint32_t tg = millis(); while (estado_atual() == GIRO_BORDA && millis() - tg < 2000) passo(); }
+  confere(estado_atual() == ESPERA, "fim de luta: o robo para em ESPERA", estado_atual());
+  passo(200);
+  confere(pwmE == 0 && pwmD == 0, "fim de luta: motores parados", pwmE);
+  oponente(true, 0, 100); passo(1000);
+  confere(estado_atual() == ESPERA, "fim de luta: continua parado sem o botao, mesmo vendo algo", estado_atual());
+  P.start = true; passo();
+  confere(estado_atual() == CONTAGEM, "fim de luta: botao de inicio comeca outra contagem de 5 s", estado_atual());
+  oponente(false, 0);
+
+  // um sensor só da frente com o oponente encostado, nas três escolhas da opção do painel (ajuste fim): com 1 (o
+  // padrão) é fim de luta; com 2 (os dois sensores) e com 0 (desligado) o robô volta a procurar
+  for (uint8_t modo = 0; modo <= 2; modo++) {
+    ajustes().fim_luta = modo;
+    luta(); oponente(true, 2, 20); P.op.contato = true; passo(400);
+    bordaFrente(-1); passo(40);
+    semBorda(); oponente(false, 0); P.op.contato = false;
+    { uint32_t tr = millis(); while (estado_atual() == RECUO && millis() - tr < 800) passo(); }
+    { uint32_t tg = millis(); while (estado_atual() == GIRO_BORDA && millis() - tg < 2000) passo(); }
+    confere(modo == 1 ? estado_atual() == ESPERA : estado_atual() == BUSCA,
+            modo == 0 ? "um sensor da frente com o oponente, fim desligado: volta a procurar"
+                      : modo == 1 ? "um sensor da frente com o oponente, fim com um sensor: para" : "um sensor da frente com o oponente, fim com os dois: volta a procurar",
+            estado_atual());
+  }
+  // os dois sensores com o oponente: fim de luta com 2, nada com 0
+  for (uint8_t modo = 0; modo <= 2; modo += 2) {
+    ajustes().fim_luta = modo;
+    luta(); oponente(true, 2, 20); P.op.contato = true; passo(400);
+    borda(true, true, false, false); passo(40);
+    semBorda(); oponente(false, 0); P.op.contato = false;
+    { uint32_t tr = millis(); while (estado_atual() == RECUO && millis() - tr < 800) passo(); }
+    { uint32_t tg = millis(); while (estado_atual() == GIRO_BORDA && millis() - tg < 2000) passo(); }
+    confere(modo == 2 ? estado_atual() == ESPERA : estado_atual() == BUSCA,
+            modo == 2 ? "os dois da frente com o oponente, fim com os dois: para" : "os dois da frente com o oponente, fim desligado: volta a procurar", estado_atual());
+  }
+  ajustes().fim_luta = fimFabrica;
 
   // DIP 4: perfil escuro pedido aos sensores e travado no start; duas estratégias ligadas valem a de menor número
   dip = 0x08 | 0x06; luta();

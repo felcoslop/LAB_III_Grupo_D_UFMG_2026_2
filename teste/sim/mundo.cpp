@@ -259,8 +259,9 @@ double Mundo::alcanceVisivel(double sx, double sy, double angGraus, int* quem) {
 // ToF: 9 raios no cone de 25 graus. Cada objeto atingido soma sinal (refletância, cobertura,
 // incidência e 1/d²); o objeto de sinal mais forte define a leitura, e sinal abaixo do limiar
 // do perfil (com flutuação) vira "nada" (8190), como o VL53L0X faz com alvo escuro e longe.
-int Mundo::tofMede(double sx, double sy, double angGraus, const PerfilToF& pf, int* quem) {
+int Mundo::tofMede(double sx, double sy, double angGraus, const PerfilToF& pf, int* quem, double* razao) {
   if (quem) *quem = -1;
+  if (razao) *razao = 0;
   double wx, wy;
   nosso.paraMundo(sx / 1000, sy / 1000, wx, wy);
   const int NR = 9;
@@ -275,7 +276,7 @@ int Mundo::tofMede(double sx, double sy, double angGraus, const PerfilToF& pf, i
     double a = nosso.th + (angGraus + 12.5 * frac) * M_PI / 180;
     double dx = std::cos(a), dy = std::sin(a);
     double tMin = 1e9, cMin = 1; int oMin = -1;
-    if (!op.fora) {
+    if ((!op.fora || opForaVisivel) && !opOculto) {
       double cx[4], cy[4];
       op.cantos(cx, cy);
       for (int e = 0; e < 4; e++) {
@@ -304,7 +305,11 @@ int Mundo::tofMede(double sx, double sy, double angGraus, const PerfilToF& pf, i
   }
   int melhor = -1; double sMax = 0;
   for (int o = 0; o < nObj; o++) if (sinalObj[o] > sMax) { sMax = sinalObj[o]; melhor = o; }
-  if (uniforme(0, 1) < pf.falsa) return (int)uniforme(30, 900);   // leitura falsa (luz ambiente, reflexo)
+  if (uniforme(0, 1) < pf.falsa) {                // leitura falsa (luz ambiente, reflexo), com sinal fraco
+    int mm = (int)uniforme(30, 900);
+    if (razao) *razao = 1.0 + (mm % 100) / 100.0;  // sem sorteio a mais: as lutas antigas continuam iguais
+    return mm;
+  }
   if (melhor < 0) return 8190;
   double sinal = sMax / pesoTotal * std::exp(normal(0.2));
   if (sinal < pf.limiar) return 8190;
@@ -313,6 +318,7 @@ int Mundo::tofMede(double sx, double sy, double angGraus, const PerfilToF& pf, i
   double sg = pf.ruido * (4 + 0.015 * d) * (1 + pf.limiar / sinal);
   int mm = (int)std::lround(d + normal(sg));
   if (quem) *quem = melhor;
+  if (razao) *razao = sinal / pf.limiar;
   return mm < 1 ? 1 : mm;
 }
 

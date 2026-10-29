@@ -1,5 +1,7 @@
 // hal.cpp
 // Implementação do Arduino.h, Wire.h e VL53L0X.h de mentira em cima do mundo simulado.
+#include <cstring>
+#include <cmath>
 #include "Arduino.h"
 #include "Wire.h"
 #include "VL53L0X.h"
@@ -117,7 +119,29 @@ void VL53L0X::atualiza() {
     // longe, com mais ruído e mais leitura falsa
     sim::PerfilToF pf = longo ? sim::PerfilToF{0.00165 / 1.7, 1.5, 0.008, 2000}
                               : sim::PerfilToF{0.00165, 1.0, 0.003, 1200};
-    valor = (uint16_t)H.mundo->tofMede(TOF[i].x, TOF[i].y, TOF[i].ang, pf, nullptr);
+    double razao = 0;
+    valor = (uint16_t)H.mundo->tofMede(TOF[i].x, TOF[i].y, TOF[i].ang, pf, nullptr, &razao);
+    stChip = valor >= 8000 ? 4 : 11;
+    if (valor >= 8000 && H.chaoFrac > 0 && H.mundo->uniforme(0, 1) < H.chaoFrac) {
+      // chão na borda de baixo do cone: retorno fraco, distância pulando em volta da de cada sensor
+      int mu = 150, dp = 40;
+      const char* n = TOF[i].nome;
+      if (!strcmp(n, "LE") || !strcmp(n, "LD")) { mu = 60; dp = 16; }
+      else if (!strcmp(n, "FE")) { mu = 308; dp = 92; }
+      else if (!strcmp(n, "FC")) { mu = 361; dp = 104; }
+      else if (!strcmp(n, "FD")) { mu = 111; dp = 44; }
+      int mm = (int)lround(mu + H.mundo->normal(dp));
+      if (mm < 5) mm = 5;
+      valor = (uint16_t)mm;
+      razao = H.mundo->uniforme(1.0, 1.6);
+      stChip = H.mundo->uniforme(0, 1) < 0.3 ? 6 : 11;
+    }
+    if (H.fioMm > 0 && !strcmp(TOF[i].nome, H.fioSensor) && H.mundo->uniforme(0, 1) < H.fioFrac) {
+      int f = H.fioMm + (int)lround(H.mundo->uniforme(-H.fioVar, H.fioVar));
+      if (f < (int)valor) { valor = (uint16_t)f; razao = 40; stChip = 11; }   // o fio fica entre o sensor e o resto
+    }
+    sinalMcps = (float)(razao * sinal);
+    ambMcps = 0.02f;                       // sala à noite, só com lâmpada de LED
     pronta = true;
     proxima += orcamento + 1500;           // orçamento mais o tempo de troca de dados do chip
   }
@@ -139,6 +163,20 @@ uint16_t VL53L0X::readReg16Bit(uint8_t reg) {
   atualiza();
   if (reg == RESULT_RANGE_STATUS + 10) return valor;
   return 0;
+}
+
+void VL53L0X::readMulti(uint8_t reg, uint8_t* dst, uint8_t count) {
+  int i = indiceToF(endereco);
+  last_status = (i >= 0 && (H.tofFalho >> i) & 1) ? 2 : 0;
+  for (uint8_t k = 0; k < count; k++) dst[k] = 0;
+  if (last_status) return;
+  atualiza();
+  if (reg != RESULT_RANGE_STATUS || count < 12) return;
+  uint16_t s = (uint16_t)(sinalMcps * 128 > 65535 ? 65535 : sinalMcps * 128), a = (uint16_t)(ambMcps * 128);
+  dst[0] = (uint8_t)(stChip << 3);
+  dst[6] = s >> 8; dst[7] = s & 0xFF;
+  dst[8] = a >> 8; dst[9] = a & 0xFF;
+  dst[10] = valor >> 8; dst[11] = valor & 0xFF;
 }
 
 uint16_t VL53L0X::readRangeContinuousMillimeters() {

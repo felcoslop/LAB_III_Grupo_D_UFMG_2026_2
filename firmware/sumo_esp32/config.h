@@ -74,7 +74,8 @@ struct CfgToF {
 #endif
 
 // Opções que o painel muda sem recompilar (ajustes.cpp grava na NVS e lê no boot). O valor de fábrica de cada
-// uma vem das chaves deste arquivo (QTD_TOF, TOF5_FRENTE_TRAS, AUTO_START, WIFI_LEVE); as outras começam desligadas.
+// uma vem das chaves deste arquivo (QTD_TOF, TOF5_FRENTE_TRAS, AUTO_START, WIFI_LEVE, FIM_LUTA_NA_BORDA e
+// FIM_DOIS_SENSORES); as outras começam desligadas.
 struct Ajustes {
   uint8_t tof;               // sensores de oponente em uso: 5 ou 7
   bool    autonomo;          // partida automática depois de ligar (AUTO_START)
@@ -83,6 +84,7 @@ struct Ajustes {
   bool    wifi_luta;         // o rádio fica ligado depois do start, mesmo sem painel conectado
   bool    wifi_leve;         // Wi-Fi leve: pelo rádio só o essencial (D, Q em taxa baixa, sem mapa); a USB não muda
   bool    tof_tras;          // com 5 sensores, o par de trás (TE e TD) no lugar das laterais (LE e LD)
+  uint8_t fim_luta;          // fim de luta pela borda: 0 desligado, 1 um sensor da frente no branco, 2 os dois
 };
 inline Ajustes& ajustes();
 
@@ -217,6 +219,45 @@ inline const CfgToF* tof_em_uso() {
 #define TOF_ALCANCE_LATERAL_MM 80
 #define TOF_ALCANCE_TRAS_MM 200
 #define TOF_MIN_MM        15      // leitura menor que isso é descartada
+// Fundo dos ToF: peça do próprio robô dentro do cone de um sensor (fio, parafuso, quina do chassi), que ele mede o tempo
+// todo e o rastreador tomaria por oponente encostado (o sensor "alucina"). O comando "fundo" (botão "Aprender fios perto
+// dos ToF" no painel), com o robô parado em ESPERA e nada a menos de 10 cm dele, mede cada sensor por FUNDO_APRENDE_MS:
+// se pelo menos FUNDO_FRACAO das leituras caem a até FUNDO_MAX_MM da face, a faixa dessas leituras, com FUNDO_TOL_MM de
+// folga de cada lado, fica gravada na memória do robô e passa a valer como "sem informação" para aquele sensor (nem
+// oponente, nem vazio). O que aparecer mais perto que a peça (o oponente encostando) ou mais longe continua valendo.
+// "fundo zera" apaga. FUNDO_MAX_MM fica abaixo dos 10 cm da linha Shikiri: na largada o oponente nunca está tão perto.
+#define FUNDO_MAX_MM      90
+#define FUNDO_TOL_MM      10
+#define FUNDO_APRENDE_MS  3000
+#define FUNDO_FRACAO      0.25f
+// A peça do robô fica parada, então as leituras dela quase não variam. Só vira fundo o que fica numa faixa estreita
+// (FUNDO_ESPALHA_MM entre os 10% mais perto e os 10% mais longe); leitura perto que pula muito é o chão (abaixo).
+#define FUNDO_ESPALHA_MM  30
+
+// Filtro de leitura falsa dos ToF. Sem alvo no alcance, o VL53L0X ainda solta medidas: o retorno fraco do chão que
+// entra pela borda de baixo do cone de 25 graus (robô inclinado, piso claro, faixa branca do dojô), reflexo de parede
+// longe e ruído. Essas medidas pulam dezenas a centenas de mm de uma para a outra, enquanto um alvo de verdade varia
+// poucos mm. Três camadas, nesta ordem (o comando "tofdiag" mostra quantas leituras cada uma jogou fora):
+//   1. status do chip: só vale a medida que o próprio chip marca como completa (status 11). As de alvo perto demais
+//      (8 e 10) valem só até TOF_STATUS_PERTO_MM, para o oponente encostado continuar aparecendo. TOF_FILTRO_STATUS 0
+//      desliga esta camada.
+//   2. força do retorno (sinal, em MCPS): o aprendizado com nada na frente (comando "fundo", botão "Aprender com nada
+//      na frente" no painel), feito no chão onde o robô vai lutar, mede o sinal mais forte das leituras falsas de cada
+//      sensor e passa a exigir TOF_SINAL_MARGEM vezes isso (no máximo TOF_SINAL_TETO_MCPS), gravado na memória do robô.
+//      Sem aprendizado vale TOF_SINAL_MIN_MCPS (0 = só o limite do chip, 0,25 MCPS no perfil claro). Exigir mais sinal
+//      encurta o alcance em oponente preto: o terminal mostra até onde ele continua visível.
+//   3. confirmação: a medida só vale depois de TOF_CONFIRMA medidas seguidas na mesma distância (diferença de até
+//      TOF_SALTO_MM + TOF_SALTO_FRAC vezes a distância); antes disso ela é "sem informação". Com 2, a primeira medida
+//      de um alvo novo espera a seguinte (uns 20 ms). TOF_CONFIRMA 1 desliga esta camada.
+// O comando "tofiltro 0" desliga as três camadas sem regravar (fica gravado; "tofiltro 1" liga de novo).
+#define TOF_FILTRO_STATUS    1
+#define TOF_STATUS_PERTO_MM  60
+#define TOF_SINAL_MIN_MCPS   0.0f
+#define TOF_SINAL_MARGEM     1.25f
+#define TOF_SINAL_TETO_MCPS  1.2f
+#define TOF_CONFIRMA         2      // 1 a 3
+#define TOF_SALTO_MM         40
+#define TOF_SALTO_FRAC       0.10f
 #define TOF_TIMEOUT_MS    150     // sem medida nova por esse tempo, a leitura é descartada
 #define TOF_PERDIDO_MS    500     // sem responder por esse tempo, o sensor fica marcado como FALHOU
 #define TOF_RETRY_MS      2000    // com o robô parado, nova tentativa de religar a cada 2 s
@@ -437,10 +478,6 @@ inline int16_t borda_y(uint8_t i) {
 #define WIFI_LEVE_D_MS 100
 #define WIFI_LEVE_QA_MS 250
 #define WIFI_LEVE_M_MS  500   // 0 = sem o mapa de probabilidade no modo leve
-inline Ajustes& ajustes() {
-  static Ajustes a = { QTD_TOF, AUTO_START != 0, false, false, false, WIFI_LEVE != 0, TOF5_FRENTE_TRAS != 0 };
-  return a;
-}
 // Demonstração de alinhamento (comando "alinha on", botão "Alinhar com o oponente" do painel). Com o robô parado em
 // ESPERA ele só gira no eixo, em pulsos curtos separados por pausas em que os ToF medem sem o robô girando, até o
 // oponente ficar a no máximo ALINHA_TOL_DEG do centro, e então fica parado e alinhado (a linha Z do painel mostra
@@ -558,6 +595,39 @@ inline Ajustes& ajustes() {
 #define T_GIRO_BORDA_MAX_MS 900  // segurança: o giro termina mesmo se a estimativa não chegar lá
 #define T_RECUO_EXTRA_MS  10     // folga depois que a borda some (Blackbook, capítulo 10)
 #define T_RECUO_BLOQ_MS   300    // recuo que não sai do branco nesse tempo vira curva de ré
+// Ré mínima depois que a frente sai do branco, antes do giro. Os sensores de linha da frente ficam a uns 11 cm do eixo
+// das rodas (12,5 cm colados de lado): girando no eixo logo que saem da faixa, eles varrem para a frente e voltam ao
+// branco, e o robô "se arrasta" pela linha, com uma ré curta e um giro de cada vez. Com RECUO_MIN_MM de ré a mais,
+// medida pela cinemática, o giro inteiro cabe sem tocar a faixa. T_RECUO_MIN_MAX_MS é a segurança do tempo; a traseira
+// no branco termina a ré na hora, como antes.
+#define RECUO_MIN_MM      60
+#define T_RECUO_MIN_MAX_MS 400
+// Giro depois da borda sem localização confiável (com ela, o robô gira de frente para o centro do dojô, a direção de
+// maior distância livre). Batendo de frente, os dois sensores da frente tocam o branco quase juntos e o lado oposto do
+// dojô fica atrás: o giro é de 180 graus menos o ângulo da batida, calculado pela distância que o robô andou entre o
+// toque do primeiro e o do segundo sensor (a borda é perpendicular à reta que passa pelo centro). Com um sensor só, o
+// giro é de ANG_GIRO_BORDA, para longe dele. O giro para na hora em que algum ToF vê o oponente.
+#define ANG_GIRO_FRENTE   180
+// Fim de luta pela borda: o oponente na frente (encostado, ou, no ataque, visto a até FIM_DIST_MM e FIM_ANG_DEG do centro)
+// quando os sensores de linha da frente estão no branco quer dizer que ele foi empurrado para fora (a ponta da rampa já
+// passou da faixa). O robô faz a fuga de sempre (ré mínima e o giro de frente para o centro), sem parar o giro por
+// causa de algo que os ToF vejam, e fica parado em ESPERA até o botão de início (ou o go) ser apertado de novo, que
+// começa outra contagem de 5 s. É uma das opções do painel ("ajuste fim 0|1|2", gravada no robô): 0 desligado (o
+// robô volta a procurar o oponente), 1 basta um sensor da frente no branco, 2 exige os dois. Empurrando torto, o robô
+// já começa a ré quando o primeiro sensor toca e o segundo pode não chegar na faixa: no simulador (288 lutas, oponente
+// caído visível), com um sensor o fim disparou em 182 de 185 vitórias e com os dois em 34, sem nenhuma parada com o
+// oponente ainda no dojô. FIM_LUTA_NA_BORDA e FIM_DOIS_SENSORES dão só o valor de fábrica da opção. No robô (28/10) ele
+// parou na borda com o oponente ainda dentro do dojô (encostado nele na hora em que a frente tocou a faixa): de fábrica
+// fica desligado, e o robô só faz a ré e o giro completo na borda; o painel liga quando quiser.
+#define FIM_LUTA_NA_BORDA 0
+#define FIM_DOIS_SENSORES 0
+#define FIM_LUTA_FABRICA  (FIM_LUTA_NA_BORDA ? (FIM_DOIS_SENSORES ? 2 : 1) : 0)
+#define FIM_ANG_DEG       30
+#define FIM_DIST_MM       150
+inline Ajustes& ajustes() {
+  static Ajustes a = { QTD_TOF, AUTO_START != 0, false, false, false, WIFI_LEVE != 0, TOF5_FRENTE_TRAS != 0, FIM_LUTA_FABRICA };
+  return a;
+}
 #define T_BUSCA_GIRO_MS   1500   // BUSCA: tempo girando nos pontos cegos sem achar nada
 #define T_BUSCA_AVANCO_MS 250    // BUSCA: tempo do avanço curto que muda o ponto de vista
 // Vigia com o dojô vazio (oponente caiu ou não existe). Na BUSCA, depois de VIGIA_SEM_VER_MS sem ver o oponente, de
@@ -666,6 +736,19 @@ inline Ajustes& ajustes() {
 #endif
 #define ARENA_CONTATO_MM     80     // leitura do oponente abaixo disso indica contato (movimento incerto)
 #define T_TRAS_BRANCO_MS     400    // depois da borda traseira, os ToF de trás ignoram o que passa de 120 mm
+// Memória da borda da frente. Depois de uma batida de frente na faixa, o oponente empurrado para fora (ou gente em volta)
+// continua visível além dela: os ToF da frente o veem no começo do giro e, com 7 sensores, o TE e o TD o veem atrás
+// depois do giro, e o robô voltava para cima da faixa. A batida guarda a reta da faixa (pelo sensor que tocou, e pelos
+// dois quando o segundo toca; com um só, a reta fica inclinada BORDA_MEM_ANG_UM_DEG para o lado dele, o menor ângulo
+// em que o segundo sensor não chega na faixa antes da ré: inclinar mais deixaria o oponente caído bem na frente
+// dentro da reta) e, a partir da
+// cinemática, toda leitura de qualquer ToF que cair além dela mais BORDA_MEM_MARGEM_MM vira "sem informação". A
+// memória vale por BORDA_MEM_MS ou até o robô ficar a mais de BORDA_MEM_DIST_MM da reta; a localização do dojô, quando
+// confiável, continua descartando o que fica fora em qualquer direção.
+#define BORDA_MEM_MS          2500
+#define BORDA_MEM_DIST_MM     300
+#define BORDA_MEM_MARGEM_MM   5
+#define BORDA_MEM_ANG_UM_DEG  10
 
 // ============================================================================
 // Estratégias (Rush, Flank e Fan out), baseadas na proposta do Grupo D e no Blackbook

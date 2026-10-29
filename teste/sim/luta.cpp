@@ -19,6 +19,18 @@
 //   -a          diagnóstico a cada 100 ms: arena e oponente estimados contra os de verdade
 //   -x          dojô vazio: o oponente some (como depois de cair) e o round vai até o fim; no fim, uma linha
 //               "vazio:" com o início da vigia, o quanto o robô andou e girou nela e se ele caiu
+//   -w MM[:F]   fio na frente do LE a MM mm da face (±8 mm), em F das medidas (padrão 1): o sensor "alucina"
+//   -p          espera 3,4 s parado antes do start (para comparar com -W na mesma linha do tempo)
+//   -W          com -p, aprende o fundo dos ToF (comando fundo) nesse tempo parado, antes do start
+//   -k S        depois que o oponente cai, a luta continua por S segundos (o robô chega na borda empurrando e
+//               precisa fugir dela); no fim, uma linha "pos:" com as fugas da borda, as vezes em que o giro
+//               voltou para o branco, o rumo ao fim de cada giro (erro em relação ao centro do dojô e a
+//               distância livre à frente, em % da maior possível), o tempo atacando o oponente caído e se o
+//               robô caiu. O oponente caído fica parado além da borda e continua visível para os ToF (-K esconde)
+//   -V          com -W, o oponente fica longe enquanto o robô aprende (aprendizado com nada na frente) e volta
+//               para o lugar dele antes do start
+//   -g F        chão no cone dos ToF: em F das medidas sem alvo, leitura falsa fraca do chão (hal.h)
+//   -F          filtro de leitura falsa dos ToF desligado (comando tofiltro 0)
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -29,6 +41,7 @@
 #include "config.h"
 #include "percepcao.h"
 #include "estados.h"
+#include "oponente.h"
 #include "cinematica.h"
 #include "motores.h"
 #include "hal.h"
@@ -155,8 +168,9 @@ int main(int argc, char** argv) {
   uint32_t semente = 1;
   std::string tipo = "espelho", cor = "escuro", arqRastro;
   int dip = 0;
-  bool pessoas = false, diag = false, vazio = false;
-  double tRound = 90, vBat = -1;
+  bool pessoas = false, diag = false, vazio = false, preFase = false, aprendeFundo = false, aprendeVazio = false, semFiltro = false;
+  double tRound = 90, vBat = -1, posVitoria = 0;
+  bool caidoInvisivel = false;
   for (int i = 1; i < argc; i++) {
     std::string a = argv[i];
     auto prox = [&]() { return i + 1 < argc ? argv[++i] : (char*)""; };
@@ -171,9 +185,18 @@ int main(int argc, char** argv) {
     else if (a == "-v") H.verboso = true;
     else if (a == "-a") diag = true;
     else if (a == "-x") vazio = true;
+    else if (a == "-w") { std::string v = prox(); H.fioMm = atoi(v.c_str()); size_t k = v.find(':'); if (k != std::string::npos) H.fioFrac = atof(v.c_str() + k + 1); }
+    else if (a == "-p") preFase = true;
+    else if (a == "-W") { preFase = true; aprendeFundo = true; }
+    else if (a == "-k") posVitoria = atof(prox());
+    else if (a == "-K") caidoInvisivel = true;
+    else if (a == "-V") aprendeVazio = true;
+    else if (a == "-g") H.chaoFrac = atof(prox());
+    else if (a == "-F") semFiltro = true;
   }
   Mundo M(semente * 2654435761u + 17);
   H.mundo = &M;
+  M.opForaVisivel = posVitoria > 0 && !caidoInvisivel;
   H.dip = (uint8_t)dip;
   M.op.p = paramOponente(tipo);
   // claro: 0,6; escuro: preto comum (0,05); furtivo: preto fosco (0,025) com laterais inclinadas
@@ -205,7 +228,10 @@ int main(int argc, char** argv) {
 
   const double dtFis = 0.00025;
   const uint64_t passoLoop = 1000;      // loop do firmware a cada 1 ms
-  uint64_t tStart = H.us + 200000;      // start 0,2 s depois do boot
+  uint64_t tStart = H.us + 200000 + (preFase ? (uint64_t)(FUNDO_APRENDE_MS + 400) * 1000 : 0);   // start 0,2 s depois do boot
+  if (semFiltro) tof_filtro_liga(false);
+  if (aprendeFundo) { tof_fundo_zera(); tof_fundo_aprende(); }
+  M.opOculto = aprendeFundo && aprendeVazio;      // aprendizado com nada na frente; o oponente volta antes do start
   bool apertou = false;
   double tLiberado = -1;                // instante em que os robôs podem andar (5 s depois do start)
   uint64_t proxRastro = 0, proxIa = 0, proxDiag = 0;
@@ -222,6 +248,11 @@ int main(int argc, char** argv) {
   double tDet = -1;
   long nVisivel = 0, nCerto = 0;
   bool jaEncostou = false;
+  // depois da vitória (-k): fugas, voltas ao branco durante o giro, rumo ao fim de cada giro, queda
+  double tVitoria = -1; int fugasPos = 0, voltasGiro = 0, girosPos = 0; bool caiuPos = false; double tCaidoPos = 0;
+  std::vector<double> errGiro, livreGiro;
+  // fim de luta pela borda (FIM_LUTA_NA_BORDA): quando o firmware voltou sozinho para a ESPERA e se o oponente já estava fora
+  double tFimFw = -1; bool opForaNoFim = false;
   M.t = H.us * 1e-6;
   while (true) {
     // botão de start: solta 50 ms depois do instante do start. O firmware só aceita o aperto depois de START_SEGURA_MS
@@ -231,7 +262,15 @@ int main(int argc, char** argv) {
     percepcao_atualiza();
     estados_passo();
     percepcao_manutencao(estado_atual() == ESPERA && !estados_teste_ativo());
+    if (tof_fundo_terminou()) {
+      M.opOculto = false;
+      if (H.verboso)
+        for (uint8_t i = 0; i < N_TOF; i++)
+          printf("# fundo %s: %d a %d mm, sinal %.2f MCPS (%u falsas, sinal ate %.2f)\n", TOF[i].nome, tof_fundo_min(i), tof_fundo_max(i),
+                 tof_sinal_min(i), tof_fundo_falsas(i), tof_fundo_sinal_max(i));
+    }
     Estado e = estado_atual();
+    if (tLiberado > 0 && M.t >= tLiberado && e == ESPERA && tFimFw < 0) { tFimFw = M.t - tLiberado; opForaNoFim = M.op.fora; }
 #if __has_include("arena.h")
     bool fugaAnt = estAnt == RECUO || estAnt == AVANCO_BORDA || estAnt == SAIDA_LATERAL || estAnt == GIRO_BORDA;
     bool fuga = e == RECUO || e == AVANCO_BORDA || e == SAIDA_LATERAL || e == GIRO_BORDA;
@@ -239,7 +278,21 @@ int main(int argc, char** argv) {
     bool fugaAnt = estAnt == RECUO || estAnt == AVANCO_BORDA || estAnt == GIRO_BORDA;
     bool fuga = e == RECUO || e == AVANCO_BORDA || e == GIRO_BORDA;
 #endif
-    if (e != estAnt && !fugaAnt && fuga) bordas++;
+    if (e != estAnt && !fugaAnt && fuga) { bordas++; if (tVitoria >= 0) fugasPos++; }
+    // depois da vitória, qualquer ataque é contra o oponente caído além da borda (ou gente em volta)
+    if (tVitoria >= 0 && (e == MIRA || e == ATAQUE || e == ATAQUE_RE || e == FLANCO || e == LEQUE)) tCaidoPos += passoLoop * 1e-6;
+    if (tVitoria >= 0 && e != estAnt && estAnt == GIRO_BORDA) {
+      if (fuga) voltasGiro++;                // o giro passou um sensor de linha de novo pelo branco
+      else {
+        // fim do giro: erro do rumo em relação ao centro e distância livre à frente até a borda
+        double hx = std::cos(M.nosso.th), hy = std::sin(M.nosso.th), px = M.nosso.x, py = M.nosso.y;
+        double r = std::hypot(px, py), pd = px * hx + py * hy;
+        double livre = -pd + std::sqrt(std::max(0.0, pd * pd - (r * r - R_DOJO * R_DOJO)));
+        errGiro.push_back(std::fabs(std::remainder(M.nosso.th - std::atan2(-py, -px), 2 * M_PI)) * 180 / M_PI);
+        livreGiro.push_back(100 * livre / (R_DOJO + r));
+        girosPos++;
+      }
+    }
     estAnt = e;
     // perseguição de fantasma: mirando ou atacando, com a estimativa mais perto de um objeto de fora
     if ((e == MIRA || e == ATAQUE) && !M.fora.empty() && P.op.visto) {
@@ -304,6 +357,18 @@ int main(int argc, char** argv) {
     }
 #endif
     // fim do round
+    if (posVitoria > 0 && !vazio && M.op.fora && !M.nosso.fora) {
+      if (tVitoria < 0) {
+        tVitoria = M.t; resultado = 1; tFim = M.t - (tLiberado > 0 ? tLiberado : M.t);
+        // o oponente cai do dojô: fica parado no chão logo além da borda, com a face de dentro a 1 cm dela
+        double r = std::hypot(M.op.x, M.op.y), raio = OPONENTE_LADO_MM / 2000.0 + 0.01;
+        if (r > 1e-6) { M.op.x *= (R_DOJO + raio) / r; M.op.y *= (R_DOJO + raio) / r; }
+      }
+      if (M.t >= tVitoria + posVitoria) break;
+      if (tLiberado > 0 && M.t >= tLiberado + tRound) break;
+      continue;
+    }
+    if (tVitoria >= 0) { caiuPos = M.nosso.fora; break; }
     if (M.nosso.fora || (M.op.fora && !vazio)) {
       if (M.nosso.fora && M.op.fora) resultado = 0;
       else if (M.op.fora) resultado = 1;
@@ -312,7 +377,7 @@ int main(int argc, char** argv) {
       break;
     }
     if (tLiberado > 0 && M.t >= tLiberado + tRound) { resultado = 0; tFim = tRound; break; }
-    if (!apertou && H.us > 3000000) break;   // start não aceito (sensores faltando)
+    if (!apertou && H.us > tStart + 2800000) break;   // start não aceito (sensores faltando)
   }
   if (rastro) {
     fprintf(rastro, "\n],\"oponente\":\"%s\",\"cor\":\"%s\",\"dip\":%d,\"semente\":%u,\"resultado\":%d,\"tempo\":%.2f,"
@@ -328,10 +393,17 @@ int main(int argc, char** argv) {
 #endif
     fclose(rastro);
   }
+  if (tFimFw >= 0) printf("fim: o firmware parou aos %.2f s (fim de luta pela borda), oponente %s\n", tFimFw, opForaNoFim ? "ja fora" : "AINDA NO DOJO");
   static const char* NOME[] = {"queda_propria", "derrota", "empate", "vitoria"};
   printf("%u,%s,%s,%d,%s,%.2f,%.2f,%d,%.2f,%.2f,%d,%d,%.3f,%.3f\n", semente, tipo.c_str(), cor.c_str(), dip,
          NOME[resultado + 2], tFim, M.tContatoTotal, bordas, tFantasma, vBat, jeitoNosso, jeitoOp,
          tDet, nVisivel ? (double)nCerto / nVisivel : -1.0);
+  if (posVitoria > 0) {
+    auto media = [](const std::vector<double>& v) { double s = 0; for (double x : v) s += x; return v.empty() ? -1.0 : s / v.size(); };
+    printf("pos: %s | fugas %d | voltas ao branco no giro %d | giros %d, erro do rumo %.0f graus, livre a frente %.0f%% | atacando o caido %.2f s | %s | %s\n",
+           tVitoria >= 0 ? "vitoria" : "sem vitoria", fugasPos, voltasGiro, girosPos, media(errGiro), media(livreGiro), tCaidoPos,
+           caiuPos ? "CAIU" : "no dojo", estado_atual() == ESPERA ? "parado" : "lutando");
+  }
   if (vazio)
     printf("vazio: vigia aos %.1f s | andou %.0f mm na vigia, no máximo %.0f mm do ponto onde ela começou | giro de %+.0f a %+.0f graus | saídas %d | %s\n",
            tVigia, andouVig * 1000, desvioVig * 1000, giroMinVig, giroMaxVig, saidasVig, M.nosso.fora ? "CAIU" : "no dojô");

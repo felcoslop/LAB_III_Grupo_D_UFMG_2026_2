@@ -28,6 +28,13 @@ static Estado   est = ESPERA;
 static uint32_t tEntrada = 0;          // momento em que o estado atual começou
 static uint32_t tBordaLimpa = 0;       // última vez em que a borda ainda estava sendo vista
 static int8_t   ladoBorda = 0;         // lado da borda que disparou o desvio (-1, 0 ou +1)
+// batida de frente na borda (RECUO): sensores da frente que já tocaram o branco (bit 0 esquerda, bit 1 direita), avanço
+// da cinemática no primeiro e no segundo toque, e o ponto em que a frente saiu do branco (para a ré mínima)
+static uint8_t  toqueFrente = 0;
+static float    distToque1 = 0, distToque2 = 0, distLimpa = 0;
+static bool     frenteLimpa = false;
+// fim de luta pela borda (FIM_LUTA_NA_BORDA): oponente na frente na hora da batida e fuga que termina parada
+static bool     opNaBatida = false, fimLuta = false;
 static float    alvoGiro = 0;          // tamanho do GIRO_BORDA em graus (positivo é esquerda)
 static bool     pedidoStart = false;   // start pedido pelo comando "go" (debug ou painel)
 static bool     pedidoAuto = false;    // o pedido de start veio da partida automática (modo autônomo), não do "go"
@@ -109,6 +116,7 @@ static void entra(Estado novo) {
   if (novo == GIRO_BORDA) cinematica_zera_odometria();   // o giro de recuperação é medido a partir daqui
   if (novo == ATAQUE_RE) tReVisto = P.t_ms;
   tBordaLimpa = P.t_ms;
+  if (novo == ESPERA || novo == CONTAGEM) { fimLuta = false; oponente_borda_frente_apaga(); }
 }
 
 // Os estados de luta são todos os que vêm depois da CONTAGEM na ordem do enum.
@@ -444,11 +452,81 @@ static void abertura() {
 }
 
 // Tamanho do giro depois da borda. Com a localização confiável o robô gira até ficar de frente
-// para o centro do dojô; sem ela, gira ANG_GIRO_BORDA para longe do lado da borda.
+// para o centro do dojô; sem ela, depois de uma batida de frente com os dois sensores da frente, gira 180 graus menos
+// o ângulo da batida (ANG_GIRO_FRENTE no config.h), e nos outros casos ANG_GIRO_BORDA para longe do lado da borda.
 static void preparaGiro() {
+  bool deFrente = est == RECUO && (toqueFrente & 3) == 3;
   if (P.arena.confiavel) { alvoGiro = P.arena.ang; return; }
+  if (deFrente) {
+    // ângulo da batida: o segundo sensor andou d a mais que o primeiro até a faixa, numa largura w entre os dois
+    float w = 0;
+    for (uint8_t i = 0; i < N_BORDA; i++) for (uint8_t j = 0; j < N_BORDA; j++)
+      if (BORDA[i].frente && BORDA[j].frente && BORDA[i].lado < 0 && BORDA[j].lado > 0) w = fabsf((float)(borda_y(i) - borda_y(j)));
+    float d = distToque2 - distToque1;
+    float a = (w > 1 && d > 0) ? atan2f(d, w) * (float)RAD_TO_DEG : 0;
+    if (a > 180 - ANG_GIRO_BORDA) a = 180 - ANG_GIRO_BORDA;   // batida muito torta: no mínimo o giro de um sensor só
+    // o primeiro a tocar diz de que lado está a borda; o robô gira para o outro (empate: lado do último oponente)
+    int8_t sentido = ladoBorda != 0 ? ladoBorda : (P.op.lado_ultimo != 0 ? P.op.lado_ultimo : 1);
+    alvoGiro = sentido * ((float)ANG_GIRO_FRENTE - a);
+    return;
+  }
   int8_t sentido = ladoBorda != 0 ? ladoBorda : (P.op.lado_ultimo != 0 ? P.op.lado_ultimo : 1);
   alvoGiro = sentido * (float)ANG_GIRO_BORDA;
+}
+
+// Oponente na frente na hora da batida na borda: encostado, ou visto perto e quase centrado durante o ataque (FIM_*
+// no config.h). Fora do ataque (mirando, procurando) um oponente perto não está sendo empurrado: no simulador, sem essa
+// condição o robô parou 4 vezes em 288 lutas com o oponente ainda no dojô.
+static bool opNaFrente() {
+  return P.op.contato || (est == ATAQUE && P.op.visto && fabsf(P.op.angulo) <= FIM_ANG_DEG && distOponente() <= FIM_DIST_MM);
+}
+
+// Fim da fuga da borda: depois do fim de luta pela borda o robô fica parado esperando o botão; senão, procura.
+static void fimDaFuga() {
+  if (fimLuta) {
+    Log.println(F("# fim de luta: oponente empurrado para fora pela frente; robo parado, aperte o botao de inicio para a proxima"));
+    cinematica_para();
+    entra(ESPERA);
+  } else entra(BUSCA);
+}
+
+// Posição dos sensores de linha da frente (esquerda e direita), para a reta da faixa na memória da borda.
+static void sensoresFrente(float& xl, float& yl, float& xr, float& yr) {
+  xl = xr = 90; yl = 60; yr = -60;
+  for (uint8_t i = 0; i < N_BORDA; i++) {
+    if (!BORDA[i].frente) continue;
+    if (BORDA[i].lado < 0) { xl = borda_x(i); yl = borda_y(i); } else { xr = borda_x(i); yr = borda_y(i); }
+  }
+}
+// Reta da faixa da batida de frente para a memória da borda (oponente.cpp). m: sensores que tocaram primeiro (bit 0
+// esquerda, bit 1 direita); d: quanto o robô andou até o segundo tocar (< 0 quando ainda não tocou).
+static void memoriaBorda(uint8_t m, float d, bool nova) {
+  float xl, yl, xr, yr; sensoresFrente(xl, yl, xr, yr);
+  float nx = 1, ny = 0, L = (xl + xr) / 2;
+  if (m != 3 && d < 0) {                       // um sensor só: reta inclinada para o lado dele, passando por ele
+    float a = BORDA_MEM_ANG_UM_DEG * (float)DEG_TO_RAD;
+    bool esq = m & 1;
+    nx = cosf(a); ny = esq ? sinf(a) : -sinf(a);
+    L = esq ? nx * xl + ny * yl : nx * xr + ny * yr;
+  } else if (m != 3) {                         // o segundo tocou depois de d mm: a reta passa pelos dois pontos
+    float ax = (m & 1) ? xl : xr, ay = (m & 1) ? yl : yr;
+    float bx = ((m & 1) ? xr : xl) + d, by = (m & 1) ? yr : yl;
+    nx = -(by - ay); ny = bx - ax;
+    if (nx < 0) { nx = -nx; ny = -ny; }
+    float k = sqrtf(nx * nx + ny * ny);
+    if (k < 1) { nx = 1; ny = 0; } else { nx /= k; ny /= k; }
+    L = nx * ax + ny * ay;
+  }
+  if (nova) oponente_borda_frente(nx, ny, L); else oponente_borda_frente_reta(nx, ny, L);
+}
+
+// Sensores da frente no branco agora (bit 0 esquerda, bit 1 direita), pela máscara da borda confirmada.
+static uint8_t frenteNoBranco() {
+  uint8_t m = 0;
+  for (uint8_t i = 0; i < N_BORDA; i++)
+    if ((P.borda.mascara & (1u << i)) && BORDA[i].frente) m |= BORDA[i].lado < 0 ? 1 : 2;
+  if (!P.borda.mascara && P.borda.frente) m = P.borda.lado < 0 ? 1 : (P.borda.lado > 0 ? 2 : 3);
+  return m;
 }
 
 // Fuga da borda. Cada sensor confirmado no branco diz de que lado está a borda:
@@ -472,7 +550,18 @@ static void decideFuga() {
   bool frente = fe || fd, tras = te || td;
   if ((fe && te && !fd && !td) || (fd && td && !fe && !te)) { ladoBorda = fe ? -1 : 1; entra(SAIDA_LATERAL); }
   else if (frente && tras)                                  { entra(GIRO_BORDA); preparaGiro(); }
-  else if (frente)                                          entra(RECUO);
+  else if (frente) {
+    if (est != RECUO) {                                        // batida nova: os toques começam a contar aqui
+      toqueFrente = 0; frenteLimpa = false;
+      distToque1 = distToque2 = cinematica_dist();
+      opNaBatida = opNaFrente();
+    }
+    uint8_t m = frenteNoBranco();
+    if (m == 3 && toqueFrente == 0) ladoBorda = 0;             // os dois juntos: borda de frente
+    if (est != RECUO && m) memoriaBorda(m, -1, true);          // a faixa fica guardada: o que estiver além dela é de fora
+    toqueFrente |= m;
+    entra(RECUO);
+  }
   else                                                      entra(AVANCO_BORDA);
 }
 
@@ -786,11 +875,28 @@ void estados_passo() {
         w = s * GIRO_BORDA_DPS * 0.6f;
       }
       cinematica_comanda(-VEL_MAX_MMS, w, PERFIL_BORDA);
-      if (P.borda.tras) { entra(GIRO_BORDA); preparaGiro(); break; }   // a traseira chegou na borda: fim do recuo
-      if (P.borda.frente) tBordaLimpa = P.t_ms;       // ainda no branco: o tempo é renovado
-      else if (P.t_ms - tBordaLimpa >= T_RECUO_EXTRA_MS) {
-        if (atrasColado()) entra(ATAQUE_RE);          // o recuo já está empurrando o oponente de trás: continua
-        else { entra(GIRO_BORDA); preparaGiro(); }
+      // o segundo sensor da frente tocando o branco ainda no embalo para a frente dá o ângulo da batida
+      uint8_t m = frenteNoBranco();
+      if ((m & ~toqueFrente) && toqueFrente) {
+        distToque2 = cinematica_dist();
+        if (opNaFrente()) opNaBatida = true;
+        if (toqueFrente != 3) memoriaBorda(toqueFrente, distToque2 - distToque1, false);
+      }
+      toqueFrente |= m;
+      // os dois da frente no branco com o oponente na frente: ele foi empurrado para fora, e esta fuga termina a luta
+      const uint8_t modoFim = ajustes().fim_luta;              // opção do painel: 0 desligado, 1 um sensor, 2 os dois
+      if (modoFim && !fimLuta && ((toqueFrente & 3) == 3 || (modoFim == 1 && toqueFrente)) && opNaBatida) {
+        fimLuta = true;
+        Log.println(F("# fim de luta: sensores da frente no branco com o oponente na frente; fuga e parada"));
+      }
+      if (P.borda.tras) { preparaGiro(); entra(GIRO_BORDA); break; }   // a traseira chegou na borda: fim do recuo
+      if (P.borda.frente) { tBordaLimpa = P.t_ms; frenteLimpa = false; }   // ainda no branco: o tempo é renovado
+      else {
+        if (!frenteLimpa) { frenteLimpa = true; distLimpa = cinematica_dist(); }
+        // ré mínima depois da faixa (RECUO_MIN_MM), para o giro inteiro caber sem os sensores da frente voltarem ao branco
+        bool reFeita = distLimpa - cinematica_dist() >= RECUO_MIN_MM || P.t_ms - tBordaLimpa >= T_RECUO_MIN_MAX_MS;
+        if (atrasColado() && !fimLuta && P.t_ms - tBordaLimpa >= T_RECUO_EXTRA_MS) entra(ATAQUE_RE);   // o recuo já empurra o oponente de trás
+        else if (reFeita && P.t_ms - tBordaLimpa >= T_RECUO_EXTRA_MS) { preparaGiro(); entra(GIRO_BORDA); }
       }
       break;
     }
@@ -799,7 +905,7 @@ void estados_passo() {
       cinematica_comanda(VEL_MAX_MMS, 0, PERFIL_BORDA);
       if (P.borda.frente) { entra(GIRO_BORDA); preparaGiro(); break; } // a frente também chegou: hora de girar
       if (P.borda.tras) tBordaLimpa = P.t_ms;
-      else if (P.t_ms - tBordaLimpa >= T_RECUO_EXTRA_MS) entra(BUSCA);  // já de frente para dentro do dojô
+      else if (P.t_ms - tBordaLimpa >= T_RECUO_EXTRA_MS) fimDaFuga();   // já de frente para dentro do dojô
       break;
 
     case SAIDA_LATERAL: {                            // borda em um lado: curva para dentro, roda de dentro parada
@@ -821,8 +927,9 @@ void estados_passo() {
       // T_GIRO_BORDA_MAX_MS é só a segurança para o caso de a estimativa não chegar lá.
       int8_t sentido = alvoGiro >= 0 ? 1 : -1;
       cinematica_comanda(0, sentido * GIRO_BORDA_DPS);
-      if (P.op.visto)                                          decideComOponente();
-      else if (fabsf(cinematica_giro()) >= fabsf(alvoGiro) - 10 || t >= T_GIRO_BORDA_MAX_MS) entra(BUSCA);
+      // no fim de luta o giro vai até o fim: o oponente já caiu, e o que os ToF virem agora é gente em volta
+      if (P.op.visto && !fimLuta)                              decideComOponente();
+      else if (fabsf(cinematica_giro()) >= fabsf(alvoGiro) - 10 || t >= T_GIRO_BORDA_MAX_MS) fimDaFuga();
       break;
     }
 
