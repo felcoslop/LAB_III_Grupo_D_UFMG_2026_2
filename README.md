@@ -10,6 +10,8 @@
 
 Firmware e painel de telemetria do robô sumô autônomo da classe de 1 kg do **Grupo D**, desenvolvido na disciplina ELE635 Laboratório de Sistemas III da UFMG. O ESP32 lê cinco ou sete sensores de distância VL53L0X e quatro sensores de linha TCRT5000, estima onde está o oponente com um filtro bayesiano em grade, estima onde fica o centro do dojô com um filtro de partículas e decide o movimento com uma máquina de estados de três estratégias, escolhidas na chave DIP. Um painel web, que abre direto no navegador e conversa com o robô pela USB ou, opcionalmente, pelo Wi-Fi do próprio robô, mostra sensores, mapa de probabilidade, rumo e estado em 2D e 3D, e um simulador com o firmware de verdade roda lutas inteiras no GitHub Pages.
 
+O repositório tem dois branches ([Branches](#branches-main-e-dev)): a `main`, com o firmware, o painel, o CAD e a documentação, que é o que se usa para gravar e operar o robô, e o [`dev`](https://github.com/felcoslop/LAB_III_Grupo_D_UFMG_2026_2/tree/dev), que tem também os testes, os simuladores, as páginas do GitHub Pages e os scripts que geram os arquivos (`teste/`, `site/` e `ferramentas/`).
+
 ![Painel do robô em modo demo, com radar 2D, ambiente 3D, tabela de precisão e sensores de borda](doc/img/painel_demo.jpg)
 
 ## Sumário
@@ -29,6 +31,7 @@ Firmware e painel de telemetria do robô sumô autônomo da classe de 1 kg do **
 - [Arquitetura](#arquitetura)
 - [Mapa do código](#mapa-do-código)
 - [Configuração](#configuração)
+- [Branches: main e dev](#branches-main-e-dev)
 - [Estrutura de pastas](#estrutura-de-pastas)
 - [Integração contínua](#integração-contínua)
 - [Equipe](#equipe)
@@ -244,7 +247,7 @@ flowchart LR
 
 ### Simulador na web
 
-A página [https://felcoslop.github.io/LAB_III_Grupo_D_UFMG_2026_2/](https://felcoslop.github.io/LAB_III_Grupo_D_UFMG_2026_2/) roda no navegador as mesmas contas do `cinematica.cpp` e da máquina de estados: o dojô aparece visto de cima, o oponente pode ser arrastado com o mouse e o botão Rodar mostra, a cada instante, o pedido do estado, a desaturação, o limitador, a cinemática inversa, o feed-forward e o PWM de cada roda, junto com o caminho do robô e a fuga da borda. Embaixo, a página refaz a conta da distância de parada para qualquer tensão de bateria e qualquer atrito. O código da página fica em `site/index.html`; o workflow `pages.yml` publica a página no GitHub Pages a cada mudança na `main`, e o CI roda o `ferramentas/confere_site.py` em todo pull request para garantir que as constantes da página continuam iguais às do `config.h`.
+A página [https://felcoslop.github.io/LAB_III_Grupo_D_UFMG_2026_2/](https://felcoslop.github.io/LAB_III_Grupo_D_UFMG_2026_2/) roda no navegador as mesmas contas do `cinematica.cpp` e da máquina de estados: o dojô aparece visto de cima, o oponente pode ser arrastado com o mouse e o botão Rodar mostra, a cada instante, o pedido do estado, a desaturação, o limitador, a cinemática inversa, o feed-forward e o PWM de cada roda, junto com o caminho do robô e a fuga da borda. Embaixo, a página refaz a conta da distância de parada para qualquer tensão de bateria e qualquer atrito. O código da página fica em `site/index.html`; o workflow `pages.yml` publica a página do `dev` no GitHub Pages a cada mudança no `dev`, e o CI do `dev` roda o `ferramentas/confere_site.py` em todo pull request para garantir que as constantes da página continuam iguais às do `config.h`.
 
 [![Simulador da cinemática no navegador, com o robô empurrando o oponente para fora do dojô](doc/img/simulador_cinematica.jpg)](https://felcoslop.github.io/LAB_III_Grupo_D_UFMG_2026_2/)
 
@@ -428,11 +431,11 @@ A pasta `teste/sim` compila o firmware de verdade (percepção, ToF, rastreador,
 
 O robô do Grupo D tem as medidas do STEP do projeto mecânico (LAB3-Modelagem): rampa 118 mm à frente do eixo das rodas, traseira 31 mm atrás, 149 mm de largura, 980 g e o centro de massa 26,9 mm à frente do eixo. Na bateria com pessoas em volta do dojô (3 estratégias, 6 oponentes, claro e escuro, 15 largadas cada, 540 lutas), o robô venceu 351 lutas, perdeu 121 e empatou 68, e nunca saiu do dojô sozinho: 90 de 90 contra o parado e contra o pesado, 87 contra o rápido e 84 contra o errante. O lento, com mais torque e uma lâmina melhor, ganhou as 90 lutas, e o espelho, de força igual, terminou empatado em 66 de 90; nos dois casos o robô fica travado empurrando um oponente que não cede, e a seção [Travamento](#travamento) mostra por que soltar o empurrão piora o resultado. Sem as pessoas e com o oponente furtivo, que quase não reflete, a bateria de 810 lutas também terminou sem nenhuma queda própria.
 
-A página [Lutas simuladas](https://felcoslop.github.io/LAB_III_Grupo_D_UFMG_2026_2/lutas.html) mostra as lutas no navegador: escolha de estratégia, oponente, cor e largada, com os dois robôs, o caminho, o dojô que a localização estima, o oponente que o rastreador estima, o estado e o PWM de cada roda a cada instante. O workflow da página gera os rastros e o placar com o firmware da `main` a cada publicação.
+A página [Lutas simuladas](https://felcoslop.github.io/LAB_III_Grupo_D_UFMG_2026_2/lutas.html) mostra as lutas no navegador: escolha de estratégia, oponente, cor e largada, com os dois robôs, o caminho, o dojô que a localização estima, o oponente que o rastreador estima, o estado e o PWM de cada roda a cada instante. O workflow da página gera os rastros e o placar com o firmware do `dev` a cada publicação.
 
 [![Luta simulada na página: Flank contra o oponente errante e escuro, com o dojô estimado pela localização e as pessoas em volta](doc/img/lutas_simuladas.jpg)](https://felcoslop.github.io/LAB_III_Grupo_D_UFMG_2026_2/lutas.html)
 
-No computador, a mesma bateria roda com:
+No computador, num clone do branch `dev`, a mesma bateria roda com:
 
 ```
 bash teste/sim/compila.sh
@@ -504,7 +507,7 @@ O resultado contra o robô igual quase não muda com a física: os dois têm o m
 
 Com as rodas atrás e o centro de massa 26,9 mm à frente do eixo, 23% do peso fica na ponta da rampa, que arrasta no dojô e não traciona; com o centro de massa sobre o eixo, esse peso iria para os pneus e o empurrão máximo subiria uns 30%. A rampa do outro robô que entra por baixo da frente levanta só a ponta: o peso dela passa para os pneus de quem foi levantado, e por isso encaixar a lâmina por baixo da lâmina do adversário, entre robôs de mesmo torque, ajuda o adversário a empurrar e não ajuda quem encaixou. A lateral e a traseira são os pontos fracos: ali a rampa do outro tira o peso do pneu mais próximo. O par de sensores de borda de trás fica 24 mm atrás do eixo, então, andando de ré, o sensor chega à faixa antes da roda.
 
-No computador:
+No computador, num clone do branch `dev`:
 
 ```
 bash teste/combate/compila.sh
@@ -653,7 +656,7 @@ O STEP final do projeto mecânico (`LAB3-Modelagem_2.step`) está dividido em um
 
 O `doc/montagem/README.md` traz o espaço que sobra e o que falta no chassi do editor v11, com as medidas. Nele, quatro pontos pediam decisão do projeto mecânico: os três VL53L0X da frente apontavam uns 27° para cima, os conectores dos pinos de trás da extensora batiam na cunha de apoio da tampa da frente, os fios entre os andares precisavam de passa-fios (a página propõe um na tampa da frente) e a largura de 151 mm deixava só 1 mm de folga até o gabarito de 152 mm. No STEP final os sete suportes são verticais e a largura é de 149 mm; os outros dois pontos continuam para conferir no robô.
 
-Com um editor 3D novo:
+Com um editor 3D novo, num clone do branch `dev`:
 
 ```
 python ferramentas/exporta_pecas.py robo_3d_editor.html       # refaz o doc/montagem/pecas.js e o editor.json
@@ -1088,7 +1091,7 @@ Comandos de teste e calibração, os modos contínuos (`ver`, `id`, `borda`) e o
 
 ### Painel
 
-O `painel/painel_sumo.html` é o painel completo, com o three.js e o OrbitControls embutidos. O código fonte fica em `painel/painel_src.html`, e o script `ferramentas/gera_painel.py` junta o fonte com as bibliotecas de `painel/vendor/` e gera o `painel/painel_sumo.html`. Qualquer mudança no painel exige rodar `python ferramentas/gera_painel.py` e fazer o commit dos dois arquivos; o CI confere se eles estão iguais.
+O `painel/painel_sumo.html` é o painel completo, com o three.js e o OrbitControls embutidos. O código fonte fica em `painel/painel_src.html`, e o script `ferramentas/gera_painel.py` (no branch `dev`) junta o fonte com as bibliotecas de `painel/vendor/` e gera o `painel/painel_sumo.html`. Qualquer mudança no painel exige rodar `python ferramentas/gera_painel.py` e fazer o commit dos dois arquivos; o CI confere se eles estão iguais.
 
 ### Documentos de montagem
 
@@ -1188,6 +1191,19 @@ Quanto o dojô precisa estar afastado da plateia para nenhum ToF ler uma pessoa 
 
 Os números são do desenho do cone, sem medida no dojô. Uma pessoa, mais estreita que um plano, é lida de menos longe, e um robô torto em relação à linha lê menos para fora. O regulamento da CoRA não foi conferido quanto a uma distância mínima da plateia. Com a localização do dojô válida, o firmware ainda ignora a leitura que cai mais de `ARENA_MARGEM_MM` (30 mm) além do raio do dojô, então esses números valem de verdade na largada, antes de a localização convergir, e se a incerteza passar de `ARENA_SIGMA_DESCARTE` (150 mm). Na bateria de lutas (`teste/sim`), as pessoas ficam de 12 a 80 cm da borda; no combate com dois firmwares, de 0,9 a 1,3 m.
 
+## Branches: main e dev
+
+| Branch | O que tem | CI |
+|---|---|---|
+| `main` (padrão) | `firmware/`, `painel/`, `cad/`, `doc/`, este README e os workflows: o que vai para o robô e para o dia a dia | só a compilação do firmware (core 2.x e 3.x, 5 e 7 sensores, motores e Wi-Fi) |
+| `dev` | tudo da `main` mais `teste/` (testes no computador, simuladores de luta e de combate, testes do painel no navegador), `site/` (páginas do GitHub Pages) e `ferramentas/` (geradores do painel, das páginas e dos PDFs) | completo ([Integração contínua](#integração-contínua)) e, com o CI verde num push, a publicação das páginas |
+
+Para gravar o robô, abrir o painel ou ler a documentação, a `main` basta. Os comandos deste README que usam `teste/`, `site/` ou `ferramentas/` rodam num clone do `dev` (`git clone -b dev https://github.com/felcoslop/LAB_III_Grupo_D_UFMG_2026_2.git`, ou `git switch dev` num clone que já existe).
+
+O trabalho novo entra no `dev`, por pull request ligado a uma issue, com o CI completo. Para levar à `main`, `bash ferramentas/publica_main.sh` (no `dev`) cria um branch a partir da `main` com a árvore do `dev` sem as três pastas e o envia ao GitHub; o pull request desse branch para a `main` passa pela compilação do firmware. O painel (`painel/painel_sumo.html` e `firmware/sumo_esp32/src/painel_gz.h`) e os PDFs são gerados no `dev` e chegam prontos à `main`.
+
+O GitHub Pages publica as páginas do `dev`. O `pages.yml` fica na `main`, porque o ambiente `github-pages` só aceita o branch padrão, e roda sozinho quando o CI de um push no `dev` termina verde, ou à mão (Actions > Página do simulador > Run workflow).
+
 ## Estrutura de pastas
 
 ```
@@ -1215,7 +1231,7 @@ LAB_III_Grupo_D_UFMG_2026_2/
     painel_sumo.html        painel completo para abrir no computador (gerado, versionado)
     painel_src.html         código fonte do painel
     vendor/                 three.js r147, OrbitControls e licença MIT
-  site/                     páginas publicadas no GitHub Pages
+  site/                     páginas publicadas no GitHub Pages (só no branch dev)
     index.html              simulador da cinemática
     lutas.html              lutas simuladas com o firmware (os rastros saem no workflow pages.yml)
     combate.html            combate 3D com o firmware nos dois robôs (gerado, versionado, conferido no CI)
@@ -1230,7 +1246,8 @@ LAB_III_Grupo_D_UFMG_2026_2/
     combate/                modelo da página do combate (combate_src.html), malhas do STL, textos e bateria.json
     montagem/               modelo da página da montagem, montagem.json, pecas.js, editor.json, rotas_fios.json, interferencias.json, os STL do chassi e README.md
       modelos/              suporte do VL53L0X (STL e .scad) e módulo CJVL53L0XV2
-  ferramentas/              scripts em Python que geram os arquivos versionados
+  ferramentas/              scripts que geram os arquivos versionados (só no branch dev)
+    publica_main.sh         dev -> branch para o pull request da main, sem teste/, site/ e ferramentas/
     gera_painel.py          painel/painel_src.html e painel/vendor/ -> painel/painel_sumo.html
     gera_combate.py         WebAssembly, doc/combate/ -> site/combate.html
     gera_montagem.py        config.h, doc/montagem/ -> site/montagem.html (e a lista de interferências)
@@ -1244,7 +1261,7 @@ LAB_III_Grupo_D_UFMG_2026_2/
     roteia_fios.py          peças e ligações -> doc/montagem/rotas_fios.json (caminho de cada fio)
     exporta_malhas.py       STL do robô -> doc/combate/malhas.js
     gera_modulo_cj.py       módulo CJVL53L0XV2 -> doc/montagem/modelos/cj_vl53l0x.stl
-  teste/
+  teste/                    testes e simuladores (só no branch dev)
     unidade/                testes no computador (g++), com um Arduino.h de mentira em stub/
       teste_cinematica.cpp  cinemática das rodas
       teste_estados.cpp     máquina de estados com a cinemática, a localização e a chave
@@ -1290,17 +1307,17 @@ LAB_III_Grupo_D_UFMG_2026_2/
       mujoco/               malhas convexas do chassi (malhas/*.stl) e prepara_malhas.py, que as refaz do STEP
       stub/                 Preferences.h de mentira para os dois robôs
   .github/workflows/
-    compilacao.yml          CI: firmware, testes no computador, lutas simuladas, combate e conferência do painel e das páginas
-    pages.yml               publicação da pasta site/ no GitHub Pages, com os rastros das lutas
+    compilacao.yml          CI: na main, a compilação do firmware; no dev, também os testes, as lutas simuladas, o combate e a conferência do painel e das páginas
+    pages.yml               publicação da pasta site/ do dev no GitHub Pages, com os rastros das lutas (roda a partir da main)
 ```
 
 A divisão segue o que cada pasta entrega: o firmware que vai para o ESP32, o painel que abre no computador, o site que vai para o GitHub Pages, a documentação, os scripts que geram os arquivos versionados e os testes. Os arquivos gerados que ficam no repositório (painel, páginas do combate e da montagem) são conferidos pelo CI, que gera cada um de novo e falha se o versionado estiver diferente.
 
 ## Integração contínua
 
-O workflow `.github/workflows/compilacao.yml` roda em todo pull request, inclusive os empilhados sobre outro pull request, e em todo push na `main`. Ele compila o firmware para o ESP32 Dev Module na linha 2.x (2.0.17) e na linha 3.x (3.3.0) do core da Espressif, com a biblioteca VL53L0X 1.3.1, nas versões de 5 e de 7 sensores, com os motores desligados como na bancada e também ligados e, em mais duas compilações, com o WiFi opcional ligado (`USAR_WIFI 1`, com a gravação pelo Wi-Fi e o Partition Scheme Minimal SPIFFS), e publica o uso de flash e RAM no resumo da execução. Um segundo teste compila no computador, com o g++ e um `Arduino.h` de mentira (`teste/unidade/stub`), o `cinematica.cpp`, o `estados.cpp`, o `arena.cpp`, o `chave.cpp`, o `borda.cpp` e o `motores.cpp` do firmware e roda os testes da pasta `teste/unidade/`: os números do modelo, a prioridade para o giro, o limitador, o PWM de -255 na primeira volta da fuga da borda, o giro de recuperação, as trocas de estado com a borda aparecendo no meio do ataque e do giro, a escolha da estratégia pela chave, a fuga em cada combinação de sensores de borda, a localização no dojô nas duas geometrias (erro, coerência da incerteza e descarte) e, nos motores, o duty certo em cada pino IN com o PWM configurado uma vez só (com a API do LEDC dos cores 2.x e 3.x); o servidor WiFi também roda aqui, com o `telemetria.cpp` de verdade falando com um cliente TCP real (inclusive a gravação pelo Wi-Fi: só com a partição certa, só em ESPERA, motores parados no começo e no erro), e a borda com o limiar da calibração de pista gravado e lido de volta; a demonstração de alinhamento roda com a máquina de estados de verdade e um mundo mínimo (oponente de lado e atrás, onde o robô tem que ficar parado, oponente dando a volta com o giro limitado, rodas girando demais ou de menos, linha marcando o tempo todo, tempo esgotado, `go` e `stop`); as opções do robô (`ajustes.cpp`, com a NVS de mentira, inclusive o Wi-Fi leve) e a contagem de 5 s (botão de início reiniciando na contagem e na luta, giro sem andar, modo autônomo ligado e desligado) rodam do mesmo jeito. Um terceiro teste compila o simulador de lutas e roda 288 lutas (3 estratégias, 6 oponentes, claro e escuro, 8 largadas) com pessoas em volta do dojô; ele falha com qualquer queda própria ou com mais de 3 s mirando algo fora do dojô numa luta, roda as mesmas 288 lutas com 5 ToF na escolha 5t (frente e par de trás), com as mesmas exigências, e guarda as tabelas no resumo da execução e os CSV como artefato. Um quarto teste compila o simulador de combate e roda 48 lutas com o mesmo firmware nos dois robôs (3 estratégias, adversário preto e branco, 1000 e 319 rpm), falhando com qualquer queda própria, compila o mesmo código para WebAssembly e falha se o `site/combate.html` versionado for diferente da página gerada com esse WebAssembly e a bateria do `doc/combate/bateria.json`. Um quinto teste abre o `painel/painel_sumo.html` num Chrome sem tela, conecta pelo Wi-Fi num robô de mentira, confere os quadros, os comandos e a reconexão e percorre o assistente de calibração da pista (preto, dois passes, tabela, gravação por `bordalim`, aviso de D0, cancelar) e os cartões da demonstração (alinhar, WASD com teclado, botões e flags, o guia da configuração e as opções do robô, com o Wi-Fi leve cortando o stream para uns 10 quadros por segundo); a conta da calibração também roda sozinha, com dados sintéticos. Um sexto teste gera o painel de novo a partir do `painel/painel_src.html` e a página da montagem a partir do `config.h` e do `doc/montagem/montagem.json`, falha se o `painel/painel_sumo.html` ou o `site/montagem.html` versionados estiverem diferentes, e confere se as constantes da página do simulador (`site/index.html`) são as mesmas do `config.h`. Um sétimo teste instala o MuJoCo 3.16.0, compila o simulador de combate e o empurrão com ele, falha se o MuJoCo não decidir 95% dos 40 empurrões por motor em 3 s, se dois robôs iguais ficarem fora de 30% a 70% de vitórias ou se o robô levantado não perder em 85% dos empurrões, e roda uma bateria de 54 lutas com o firmware, falhando com qualquer queda própria. O workflow `pages.yml` publica as páginas no GitHub Pages a cada push na `main`, com os rastros e o placar das lutas gerados na hora; o combate e a montagem vão como estão no repositório. O GitHub Pages precisa estar ligado uma vez em Settings > Pages, com a fonte GitHub Actions.
+O workflow `.github/workflows/compilacao.yml` é o mesmo nos dois branches e roda em todo pull request, inclusive os empilhados sobre outro pull request, e em todo push na `main` e no `dev`. Na `main`, e em pull request para ela, roda só o primeiro teste, a compilação do firmware: os outros precisam das pastas do `dev` e aparecem como pulados. O primeiro teste compila o firmware para o ESP32 Dev Module na linha 2.x (2.0.17) e na linha 3.x (3.3.0) do core da Espressif, com a biblioteca VL53L0X 1.3.1, nas versões de 5 e de 7 sensores, com os motores desligados como na bancada e também ligados e, em mais duas compilações, com o WiFi opcional ligado (`USAR_WIFI 1`, com a gravação pelo Wi-Fi e o Partition Scheme Minimal SPIFFS), e publica o uso de flash e RAM no resumo da execução. Um segundo teste compila no computador, com o g++ e um `Arduino.h` de mentira (`teste/unidade/stub`), o `cinematica.cpp`, o `estados.cpp`, o `arena.cpp`, o `chave.cpp`, o `borda.cpp` e o `motores.cpp` do firmware e roda os testes da pasta `teste/unidade/`: os números do modelo, a prioridade para o giro, o limitador, o PWM de -255 na primeira volta da fuga da borda, o giro de recuperação, as trocas de estado com a borda aparecendo no meio do ataque e do giro, a escolha da estratégia pela chave, a fuga em cada combinação de sensores de borda, a localização no dojô nas duas geometrias (erro, coerência da incerteza e descarte) e, nos motores, o duty certo em cada pino IN com o PWM configurado uma vez só (com a API do LEDC dos cores 2.x e 3.x); o servidor WiFi também roda aqui, com o `telemetria.cpp` de verdade falando com um cliente TCP real (inclusive a gravação pelo Wi-Fi: só com a partição certa, só em ESPERA, motores parados no começo e no erro), e a borda com o limiar da calibração de pista gravado e lido de volta; a demonstração de alinhamento roda com a máquina de estados de verdade e um mundo mínimo (oponente de lado e atrás, onde o robô tem que ficar parado, oponente dando a volta com o giro limitado, rodas girando demais ou de menos, linha marcando o tempo todo, tempo esgotado, `go` e `stop`); as opções do robô (`ajustes.cpp`, com a NVS de mentira, inclusive o Wi-Fi leve) e a contagem de 5 s (botão de início reiniciando na contagem e na luta, giro sem andar, modo autônomo ligado e desligado) rodam do mesmo jeito. Um terceiro teste compila o simulador de lutas e roda 288 lutas (3 estratégias, 6 oponentes, claro e escuro, 8 largadas) com pessoas em volta do dojô; ele falha com qualquer queda própria ou com mais de 3 s mirando algo fora do dojô numa luta, roda as mesmas 288 lutas com 5 ToF na escolha 5t (frente e par de trás), com as mesmas exigências, e guarda as tabelas no resumo da execução e os CSV como artefato. Um quarto teste compila o simulador de combate e roda 48 lutas com o mesmo firmware nos dois robôs (3 estratégias, adversário preto e branco, 1000 e 319 rpm), falhando com qualquer queda própria, compila o mesmo código para WebAssembly e falha se o `site/combate.html` versionado for diferente da página gerada com esse WebAssembly e a bateria do `doc/combate/bateria.json`. Um quinto teste abre o `painel/painel_sumo.html` num Chrome sem tela, conecta pelo Wi-Fi num robô de mentira, confere os quadros, os comandos e a reconexão e percorre o assistente de calibração da pista (preto, dois passes, tabela, gravação por `bordalim`, aviso de D0, cancelar) e os cartões da demonstração (alinhar, WASD com teclado, botões e flags, o guia da configuração e as opções do robô, com o Wi-Fi leve cortando o stream para uns 10 quadros por segundo); a conta da calibração também roda sozinha, com dados sintéticos. Um sexto teste gera o painel de novo a partir do `painel/painel_src.html` e a página da montagem a partir do `config.h` e do `doc/montagem/montagem.json`, falha se o `painel/painel_sumo.html` ou o `site/montagem.html` versionados estiverem diferentes, e confere se as constantes da página do simulador (`site/index.html`) são as mesmas do `config.h`. Um sétimo teste instala o MuJoCo 3.16.0, compila o simulador de combate e o empurrão com ele, falha se o MuJoCo não decidir 95% dos 40 empurrões por motor em 3 s, se dois robôs iguais ficarem fora de 30% a 70% de vitórias ou se o robô levantado não perder em 85% dos empurrões, e roda uma bateria de 54 lutas com o firmware, falhando com qualquer queda própria. O workflow `pages.yml`, que fica na `main`, publica as páginas do `dev` no GitHub Pages quando o CI de um push no `dev` termina verde (ou à mão), com os rastros e o placar das lutas gerados na hora; o combate e a montagem vão como estão no `dev`. O GitHub Pages precisa estar ligado uma vez em Settings > Pages, com a fonte GitHub Actions.
 
-As mudanças entram na `main` por pull request ligado a uma issue, depois dos testes passarem, sempre com merge commit. Com isso, o botão Revert de cada pull request no GitHub desfaz só aquela mudança, por meio de um pull request novo, sem reescrever o histórico. Quando vários pull requests foram empilhados, um em cima do outro, a reversão segue a ordem contrária à do merge, do mais novo para o mais antigo, porque cada um parte do anterior.
+As mudanças entram no `dev` por pull request ligado a uma issue, depois dos testes passarem, sempre com merge commit, e chegam à `main` pelo pull request do `publica_main.sh`. Com isso, o botão Revert de cada pull request no GitHub desfaz só aquela mudança, por meio de um pull request novo, sem reescrever o histórico. Quando vários pull requests foram empilhados, um em cima do outro, a reversão segue a ordem contrária à do merge, do mais novo para o mais antigo, porque cada um parte do anterior.
 
 ## Equipe
 
