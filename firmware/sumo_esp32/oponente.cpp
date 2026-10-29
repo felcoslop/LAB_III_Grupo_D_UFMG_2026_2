@@ -66,6 +66,10 @@ static Preferences prefs;             // acesso à memória NVS do ESP32
 // a faixa e, durante a medida, soma as leituras; o loop começa e termina a medida e grava o resultado.
 static volatile int16_t fundoMin[TOF_MAX], fundoMax[TOF_MAX];
 static volatile bool     aprendendo = false;
+static volatile uint8_t  apModo = 0;               // 1: com nada na frente; 2 e 3: adversário perto e longe (tofcal)
+static bool              apCentro = false;         // modo 1 com o robô no centro do dojô (tofcal vazio)
+static volatile uint8_t  alvoI = 0;                // sensor medido nos modos 2 e 3
+static volatile int16_t  alvoJan0 = 0, alvoJan1 = 0;   // janela de distância aceita nessa medida
 static uint32_t          aprendeFim = 0;
 static volatile uint16_t apN[TOF_MAX], apK[TOF_MAX];
 static volatile int16_t  apMin[TOF_MAX], apMax[TOF_MAX];
@@ -82,6 +86,14 @@ static uint16_t          apFalsas[TOF_MAX];
 static float             apSinalMax[TOF_MAX];
 static int16_t           apFixo[TOF_MAX];
 static bool              apCopiado[TOF_MAX];      // sinal copiado dos outros sensores (este via algo além do alcance)
+static bool              apFixoFundo[TOF_MAX];    // leitura firme longe (até FUNDO_FIXO_MAX_MM) que virou fundo
+// calibração no dojô com o adversário (tofcal perto/longe): retorno dele em cada sensor, sinal vezes distância ao
+// quadrado (MCPS.m², 0 = não medido, gravado na NVS), e o resultado das últimas medidas para o terminal
+static float             kAlvo[TOF_MAX];
+static uint16_t          alvoN[TOF_MAX];
+static int16_t           alvoPertoMm[TOF_MAX], alvoLongeMm[TOF_MAX];
+static float             alvoPertoS[TOF_MAX], alvoLongeS[TOF_MAX];
+static uint8_t           alvoRes[TOF_MAX];        // longe: 0 não viu, 1 sinal mantido, 2 sinal baixado, 3 baixado até o ruído
 
 // filtro de leitura falsa (TOF_* no config.h): sinal mínimo aprendido de cada sensor (0 = vale TOF_SINAL_MIN_MCPS),
 // liga/desliga gravado na NVS e estado da confirmação
@@ -210,6 +222,9 @@ static void calCarrega() {
     char ks[12];
     snprintf(ks, sizeof(ks), "%s_s", TOF[i].nome);
     sinalMin[i] = prefs.isKey(ks) ? prefs.getFloat(ks, 0.0f) : 0.0f;
+    char kk[12];
+    snprintf(kk, sizeof(kk), "%s_k", TOF[i].nome);
+    kAlvo[i] = prefs.isKey(kk) ? prefs.getFloat(kk, 0.0f) : 0.0f;
   }
   filtroLigado = !prefs.isKey("filtro") || prefs.getUChar("filtro", 1) != 0;
   prefs.end();
@@ -258,20 +273,40 @@ int16_t tof_alcance_preto(float s) {
 }
 
 // ==================== fundo (peças do próprio robô no cone) ====================
-bool tof_fundo_aprende() {
-  if (aprendendo) return true;
+static bool aprendeComeca(uint8_t modo, uint32_t ms) {
+  if (aprendendo) return false;
   if (!apC) apC = (int16_t*)malloc(sizeof(int16_t) * TOF_MAX * AP_AMOSTRAS);
   if (!apS) apS = (uint16_t*)malloc(sizeof(uint16_t) * TOF_MAX * AP_AMOSTRAS);
   if (!apC || !apS) { free(apC); free(apS); apC = nullptr; apS = nullptr; return false; }
   for (uint8_t i = 0; i < TOF_MAX; i++) {
     apN[i] = apK[i] = apM[i] = apT[i] = 0; apMin[i] = 32767; apMax[i] = 0;
-    apFalsas[i] = 0; apSinalMax[i] = 0; apFixo[i] = 0;
+    if (modo == 1) { apFalsas[i] = 0; apSinalMax[i] = 0; apFixo[i] = 0; apFixoFundo[i] = false; }
   }
-  aprendeFim = millis() + FUNDO_APRENDE_MS;
+  apModo = modo;
+  aprendeFim = millis() + ms;
   __sync_synchronize();
   aprendendo = true;
   return true;
 }
+bool tof_fundo_aprende(bool centro) {
+  if (!aprendeComeca(1, FUNDO_APRENDE_MS)) return false;
+  apCentro = centro;
+  return true;
+}
+// Medida do adversário perto (a ALVO_PERTO_MM) ou longe (face de fora na linha onde começa a faixa branca) num sensor.
+bool tof_alvo_mede(uint8_t i, bool longe) {
+  if (i >= N_TOF || aprendendo) return false;
+  if (longe) {
+    float d = tof_alvo_longe_mm(TOF[i]);
+    if (d < 20) return false;
+    alvoJan0 = (int16_t)(0.6f * d); alvoJan1 = (int16_t)(1.5f * d);
+  } else { alvoJan0 = TOF_MIN_MM; alvoJan1 = 3 * ALVO_PERTO_MM; }
+  alvoI = i;
+  alvoN[i] = 0;
+  if (longe) alvoRes[i] = 0;
+  return aprendeComeca(longe ? 3 : 2, ALVO_MEDE_MS);
+}
+uint8_t tof_aprende_modo() { return aprendendo ? apModo : 0; }
 // Libera as amostras. A tarefa dos sensores só escreve nelas com o I2C reservado e o aprendizado ligado: com o
 // aprendizado desligado e o I2C pego aqui, ela não está no meio de uma escrita.
 static void liberaAmostras() {
@@ -297,7 +332,7 @@ static void ordena(int16_t* v, uint16_t n) {          // inserção: no máximo 
 //          O retorno de um alvo além do alcance (gente em volta do dojô) esconde o do chão; o sensor que passou pelo
 //          menos um quarto das medidas vendo algo assim, sem leitura falsa, usa o maior sinal aprendido pelos outros.
 bool tof_fundo_terminou() {
-  if (!aprendendo || (int32_t)(millis() - aprendeFim) < 0) return false;
+  if (!aprendendo || apModo != 1 || (int32_t)(millis() - aprendeFim) < 0) return false;
   aprendendo = false;
   __sync_synchronize();
   tof_i2c_pega();                                  // espera a tarefa dos sensores terminar a volta em que estava
@@ -327,24 +362,50 @@ bool tof_fundo_terminou() {
     }
     if (temFundo) { prefs.putUShort(k0, (uint16_t)fundoMin[i]); prefs.putUShort(k1, (uint16_t)fundoMax[i]); }
     else { fundoMin[i] = fundoMax[i] = 0; prefs.remove(k0); prefs.remove(k1); }
-    // sinal: leituras falsas fora do fundo e dentro do alcance
+    // sinal: leituras falsas fora do fundo e dentro do alcance (com o robô no centro do dojô, dentro do dojô: o que
+    // fica além da borda é gente ou parede, não ruído)
+    int16_t lim = alcance[i];
+    if (apCentro) { float b = tof_ate_circulo(TOF[i], DOHYO_DIAMETRO_MM / 2.0f) - 20; if (b > 0 && b < lim) lim = (int16_t)b; }
     uint16_t nF = 0; float sMax = 0;
     for (uint16_t k = 0; k < m; k++) {
       int16_t c = apC[AP(i, k)];
-      if (c > alcance[i]) continue;
+      if (c > lim) continue;
       if (temFundo && c >= fundoMin[i] && c <= fundoMax[i]) continue;
       tmp[nF++] = c;
       float s = apS[AP(i, k)] * 0.001f;
       if (s > sMax) sMax = s;
     }
     uint16_t nLonge = 0;
-    for (uint16_t k = 0; k < m; k++) if (apC[AP(i, k)] > alcance[i]) nLonge++;
-    apFalsas[i] = nF; apSinalMax[i] = sMax; apFixo[i] = 0; apCopiado[i] = false;
+    for (uint16_t k = 0; k < m; k++) if (apC[AP(i, k)] > lim) nLonge++;
+    apFalsas[i] = nF; apSinalMax[i] = sMax; apFixo[i] = 0; apCopiado[i] = false; apFixoFundo[i] = false;
     bool fixo = false;
+    int16_t fp10 = 0, fp90 = 0;
     if (nF >= 10 && nF * 2 >= apT[i]) {
       ordena(tmp, nF);
       int16_t p10 = tmp[nF / 10], p90 = tmp[nF - 1 - nF / 10];
-      if (p90 - p10 <= FUNDO_ESPALHA_MM) { fixo = true; apFixo[i] = tmp[nF / 2]; }
+      if (p90 - p10 <= FUNDO_ESPALHA_MM) { fixo = true; apFixo[i] = tmp[nF / 2]; fp10 = p10; fp90 = p90; }
+    }
+    // Com o robô no centro do dojô (tofcal vazio), uma leitura firme até FUNDO_FIXO_MAX_MM (o chão com o sensor um pouco
+    // inclinado, a quina da rampa, um fio longe) só pode ser ruído, porque o dojô está vazio e o que fica além da borda
+    // já foi deixado de lado: ela vira fundo, e o sinal sai das leituras falsas que sobram fora da faixa. Fora do centro
+    // (comando fundo), ou mais longe, ou com o sensor já com um fundo perto, ela pode ser uma pessoa ou parede perto do
+    // robô e continua sem aprender nada.
+    if (apCentro && ok[i] && fixo && !temFundo && apFixo[i] <= FUNDO_FIXO_MAX_MM) {
+      int16_t a = fp10 - FUNDO_TOL_MM, b = fp90 + FUNDO_TOL_MM;
+      fundoMin[i] = a < 1 ? 1 : a;
+      fundoMax[i] = b;
+      temFundo = true;
+      prefs.putUShort(k0, (uint16_t)fundoMin[i]); prefs.putUShort(k1, (uint16_t)fundoMax[i]);
+      nF = 0; sMax = 0;
+      for (uint16_t k = 0; k < m; k++) {
+        int16_t c = apC[AP(i, k)];
+        if (c > lim || (c >= fundoMin[i] && c <= fundoMax[i])) continue;
+        nF++;
+        float sk = apS[AP(i, k)] * 0.001f;
+        if (sk > sMax) sMax = sk;
+      }
+      apFalsas[i] = nF; apSinalMax[i] = sMax; apFixo[i] = 0; apFixoFundo[i] = true;
+      fixo = false;
     }
     if (ok[i] && !fixo && nF >= 3) {
       float s = sMax * TOF_SINAL_MARGEM;
@@ -379,8 +440,10 @@ void tof_fundo_zera() {
     snprintf(k, sizeof(k), "%s_f0", TOF[i].nome); prefs.remove(k);
     snprintf(k, sizeof(k), "%s_f1", TOF[i].nome); prefs.remove(k);
     snprintf(k, sizeof(k), "%s_s", TOF[i].nome);  prefs.remove(k);
+    snprintf(k, sizeof(k), "%s_k", TOF[i].nome);  prefs.remove(k);
     fundoMin[i] = fundoMax[i] = 0;
     sinalMin[i] = 0;
+    kAlvo[i] = 0;
   }
   prefs.end();
 }
@@ -388,6 +451,81 @@ uint16_t tof_fundo_falsas(uint8_t i)    { return i < N_TOF ? apFalsas[i] : 0; }
 float    tof_fundo_sinal_max(uint8_t i) { return i < N_TOF ? apSinalMax[i] : 0.0f; }
 int16_t  tof_fundo_fixo(uint8_t i)      { return i < N_TOF ? apFixo[i] : 0; }
 bool     tof_fundo_copiado(uint8_t i)   { return i < N_TOF && apCopiado[i]; }
+bool     tof_fundo_fixo_virou(uint8_t i){ return i < N_TOF && apFixoFundo[i]; }
+
+static void ordenaF(float* v, uint16_t n) {
+  for (uint16_t a = 1; a < n; a++) { float x = v[a]; int16_t b = a; while (b > 0 && v[b - 1] > x) { v[b] = v[b - 1]; b--; } v[b] = x; }
+}
+// Fim de uma medida do adversário (tofcal perto ou longe) no sensor alvoI. Cada amostra é uma leitura que passou no
+// status, caiu na janela de distância da medida e, na longe, veio mais forte que o ruído do passo 1 (sinal mínimo /
+// TOF_SINAL_MARGEM) e fora do fundo dele. Valem as medianas da distância, do sinal e do retorno (sinal x distância²).
+//   perto: confere que o sensor vê o adversário encostado e a distância (o erro só é mostrado: a calibração de distância
+//          continua sendo a de 2 pontos, comando cal, porque o adversário posto à mão não fica a 5 cm exatos).
+//   longe: o retorno vira kAlvo (NVS). Se o sinal mínimo esconderia esse adversário antes do alcance do sensor, ele baixa
+//          para ALVO_FOLGA vezes o sinal do adversário no alcance, sem ficar abaixo de ALVO_RUIDO_MIN vezes o ruído.
+bool tof_alvo_terminou() {
+  if (!aprendendo || (apModo != 2 && apModo != 3) || (int32_t)(millis() - aprendeFim) < 0) return false;
+  aprendendo = false;
+  __sync_synchronize();
+  tof_i2c_pega();
+  tof_i2c_solta();
+  if (!apC || !apS) return true;
+  const uint8_t i = alvoI;
+  const bool longe = apModo == 3;
+  uint16_t m = apM[i] < AP_AMOSTRAS ? apM[i] : AP_AMOSTRAS;
+  alvoN[i] = m;
+  if (m >= 10 && ok[i]) {
+    int16_t dist[AP_AMOSTRAS];
+    float sv[AP_AMOSTRAS];
+    for (uint16_t j = 0; j < m; j++) { dist[j] = apC[AP(i, j)]; sv[j] = apS[AP(i, j)] * 0.001f; }
+    ordena(dist, m);
+    ordenaF(sv, m);
+    int16_t dMed = dist[m / 2];
+    float sMed = sv[m / 2];
+    prefs.begin("tofcal", false);
+    if (!longe) {
+      alvoPertoMm[i] = dMed; alvoPertoS[i] = sMed;
+    } else {
+      alvoLongeMm[i] = dMed; alvoLongeS[i] = sMed;
+      float d = dMed * 0.001f, kk = sMed * d * d;
+      char kn[12], ks[12];
+      snprintf(kn, sizeof(kn), "%s_k", TOF[i].nome);
+      snprintf(ks, sizeof(ks), "%s_s", TOF[i].nome);
+      kAlvo[i] = kk;
+      prefs.putFloat(kn, kk);
+      float D = alcance[i] * 0.001f, sD = kk / (D * D);   // sinal do adversário no alcance do sensor
+      alvoRes[i] = 1;
+      if (sinalMin[i] > 0 && sinalMin[i] > ALVO_FOLGA * sD) {
+        float ruido = sinalMin[i] / TOF_SINAL_MARGEM, novo = ALVO_FOLGA * sD;
+        if (novo < ALVO_RUIDO_MIN * ruido) { novo = ALVO_RUIDO_MIN * ruido; alvoRes[i] = 3; } else alvoRes[i] = 2;
+        if (novo < sinalMin[i]) { sinalMin[i] = novo; prefs.putFloat(ks, novo); }
+      }
+    }
+    prefs.end();
+  } else if (longe) alvoRes[i] = 0;
+  for (uint8_t k = 0; k < N_TOF; k++) { cAnt[k] = cAnt2[k] = -1; nSeg[k] = 0; }
+  liberaAmostras();
+  return true;
+}
+uint8_t  tof_alvo_sensor()              { return alvoI; }
+float    tof_alvo_k(uint8_t i)          { return i < N_TOF ? kAlvo[i] : 0.0f; }
+uint16_t tof_alvo_leituras(uint8_t i)   { return i < N_TOF ? alvoN[i] : 0; }
+int16_t  tof_alvo_perto_mm(uint8_t i)   { return i < N_TOF ? alvoPertoMm[i] : 0; }
+float    tof_alvo_perto_sinal(uint8_t i){ return i < N_TOF ? alvoPertoS[i] : 0.0f; }
+int16_t  tof_alvo_longe_med(uint8_t i)  { return i < N_TOF ? alvoLongeMm[i] : 0; }
+float    tof_alvo_longe_sinal(uint8_t i){ return i < N_TOF ? alvoLongeS[i] : 0.0f; }
+uint8_t  tof_alvo_resultado(uint8_t i)  { return i < N_TOF ? alvoRes[i] : 0; }
+int16_t  tof_alcance(uint8_t i)         { return i < N_TOF ? alcance[i] : 0; }
+float    tof_ruido_sinal(uint8_t i)     { return i < N_TOF && sinalMin[i] > 0 ? sinalMin[i] / TOF_SINAL_MARGEM : 0.0f; }
+// Até onde (mm da face) o sensor vê o adversário medido no tofcal longe, com o sinal exigido agora e o limite do chip;
+// 0 sem medida. No máximo o alcance do sensor.
+int16_t tof_alvo_alcance(uint8_t i) {
+  if (i >= N_TOF || kAlvo[i] <= 0) return 0;
+  float lim = escuroAtual ? ESCURO_SINAL_MCPS : 0.25f;
+  float T = filtroLigado && limiarSinal(i) > lim ? limiarSinal(i) : lim;
+  float d = sqrtf(kAlvo[i] / T) * 1000.0f;
+  return d >= alcance[i] ? alcance[i] : (int16_t)lroundf(d);
+}
 uint16_t tof_fundo_medidas(uint8_t i)   { return i < N_TOF ? apT[i] : 0; }
 int16_t  tof_fundo_min(uint8_t i)      { return i < N_TOF ? fundoMin[i] : 0; }
 int16_t  tof_fundo_max(uint8_t i)      { return i < N_TOF ? fundoMax[i] : 0; }
@@ -601,7 +739,17 @@ static void leSensores() {
       c = (int16_t)lroundf(calGanho[i] * r + calOffset[i]); // aplicação da calibração
       dgAlvo[i]++;
       bool stOk = statusValido(stChip, c);
-      if (aprendendo) {                                     // medida do aprendizado: a leitura conta, e nada é escondido
+      if (aprendendo && apModo >= 2) {                      // adversário perto ou longe: só o sensor medido, e nada é escondido
+        int16_t* vc = apC; uint16_t* vs = apS;
+        // na longe, o que cai no fundo do sensor (ruído do tofcal vazio) ou vem mais fraco que o ruído não é o adversário
+        const bool longe = apModo == 3;
+        float ruido = longe && sinalMin[i] > 0 ? sinalMin[i] / TOF_SINAL_MARGEM : 0.0f;
+        bool noFundo = longe && fundoMax[i] > 0 && c >= fundoMin[i] && c <= fundoMax[i];
+        if (i == alvoI && stOk && vc && vs && apM[i] < AP_AMOSTRAS && c >= alvoJan0 && c <= alvoJan1 && sinal > ruido && !noFundo) {
+          float sv = sinal * 1000.0f;
+          vc[AP(i, apM[i])] = c; vs[AP(i, apM[i])] = (uint16_t)(sv > 65535 ? 65535 : sv); apM[i]++;
+        }
+      } else if (aprendendo) {                              // medida do aprendizado: a leitura conta, e nada é escondido
         if (apN[i] < 65535) apN[i]++;
         if (c <= FUNDO_MAX_MM) { if (apK[i] < 65535) apK[i]++; if (c < apMin[i]) apMin[i] = c; if (c > apMax[i]) apMax[i] = c; }
         int16_t* vc = apC; uint16_t* vs = apS;

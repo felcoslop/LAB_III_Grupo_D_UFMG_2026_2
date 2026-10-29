@@ -41,7 +41,11 @@ static void ajuda() {
   Log.println(F("# cal NOME [P1 P2]   calibra 2 pontos (padrao 50 e 300 mm), grava no ESP32"));
   Log.println(F("# calver             mostra ganho/offset de cada sensor"));
   Log.println(F("# calzera NOME|todos apaga a calibracao gravada"));
-  Log.println(F("# fundo | fundo zera aprende com nada na frente (3 s, parado, no chao da luta, nada a menos de 1 m): fios, pecas e chao / apaga"));
+  Log.println(F("# tofcal             calibracao dos ToF no dojo, passo a passo (robo com o centro no centro do dojo): mostra os passos"));
+  Log.println(F("# tofcal vazio       passo 1: 3 s sem ninguem no dojo; o que cada ToF ve dentro do dojo vira fundo ou sinal minimo"));
+  Log.println(F("# tofcal perto NOME  passo 2: adversario de frente para o sensor, a 5 cm do chip, centralizado (2 s)"));
+  Log.println(F("# tofcal longe NOME  passo 3: adversario na mesma direcao, com a face de fora onde comeca a faixa branca (2 s)"));
+  Log.println(F("# fundo | fundo zera aprende com nada na frente sem estar no centro (3 s, nada a menos de 1 m) / apaga tudo o aprendido"));
   Log.println(F("# tofdiag            3 s de diagnostico dos ToF: o que cada filtro jogou fora, sinal e luz ambiente"));
   Log.println(F("# tofiltro [0|1]     filtro de leitura falsa dos ToF (status, sinal, confirmacao): mostra / desliga / liga"));
   Log.println(F("# medir NOME MM      confere: media, ruido e erro com alvo a MM"));
@@ -85,6 +89,8 @@ static void lista() {
   for (uint8_t i = 0; i < N_TOF; i++)
     if (tof_sinal_min(i) > 0) Log.printf("# sinal %-3s exige %.2f MCPS (aprendido com nada na frente; oponente preto ate ~%d mm)\n", TOF[i].nome,
                                          tof_sinal_min(i), tof_alcance_preto(tof_sinal_min(i)));
+  for (uint8_t i = 0; i < N_TOF; i++)
+    if (tof_alvo_alcance(i) > 0) Log.printf("# alvo  %-3s ve o adversario medido no tofalvo ate ~%d mm\n", TOF[i].nome, tof_alvo_alcance(i));
   Log.printf("# sensor central (decide ataque): %s\n", tof_centro() >= 0 ? TOF[tof_centro()].nome : "-");
   uint8_t b = chave_bits();
   Log.printf("# chave DIP: %d%d%d%d -> estrategia %s, oponente %s (sensores no perfil %s)%s\n", b & 1, (b >> 1) & 1,
@@ -466,7 +472,8 @@ static void bordaLim(const char* arg) {
 // (o painel manda s1 logo depois de abrir a porta USB) e depois de cada calibração:
 //   G,i,nome,x,y,ang,z,pe       geometria de cada ToF (z: altura da lente em mm; pe 1: módulo de pé, como o TE e o TD)
 //   I,i,ok                      sensor respondendo
-//   C,i,ganho,offset,gravada,fundoMin,fundoMax,sinalMin    calibração do ToF, faixa do fundo (0,0 = sem fundo) e sinal
+//   C,i,ganho,offset,gravada,fundoMin,fundoMax,sinalMin,alcanceAlvo    calibração do ToF, faixa do fundo (0,0 = sem fundo),
+//     alcance do adversário medido no tofalvo (mm, 0 = não medido) e sinal
 //     mínimo aprendido em MCPS (0 = não aprendido)
 //   R,i,nome,x,y,altura,limiar,preto,branco,gravada,abaixo,limiarDePista    sensores de borda
 //   B,frente,tras,esq,dir,alt_corpo,alt_lente,nomeGeometria,bitola,diametroRoda,larguraRoda  corpo do robô e rodas
@@ -495,8 +502,8 @@ static void streamCabecalho() {
     Log.printf("G,%u,%s,%d,%d,%d,%.1f,%u\n", i, TOF[i].nome, TOF[i].x, TOF[i].y, TOF[i].ang, tof_lente_z(TOF[i]),
                tof_de_pe(TOF[i]) ? 1 : 0);
     Log.printf("I,%u,%u\n", i, tof_ok(i) ? 1 : 0);
-    Log.printf("C,%u,%.4f,%.2f,%u,%d,%d,%.2f\n", i, tof_cal_ganho(i), tof_cal_offset(i), tof_cal_gravada(i) ? 1 : 0, tof_fundo_min(i), tof_fundo_max(i),
-               tof_sinal_min(i));
+    Log.printf("C,%u,%.4f,%.2f,%u,%d,%d,%.2f,%d\n", i, tof_cal_ganho(i), tof_cal_offset(i), tof_cal_gravada(i) ? 1 : 0, tof_fundo_min(i), tof_fundo_max(i),
+               tof_sinal_min(i), tof_alvo_alcance(i));
   }
 #if USAR_BORDA
   for (uint8_t i = 0; i < N_BORDA; i++)
@@ -663,6 +670,18 @@ static void ajuste(const char* arg) {
   streamCabecalho();                  // F e R com as opcoes novas (o painel redesenha os sensores de linha)
 }
 
+// Calibração dos ToF no dojô (comando tofcal): os passos e, para cada sensor em uso, a distância da medida longe.
+static bool fundoCentro = false;     // a medida do fundo em curso é o tofcal vazio (robô no centro do dojô)
+static void tofcalAjuda() {
+  Log.println(F("# tofcal: calibracao dos ToF no dojo (77 cm, faixa branca de 2,5 cm), robo parado em ESPERA com o centro do corpo"));
+  Log.println(F("#   no centro do dojo, a frente para qualquer lado. Adversario: o robo de 15,2 cm, de frente para o sensor."));
+  Log.println(F("#   1. tofcal vazio: ninguem dentro do dojo e nada perto (3 s)"));
+  Log.println(F("#   2. para cada sensor: tofcal perto NOME (adversario a 5 cm do quadradinho preto do sensor, centralizado no eixo dele)"));
+  Log.println(F("#      e tofcal longe NOME (mesma direcao, a face de fora do adversario onde comeca a faixa branca):"));
+  for (uint8_t i = 0; i < N_TOF; i++)
+    Log.printf("#      %-3s longe: face do adversario a %.1f cm da lente\n", TOF[i].nome, tof_alvo_longe_mm(TOF[i]) / 10.0f);
+}
+
 // Interpretação de uma linha de comando. Uma cópia com as letras originais é guardada para os
 // argumentos (nome do sensor), e a comparação dos comandos é feita em minúsculas.
 static void tofDiagComeca();
@@ -691,13 +710,31 @@ static void executa(char* c) {
   else if (!strncmp(c, "bordalim ", 9)) bordaLim(original + 9);
   else if (!strncmp(c, "calzera ", 8)) { calzera(original + 8); streamCabecalho(); }
   else if (!strncmp(c, "medir ", 6))   medir(original + 6);
-  else if (!strcmp(c, "fundo")) {
-    if (estado_atual() != ESPERA || estados_teste_ativo()) Log.println(F("! pare o robo antes (stop): o fundo so e medido parado"));
+  else if (!strcmp(c, "fundo") || !strcmp(c, "tofcal vazio")) {
+    const bool centro = c[0] == 't';
+    if (estado_atual() != ESPERA || estados_teste_ativo()) Log.println(F("! pare o robo antes (stop): os ToF so sao calibrados parados"));
+    else if (tof_aprende_modo()) Log.println(F("! espere a medida em curso terminar"));
+    else if (!tof_fundo_aprende(centro)) Log.println(F("! sem memoria livre para as amostras; reinicie o robo e tente de novo"));
     else {
-      if (!tof_fundo_aprende()) Log.println(F("! fundo: sem memoria livre para as amostras; reinicie o robo e tente de novo"));
+      fundoCentro = centro;
+      if (centro) Log.printf("# tofcal vazio: medindo os ToF por %u s; robo com o centro no centro do dojo, ninguem dentro do dojo e nada perto\n",
+                             (unsigned)(FUNDO_APRENDE_MS / 1000));
       else Log.printf("# fundo: medindo os ToF por %u s; deixe o robo parado no chao onde vai lutar e nada a menos de 1 m dele (maos tambem)\n",
-                 (unsigned)(FUNDO_APRENDE_MS / 1000));
+                      (unsigned)(FUNDO_APRENDE_MS / 1000));
     }
+  }
+  else if (!strcmp(c, "tofcal")) tofcalAjuda();
+  else if (!strncmp(c, "tofcal perto ", 13) || !strncmp(c, "tofcal longe ", 13)) {
+    const bool longe = c[7] == 'l';
+    int8_t i = tof_indice(original + 13);
+    if (i < 0 || i >= N_TOF) Log.printf("! tofcal: sensor %s nao esta em uso\n", original + 13);
+    else if (estado_atual() != ESPERA || estados_teste_ativo()) Log.println(F("! pare o robo antes (stop): os ToF so sao calibrados parados"));
+    else if (tof_aprende_modo()) Log.println(F("! espere a medida em curso terminar"));
+    else if (!tof_alvo_mede(i, longe)) Log.println(F("! sem memoria livre para as amostras; reinicie o robo e tente de novo"));
+    else if (longe) Log.printf("# tofcal longe %s: medindo por %u s; adversario de frente para o %s, com a face a %.1f cm da lente (a face de fora onde comeca a faixa branca)\n",
+                               TOF[i].nome, (unsigned)(ALVO_MEDE_MS / 1000), TOF[i].nome, tof_alvo_longe_mm(TOF[i]) / 10.0f);
+    else Log.printf("# tofcal perto %s: medindo por %u s; adversario de frente para o %s, a %d mm do chip e centralizado\n",
+                    TOF[i].nome, (unsigned)(ALVO_MEDE_MS / 1000), TOF[i].nome, ALVO_PERTO_MM);
   }
   else if (!strcmp(c, "fundo zera")) { tof_fundo_zera(); Log.println(F("# fundo e sinal aprendidos apagados: os ToF voltam ao padrao do config.h")); streamCabecalho(); }
   else if (!strcmp(c, "tofdiag")) tofDiagComeca();
@@ -792,15 +829,23 @@ void debug_init() { ajuda(); lista(); ajustesImprime(); }   // no boot aparecem 
 // Fim da medida do fundo (comando "fundo"): resultado de cada sensor no terminal e cabeçalho novo para o painel. Se o robô
 // sair da ESPERA no meio, a medida é cancelada (o oponente perto ou o robô andando estragariam o resultado).
 static void fundoPasso() {
-  if (!tof_fundo_aprendendo()) return;
-  if (estado_atual() != ESPERA || estados_teste_ativo()) { tof_fundo_cancela(); Log.println(F("! fundo: medida cancelada (o robo saiu da ESPERA)")); return; }
+  if (tof_aprende_modo() != 1) return;
+  if (estado_atual() != ESPERA || estados_teste_ativo()) {
+    tof_fundo_cancela();
+    Log.println(fundoCentro ? F("! tofcal vazio: medida cancelada (o robo saiu da ESPERA)") : F("! fundo: medida cancelada (o robo saiu da ESPERA)"));
+    return;
+  }
   if (!tof_fundo_terminou()) return;
   uint8_t n = 0, nS = 0;
   for (uint8_t i = 0; i < N_TOF; i++) {
     uint16_t tot = tof_fundo_leituras(i), perto = tof_fundo_perto(i);
     unsigned pct = tot ? (unsigned)(100UL * perto / tot) : 0;
     if (!tof_ok(i)) { Log.printf("# fundo %-3s: sensor sem resposta, nada gravado\n", TOF[i].nome); continue; }
-    if (tof_fundo_max(i) > 0) {
+    if (tof_fundo_fixo_virou(i)) {
+      n++;
+      Log.printf("# fundo %-3s: leitura firme a %d-%d mm sem nada na frente (chao com o sensor inclinado, quina da rampa ou fio) -> leituras de %d a %d mm ignoradas\n",
+                 TOF[i].nome, tof_fundo_min(i) + FUNDO_TOL_MM, tof_fundo_max(i) - FUNDO_TOL_MM, tof_fundo_min(i), tof_fundo_max(i));
+    } else if (tof_fundo_max(i) > 0) {
       n++;
       Log.printf("# fundo %-3s: peca a %d-%d mm em %u%% das leituras -> leituras de %d a %d mm ignoradas\n", TOF[i].nome,
                  tof_fundo_min(i) + FUNDO_TOL_MM, tof_fundo_max(i) - FUNDO_TOL_MM, pct, tof_fundo_min(i), tof_fundo_max(i));
@@ -823,8 +868,52 @@ static void fundoPasso() {
                  tof_alcance_preto(tof_sinal_min(i)));
     } else Log.printf("# sinal %-3s: %u leituras falsas em %u medidas, nada a aprender\n", TOF[i].nome, f, med);
   }
-  Log.printf("# aprendizado gravado: %u sensor(es) com peca do robo no cone e %u com sinal minimo%s\n", n, nS,
+  Log.printf("# aprendizado gravado: %u sensor(es) com fundo e %u com sinal minimo%s\n", n, nS,
              tof_filtro_ligado() ? "" : " (! filtro DESLIGADO: tofiltro 1 liga o sinal minimo e a confirmacao)");
+  if (fundoCentro) Log.println(F("# tofcal vazio: ok (agora, sensor por sensor: tofcal perto NOME e tofcal longe NOME)"));
+  streamCabecalho();
+}
+
+// Fim de uma medida do adversário (tofcal perto/longe): resultado no terminal e cabeçalho novo para o painel.
+static void alvoPasso() {
+  const uint8_t modo = tof_aprende_modo();
+  if (modo != 2 && modo != 3) return;
+  const bool longe = modo == 3;
+  const uint8_t i = tof_alvo_sensor();
+  if (estado_atual() != ESPERA || estados_teste_ativo()) {
+    tof_fundo_cancela();
+    Log.printf("! tofcal %s %s: medida cancelada (o robo saiu da ESPERA)\n", longe ? "longe" : "perto", TOF[i].nome);
+    return;
+  }
+  if (!tof_alvo_terminou()) return;
+  if (tof_alvo_leituras(i) < 10) {
+    Log.printf("! tofcal %s %s: o %s nao viu o adversario (%u leituras na janela%s); confira a posicao e repita\n", longe ? "longe" : "perto",
+               TOF[i].nome, TOF[i].nome, tof_alvo_leituras(i), longe ? ", ou ele vem mais fraco que o ruido do tofcal vazio" : "");
+    streamCabecalho();
+    return;
+  }
+  if (!longe) {
+    int16_t d = tof_alvo_perto_mm(i), erro = ALVO_PERTO_MM - d;
+    Log.printf("# tofcal perto %s: ok, le %d mm (esperado %d), sinal %.2f MCPS", TOF[i].nome, d, ALVO_PERTO_MM, tof_alvo_perto_sinal(i));
+    if (abs(erro) > ALVO_ERRO_OFFSET_MM)
+      Log.printf("; erro de %+d mm: se o adversario estava mesmo a 5 cm, calibre a distancia com cal %s\n", -erro, TOF[i].nome);
+    else Log.println();
+    if (tof_fundo_max(i) > 0 && d >= tof_fundo_min(i) && d <= tof_fundo_max(i))
+      Log.printf("! tofcal perto %s: 5 cm cai no fundo deste sensor (%d a %d mm): um adversario encostado some para ele\n", TOF[i].nome,
+                 tof_fundo_min(i), tof_fundo_max(i));
+  } else {
+    float esp = tof_alvo_longe_mm(TOF[i]);
+    int16_t d = tof_alvo_longe_med(i);
+    static const char* RES[] = {"", "sinal minimo mantido", "sinal minimo baixado para nao esconder o adversario",
+                                "sinal minimo baixado ate perto do ruido: o ruido e quase tao forte quanto o adversario, incline o sensor para cima"};
+    uint8_t r = tof_alvo_resultado(i);
+    Log.printf("# tofcal longe %s: ok, le %d mm (esperado %.0f), sinal %.2f MCPS, ruido %.2f MCPS -> exige %.2f MCPS (%s); ve este adversario ate ~%d mm (alcance do sensor %d)\n",
+               TOF[i].nome, d, esp, tof_alvo_longe_sinal(i), tof_ruido_sinal(i), tof_sinal_limiar(i), RES[r <= 3 ? r : 0], tof_alvo_alcance(i),
+               tof_alcance(i));
+    if (fabsf(d - esp) > 0.15f * esp)
+      Log.printf("! tofcal longe %s: a distancia lida difere da esperada em mais de 15%%: confira se o robo esta no centro e o adversario no lugar\n",
+                 TOF[i].nome);
+  }
   streamCabecalho();
 }
 
@@ -886,6 +975,7 @@ void debug_passo() {
   uint32_t t = millis();
   if (tReinicia && (int32_t)(t - tReinicia) >= 0) { Serial.flush(); delay(50); ESP.restart(); }
   fundoPasso();
+  alvoPasso();
   tofDiagPasso();
   if (modoVer    && t - tVer    >= 200) { tVer = t;    imprimeVer(); }
   if (modoId     && t - tId     >= 50)  { tId = t;     imprimeId(); }
