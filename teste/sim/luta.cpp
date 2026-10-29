@@ -20,6 +20,9 @@
 //   -x          dojô vazio: o oponente some (como depois de cair) e o round vai até o fim; no fim, uma linha
 //               "vazio:" com o início da vigia, o quanto o robô andou e girou nela e se ele caiu
 //   -w MM[:F]   fio na frente do LE a MM mm da face (±8 mm), em F das medidas (padrão 1): o sensor "alucina"
+//   -e NOME     com -w, o sensor do fio (padrão LE); "-w 126 -e FE -y 3" imita o FE que lê 126 mm firme sem nada na
+//               frente (chão visto com o sensor inclinado), como no robô em 29/10
+//   -y MM       com -w, variação da leitura do fio (padrão ±8 mm)
 //   -p          espera 3,4 s parado antes do start (para comparar com -W na mesma linha do tempo)
 //   -W          com -p, aprende o fundo dos ToF (comando fundo) nesse tempo parado, antes do start
 //   -k S        depois que o oponente cai, a luta continua por S segundos (o robô chega na borda empurrando e
@@ -29,6 +32,12 @@
 //               robô caiu. O oponente caído fica parado além da borda e continua visível para os ToF (-K esconde)
 //   -V          com -W, o oponente fica longe enquanto o robô aprende (aprendizado com nada na frente) e volta
 //               para o lugar dele antes do start
+//   -A          calibração inteira no dojô antes da luta, como no painel: tofcal vazio (com o robô no centro, -W -V -C)
+//               e, para cada sensor em uso, o oponente posto a ALVO_PERTO_MM da lente (tofcal perto) e com a face de
+//               fora onde começa a faixa branca (tofcal longe); depois os dois voltam para a largada. Uma linha
+//               "tofcal:" por sensor diz o que ele leu, o sinal exigido e até onde ele vê o oponente
+//   -C          com -W, o aprendizado é o tofcal vazio: o robô fica com o centro do corpo no centro do dojô enquanto
+//               aprende e volta para a largada dele antes do start
 //   -g F        chão no cone dos ToF: em F das medidas sem alvo, leitura falsa fraca do chão (hal.h)
 //   -F          filtro de leitura falsa dos ToF desligado (comando tofiltro 0)
 #include <cstdio>
@@ -169,6 +178,7 @@ int main(int argc, char** argv) {
   std::string tipo = "espelho", cor = "escuro", arqRastro;
   int dip = 0;
   bool pessoas = false, diag = false, vazio = false, preFase = false, aprendeFundo = false, aprendeVazio = false, semFiltro = false;
+  bool calCentro = false, calAlvo = false;
   double tRound = 90, vBat = -1, posVitoria = 0;
   bool caidoInvisivel = false;
   for (int i = 1; i < argc; i++) {
@@ -186,11 +196,15 @@ int main(int argc, char** argv) {
     else if (a == "-a") diag = true;
     else if (a == "-x") vazio = true;
     else if (a == "-w") { std::string v = prox(); H.fioMm = atoi(v.c_str()); size_t k = v.find(':'); if (k != std::string::npos) H.fioFrac = atof(v.c_str() + k + 1); }
+    else if (a == "-e") { static std::string nomeFio; nomeFio = prox(); H.fioSensor = nomeFio.c_str(); }
+    else if (a == "-y") H.fioVar = atoi(prox());
     else if (a == "-p") preFase = true;
     else if (a == "-W") { preFase = true; aprendeFundo = true; }
     else if (a == "-k") posVitoria = atof(prox());
     else if (a == "-K") caidoInvisivel = true;
     else if (a == "-V") aprendeVazio = true;
+    else if (a == "-C") calCentro = true;
+    else if (a == "-A") { calAlvo = true; calCentro = true; preFase = true; aprendeFundo = true; aprendeVazio = true; }
     else if (a == "-g") H.chaoFrac = atof(prox());
     else if (a == "-F") semFiltro = true;
   }
@@ -229,8 +243,26 @@ int main(int argc, char** argv) {
   const double dtFis = 0.00025;
   const uint64_t passoLoop = 1000;      // loop do firmware a cada 1 ms
   uint64_t tStart = H.us + 200000 + (preFase ? (uint64_t)(FUNDO_APRENDE_MS + 400) * 1000 : 0);   // start 0,2 s depois do boot
+  if (calAlvo) tStart = UINT64_MAX / 2;     // -A: o start sai quando a calibração termina
   if (semFiltro) tof_filtro_liga(false);
-  if (aprendeFundo) { tof_fundo_zera(); tof_fundo_aprende(); }
+  if (aprendeFundo) { tof_fundo_zera(); tof_fundo_aprende(calCentro); }
+  // tofcal vazio (-C): o robô vai para o centro do dojô (centro do corpo, mesmo rumo) e volta para a largada no fim
+  const double xLarg = M.nosso.x, yLarg = M.nosso.y, thLarg = M.nosso.th;
+  const double xOp = M.op.x, yOp = M.op.y, thOp = M.op.th;
+  int calSensor = -1; bool calLonge = false;          // -A: sensor e medida em curso (-1: ainda no tofcal vazio)
+  const double cCorpo = (CORPO_FRENTE_MM - CORPO_TRAS_MM) / 2000.0;
+  const double xCen = -cCorpo * std::cos(thLarg), yCen = -cCorpo * std::sin(thLarg);   // centro do corpo no centro do dojô
+  // -A: põe o oponente de frente para o sensor i, com a face a d mm da lente, centralizado no eixo dele. O robô volta
+  // para o centro antes (no FE e no FD o oponente a 5 cm encosta na quina da rampa e empurra um pouco)
+  auto poeOponente = [&](int i, double d) {
+    M.nosso.x = xCen; M.nosso.y = yCen; M.nosso.th = thLarg; M.nosso.vx = M.nosso.vy = M.nosso.w = 0;
+    double lx, ly;
+    M.nosso.paraMundo(TOF[i].x / 1000.0, TOF[i].y / 1000.0, lx, ly);
+    const double a = M.nosso.th + TOF[i].ang * M_PI / 180, ux = std::cos(a), uy = std::sin(a);
+    M.op.x = lx + (d / 1000.0 + M.op.p.frente) * ux; M.op.y = ly + (d / 1000.0 + M.op.p.frente) * uy; M.op.th = a + M_PI;
+    M.op.vx = M.op.vy = M.op.w = 0;
+  };
+  if (aprendeFundo && calCentro) { M.nosso.x = xCen; M.nosso.y = yCen; }
   M.opOculto = aprendeFundo && aprendeVazio;      // aprendizado com nada na frente; o oponente volta antes do start
   bool apertou = false;
   double tLiberado = -1;                // instante em que os robôs podem andar (5 s depois do start)
@@ -262,8 +294,25 @@ int main(int argc, char** argv) {
     percepcao_atualiza();
     estados_passo();
     percepcao_manutencao(estado_atual() == ESPERA && !estados_teste_ativo());
+    if (calAlvo && calSensor >= 0 && tof_alvo_terminou()) {
+      const int i = calSensor;
+      if (calLonge)
+        printf("tofcal: %s perto %d mm sinal %.2f | longe %d mm (esperado %.0f) sinal %.2f | %u leituras | exige %.2f MCPS (resultado %u) | ve o oponente ate %d mm (alcance %d)\n",
+               TOF[i].nome, tof_alvo_perto_mm(i), tof_alvo_perto_sinal(i), tof_alvo_longe_med(i), tof_alvo_longe_mm(TOF[i]),
+               tof_alvo_longe_sinal(i), tof_alvo_leituras(i), tof_sinal_limiar(i), tof_alvo_resultado(i), tof_alvo_alcance(i), tof_alcance(i));
+      if (!calLonge) { calLonge = true; poeOponente(i, tof_alvo_longe_mm(TOF[i])); tof_alvo_mede(i, true); }
+      else if (++calSensor < N_TOF) { calLonge = false; poeOponente(calSensor, ALVO_PERTO_MM); tof_alvo_mede(calSensor, false); }
+      else {                               // fim: os dois voltam para a largada e o start sai daqui a 0,4 s
+        M.nosso.x = xLarg; M.nosso.y = yLarg; M.nosso.th = thLarg; M.op.x = xOp; M.op.y = yOp; M.op.th = thOp;
+        M.nosso.vx = M.nosso.vy = M.nosso.w = 0; M.op.vx = M.op.vy = M.op.w = 0;
+        tStart = H.us + 400000;
+        calSensor = -2;
+      }
+    }
     if (tof_fundo_terminou()) {
       M.opOculto = false;
+      if (calAlvo) { calSensor = 0; calLonge = false; poeOponente(0, ALVO_PERTO_MM); tof_alvo_mede(0, false); }
+      else if (calCentro) { M.nosso.x = xLarg; M.nosso.y = yLarg; M.nosso.th = thLarg; }
       if (H.verboso)
         for (uint8_t i = 0; i < N_TOF; i++)
           printf("# fundo %s: %d a %d mm, sinal %.2f MCPS (%u falsas, sinal ate %.2f)\n", TOF[i].nome, tof_fundo_min(i), tof_fundo_max(i),
@@ -394,6 +443,7 @@ int main(int argc, char** argv) {
     fclose(rastro);
   }
   if (tFimFw >= 0) printf("fim: o firmware parou aos %.2f s (fim de luta pela borda), oponente %s\n", tFimFw, opForaNoFim ? "ja fora" : "AINDA NO DOJO");
+  if (calAlvo && calSensor != -2) printf("tofcal: INCOMPLETA (a luta acabou antes do fim da calibracao, no sensor %d)\n", calSensor);
   static const char* NOME[] = {"queda_propria", "derrota", "empate", "vitoria"};
   printf("%u,%s,%s,%d,%s,%.2f,%.2f,%d,%.2f,%.2f,%d,%d,%.3f,%.3f\n", semente, tipo.c_str(), cor.c_str(), dip,
          NOME[resultado + 2], tFim, M.tContatoTotal, bordas, tFantasma, vBat, jeitoNosso, jeitoOp,

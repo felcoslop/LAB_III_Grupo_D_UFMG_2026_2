@@ -49,7 +49,11 @@ float    tof_cal_offset(uint8_t i);
 bool     tof_cal_gravada(uint8_t i);
 
 // fundo: faixa de distância de uma peça do próprio robô no cone do sensor (FUNDO_* no config.h), gravada na NVS
-bool     tof_fundo_aprende();         // começa a medir por FUNDO_APRENDE_MS (só com o robô parado em ESPERA); false sem memória livre
+bool     tof_fundo_aprende(bool centro = false);   // começa a medir por FUNDO_APRENDE_MS (só parado em ESPERA); false sem
+                                      // memória livre ou com outra medida em curso. Uma leitura firme até FUNDO_FIXO_MAX_MM
+                                      // também vira fundo. centro: robô no centro do dojô (tofcal vazio), o que cai além
+                                      // da borda do dojô não conta como ruído
+
 void     tof_fundo_cancela();
 bool     tof_fundo_aprendendo();
 bool     tof_fundo_terminou();        // true uma vez, quando a medida termina e o resultado foi gravado
@@ -63,6 +67,24 @@ uint16_t tof_fundo_falsas(uint8_t i);     // leituras falsas no alcance (fora do
 float    tof_fundo_sinal_max(uint8_t i);  // sinal mais forte delas (MCPS)
 int16_t  tof_fundo_fixo(uint8_t i);       // > 0: objeto fixo visto a essa distância (nada aprendido para o sinal)
 bool     tof_fundo_copiado(uint8_t i);    // sinal copiado dos outros sensores (este via algo além do alcance)
+bool     tof_fundo_fixo_virou(uint8_t i);  // leitura firme longe (até FUNDO_FIXO_MAX_MM) que virou fundo
+uint8_t  tof_aprende_modo();          // 0 nada, 1 aprendendo com nada na frente, 2 e 3 adversário perto e longe (tofcal)
+
+// calibração no dojô com o adversário (tofcal, ALVO_* no config.h): perto (a ALVO_PERTO_MM) e longe (face de fora na
+// linha onde começa a faixa branca), um sensor por vez, com o robô no centro do dojô
+bool     tof_alvo_mede(uint8_t i, bool longe);   // começa a medir por ALVO_MEDE_MS (só parado em ESPERA)
+bool     tof_alvo_terminou();         // true uma vez, quando a medida termina e o resultado foi gravado
+uint8_t  tof_alvo_sensor();           // sensor da última medida
+float    tof_alvo_k(uint8_t i);       // retorno do adversário: sinal x distância² (MCPS.m², 0 = não medido)
+uint16_t tof_alvo_leituras(uint8_t i);    // da última medida: leituras do adversário
+int16_t  tof_alvo_perto_mm(uint8_t i);    // medianas da medida perto e da longe: distância (mm) e sinal (MCPS)
+float    tof_alvo_perto_sinal(uint8_t i);
+int16_t  tof_alvo_longe_med(uint8_t i);
+float    tof_alvo_longe_sinal(uint8_t i);
+uint8_t  tof_alvo_resultado(uint8_t i);   // longe: 0 não viu, 1 sinal mantido, 2 sinal baixado, 3 baixado até o ruído
+float    tof_ruido_sinal(uint8_t i);      // ruído aprendido no passo 1 (MCPS, 0 = nada aprendido)
+int16_t  tof_alcance(uint8_t i);          // maior leitura aceita do sensor (mm da face): o círculo de TOF_ALCANCE_MM e os limites
+int16_t  tof_alvo_alcance(uint8_t i);     // até onde o sensor vê esse adversário agora (mm, 0 = não medido)
 
 // filtro de leitura falsa (TOF_FILTRO_STATUS, TOF_SINAL_*, TOF_CONFIRMA no config.h)
 struct TofDiag {

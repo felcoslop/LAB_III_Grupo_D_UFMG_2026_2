@@ -92,6 +92,38 @@ robo.cfg = {};
 await pagina.evaluate(() => enviar("s1", true));
 confere(await ate(async () => !/fundo/.test(await pagina.textContent("#ca3"))), "firmware sem fundo (C antiga): nada aparece");
 
+// calibração dos ToF no dojô, passo a passo: vazio, depois perto e longe de cada sensor, com o alvo tracejado no radar
+const nGeo = await pagina.evaluate(() => S.geo.length);
+const geo0 = await pagina.evaluate(() => S.geo[0].n), geo1 = await pagina.evaluate(() => S.geo[1].n);
+robo.recebidos.length = 0;
+confere(/sem nada no dojô/.test(await pagina.textContent("#tcPasso")) && !(await pagina.isDisabled("#tcVai")), "calibração no dojô: começa no passo sem nada no dojô");
+await pagina.click("#tcVai");
+confere(await ate(() => robo.recebidos.includes("tofcal vazio")), "o primeiro passo manda tofcal vazio");
+confere(await ate(async () => new RegExp(`${geo0}, perto`).test(await pagina.textContent("#tcPasso"))), "com o ok do robô passa para o primeiro sensor, perto", await pagina.textContent("#tcPasso"));
+confere(/5 cm/.test(await pagina.textContent("#tcTexto")), "e pede o adversário a 5 cm do quadradinho preto");
+await pagina.click("#tcVai");
+confere(await ate(() => robo.recebidos.includes(`tofcal perto ${geo0}`)), `manda tofcal perto ${geo0}`);
+confere(await ate(async () => new RegExp(`${geo0}, longe`).test(await pagina.textContent("#tcPasso"))), "e depois pede o longe do mesmo sensor");
+const longeTxt = await pagina.textContent("#tcTexto");
+confere(/faixa branca/.test(longeTxt) && /\d+,\d cm/.test(longeTxt), "o longe diz a distância da lente em cm (face de fora onde começa a faixa branca)", longeTxt.slice(-80));
+robo.cfg = { tcAviso: true };
+await pagina.click("#tcVai");
+confere(await ate(() => robo.recebidos.includes(`tofcal longe ${geo0}`)), `manda tofcal longe ${geo0}`);
+confere(await ate(async () => new RegExp(`${geo1}, perto`).test(await pagina.textContent("#tcPasso"))), "e passa para o segundo sensor");
+confere(await ate(async () => /Aviso: tofcal longe/.test(await pagina.textContent("#tcErro"))), "o aviso que chega depois do ok aparece no cartão");
+confere(await ate(async () => /adversário até 48 cm/.test(await pagina.textContent("#ca0"))), "a tabela mostra até onde o sensor vê o adversário (C com 9 campos)");
+robo.cfg = { tcNaoVe: geo1 };
+await pagina.click("#tcVai");
+confere(await ate(async () => /nao viu o adversario/.test(await pagina.textContent("#tcErro"))), "sensor que não vê: o erro aparece e o passo fica");
+confere(new RegExp(`${geo1}, perto`).test(await pagina.textContent("#tcPasso")), "e continua no mesmo sensor");
+robo.cfg = {};
+for (let k = 1; k < nGeo; k++) await pagina.click("#tcPula");
+confere(await ate(async () => /Pronto/.test(await pagina.textContent("#tcPasso"))), "pulando os outros sensores chega ao fim");
+await pagina.click("#tcRecomeca");
+confere(/sem nada no dojô/.test(await pagina.textContent("#tcPasso")), "Recomeçar volta ao primeiro passo");
+robo.tcAlvo = {};
+await pagina.evaluate(() => enviar("s1", true));
+
 // o fluxo cai e o navegador reconecta; o painel pede o cabeçalho de novo
 const s1Antes = robo.recebidos.filter((c) => c === "s1").length;
 robo.derrubaFluxos();

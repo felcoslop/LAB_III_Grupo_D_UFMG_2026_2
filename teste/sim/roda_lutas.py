@@ -35,6 +35,8 @@ def roda(binario, semente, oponente, cor, dip, fora, tempo, extra=()):
     cmd += list(extra)
     saida = subprocess.run(cmd, capture_output=True, text=True, timeout=300).stdout.strip().splitlines()
     linha = saida[-1] if saida else ""
+    if any(l.startswith("tofcal: INCOMPLETA") for l in saida):     # opção -A: a calibração no dojô não terminou
+        raise RuntimeError(f"calibração no dojô incompleta em {' '.join(cmd)}")
     valores = linha.split(",")
     if len(valores) != len(CAMPOS):
         raise RuntimeError(f"saída inesperada de {' '.join(cmd)}: {linha!r}")

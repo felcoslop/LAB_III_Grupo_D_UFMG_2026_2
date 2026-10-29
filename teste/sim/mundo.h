@@ -81,7 +81,7 @@ public:
   // sensores do nosso robô
   double bordaMv(double bx, double by);                   // TCRT5000 no ponto do corpo (mm)
   bool   opForaVisivel = false;   // o oponente caído continua visível para os ToF, parado além da borda (opção -k do luta)
-  bool   opOculto = false;   // o oponente some para os ToF (aprendizado com nada na frente, opção -V do luta)
+  bool   opOculto = false;   // o oponente some para os ToF e não encosta (aprendizado com nada na frente, opção -V do luta)
   // mm, 8190 sem nada; razao (opcional): sinal do alvo dividido pelo limiar do perfil (1 = no limite do chip)
   int    tofMede(double sx, double sy, double angGraus, const PerfilToF& pf, int* quem, double* razao = nullptr);
   double alcanceVisivel(double sx, double sy, double angGraus, int* quem);   // distância geométrica sem ruído

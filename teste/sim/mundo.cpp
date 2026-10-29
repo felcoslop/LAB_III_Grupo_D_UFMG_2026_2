@@ -121,7 +121,7 @@ void Mundo::contatoRobos(double& fxA, double& fyA, double& tqA, double& fxB, dou
   fxA = fyA = tqA = fxB = fyB = tqB = 0;
   nosso.cargaExtra = op.cargaExtra = 0;
   contato = false;
-  if (nosso.fora || op.fora) return;
+  if (nosso.fora || op.fora || opOculto) return;    // o oponente escondido (aprendizado com nada na frente) não encosta
   const Robo& A = nosso; const Robo& B = op;
   double ax[2] = {std::cos(A.th), -std::sin(A.th)}, ay[2] = {std::sin(A.th), std::cos(A.th)};
   double bx[2] = {std::cos(B.th), -std::sin(B.th)}, by[2] = {std::sin(B.th), std::cos(B.th)};
