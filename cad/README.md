@@ -56,7 +56,7 @@ O STEP não diz o material. As dez primeiras seguem o PLA do chassi do grupo, e 
 | `expansion_board_esp_32_shield_CAD211.stl` | extensora do ESP32 de 30 pinos (montagem) | x -25,6 a 27,8; y -38,8 a 32,9; z 22,2 a 37,1 | 60074 | 9,18 |
 | `esp32_wroom_32D_kitV1.stl` | ESP32 DevKit V1 com o ESP32-WROOM-32D (montagem) | x -13,3 a 15,3; y -38,1 a 15,2; z 28,4 a 42,0 | 51918 | 2,89 |
 
-O STEP não traz a ponte H HW-956, o BMS e as três células da bateria 3S, a célula 18650 da lógica, o regulador TPS63070, a chave KCD1, o botão de início, a chave DIP, os módulos VL53L0X nem os fios. Esses itens estão no editor 3D v11 e na página `montagem.html`.
+O STEP não traz a ponte H HW-956, o BMS e as três células da bateria 3S, a célula 18650 da lógica, o regulador TPS63070, a chave KCD1, o botão de início, a chave DIP, os módulos VL53L0X nem os fios. Esses itens estão no modelo do editor 3D v11, em `doc/montagem/`.
 
 ## Posição dos sensores no config.h
 
@@ -76,11 +76,11 @@ Desde 29/10 as tabelas `TOF_TABELA` e `BORDA` do robô montado (`GEOMETRIA_BANCA
 | BTE | Linha_L | -23,8; 71,0 | -24, 71 | face a 3 mm | |
 | BTD | Linha_R | -23,8; -71,0 | -24, -71 | face a 3 mm | |
 
-O LE e o LD ficam alinhados um com o outro, 54 mm à frente do eixo. O TE e o TD ficam juntos no meio da traseira, nos dois suportes altos (SS_TL e SS_TR, de 9 a 41 mm do chão) colados na base, com o módulo de pé; o direito fica 1 mm mais perto do centro que o esquerdo, e a tabela usa ±12 mm. O `LENTE_ALTURA_MM` (18,7) e o `LENTE_TRAS_ALTURA_MM` (25) do `config.h` só servem para o desenho do painel: as placas são verticais, então o firmware trata os feixes como horizontais. Com a lente a 18,7 mm, a borda de baixo do cone de 25° chega ao chão a uns 85 mm do sensor, o que ajuda a explicar as leituras falsas do chão no cone (o filtro de leitura falsa do README trata disso).
+O LE e o LD ficam alinhados um com o outro, 54 mm à frente do eixo. O TE e o TD ficam juntos no meio da traseira, nos dois suportes altos (SS_TL e SS_TR, de 9 a 41 mm do chão) colados na base, com o módulo de pé; o direito fica 1 mm mais perto do centro que o esquerdo, e a tabela usa ±12 mm. O `LENTE_ALTURA_MM` (18,7) e o `LENTE_TRAS_ALTURA_MM` (25) do `config.h` só servem para o desenho do painel: as placas são verticais, então o firmware trata os feixes como horizontais. Com a lente a 18,7 mm, a borda de baixo do cone de 25° chega ao chão a uns 85 mm do sensor, o que ajuda a explicar as leituras falsas do chão no cone (a calibração dos ToF no dojô, no README da raiz, trata disso).
 
 Os sensores de borda de trás ficam a 23,8 mm do eixo (`BORDA_ATE_RODA_MM`), 2,7 mm mais perto que no editor 3D v11; o `static_assert` da cinemática confere que a distância de parada (38,3 mm) ainda cabe na margem da faixa branca (25 mm) mais essa distância. O contorno do corpo no `config.h` vai de -31 a 118 mm em x e de -74,5 a 74,5 mm em y, com 55 mm de altura.
 
-O `doc/montagem/` e a página `montagem.html` continuam com o chassi do editor 3D v11; o gerador da página lista no aviso dela os sensores que ficam em outro lugar.
+O `doc/montagem/` continua com o chassi do editor 3D v11.
 
 ## Conferência das malhas
 
