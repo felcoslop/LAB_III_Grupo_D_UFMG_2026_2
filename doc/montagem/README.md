@@ -6,10 +6,12 @@ fluxo de arquivos e a conferência de espaço no chassi de dois andares do edito
 grupo, outubro de 2026).
 
 O STEP final do projeto mecânico (`LAB3-Modelagem_2.step`) está dividido em um STL por objeto em
-`cad/stl/` (veja `cad/README.md`). Esta pasta ainda usa o chassi do editor v11, com o suporte de
-VL53L0X de terceiros e os suportes angulares de 160°. O CAD final tem suportes próprios (`SS_*`) e
-posições diferentes para o TE e o TD e para os TCRT5000, listadas em `cad/README.md`; a conferência de
-espaço e as pendências abaixo valem para o editor v11 até essa troca.
+`cad/stl/` (veja `cad/README.md`), e desde 29/10 o `config.h` usa as posições dele. Esta pasta ainda
+usa o chassi do editor v11, com o suporte de VL53L0X de terceiros e os suportes angulares de 160°. O
+CAD final tem suportes próprios (`SS_*`), o LE e o LD 8 mm mais para a frente, o TE e o TD juntos no
+meio da traseira, de pé, e os TCRT5000 da frente a 71 mm do eixo; o `gera_montagem.py` lista essas
+diferenças no aviso da página, em vez de parar. A conferência de espaço e as pendências abaixo valem
+para o editor v11.
 
 ## Arquivos
 
@@ -21,7 +23,7 @@ espaço e as pendências abaixo valem para o editor v11 até essa troca.
 | `ferramentas/roteia_fios.py` | acha o caminho de cada fio por dentro do chassi (voxels de 1,5 mm, custo mínimo, folga de 1,5 mm) e grava `rotas_fios.json`, com a lista de conectores de jumper que batem no chassi |
 | `rotas_fios.json` | pontos de passagem de cada fio; gerado, não editar |
 | `montagem_src.html` | modelo da página, com as marcações que o gerador troca pelas peças e pelos dados |
-| `ferramentas/gera_montagem.py` | monta a página, a lista de jumpers e a lista de interferências (`interferencias.json`, nesta pasta); para se o editor e o `config.h` discordarem na posição ou no ângulo de um sensor |
+| `ferramentas/gera_montagem.py` | monta a página, a lista de jumpers e a lista de interferências (`interferencias.json`, nesta pasta); põe no aviso da página os sensores em que o editor e o `config.h` (CAD final) discordam na posição ou no ângulo |
 | `modelos/chassi/` | os STL do chassi do grupo, uma peça por arquivo (base, rampa, laterais, hastes, tampa, suportes dos motores, prateleira, calço em V e suportes de 160°) |
 | `modelos/` | suporte do VL53L0X (`vl53l0x-bracket.stl`, do Cults3D, e o `.scad` de origem) e o módulo CJVL53L0XV2 no rebaixo dele (`cj_vl53l0x.stl`, do `ferramentas/gera_modulo_cj.py`) |
 
@@ -34,7 +36,7 @@ Para trocar o chassi:
 
 ```
 python ferramentas/exporta_pecas.py robo_3d_editor.html
-python ferramentas/gera_montagem.py          # confere o config.h contra o editor
+python ferramentas/gera_montagem.py          # lista os sensores que diferem do config.h
 python ferramentas/roteia_fios.py
 python ferramentas/gera_montagem.py --interferencias
 ```
@@ -59,9 +61,9 @@ VCC e GND no trio do seu GPIO (o D0 fica sem fio).
 
 Os sete sensores de oponente usam o suporte do grupo (módulo CJVL53L0XV2 no rebaixo do suporte de
 PLA): FE, FC e FD na face inclinada da frente (o FC em calço em V), LE e LD retos na lateral à
-frente do eixo, TE e TD em suportes angulares de 160° atrás da roda. As posições e os ângulos saem
-do editor e batem com a tabela `TOF` do `config.h` (o gerador confere, com 2 mm e 1 grau de
-tolerância):
+frente do eixo, TE e TD em suportes angulares de 160° atrás da roda. As posições e os ângulos abaixo
+são os do editor v11; os do robô final, que o `config.h` usa, estão em `cad/README.md` (seção
+Posição dos sensores no config.h):
 
 | Sensor | x (mm) | y (mm) | Ângulo | Altura da lente |
 |---|---|---|---|---|
@@ -86,7 +88,7 @@ decisão do projeto mecânico.
 | 6 | TCRT5000 da frente (BFE e BFD) | face a x = 95,5 mm e y = ±62 mm, com a placa para dentro do chassi; o módulo encosta na base e na rampa (encaixe nos furos) | rasgo na rampa para o PCB, se a placa não passar |
 | 7 | Chave KCD1 (furo C) e botão de início (furo B) | os dois corpos se sobrepõem 80 mm³ (flange da KCD1 contra o botão de 12 x 12 mm) | afastar o botão uns 2 mm ou diminuir a flange |
 | 8 | Células da bateria 3S | os polos + das três células ficam do mesmo lado: as fitas de níquel entre elas atravessam 69 mm de célula, a menos que a célula 2 seja girada | girar a célula 2 no editor |
-| 9 | Altura das lentes do TE e do TD | 29 e 30 mm, contra 23 a 24 mm das outras | só informativo (o `LENTE_ALTURA_MM` do `config.h` é a altura das lentes da frente e das laterais) |
+| 9 | Altura das lentes do TE e do TD | 29 e 30 mm, contra 23 a 24 mm das outras | só informativo (no robô final as lentes ficam a 18,7 mm, e as do TE e do TD a 25 mm: `LENTE_ALTURA_MM` e `LENTE_TRAS_ALTURA_MM` do `config.h`) |
 | 10 | Modelos da extensora e do ESP32 | o editor usa uma placa de 44 pinos (22 fileiras de 2,23 mm); o DevKit de 30 pinos tem 15 pinos por lado, então os trios dos GPIOs foram postos nas 15 últimas fileiras, do lado do USB | trocar pelos modelos reais e rodar o `exporta_pecas.py` |
 
 Posições dos pinos medidas nas malhas: a ordem dos pinos do VL53L0X (VIN, GND, SCL, SDA, GPIO1,
@@ -97,8 +99,8 @@ S e a outra no V, 3,3 V, sem resistor, com o pull-down interno); o botão BOOT d
 
 ## Posições dos componentes
 
-As posições dos componentes são as do editor 3D; as dos sensores também estão no `config.h`, e o
-gerador para se as duas fontes discordarem. A lista de interferências no fim da página (voxels de
+As posições dos componentes são as do editor 3D; as dos sensores no robô final estão no `config.h`
+(CAD final), e o gerador põe no aviso da página os sensores em que as duas fontes discordam. A lista de interferências no fim da página (voxels de
 1 mm, sobreposição de mais de 2 mm) mostra o que colide; os pares do módulo com o suporte, do
 suporte com a parede da rampa e dos pinos do ESP32 na extensora são encaixes e aparecem marcados.
 Os caminhos dos fios são calculados no volume das peças e não substituem a conferência da
