@@ -385,7 +385,7 @@ static bool podeLeque() {
   return distOponente() > LEQUE_FECHA_MM + 120 && fabsf(P.op.angulo) <= ABERTURA_ANG_MAX_DEG;
 }
 
-// Oponente colado atrás (só com os 7 sensores, que veem atrás): girar 180 graus na frente dele
+// Oponente colado atrás (com 7 sensores ou com o 5t, que veem atrás): girar 180 graus na frente dele
 // leva quase meio segundo e mostra a lateral, então o robô empurra de ré, com o mesmo torque.
 static float erroRe() { float e = P.op.angulo - 180.0f; if (e < -180) e += 360; return e; }
 static bool atrasColado() {

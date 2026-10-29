@@ -223,8 +223,8 @@ inline const CfgToF* tof_em_uso() {
 #define TOF_ALCANCE_TRAS_MM 200
 #define TOF_MIN_MM        15      // leitura menor que isso é descartada
 // Fundo dos ToF: peça do próprio robô dentro do cone de um sensor (fio, parafuso, quina do chassi), que ele mede o tempo
-// todo e o rastreador tomaria por oponente encostado (o sensor "alucina"). O comando "fundo" (botão "Aprender fios perto
-// dos ToF" no painel), com o robô parado em ESPERA e nada a menos de 10 cm dele, mede cada sensor por FUNDO_APRENDE_MS:
+// todo e o rastreador tomaria por oponente encostado (o sensor "alucina"). O comando "fundo" (botão "Aprender com
+// nada na frente" no painel), com o robô parado em ESPERA e nada a menos de 1 m dele, mede cada sensor por FUNDO_APRENDE_MS:
 // se pelo menos FUNDO_FRACAO das leituras caem a até FUNDO_MAX_MM da face, a faixa dessas leituras, com FUNDO_TOL_MM de
 // folga de cada lado, fica gravada na memória do robô e passa a valer como "sem informação" para aquele sensor (nem
 // oponente, nem vazio). O que aparecer mais perto que a peça (o oponente encostando) ou mais longe continua valendo.
@@ -509,8 +509,8 @@ inline int16_t borda_y(uint8_t i) {
 // só por um lateral (LE, LD) ou por um traseiro (TE, TD), ou estimado a mais de ALINHA_FRENTE_MAX_DEG do centro, o robô fica
 // parado. ALINHA_SO_FRENTE 0 volta a usar todos os sensores. A luta e a contagem de 5 s usam sempre todos.
 #define ALINHA_SO_FRENTE      1
-#define ALINHA_SENSOR_FRENTE_DEG 30   // sensor da frente: ângulo de montagem até isso (FE e FD a 17 graus, FC a 0)
-#define ALINHA_FRENTE_MAX_DEG 35.0f  // campo dos três ToF da frente (17 graus + meio cone de 12,5) com folga
+#define ALINHA_SENSOR_FRENTE_DEG 30   // sensor da frente: ângulo de montagem até isso (FE e FD a 20 graus, FC a 0)
+#define ALINHA_FRENTE_MAX_DEG 35.0f  // campo dos três ToF da frente (20 graus + meio cone de 12,5) com folga
 #define ALINHA_SEGUE_MS       500    // demonstração: depois de perder o oponente de vista, ainda segue a estimativa por esse tempo
 #define ALINHA_BUSCA_W_DPS    130    // giro do pulso de busca (contagem de 5 s: oponente fora da vista)
 #define ALINHA_BUSCA_PULSO_MS 230    // 30 graus por pulso, menos que o campo dos três ToF da frente
@@ -524,9 +524,9 @@ inline int16_t borda_y(uint8_t i) {
 #define PINO_LED          -1
 // LED de robô travado (opcional, pode comprar depois): acende enquanto o empurrão estiver travado
 // ou a manobra de destravar rodar, e apaga quando o robô se solta. Anodo no pino (resistor de
-// 330 ohms em série) e catodo no GND. Com 7 ToF não sobra pino de saída livre: o GPIO 1 (TX0) é o
-// único que serve, ao custo do terminal serial durante a luta (use a telemetria sem fio). Com 5
-// ToF os GPIO 16 e 4 ficam livres. -1 deixa o LED desligado e o código nem entra no binário.
+// 330 ohms em série) e catodo no GND. Com a pinagem atual o GPIO 33 é o único de saída livre (o GPIO 1, TX0,
+// também serve, ao custo do terminal serial durante a luta); com 5 ToF e as laterais, os GPIO 16 e 4 do TE e do TD
+// também ficam livres (no 5t são os 5 e 17 das laterais). -1 deixa o LED desligado e o código nem entra no binário.
 #ifndef PINO_LED_TRAVA
 #define PINO_LED_TRAVA    -1
 #endif

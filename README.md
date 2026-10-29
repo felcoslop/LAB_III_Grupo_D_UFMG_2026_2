@@ -60,7 +60,7 @@ A senha do Wi-Fi é a do computador ou do celular para entrar na rede do robô. 
 | Chave DIP | as 4 pernas de um lado unidas e ligadas no V; do outro lado, as vias 1 a 4 no S dos GPIO 12, 14, 32 e 15 |
 | Chave liga e desliga KCD1 | em série no + da célula 18650 da lógica, antes do TPS63070 |
 | Sensores de linha BFE, BFD, BTE e BTD | trios dos GPIO 34, 35, 39 (VN) e 36 (VP): A0 no S, VCC no V, GND no G; o D0 fica sem fio |
-| ToF LE, FE, FC, FD e LD (TE e TD com 7) | trios dos GPIO 17, 23, 19, 18 e 5 (16 e 4): XSHUT no S, VIN no V, GND no G; SDA e SCL pelas emendas até os GPIO 21 e 22 |
+| ToF LE, FE, FC, FD e LD (TE e TD com 7 ou com o 5t) | trios dos GPIO 17, 23, 19, 18 e 5 (16 e 4): XSHUT no S, VIN no V, GND no G; SDA e SCL pelas emendas até os GPIO 21 e 22 |
 | Ponte H | IN1 a IN4 no S dos GPIO 25, 26, 27 e 13; GND no G |
 | Livre | GPIO 33 |
 
@@ -71,6 +71,7 @@ A tabela completa está em [Hardware](#hardware), e a ligação fio a fio na pá
 - Baixe a pasta `firmware/sumo_esp32` inteira, não só o `config.h`.
 - No `config.h`, mude só o que depende do uso: `USAR_MOTORES 1` para as rodas andarem, `USAR_WIFI 1` para o painel e a gravação sem cabo, e `INVERTE_ESQ` e `INVERTE_DIR` conforme o teste com as rodas no ar (no W do painel as duas rodas giram para a frente). Os pinos, `QTD_TOF 5` e `AUTO_START 0` já vêm certos.
 - DIP 1 desligada na hora de ligar o ESP32, e o botão de início solto durante a gravação pela USB.
+- Regravar o firmware (pela USB ou pelo Wi-Fi) não apaga as calibrações nem as opções do painel, que ficam na memória do robô (NVS); só o "Erase All Flash Before Sketch Upload" ligado na IDE apaga tudo.
 - Pelo Wi-Fi: robô em ESPERA, computador na rede `SUMO-ROBO`, porta de rede "sumo at 192.168.4.1" e senha `sumo-ota`. A IDE termina com "Uploading 100% Done"; o robô confere o firmware, reinicia e o Wi-Fi cai por alguns segundos. Detalhes em [Gravação pelo Wi-Fi](#gravação-pelo-wi-fi-ota).
 
 ### Ligar e desligar
@@ -83,10 +84,11 @@ Para desligar: `stop` (ou o botão PARAR do painel), desconecte a bateria dos mo
 
 ### Primeira vez com o robô montado
 
-1. No painel, cartão **Opções do robô**: **Sensores de linha da frente** em **"Como no CAD"** (no chassi final eles ficam virados para a frente) e **Sensores de oponente** conforme os ToF montados.
+1. No painel, cartão **Opções do robô**: **Sensores de linha da frente** em **"Como no CAD"** (no chassi final eles ficam virados para a frente), **Sensores de oponente** conforme os ToF montados (5 com as laterais, 5 com o par de trás ou os 7; o robô reinicia) e **Fim de luta pela borda** em "Desligado" (o padrão: com ele ligado o robô para sozinho na borda com o oponente na frente). Todas as opções estão em [Opções do robô](#opções-do-robô-gravadas-pelo-painel).
 2. **Calibração da pista** no dojô, pela USB ou pelo Wi-Fi ([Calibração da pista](#calibração-da-pista-borda-que-alucina)). Refaça quando mover um sensor de linha.
-3. Conferência: o botão de início acende o LED azul do ESP32 e começa a contagem de 5 s (com `USAR_MOTORES 1` o robô luta depois dela; faça com as rodas no ar e mande `stop`), a DIP 3 ligada mostra a estratégia Fan out no painel e os 4 sensores de linha leem perto de 1000 mV ou mais no preto e uns 260 mV no branco.
-4. Na competição: contagem "Parado" e Wi-Fi "Desliga ao largar" (o regulamento proíbe rádio durante a luta).
+3. **Aprender com nada na frente** (cartão Calibração, comando `fundo`): robô parado no chão onde vai lutar, nada a menos de 1 m, 3 s. Ele grava os fios no cone de cada ToF e o sinal das leituras falsas do chão ([Fundo dos ToF](#fundo-dos-tof-sensor-que-alucina-com-um-fio-na-frente) e [Filtro de leitura falsa](#filtro-de-leitura-falsa-dos-tof-o-chão-no-cone)). Se algum sensor "vê" oponente sem nada na frente, ou deixa de ver um oponente que está lá (sol forte, lâmpada halógena), o botão **Diagnóstico dos ToF** (`tofdiag`) mostra o motivo, e `tofiltro 0` desliga o filtro para comparar.
+4. Conferência: o botão de início acende o LED azul do ESP32 e começa a contagem de 5 s (com `USAR_MOTORES 1` o robô luta depois dela; faça com as rodas no ar e mande `stop`), a DIP 3 ligada mostra a estratégia Fan out no painel e os 4 sensores de linha leem perto de 1000 mV ou mais no preto e uns 260 mV no branco.
+5. Na competição: contagem "Parado" e Wi-Fi "Desliga ao largar" (o regulamento proíbe rádio durante a luta).
 
 O painel abre no PC e no celular pelo Wi-Fi: na rede `SUMO-ROBO`, abra `http://192.168.4.1` no navegador, e ele conecta sozinho ([Painel pelo celular](#painel-pelo-celular)). Se a rede não aparecer, o rádio está desligado: firmware gravado sem `USAR_WIFI 1` (só a USB grava de novo) ou luta começada sem painel (desligue e ligue a KCD1).
 
@@ -109,7 +111,7 @@ O `config.h` vem com `GEOMETRIA_BANCADA 0` (a tabela da bancada só é lida pelo
 - Rumo (a seta do painel) até o oponente ou até os pontos cegos, usado pela máquina de estados na busca.
 - Leitura analógica da linha branca, com confirmação por tempo e calibração guiada em três medidas (ar, preto e branco).
 - Máquina de estados com contagem obrigatória de 5 s, busca, mira, ataque, flanco, ataque de ré e fuga da borda em quatro direções, sem nunca girar para trás quando a borda está atrás.
-- Reconhecimento de travamento sem encoder: o giro preso pelo oponente encostado na lateral vira uma manobra curta de soltura, e o empurrão longo em contato aparece no painel, reconhecido também pela caixa do rastreador parada, com cinco manobras experimentais de saída que se desligam no `config.h`; um modelo térmico de cada motor limita o PWM das manobras se o motor travado esquentar demais.
+- Reconhecimento de travamento sem encoder: o giro preso pelo oponente encostado na lateral vira uma manobra curta de soltura, e o empurrão longo em contato aparece no painel, reconhecido também pela caixa do rastreador parada, com cinco manobras experimentais de saída, desligadas de fábrica, que se escolhem no `config.h` (`ANTI_TRAVA_MANOBRA`) ou com `trava N`; um modelo térmico de cada motor limita o PWM das manobras se o motor travado esquentar demais.
 - Cinemática das duas rodas com o modelo do motor JGB37-520 e da ponte H: cada estado pede avanço em mm/s e giro em graus/s, a fuga da borda usa a tensão toda na hora e o firmware não compila se a distância de parada não couber na margem até as rodas. Os comandos `pwm` e `mov` testam os motores com o robô parado.
 - Painel 2D e 3D em um único arquivo HTML, sem internet, ligado ao robô pela USB ou pelo Wi-Fi, com dados a 50 Hz e comandos pelo navegador.
 - WiFi opcional, com a chave `USAR_WIFI` do `config.h` (0 por padrão): com 0 o firmware não tem uma linha do rádio, sem WiFi e sem Bluetooth, o que deixa o núcleo 0 livre para os sensores e o rastreador, e com 1 o painel funciona sem cabo.
@@ -117,7 +119,7 @@ O `config.h` vem com `GEOMETRIA_BANCADA 0` (a tabela da bancada só é lida pelo
 - Combate em 3D com o mesmo firmware nos dois robôs, na física de Belo Horizonte (gravidade e ar do lugar, pneu de silicone na madeira pintada, choque com restituição), e montagem 3D com cada jumper do esquema, as duas em páginas versionadas no repositório.
 - Calibração da pista no painel (preto do dojô e faixa branca de 2,5 cm, com pares de sensores) que grava um limiar com margem dos dois lados para cada sensor de linha, contra a borda "alucinada" por arranhão, reflexo ou sujeira.
 - Demonstração sem botão, sem chave e sem modo autônomo, só com o painel: "Alinhar com o oponente" (o robô fica no mesmo lugar e só gira, em pulsos, até ficar de frente para o oponente que os sensores da frente veem) e controle remoto WASD, pela USB ou pelo Wi-Fi, valendo com o sensor de linha marcando ou não.
-- Opções do robô no painel, gravadas na memória do ESP32 sem regravar o firmware: modo autônomo, sensores de linha da frente de lado, 5 ou 7 sensores de oponente (com 5, as laterais ou o par de trás), contagem de 5 s com giro até alinhar (o botão de início reinicia a contagem), Wi-Fi ligado na luta e telemetria leve pelo Wi-Fi (só o essencial pelo rádio, para o controle remoto e os ajustes responderem rápido).
+- Opções do robô no painel, gravadas na memória do ESP32 sem regravar o firmware: modo autônomo, sensores de linha da frente de lado, 5 ou 7 sensores de oponente (com 5, as laterais ou o par de trás), contagem de 5 s com giro até alinhar (o botão de início reinicia a contagem), Wi-Fi ligado na luta, telemetria leve pelo Wi-Fi (só o essencial pelo rádio, para o controle remoto e os ajustes responderem rápido) e fim de luta pela borda (desligado de fábrica, um sensor ou os dois).
 - Terminal de comandos pela USB ou pelo painel para teste, calibração e diagnóstico.
 - Página de controle dos motores pelo teclado (`site/controle_motores.html`), para o teste do robô parado pela USB, sem os sensores ligados (o mesmo controle também está no painel, pela USB ou pelo Wi-Fi).
 
@@ -127,7 +129,7 @@ O `config.h` vem com `GEOMETRIA_BANCADA 0` (a tabela da bancada só é lida pelo
 |---|---|---|
 | ESP32 DevKit V1 (ESP32-WROOM-32D, 30 pinos) | 1 | microcontrolador de dois núcleos, com ADC (o rádio só liga com `USAR_WIFI 1`) |
 | Extensora (expansion board) do ESP32 de 30 pinos | 1 | recebe o ESP32 e dá um trio S, V e G por GPIO, no lugar da protoboard |
-| VL53L0X (placas CJVL53L0XV2 / GY-530) | 7 | distância até o oponente: LE, FE, FC, FD, LD, TE e TD (o firmware também compila com 5, sem TE e TD) |
+| VL53L0X (placas CJVL53L0XV2 / GY-530) | 7 | distância até o oponente: LE, FE, FC, FD, LD, TE e TD (com 5 em uso, o painel escolhe as laterais ou o par de trás: 5 ou 5t) |
 | TCRT5000 com comparador LM393 | 4 | linha branca da borda, lida pela saída analógica A0 |
 | Motor JGB37-520, 12 V, 319 rpm (redução de 18,8:1) | 2 | tração, com pneu StickyMAX S20 de 32 mm [ROBOCORE, s.d.b] |
 | Células 18650 (LG 3200) | 3 | bateria 3S, que alimenta os motores pela ponte H |
@@ -139,8 +141,8 @@ O `config.h` vem com `GEOMETRIA_BANCADA 0` (a tabela da bancada só é lida pelo
 | Botão de início de 12 x 12 mm | 1 | start, ligado entre o pino S e o V (3,3 V) do trio do GPIO 2 na extensora, sem resistor (pull-down interno) (furo B da tampa de trás) |
 | Chave DIP de 4 vias | 1 | ligada nos GPIOs 12, 14, 32 e 15: estratégia (DIP 1 a 3) e perfil do oponente escuro (DIP 4) (furo A da tampa de trás) |
 | Jumper fêmea-fêmea | 38 | sensores, ponte H e emendas do I2C (lista completa na página Montagem 3D) |
-| Fio soldado com ponta fêmea, com termorretrátil nas emendas | 23 | duas emendas do SDA e do SCL, chave DIP e TPS63070 |
-| Fio 22 AWG | 17 | motores, bateria 3S, BMS e alimentação da ponte H, soldados nos bornes e terminais |
+| Fio soldado com ponta fêmea, com termorretrátil nas emendas | 25 | duas emendas do SDA e do SCL, chave DIP e TPS63070 |
+| Fio 22 AWG | 15 | motores, bateria 3S, BMS e alimentação da ponte H, soldados nos bornes e terminais |
 | Peças impressas em PLA | 17 | Base, Frente1 e Frente2, Laterais, Hastes, Topo, suportes dos motores e sete suportes de sensor SS_* ([`cad/`](cad/README.md)) |
 
 Os interruptores são três: a chave DIP (estratégia e perfil), a chave liga e desliga KCD1 (só a lógica) e o botão de início. O ramo dos motores não tem chave própria.
@@ -222,7 +224,7 @@ O par na frente melhora um pouco a mira nas diagonais, mas não muda o que passa
 
 ![Radar 2D do painel com 7 sensores e o oponente atrás, visto só pelo TE](doc/img/radar_7_sensores.jpg)
 
-Com a pinagem da placa nova, os sensores de linha de trás no VN e no VP, a DIP 3 no 32 e o botão de início no 2, o único GPIO livre é o 33, que serve de saída e poderia acionar o XSHUT de um 8º sensor. Um 8º sensor precisaria de um pino da chave DIP ou de um expansor I2C, como o PCF8574, e ainda deixaria o número de sensores par, o que o livro desaconselha [DEDE, s.d.].
+Com a pinagem da placa nova, os sensores de linha de trás no VN e no VP, a DIP 3 no 32 e o botão de início no 2, o único GPIO livre é o 33, que serve de saída e poderia acionar o XSHUT de um 8º sensor. Um 8º sensor poderia usar o GPIO 33 no XSHUT (um 9º precisaria de um expansor I2C, como o PCF8574), mas deixaria o número de sensores par, o que o livro desaconselha [DEDE, s.d.].
 
 ## Cinemática das rodas
 
@@ -237,7 +239,7 @@ flowchart LR
     FF --> MOT["motores.cpp<br/>PWM na ponte H"]
     FF --> EST2["modelo ao contrário<br/>velocidade estimada das rodas"]
     EST2 --> RAS["rastreador<br/>gira o mapa junto"]
-    EST2 --> GIR["GIRO_BORDA<br/>mede os 135 graus"]
+    EST2 --> GIR["GIRO_BORDA<br/>mede o giro"]
 ```
 
 ### Simulador na web
@@ -266,7 +268,7 @@ O modelo do motor é uma reta de tensão por velocidade que passa pelos dois pon
 | Resultado do modelo | Valor |
 |---|---|
 | Velocidade máxima em linha reta | 478 mm/s (cerca de 555 mm/s com a bateria cheia) |
-| Giro máximo no eixo | 417 graus/s, meia volta em 0,43 s |
+| Giro máximo no eixo | 432 graus/s, meia volta em 0,42 s |
 | kS, kV e kA de cada roda | 1,5 V; 19,6 mV por mm/s; 1,25 mV por mm/s² |
 | Força no chão na partida, por roda | 3,9 N, no limite dos 3,9 N que o atrito permite com atrito 1 |
 | Distância de parada na borda, no pior caso | 38 mm |
@@ -292,18 +294,18 @@ O JGB37-520 deste projeto não tem encoder. Por isso o mesmo modelo, rodado ao c
 | BUSCA com o oponente provável à frente, ou no avanço curto | 240 mm/s | 0 | normal |
 | MIRA até 40 graus | `VEL_MAX.cos(ângulo)` | `6.ângulo`, até 370 graus/s | normal |
 | MIRA acima de 40 graus | 0 | 370 graus/s para o lado do oponente | normal |
-| ATAQUE | `VEL_MAX` | `6.ângulo` (correção) | normal |
+| ATAQUE | `VEL_MAX` | `2.ângulo` (correção, `K_ATAQUE`) | normal |
 | RECUO | `-VEL_MAX` | 0 | borda |
 | AVANCO_BORDA | `VEL_MAX` | 0 | borda |
-| GIRO_BORDA | 0 | 370 graus/s, até 135 graus estimados | normal |
+| GIRO_BORDA | 0 | 370 graus/s, até ficar de frente para o centro do dojô (sem localização: 180° menos o ângulo da batida, ou 135° com um sensor) | normal |
 
-A mira é proporcional: o giro pedido é 6 graus/s para cada grau de erro, e o erro cai a 37% em cerca de 0,17 s. Com o oponente a 20 graus para a esquerda, por exemplo, a mira pede 120 graus/s de giro e 450 mm/s de avanço. Os dois juntos não cabem nas rodas, então a desaturação baixa o avanço para 340 mm/s e as rodas ficam em 202 mm/s (esquerda) e 478 mm/s (direita): uma curva fechada para o oponente, sem perder a mira. No ataque, a mesma correção mantém o oponente no centro enquanto o robô empurra.
+A mira é proporcional: o giro pedido é 6 graus/s para cada grau de erro, e o erro cai a 37% em cerca de 0,17 s. Com o oponente a 20 graus para a esquerda, por exemplo, a mira pede 120 graus/s de giro e 450 mm/s de avanço. Os dois juntos não cabem nas rodas, então a desaturação baixa o avanço para uns 346 mm/s e as rodas ficam em 213 mm/s (esquerda) e 478 mm/s (direita): uma curva fechada para o oponente, sem perder a mira. No ataque, uma correção menor (`K_ATAQUE`, 2 graus/s por grau de erro) mantém o oponente no centro enquanto o robô empurra.
 
 ### A borda vem antes de tudo
 
-O RECUO e o AVANCO_BORDA usam o perfil da borda: sem limitador e com a tensão toda no sentido da fuga já na primeira volta do loop. No pior caso, com a bateria cheia e o robô a 555 mm/s, o robô percorre uns 3 mm durante os 6 ms de confirmação da borda e da volta do loop e mais 35 mm freando com a roda patinando para trás (atrito 0,7 e 80% do peso nas rodas), cerca de 38 mm no total. A margem é a faixa branca de 25 mm somada à distância entre o sensor de borda e o eixo das rodas, 60 mm no robô, ou seja, 85 mm. O `cinematica.cpp` faz essa conta durante a compilação (`static_assert`): um motor mais rápido, uma roda maior ou uma bateria com mais tensão que quebrem a margem param a compilação com uma mensagem de erro. Na frenagem mais longa, a ponta da lâmina pode passar da borda do dojô por um instante, mas as rodas ficam sempre a mais de 45 mm dela.
+O RECUO e o AVANCO_BORDA usam o perfil da borda: sem limitador e com a tensão toda no sentido da fuga já na primeira volta do loop. No pior caso, com a bateria cheia e o robô a 555 mm/s, o robô percorre uns 3 mm durante os 6 ms de confirmação da borda e da volta do loop e mais 35 mm freando com a roda patinando para trás (atrito 0,7 e 80% do peso nas rodas), cerca de 38 mm no total. A margem é a faixa branca de 25 mm somada à menor distância entre um sensor de borda e o eixo das rodas, 23,8 mm no robô (os sensores de trás, `BORDA_ATE_RODA_MM`), ou seja, 48,8 mm. O `cinematica.cpp` faz essa conta durante a compilação (`static_assert`): um motor mais rápido, uma roda maior ou uma bateria com mais tensão que quebrem a margem param a compilação com uma mensagem de erro. Na frenagem mais longa, a ponta da lâmina pode passar da borda do dojô por um instante, mas as rodas ficam a uns 10 mm dela no pior caso.
 
-O giro de recuperação (GIRO_BORDA) também mudou. Antes ele durava um tempo fixo e ignorava a borda; agora ele termina quando a cinemática estima 135 graus, com 900 ms como limite de segurança, e continua vigiando a borda: uma quina que volta ao branco no meio do giro, ou um empurrão do oponente, leva o robô de novo ao RECUO ou ao AVANCO_BORDA.
+O giro de recuperação (GIRO_BORDA) também mudou. Antes ele durava um tempo fixo e ignorava a borda; agora ele termina quando a cinemática estima o giro pedido (de frente para o centro do dojô, ou 180° menos o ângulo da batida, ou 135°; veja Fuga da borda), com 900 ms como limite de segurança, e continua vigiando a borda: uma quina que volta ao branco no meio do giro, ou um empurrão do oponente, leva o robô de novo ao RECUO ou ao AVANCO_BORDA.
 
 ### Acerto do modelo com o robô montado
 
@@ -336,7 +338,7 @@ No dojô de 77 cm, cada robô vê o outro assim que os 5 s acabam, e antes das a
 
 Depois da largada, no Flank, com o oponente à vista a mais de 24 cm e sem investida, o robô mira 35° ao lado dele; com o desvio constante, o caminho vira uma espiral que termina na lateral do oponente. O lado é o que tem mais espaço até a borda, pela localização no dojô. A 18 cm do oponente, com ele aberto mais de 75°, depois de 1,5 s ou se ele investir, o robô ataca direto. No Fan out, o leque só avança com pelo menos 20 cm livres à frente.
 
-Algumas regras valem nas três estratégias. Um oponente que vem de frente a mais de 300 mm/s (investida) é recebido de frente, e o robô empurra com o torque todo: o JGB37-520 tem redução de 18,8:1, e um robô rápido costuma ter pouco torque, então oferecer a lateral numa curva é o pior caso. Com o oponente colado na frente, o ToF pode perder a leitura por estar perto demais, e o ataque continua por 400 ms sem confirmação. Com o oponente colado atrás (versão de 7 sensores), o robô empurra de ré em vez de girar 180° na frente dele. Uma leitura abaixo de 15 mm, o mínimo do VL53L0X, conta como oponente encostado naquele lado: o rastreador recebe essa posição, e o robô vira para ele em vez de perseguir outra coisa. E a busca sem pista começa voltando para o meio do dojô, quando a localização mostra o robô a mais de 15 cm do centro.
+Algumas regras valem nas três estratégias. Um oponente que vem de frente a mais de 300 mm/s (investida) é recebido de frente, e o robô empurra com o torque todo: o JGB37-520 tem redução de 18,8:1, e um robô rápido costuma ter pouco torque, então oferecer a lateral numa curva é o pior caso. Com o oponente colado na frente, o ToF pode perder a leitura por estar perto demais, e o ataque continua por 400 ms sem confirmação. Com o oponente colado atrás (com 7 sensores ou com o 5t), o robô empurra de ré em vez de girar 180° na frente dele. Uma leitura abaixo de 15 mm, o mínimo do VL53L0X, conta como oponente encostado naquele lado: o rastreador recebe essa posição, e o robô vira para ele em vez de perseguir outra coisa. E a busca sem pista começa voltando para o meio do dojô, quando a localização mostra o robô a mais de 15 cm do centro.
 
 ### Travamento
 
@@ -374,7 +376,7 @@ A borda vem antes de qualquer estratégia. Cada sensor de borda confirmado no br
 
 Depois do recuo, o GIRO_BORDA vira o robô de frente para o centro do dojô, pela localização, que é a direção com mais dojô livre pela frente (até o diâmetro menos o tamanho do robô), e a busca leva o robô de volta para o meio. Sem localização confiável, numa batida de frente, com os dois sensores da frente no branco, o giro é de 180° menos o ângulo da batida: a distância que o robô ainda andou entre o toque do primeiro e o do segundo sensor, sobre os 12,4 cm entre eles, dá o ângulo da faixa, e a perpendicular à faixa aponta para o centro. Com um sensor só, o giro é de 135° para longe dele. O giro para na hora em que algum ToF vê o oponente, e continua vigiando a borda.
 
-Antes, a ré parava 10 ms depois de os sensores da frente saírem do branco. Como eles ficam a uns 11 cm do eixo das rodas, girando no eixo logo ali eles varriam para a frente e voltavam para a faixa, e o robô "se arrastava" pela linha. O oponente empurrado para fora também continua visível logo além da faixa: os ToF da frente o viam no começo do giro e, com 7 sensores, o TE e o TD o viam atrás depois do giro, e o robô voltava para cima da faixa atrás dele. A **memória da borda** guarda a reta da faixa de cada batida de frente (pelos dois sensores quando os dois tocam; com um só, inclinada 10° para o lado dele) e, pela cinemática, durante 2,5 s ou até o robô se afastar 30 cm dela, toda leitura de qualquer ToF além da faixa vale como "nada no alcance" (`BORDA_MEM_*`).
+Antes, a ré parava 10 ms depois de os sensores da frente saírem do branco. Como eles ficam a uns 9 cm do eixo das rodas, girando no eixo logo ali eles varriam para a frente e voltavam para a faixa, e o robô "se arrastava" pela linha. O oponente empurrado para fora também continua visível logo além da faixa: os ToF da frente o viam no começo do giro e, com 7 sensores, o TE e o TD o viam atrás depois do giro, e o robô voltava para cima da faixa atrás dele. A **memória da borda** guarda a reta da faixa de cada batida de frente (pelos dois sensores quando os dois tocam; com um só, inclinada 10° para o lado dele) e, pela cinemática, durante 2,5 s ou até o robô se afastar 30 cm dela, toda leitura de qualquer ToF além da faixa vale como "nada no alcance" (`BORDA_MEM_*`).
 
 #### Fim de luta pela borda
 
@@ -500,7 +502,7 @@ O atrito do pneu e a restituição do choque são as estimativas com mais incert
 
 O resultado contra o robô igual quase não muda com a física: os dois têm o mesmo pneu e o mesmo limite de tração. Contra o de 1000 rpm, o atrito decide o tempo do empurrão: com pó no dojô, a sobra de tração cai e o empurrão leva uns 13 s.
 
-Com as rodas atrás e o centro de massa 26,9 mm à frente do eixo, 23% do peso fica na ponta da rampa, que arrasta no dojô e não traciona; com o centro de massa sobre o eixo, esse peso iria para os pneus e o empurrão máximo subiria uns 30%. A rampa do outro robô que entra por baixo da frente levanta só a ponta: o peso dela passa para os pneus de quem foi levantado, e por isso encaixar a lâmina por baixo da lâmina do adversário, entre robôs de mesmo torque, ajuda o adversário a empurrar e não ajuda quem encaixou. A lateral e a traseira são os pontos fracos: ali a rampa do outro tira o peso do pneu mais próximo. O par de sensores de borda "de trás" fica 54 mm à frente do eixo, então, andando de ré, a roda chega à borda antes do sensor.
+Com as rodas atrás e o centro de massa 26,9 mm à frente do eixo, 23% do peso fica na ponta da rampa, que arrasta no dojô e não traciona; com o centro de massa sobre o eixo, esse peso iria para os pneus e o empurrão máximo subiria uns 30%. A rampa do outro robô que entra por baixo da frente levanta só a ponta: o peso dela passa para os pneus de quem foi levantado, e por isso encaixar a lâmina por baixo da lâmina do adversário, entre robôs de mesmo torque, ajuda o adversário a empurrar e não ajuda quem encaixou. A lateral e a traseira são os pontos fracos: ali a rampa do outro tira o peso do pneu mais próximo. O par de sensores de borda de trás fica 24 mm atrás do eixo, então, andando de ré, o sensor chega à faixa antes da roda.
 
 No computador:
 
@@ -704,7 +706,7 @@ Os cuidados do firmware: o pedido de gravação só é lido com o robô em ESPER
 
 ### Primeiro teste pela USB
 
-No boot, o terminal mostra a lista de comandos e a tabela de sensores. O comando `lista` deve mostrar todos os ToF como OK; com menos de três, o robô não inicia a luta e o terminal avisa "NAO INICIA" com quantos sensores estão OK (o LED azul do ESP32 é do botão de início, no GPIO 2, e não mostra o estado). O comando `scan` deve encontrar os endereços de 0x30 a 0x34 (até 0x36 com 7 sensores), e um endereço 0x29 indica um sensor sem o fio XSHUT. No modo `id`, a mão cobrindo um sensor por vez faz o terminal escrever o nome dele, o que ajuda a conferir as etiquetas e a cor de cada fio.
+No boot, o terminal mostra a lista de comandos e a tabela de sensores. O comando `lista` deve mostrar todos os ToF como OK; com menos de três, o robô não inicia a luta e o terminal avisa "NAO INICIA" com quantos sensores estão OK (o LED azul do ESP32 é do botão de início, no GPIO 2, e não mostra o estado). O comando `scan` deve encontrar os endereços de 0x30 a 0x34 (até 0x36 com 7 sensores; com o 5t, de 0x31 a 0x33, 0x35 e 0x36), e um endereço 0x29 indica um sensor sem o fio XSHUT. No modo `id`, a mão cobrindo um sensor por vez faz o terminal escrever o nome dele, o que ajuda a conferir as etiquetas e a cor de cada fio.
 
 ### Comandos
 
@@ -766,7 +768,7 @@ Detalhes que importam no uso:
 - O ponto de acesso trabalha com canal de 20 MHz (`esp_wifi_set_bandwidth` em HT20), que é mais estável que os 40 MHz numa sala cheia de redes de 2,4 GHz. Se mesmo assim o rádio engasgar, troque `WIFI_AP_CANAL` (1, 6 ou 11, o que estiver menos ocupado na sala), afaste a antena do ESP32 (a ponta da placa) de metal e de baterias e meça com o comando `wifi`, que mostra as linhas descartadas, e com o `tempo`.
 - A linha `A` (a 50 Hz) agora conta como dado: antes, com a rede cheia ela era guardada como se fosse texto importante e travava o resto do stream; hoje é descartada como a `D` e a `Q`.
 - `WIFI_DESLIGA_SEM_PAINEL 1` (padrão) desliga o rádio sozinho quando a máquina de estados sai da ESPERA (início da luta) sem nenhum painel conectado, e também quando o último painel sai durante a luta. O comando `wifi off` desliga na hora; para ligar de novo é preciso reiniciar o ESP32.
-- O `teste/unidade/teste_wifi.cpp` roda o `telemetria.cpp` de verdade sobre sockets reais no CI (`/ping`, `/cmd`, `/stream`, rede cheia, envio parcial, desligamento sem painel, Wi-Fi leve com D a 10 Hz, Q e A a 4 Hz e sem mapa, USB completa e canal de 20 MHz), e o `teste/painel/smoke_wifi.mjs` abre o painel versionado num Chromium sem tela contra um robô de mentira e confere a conexão, os quadros, os comandos em ordem e a reconexão. O `teste_wifi.cpp` também confere a entrega do painel em `/` (gzip inteiro e igual ao do firmware, sem a volta do loop passar de 5 ms, outra requisição atendida no meio, 503 fora da ESPERA), e o `teste/painel/smoke_robo_real.mjs` abre num Chromium o painel entregue pelo `telemetria.cpp` de verdade (`teste/painel/robo_real.cpp`, compilado no computador) e confere que ele conecta sozinho, recebe o cabeçalho e os quadros, manda comandos e reconecta.
+- O `teste/unidade/teste_wifi.cpp` roda o `telemetria.cpp` de verdade sobre sockets reais no CI (`/ping`, `/cmd`, `/stream`, rede cheia, envio parcial, desligamento sem painel, Wi-Fi leve com D a 10 Hz, Q e A a 4 Hz e o mapa a 2 Hz, USB completa e canal de 20 MHz), e o `teste/painel/smoke_wifi.mjs` abre o painel versionado num Chromium sem tela contra um robô de mentira e confere a conexão, os quadros, os comandos em ordem e a reconexão. O `teste_wifi.cpp` também confere a entrega do painel em `/` (gzip inteiro e igual ao do firmware, sem a volta do loop passar de 5 ms, outra requisição atendida no meio, 503 fora da ESPERA), e o `teste/painel/smoke_robo_real.mjs` abre num Chromium o painel entregue pelo `telemetria.cpp` de verdade (`teste/painel/robo_real.cpp`, compilado no computador) e confere que ele conecta sozinho, recebe o cabeçalho e os quadros, manda comandos e reconecta.
 
 #### Painel pelo celular
 
@@ -806,7 +808,7 @@ Sem o fundo, o LE vê o fio como oponente encostado, e o robô gira e foge da bo
 
 #### Filtro de leitura falsa dos ToF (o chão no cone)
 
-Em 28/10, com o robô parado e nada na frente, o LE, o FE, o FC e o FD "viam" oponente com a leitura pulando: média de 60, 308, 361 e 111 mm e desvio de 16, 92, 104 e 44 mm nas últimas 40 leituras, enquanto o LD, com um alvo a 5 cm, variava ±1,9 mm. Levantando o robô a 30 cm do chão a alucinação sumiu. A borda de baixo do cone de 25° bate no chão: com o sensor reto a 3 cm de altura ela já pega o piso a uns 13 cm, e o robô inclinado (no cabo USB, num desnível, empurrando ou sendo empurrado) ou a faixa branca do dojô trazem o chão mais para perto. O retorno do chão é fraco e chega de lado, por isso pula; o de um oponente é forte e estável. Até aqui o firmware lia só a distância. Agora a leitura sai em 12 bytes numa transação só (status do chip, sinal do alvo e luz ambiente em MCPS, e a distância) e passa por três camadas, cada uma ajustável no `config.h`:
+Em 28/10, com o robô parado e nada na frente, o LE, o FE, o FC e o FD "viam" oponente com a leitura pulando: média de 60, 308, 361 e 111 mm e desvio de 16, 92, 104 e 44 mm nas últimas 40 leituras, enquanto o LD, com um alvo a 5 cm, variava ±1,9 mm. Levantando o robô a 30 cm do chão a alucinação sumiu. A borda de baixo do cone de 25° bate no chão: com a lente a 18,7 mm do chão (CAD final) e o feixe reto, ela já pega o piso a uns 8 cm, e o robô inclinado (no cabo USB, num desnível, empurrando ou sendo empurrado) ou a faixa branca do dojô trazem o chão mais para perto. O retorno do chão é fraco e chega de lado, por isso pula; o de um oponente é forte e estável. Até aqui o firmware lia só a distância. Agora a leitura sai em 12 bytes numa transação só (status do chip, sinal do alvo e luz ambiente em MCPS, e a distância) e passa por três camadas, cada uma ajustável no `config.h`:
 
 1. **Status do chip** (`TOF_FILTRO_STATUS`): só vale a medida que o próprio VL53L0X marca como completa (status 11, a mesma regra da API da ST); as de alvo perto demais (8 e 10) valem até 60 mm (`TOF_STATUS_PERTO_MM`), para o oponente encostado continuar aparecendo. Sinal fraco, fase inconsistente e reflexo de parede longe dobrando a distância caem aqui.
 2. **Sinal mínimo** (`TOF_SINAL_*`): o aprendizado com nada na frente (o mesmo `fundo`), feito no chão da luta, mede o sinal mais forte das leituras falsas de cada sensor e passa a exigir 1,25 vez isso (no máximo 1,2 MCPS), gravado no ESP32. O sensor que passou o aprendizado vendo algo além do alcance (gente em volta do dojô esconde o retorno do chão) e sem nenhuma leitura falsa usa o maior sinal aprendido pelos outros. Uma leitura falsa quase na mesma distância em mais da metade das medidas é um objeto de verdade na frente (parede, mão): o terminal avisa e o sinal daquele sensor não muda. Exigir mais sinal encurta o alcance em oponente preto, e o terminal mostra até onde ele continua visível, pelo 1/d² do retorno (o preto some a 550 mm no limite do chip, 0,25 MCPS no perfil claro).
@@ -855,10 +857,10 @@ Sem o botão de início, sem a chave DIP e sem a chave liga e desliga, o robô p
 
 Para mostrar o robô funcionando sem botão de início, sem chave DIP e sem a partida automática, tudo sai do painel (`painel/painel_sumo.html`), pela USB ou pelo Wi-Fi. O robô fica em ESPERA e quem manda é o painel, com quatro cartões:
 
-- **Alinhar com o oponente**: o botão manda `alinha on` (tempo escolhido, padrão 90 s). O robô só gira no eixo, em pulsos curtos de 40 a 220 ms separados por pausas de 160 ms em que os ToF medem sem o robô girando, e o pulso é proporcional ao erro (70% dele, sem passar do ponto). Com o oponente na frente, converge até o erro ficar a menos de `ALINHA_TOL_DEG` (3°) por `ALINHA_SEGURA_MS` (250 ms) e fica parado, **ALINHADO**. Como a linha é ignorada, o robô **não sai do lugar nem sai procurando**: ele só acompanha o oponente que os três ToF da frente (FE, FC e FD) enxergam, sem contar os laterais nem os traseiros (`ALINHA_SO_FRENTE` 1; a luta e a contagem de 5 s usam todos), e, por `ALINHA_SEGUE_MS`, 500 ms, a estimativa do rastreador depois de perdê-lo, no máximo um pulso. Com o oponente de lado ou de costas, onde os ToF da frente não veem (com 5 sensores não existe ToF atrás e o lateral só alcança `TOF_ALCANCE_LATERAL_MM`, 80 mm), ele fica parado em "SEM OPONENTE NA FRENTE", sem pulsos de busca. O giro total desde o rumo em que o robô foi colocado e ligado nunca passa de `ALINHA_GIRO_MAX_DEG` (90°) para cada lado: se o oponente passar disso, o robô fica parado e avisa no terminal (o giro é o estimado pelo modelo das rodas, sem encoder). Se o oponente andar dentro do campo, volta a girar. Não anda para a frente nem para trás (as duas rodas sempre com PWM opostos, o que o teste confere) e não consulta a linha. Termina sozinho no tempo escolhido, com **Parar** (`alinha off`), `stop` ou `go`. O painel mostra o estado (sem oponente na frente, virando com o erro em graus, alinhado), a barra com o ângulo do oponente, os pulsos, o tempo restante e o giro desde o rumo inicial com o limite ("giro +12° de ±90°"). O firmware manda a linha `Z` do protocolo. Um giro de verdade pode sair um pouco do lugar se uma roda largar antes da outra (atrito diferente): por isso os pulsos são curtos e o giro é limitado; se ainda sair do lugar, confira o sentido das rodas com `mov 0 300 1000` (tem que girar para a esquerda) e `INVERTE_ESQ`/`INVERTE_DIR`.
+- **Alinhar com o oponente**: o botão manda `alinha on` (tempo escolhido, padrão 90 s). O robô só gira no eixo, em pulsos curtos de 40 a 220 ms separados por pausas de 160 ms em que os ToF medem sem o robô girando, e o pulso é proporcional ao erro (70% dele, sem passar do ponto). Com o oponente na frente, converge até o erro ficar a menos de `ALINHA_TOL_DEG` (3°) por `ALINHA_SEGURA_MS` (250 ms) e fica parado, **ALINHADO**. Como a linha é ignorada, o robô **não sai do lugar nem sai procurando**: ele só acompanha o oponente que os três ToF da frente (FE, FC e FD) enxergam, sem contar os laterais nem os traseiros (`ALINHA_SO_FRENTE` 1; a luta e a contagem de 5 s usam todos), e, por `ALINHA_SEGUE_MS`, 500 ms, a estimativa do rastreador depois de perdê-lo, no máximo um pulso. Com o oponente de lado ou de costas, onde os ToF da frente não veem (com 5 sensores e as laterais não existe ToF atrás e o lateral só alcança `TOF_ALCANCE_LATERAL_MM`, 80 mm), ele fica parado em "SEM OPONENTE NA FRENTE", sem pulsos de busca. O giro total desde o rumo em que o robô foi colocado e ligado nunca passa de `ALINHA_GIRO_MAX_DEG` (90°) para cada lado: se o oponente passar disso, o robô fica parado e avisa no terminal (o giro é o estimado pelo modelo das rodas, sem encoder). Se o oponente andar dentro do campo, volta a girar. Não anda para a frente nem para trás (as duas rodas sempre com PWM opostos, o que o teste confere) e não consulta a linha. Termina sozinho no tempo escolhido, com **Parar** (`alinha off`), `stop` ou `go`. O painel mostra o estado (sem oponente na frente, virando com o erro em graus, alinhado), a barra com o ângulo do oponente, os pulsos, o tempo restante e o giro desde o rumo inicial com o limite ("giro +12° de ±90°"). O firmware manda a linha `Z` do protocolo. Um giro de verdade pode sair um pouco do lugar se uma roda largar antes da outra (atrito diferente): por isso os pulsos são curtos e o giro é limitado; se ainda sair do lugar, confira o sentido das rodas com `mov 0 300 1000` (tem que girar para a esquerda) e `INVERTE_ESQ`/`INVERTE_DIR`.
 - **Controle remoto (WASD)**: **Ligar o teclado** libera `W`, `A`, `S`, `D` (ou as setas; duas juntas fazem a diagonal) e `espaço` para parar, além dos botões da tela (mouse e celular). Manda `mov V W 250 3` a cada 120 ms enquanto a tecla está apertada e `mov 0 0 60 3` ao soltar (o 3 = linha ignorada e terminal calado); `espaço`, o botão PARAR, a janela perder o foco e o painel desconectar mandam `stop`. Há o modo cinemática (velocidade 50 a 450 mm/s e giro 30 a 360 graus/s) e o modo PWM direto (10 a 100%), "inverter o giro" e "ignorar a linha (borda)" (ligado por padrão: o controle vale com o sensor de linha marcando ou não, então o robô pode sair do dojô se for deixado correr; sem esse flag a borda encerra o teste na hora). Digitar no terminal ou nos campos não dirige o robô, e o controle só manda movimento com o robô em ESPERA.
-- **Opções do robô**: modo autônomo, linha da frente de lado, ToF em uso (5, 5t ou 7), contagem de 5 s e Wi-Fi na luta, gravados no robô sem regravar o firmware (seção seguinte).
-- **Configuração do robô (config.h)**: lê a linha `F` do firmware e compara cada chave com o que a situação pede (demonstração ou competição autônoma), dizendo o que mudar.
+- **Opções do robô**: modo autônomo, linha da frente de lado, ToF em uso (5, 5t ou 7), contagem de 5 s, Wi-Fi na luta, telemetria leve pelo Wi-Fi e fim de luta pela borda, gravados no robô sem regravar o firmware (seção seguinte).
+- **Chaves do config.h (compiladas no firmware)**: lê a linha `F` do firmware e compara cada chave com o que a situação pede (demonstração ou competição autônoma), dizendo o que mudar.
 
 Chaves do `config.h` para cada situação (depois de mudar, grave de novo pela IDE do Arduino):
 
@@ -940,7 +942,8 @@ Nenhum módulo usa `delay()` dentro do loop. Cada volta chama os módulos na ord
 | 1 | `percepcao_atualiza()` | percepcao.cpp | chave DIP, estimativa do oponente, rumo, borda, localização no dojô e montagem de `P` |
 | 2 | `estados_passo()` | estados.cpp e cinematica.cpp | decisão, cinemática das rodas e comando dos motores |
 | 3 | `percepcao_manutencao()` | percepcao.cpp | nova tentativa nos ToF que caíram, só em ESPERA |
-| 4 | `debug_passo()` | debug.cpp | comandos e envio de dados para o painel |
+| 4 | `telemetria_passo()` | telemetria.cpp | atende o Wi-Fi (painel, comandos e gravação) sem bloquear |
+| 5 | `debug_passo()` | debug.cpp | comandos e envio de dados para o painel |
 
 O ESP32 tem dois núcleos, e o trabalho fica dividido entre eles. No núcleo 0, uma tarefa do FreeRTOS lê os ToF, descarta as leituras de fora do dojô e roda o rastreador bayesiano, que leva alguns milissegundos por passo. No núcleo 1, o loop do Arduino lê a borda a cada volta, roda a localização no dojô, decide o estado e comanda os motores, então a reação à borda nunca espera um sensor I2C nem o rastreador. Com `USAR_WIFI 0` (padrão) o firmware não liga o rádio, e a pilha do WiFi não disputa o núcleo 0; com `USAR_WIFI 1` ela disputa, e o `tempo` mostra o custo. A troca de dados entre os núcleos acontece dentro de travas curtas (spinlock), e o I2C tem um mutex para os comandos do terminal que mexem nos sensores.
 
@@ -956,7 +959,7 @@ Arquivo principal. O `setup()` configura primeiro os motores, para o robô nasce
 
 ### `config.h`
 
-Este arquivo concentra tudo o que depende do hardware: pinos, posição dos sensores, limiares, velocidades e tempos. As tabelas `TOF_TABELA[]` e `BORDA[]` descrevem os sensores, e o tamanho delas sai de `sizeof`, então um sensor a mais é só uma linha a mais na tabela (até 16 ToF). A chave `GEOMETRIA_BANCADA` fica em 0 (a tabela da bancada só é lida pelos geradores dos PDFs), e a `QTD_TOF` é o valor de fábrica da quantidade de sensores (5 ou 7; qualquer outro valor interrompe a compilação). As duas tabelas `TOF_TABELA[]` sempre trazem os 7 sensores: `TOF_MAX` é o tamanho delas, usado nos vetores, `N_TOF` é a quantidade em uso, uma das opções do painel (`ajustes().tof`), e `TOF[i]` é a tabela na ordem da escolha em uso (`tof_em_uso()`: os `N_TOF` primeiros ligados e os outros com o XSHUT em LOW). A struct `Ajustes` (tof, par de trás no lugar das laterais, autônomo, linha da frente de lado, contagem girando e Wi-Fi na luta) e as posições `borda_x(i)` e `borda_y(i)`, que trocam as dos sensores da frente quando a linha está de lado (`BORDA_LATERAL_X_MM` e `BORDA_LATERAL_Y_MM`), também ficam aqui. O alcance `TOF_ALCANCE_MM` vem da geometria do dojô: no pior caso, o centro do robô chega a uns 340 mm do centro do dojô (sensor de borda na faixa, que começa a 360 mm, mais a distância de parada), e o oponente, inteiro dentro do dojô, tem o centro a até 385 − 76 = 309 mm do centro. Em lados opostos, a face do oponente fica a 340 + 309 − 76 = 573 mm do centro do robô, e com 27 mm de folga o alcance fica em 600 mm. Qualquer leitura mais longe é parede, mesa ou pessoa e vale como "nada"; o que fica mais perto, mas cai fora do dojô pela localização, também não vira oponente.
+Este arquivo concentra tudo o que depende do hardware: pinos, posição dos sensores, limiares, velocidades e tempos. As tabelas `TOF_TABELA[]` e `BORDA[]` descrevem os sensores, e o tamanho delas sai de `sizeof`, então um sensor a mais é só uma linha a mais na tabela (até 16 ToF). A chave `GEOMETRIA_BANCADA` fica em 0 (a tabela da bancada só é lida pelos geradores dos PDFs), e a `QTD_TOF` é o valor de fábrica da quantidade de sensores (5 ou 7; qualquer outro valor interrompe a compilação). As duas tabelas `TOF_TABELA[]` sempre trazem os 7 sensores: `TOF_MAX` é o tamanho delas, usado nos vetores, `N_TOF` é a quantidade em uso, uma das opções do painel (`ajustes().tof`), e `TOF[i]` é a tabela na ordem da escolha em uso (`tof_em_uso()`: os `N_TOF` primeiros ligados e os outros com o XSHUT em LOW). A struct `Ajustes` (tof, par de trás no lugar das laterais, autônomo, linha da frente de lado, contagem girando, Wi-Fi na luta, Wi-Fi leve e fim de luta) e as posições `borda_x(i)` e `borda_y(i)`, que trocam as dos sensores da frente quando a linha está de lado (`BORDA_LATERAL_X_MM` e `BORDA_LATERAL_Y_MM`), também ficam aqui. O alcance `TOF_ALCANCE_MM` vem da geometria do dojô: no pior caso, o centro do robô chega a uns 340 mm do centro do dojô (sensor de borda na faixa, que começa a 360 mm, mais a distância de parada), e o oponente, inteiro dentro do dojô, tem o centro a até 385 − 76 = 309 mm do centro. Em lados opostos, a face do oponente fica a 340 + 309 − 76 = 573 mm do centro do robô, e com 27 mm de folga o alcance fica em 600 mm. Qualquer leitura mais longe é parede, mesa ou pessoa e vale como "nada"; o que fica mais perto, mas cai fora do dojô pela localização, também não vira oponente.
 
 ### `percepcao.h` e `percepcao.cpp`
 
@@ -1043,7 +1046,7 @@ stateDiagram-v2
     LUTA --> ESPERA: stop
 ```
 
-No diagrama, LUTA agrupa BUSCA, MIRA, FLANCO, LEQUE, ATAQUE, ATAQUE_RE e DESTRAVA. A saída de GIRO_BORDA cai em ATAQUE_RE, FLANCO, LEQUE, ATAQUE, MIRA ou BUSCA, conforme a posição do oponente, e a saída de AVANCO_BORDA cai em BUSCA. O comando `stop` leva qualquer estado para ESPERA.
+No diagrama, LUTA agrupa BUSCA, MIRA, FLANCO, LEQUE, ATAQUE, ATAQUE_RE e DESTRAVA. A saída de GIRO_BORDA cai em ATAQUE_RE, FLANCO, LEQUE, ATAQUE, MIRA ou BUSCA, conforme a posição do oponente, e a saída de AVANCO_BORDA cai em BUSCA; com o fim de luta pela borda ligado e o oponente empurrado para fora, os dois terminam em ESPERA. O comando `stop` leva qualquer estado para ESPERA.
 
 Na BUSCA, longe do centro do dojô, o robô volta para o meio procurando no caminho. Perto do centro, no Rush e no Flank, o robô gira no eixo a 200 graus/s para o lado do rumo; depois de 1,5 s girando sem pista (rumo PROCURAR), avança a 240 mm/s por 0,25 s para mudar o ponto de vista e volta a girar. No Fan out, o rumo oscila em leque. Quando o rumo é PROVÁVEL e o oponente deve estar bem à frente (até 12°), o robô avança em vez de girar. Com `MODO_DEFENSIVO 1`, o robô só gira e mira, sem avançar.
 
@@ -1065,7 +1068,7 @@ Opções do painel gravadas na NVS (namespace `ajustes`, chaves `tof`, `toft`, `
 
 ### `telemetria.h` e `telemetria.cpp`
 
-Saída de texto e entrada de comandos pela USB e, com `USAR_WIFI 1`, também pelo WiFi. O objeto `Log` substitui o `Serial` em todo o projeto: cada linha sai inteira, o que deixa o painel ler sem pedaços misturados. As linhas de dados (`D`, `Q`, `A`, `M`, `J` e `Z`) são descartadas quando o buffer da serial (ou do socket do WiFi) está cheio, então o robô nunca fica esperando a USB nem a rede; o comando `tempo` mostra quantas linhas foram descartadas. A função `entrada_le()` entrega ao debug os caracteres que chegam do Monitor Serial ou do painel (USB, ou `/cmd` do WiFi, por um anel de 256 bytes). Com `USAR_WIFI 1`, `telemetria_init()` cria a rede e o servidor HTTP da porta 80 (`/stream`, `/cmd`, `/ping`, com CORS liberado e resposta ao `OPTIONS`, e `/`, que entrega o painel comprimido aos poucos, com `WIFI_SERVE_PAINEL 1`), `telemetria_passo()` atende a rede a cada 3 ms no máximo e, com `WIFI_DESLIGA_SEM_PAINEL 1` (e a opção "Wi-Fi durante a luta" desligada), desliga o rádio na luta sem painel; no modo Wi-Fi leve filtra as linhas de dados que vão para o rádio (`D` a 100 ms, `Q` e `A` a 250 ms, sem `M`), e fixa o ponto de acesso em 20 MHz; com 0 as mesmas funções existem e não fazem nada.
+Saída de texto e entrada de comandos pela USB e, com `USAR_WIFI 1`, também pelo WiFi. O objeto `Log` substitui o `Serial` em todo o projeto: cada linha sai inteira, o que deixa o painel ler sem pedaços misturados. As linhas de dados (`D`, `Q`, `A`, `M`, `J` e `Z`) são descartadas quando o buffer da serial (ou do socket do WiFi) está cheio, então o robô nunca fica esperando a USB nem a rede; o comando `tempo` mostra quantas linhas foram descartadas. A função `entrada_le()` entrega ao debug os caracteres que chegam do Monitor Serial ou do painel (USB, ou `/cmd` do WiFi, por um anel de 256 bytes). Com `USAR_WIFI 1`, `telemetria_init()` cria a rede e o servidor HTTP da porta 80 (`/stream`, `/cmd`, `/ping`, com CORS liberado e resposta ao `OPTIONS`, e `/`, que entrega o painel comprimido aos poucos, com `WIFI_SERVE_PAINEL 1`), `telemetria_passo()` atende a rede a cada 3 ms no máximo e, com `WIFI_DESLIGA_SEM_PAINEL 1` (e a opção "Wi-Fi durante a luta" desligada), desliga o rádio na luta sem painel; no modo Wi-Fi leve filtra as linhas de dados que vão para o rádio (`D` a 100 ms, `Q` e `A` a 250 ms e `M` a 500 ms), e fixa o ponto de acesso em 20 MHz; com 0 as mesmas funções existem e não fazem nada.
 
 ### `debug.h` e `debug.cpp`
 
@@ -1076,7 +1079,7 @@ Comandos de teste e calibração, os modos contínuos (`ver`, `id`, `borda`) e o
 | `G`, `I`, `C` | geometria (posição, ângulo, altura da lente e módulo de pé ou deitado), status e calibração de cada ToF (a `C` traz também a faixa do fundo e o sinal mínimo aprendidos pelo `fundo`) | comando `s1`, enviado pelo painel ao conectar |
 | `R` | posição, limiar, preto, branco, calibração gravada, sentido do branco e se o limiar veio da calibração de pista, de cada sensor de borda | comando `s1` e depois de cada calibração |
 | `B`, `E`, `K`, `X` | corpo do robô (com a bitola e o tamanho das rodas), nomes dos estados, alcance e parâmetros do rastreador (a `X` traz também `TOF_ALCANCE_LATERAL_MM` e `TOF_ALCANCE_TRAS_MM`) | comando `s1` |
-| `F` | chaves em uso: `USAR_MOTORES`, `USAR_WIFI`, modo autônomo, `USAR_BORDA`, quantidade de ToF em uso, `GEOMETRIA_BANCADA`, se o rádio está ligado e as opções linha de lado, contagem girando, Wi-Fi na luta, Wi-Fi leve e fim de luta pela borda (0, 1 ou 2) | comando `s1` e depois de cada `ajuste` |
+| `F` | chaves em uso: `USAR_MOTORES`, `USAR_WIFI`, modo autônomo, `USAR_BORDA`, quantidade de ToF em uso, `GEOMETRIA_BANCADA`, se o rádio está ligado e as opções linha de lado, contagem girando, Wi-Fi na luta, Wi-Fi leve, fim de luta pela borda (0, 1 ou 2) e `tofTras` (1 com a escolha 5t) | comando `s1` e depois de cada `ajuste` |
 | `D` | leituras, oponente, estado, saúde, incerteza, existência e rumo | a cada 20 ms |
 | `Q` | borda confirmada, borda crua e mV de cada sensor | a cada 20 ms |
 | `M` | mapa de probabilidade comprimido | a cada 250 ms |
@@ -1148,7 +1151,7 @@ Os ajustes principais ficam no `config.h`:
 | `WIFI_LEVE`, `WIFI_LEVE_D_MS`, `WIFI_LEVE_QA_MS` e `WIFI_LEVE_M_MS` | 1, 100, 250 e 500 | valor de fábrica do Wi-Fi leve (o painel muda sem regravar) e o intervalo, em ms, das linhas `D`, das linhas `Q` e `A` e do mapa `M` pelo rádio nesse modo (`WIFI_LEVE_M_MS` 0 tira o mapa) |
 | `MOTOR_RPM_LIVRE`, `MOTOR_V_PARTIDA` e `MOTOR_KA` | 319, 1,5 e 1,25 | modelo do motor (tabela do JGB37-520; o kA precisa de medida) |
 | `BATERIA_V` e `PONTE_QUEDA_V` | 11,1 e 0,2 | tensão que chega no motor com PWM de 100% |
-| `RODA_DIAMETRO_MM` e `BITOLA_MM` | 32 e 132 | roda e distância entre as rodas (a bitola precisa de medida) |
+| `RODA_DIAMETRO_MM` e `BITOLA_MM` | 32 e 126,8 | roda e distância entre as rodas (a bitola precisa de medida) |
 | `ACEL_MAX_MMS2` e `FREIO_MIN_MMS2` | 6000 e 4400 | limite de aceleração das manobras e pior frenagem na borda |
 | `VEL_BUSCA_MMS` e `GIRO_BUSCA_DPS` | 240 e 200 | avanço curto e giro da busca |
 | `K_MIRA`, `ANG_MIRA_CURVA` e `GIRO_MIRA_MAX_DPS` | 6, 40 e 370 | ganho da mira, ângulo até onde a mira é curva e giro máximo da mira |
@@ -1170,7 +1173,7 @@ Os ajustes principais ficam no `config.h`:
 | `T_BUSCA_GIRO_MS` e `T_BUSCA_AVANCO_MS` | 1500 e 250 | tempo girando na busca e tempo do avanço curto |
 | `VIGIA_DOJO_VAZIO`, `VIGIA_SEM_VER_MS` e `VIGIA_VARREDURA_DEG` | 1, 4000 e 360 | vigia com o dojô vazio: liga (0 desliga), tempo sem ver o oponente e giro mínimo desde a última vez que ele foi visto para entrar |
 | `VIGIA_EXISTE_ENTRA` e `VIGIA_EXISTE_SAI` | 0,15 e 0,30 | chance de existir oponente (rastreador) abaixo da qual entra e acima da qual sai da vigia |
-| `VIGIA_PAUSA_MS`, `VIGIA_PULSO_DEG`, `VIGIA_GIRO_DPS` e `VIGIA_PULSO_MAX_MS` | 2500, 60, 200 e 900 | na vigia: tempo parado entre os giros, tamanho e velocidade de cada giro, e o tempo máximo de um giro |
+| `VIGIA_PAUSA_MS`, `VIGIA_PULSO_DEG`, `VIGIA_GIRO_DPS`, `VIGIA_PULSO_MAX_MS` e `VIGIA_LADO_PULSOS` | 600, 15, 120, 500 e 3 | na vigia: tempo parado entre os pulsos, tamanho e velocidade de cada pulso, tempo máximo de um pulso e pulsos até cada ponta do setor (3 x 15° = ±45°) |
 | `MODO_DEFENSIVO` | 0 | 1 faz o robô só mirar, sem avançar |
 
 ### Distância da plateia ao dojô
@@ -1183,7 +1186,7 @@ Quanto o dojô precisa estar afastado da plateia para nenhum ToF ler uma pessoa 
 | Traseira na linha, de costas para a plateia | TE e TD | 19 cm |
 | De lado, com o lado esquerdo ou direito na linha | FE ou FD, que apontam 20° para fora (LE e LD: 8 cm, TE e TD: 5 cm) | 24 cm |
 
-Os números são do desenho do cone, sem medida no dojô. Uma pessoa, mais estreita que um plano, é lida de menos longe, e um robô torto em relação à linha lê menos para fora. O regulamento da CoRA não foi conferido quanto a uma distância mínima da plateia. Com a localização do dojô válida, o firmware ainda ignora a leitura que cai mais de `ARENA_MARGEM_MM` (30 mm) além do raio do dojô, então esses números valem de verdade na largada, antes de a localização convergir, e se a incerteza passar de `ARENA_SIGMA_DESCARTE` (150 mm). Na bateria com pessoas em volta, elas ficam de 0,9 a 1,3 m da borda.
+Os números são do desenho do cone, sem medida no dojô. Uma pessoa, mais estreita que um plano, é lida de menos longe, e um robô torto em relação à linha lê menos para fora. O regulamento da CoRA não foi conferido quanto a uma distância mínima da plateia. Com a localização do dojô válida, o firmware ainda ignora a leitura que cai mais de `ARENA_MARGEM_MM` (30 mm) além do raio do dojô, então esses números valem de verdade na largada, antes de a localização convergir, e se a incerteza passar de `ARENA_SIGMA_DESCARTE` (150 mm). Na bateria de lutas (`teste/sim`), as pessoas ficam de 12 a 80 cm da borda; no combate com dois firmwares, de 0,9 a 1,3 m.
 
 ## Estrutura de pastas
 
@@ -1202,7 +1205,7 @@ LAB_III_Grupo_D_UFMG_2026_2/
     borda.h / .cpp          TCRT5000: leitura analógica, limiar e confirmação
     estados.h / .cpp        máquina de estados com as três estratégias
     antitrava.h / .cpp      empurrão travado pela caixa do rastreador e manobras (experimental)
-    ajustes.h / .cpp        opções do painel gravadas na NVS (modo autônomo, linha de lado, ToF em uso, contagem e Wi-Fi na luta)
+    ajustes.h / .cpp        opções do painel gravadas na NVS (modo autônomo, linha de lado, ToF em uso, contagem, Wi-Fi na luta, Wi-Fi leve e fim de luta)
     motores.h / .cpp        ponte H dupla de 10 A
     cinematica.h / .cpp     cinemática das rodas e modelo do motor
     telemetria.h / .cpp     Log e entrada de comandos pela USB e, com USAR_WIFI 1, pelo WiFi

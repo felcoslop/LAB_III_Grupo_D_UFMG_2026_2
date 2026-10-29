@@ -472,7 +472,7 @@ static void bordaLim(const char* arg) {
 //   B,frente,tras,esq,dir,alt_corpo,alt_lente,nomeGeometria,bitola,diametroRoda,larguraRoda  corpo do robô e rodas
 //   E,nome0,nome1,...           nomes dos estados
 //   K,alcance,map...            mantido para ser compatível com o radar antigo
-//   X,bayes,ladoOponente,alcancePreto,massaMin     parâmetros do rastreador
+//   X,bayes,ladoOponente,alcancePreto,massaMin,alcanceLateral,alcanceTras     parâmetros do rastreador e alcances dos ToF
 //   F,usarMotores,usarWifi,autoStart,usarBorda,qtdTof,bancada,wifiLigado,linhaLateral,alinhaContagem,wifiLuta,wifiLeve,fimLuta,
 //     tofTras (chaves do config.h compiladas no firmware e, de autoStart em diante, as opções do painel gravadas na NVS:
 //     ajustes.h; tofTras 1: os 5 ToF são FE, FC, FD, TE e TD, sem as laterais)
@@ -481,7 +481,7 @@ static void bordaLim(const char* arg) {
 //     sigma*10,confianca*100,existe*100,rumoModo,rumoAng*10,buscaGanho*100
 //     (cx e cy são o centro do oponente; rumoModo: 0 nada, 1 atacar, 2 mirar, 3 provável, 4 procurar)
 //   Q,bordaConfirmada,bordaCru,mv0..mv3
-//   Z,fase,erro*10,segundos,pulsos   demo de alinhamento: fase 0 desligado, 1 buscando, 2 virando, 3 alinhado
+//   Z,fase,erro*10,segundos,pulsos,giro*10,limite   demo de alinhamento (giro desde o começo e limite em graus): fase 0 desligado, 1 buscando, 2 virando, 3 alinhado
 //     (erro é o ângulo até o oponente, positivo à esquerda; só com o comando alinha ligado)
 //   J,seq,voltas,min0,max0,med0,min1,max1,med1,...   janela dos sensores de borda em mV, só com calpista ligado
 //     (seq conta as janelas enviadas, então um salto mostra janela perdida; voltas é quantas leituras entraram)
