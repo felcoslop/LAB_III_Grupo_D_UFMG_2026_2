@@ -122,7 +122,9 @@ confere(await ate(async () => /Pronto/.test(await pagina.textContent("#tcPasso")
 await pagina.click("#tcRecomeca");
 confere(/sem nada no dojô/.test(await pagina.textContent("#tcPasso")), "Recomeçar volta ao primeiro passo");
 robo.tcAlvo = {};
+const s1Cal = robo.recebidos.filter((c) => c === "s1").length;   // o cabeçalho de novo, com a C sem o alcance do adversário
 await pagina.evaluate(() => enviar("s1", true));
+confere(await ate(() => robo.recebidos.filter((c) => c === "s1").length === s1Cal + 1), "o painel pede o cabeçalho de novo depois da calibração");
 
 // o fluxo cai e o navegador reconecta; o painel pede o cabeçalho de novo
 const s1Antes = robo.recebidos.filter((c) => c === "s1").length;
