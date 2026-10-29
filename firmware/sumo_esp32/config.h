@@ -629,7 +629,7 @@ inline float tof_alvo_longe_mm(const CfgToF& s) {
 // das rodas (a cinemática dá prioridade ao giro), e o ataque chega mais devagar: a bateria de 1000
 // lutas de frente, só com o Rush, deu 704 vitórias com 6, 715 com 3 e com 2, 719 com 1 e 721 com 0
 // (derrotas de 1 a 5 em todas), e com 2 melhorou de 8 a 26 lutas e piorou de 3 a 7 em cada condição
-// de robustez (rumo desalinhado em 8 e 15 graus, atrito 0,8 e 1,2). Ver README, "Otimização do ataque".
+// de robustez (rumo desalinhado em 8 e 15 graus, atrito 0,8 e 1,2). Ver teste/README.md (dev), "Otimização do ataque".
 #define K_ATAQUE          2.0f   // ataque: graus/s de giro para cada grau de erro do oponente (a mira usa K_MIRA)
 #define ANG_MIRA_CURVA    40     // até esse ângulo a mira é uma curva; acima, giro no eixo
 #define GIRO_MIRA_MAX_DPS 370    // giro máximo na mira, 90% do giro máximo do robô
@@ -682,7 +682,7 @@ inline Ajustes& ajustes() {
 // esquerda, e assim por diante (3, 6, 6, 6... com os valores abaixo, ou seja, de +45 a -45 graus). O fim de cada lado é
 // conferido também pelo giro estimado, para o setor não escorregar. Sai da vigia na hora em que algum sensor vê o
 // oponente ou o rastreador volta a achar que ele existe (VIGIA_EXISTE_SAI, histerese). A borda continua com
-// prioridade. Com oponente no dojô a vigia quase nunca entra (ver a bateria no README). VIGIA_DOJO_VAZIO 0 desliga.
+// prioridade. Com oponente no dojô a vigia quase nunca entra (ver a bateria no teste/README.md do dev). VIGIA_DOJO_VAZIO 0 desliga.
 #define VIGIA_DOJO_VAZIO     1
 #define VIGIA_SEM_VER_MS     4000   // sem ver o oponente por esse tempo (contado desde a largada ou desde a última vez visto)
 #define VIGIA_VARREDURA_DEG  360    // e girando pelo menos isso nesse tempo

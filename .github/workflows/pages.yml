@@ -6,7 +6,7 @@
 #   - combate.html: combate em 3D com o firmware nos dois robôs em WebAssembly, versionado no
 #     dev (o CI confere que ele bate com o código);
 #   - montagem.html: montagem 3D com os jumpers, também versionada.
-# As pastas site/, teste/ e ferramentas/ ficam só no branch dev (README, seção Branches). Este
+# As pastas site/, teste/ e ferramentas/ ficam só no branch dev (README, seção Branches e pastas). Este
 # workflow fica na main, que é o branch padrão: ele roda quando o CI do dev termina com sucesso
 # (workflow_run, que só existe no branch padrão) ou à mão, e publica o dev. Rodando na main, a
 # publicação passa pela regra do ambiente github-pages, que só aceita o branch padrão.

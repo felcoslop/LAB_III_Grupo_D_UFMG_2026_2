@@ -1,0 +1,318 @@
+# Testes e simuladores
+
+Esta pasta fica só no branch `dev` e guarda os testes do firmware no computador, os simuladores de luta e de combate e os testes do painel no navegador. O firmware entra de verdade em todos eles, sem nenhuma linha mudada: o que muda é o Arduino de mentira em volta. Os números das baterias são de simulação e valem como comparação entre versões do firmware; o dojô de verdade é quem confirma. O [README da raiz](../README.md) explica o robô e o uso.
+
+## Como rodar
+
+Num clone do `dev` (`git clone -b dev https://github.com/felcoslop/LAB_III_Grupo_D_UFMG_2026_2.git`):
+
+```
+# testes no computador: um g++ por teste, com o Arduino.h de mentira (os comandos de todos estão no job
+# "Testes no computador" do .github/workflows/compilacao.yml)
+g++ -std=c++11 -Wall -Wextra -Werror -I teste/unidade/stub -I firmware/sumo_esp32 \
+  teste/unidade/teste_cinematica.cpp firmware/sumo_esp32/cinematica.cpp -o teste_cinematica && ./teste_cinematica
+
+# lutas simuladas
+bash teste/sim/compila.sh
+python teste/sim/roda_lutas.py teste/sim/luta --dips 1,2,4 --fora --perfil-pela-cor --sementes 15
+teste/sim/luta -s 3 -o errante -c escuro -d 1 -f -v      # uma luta, com o Log do firmware
+
+# combate com o firmware nos dois robôs
+bash teste/combate/compila.sh
+python teste/combate/bateria.py teste/combate/combate --sementes 30 --csv combate.csv   # --motores 1000,600,319 por padrão
+teste/combate/combate -s 7 -a rush -c preto -m 1000 -v   # uma luta, com o Log dos dois firmwares
+
+# painel no navegador (Chromium sem tela)
+npm install --no-save --no-package-lock --prefix teste/painel playwright-core@1.56.1
+python ferramentas/gera_painel.py                        # gera o painel_sumo.html do painel_src.html
+node teste/painel/smoke_wifi.mjs
+```
+
+## Testes no computador (`unidade/`)
+
+Cada teste compila os módulos do firmware de que precisa com o g++ e um `Arduino.h` de mentira (`stub/`; o `WiFi.h` de mentira fica em `stub_wifi/`).
+
+| Teste | O que confere |
+|---|---|
+| `teste_cinematica.cpp` | números do modelo, prioridade para o giro, limitador, PWM de -255 na primeira volta da fuga da borda e giro de recuperação |
+| `teste_estados.cpp` | máquina de estados com a cinemática, a localização e a chave: trocas de estado com a borda aparecendo no meio do ataque e do giro, estratégia pela chave e fuga em cada combinação de sensores de borda |
+| `teste_autostart.cpp` | modo autônomo: o robô só parte com os sensores prontos, depois do tempo de espera, uma vez por ligada e nunca depois do `stop` |
+| `teste_arena.cpp` | localização no dojô nas duas geometrias: erro, coerência da incerteza e descarte (tabela abaixo) |
+| `teste_motores.cpp` | duty certo em cada pino IN, com o PWM configurado uma vez só, na API do LEDC dos cores 2.x e 3.x |
+| `teste_wifi.cpp` | o `telemetria.cpp` de verdade sobre sockets reais: `/ping`, `/cmd`, `/stream`, rede cheia, envio parcial, desligamento sem painel, Wi-Fi leve, painel entregue em `/` (gzip inteiro, sem segurar o loop, 503 fora da ESPERA), comandos fora de ordem ou atrasados e a gravação pelo Wi-Fi (só com a partição certa, só em ESPERA, motores parados no começo e no erro) |
+| `teste_alinha.cpp` | alinhamento com a máquina de estados de verdade e um mundo mínimo: oponente de lado e atrás (robô parado), oponente dando a volta com o giro limitado, rodas girando demais ou de menos, linha marcando, tempo esgotado, `go` e `stop` |
+| `teste_ajustes.cpp` | opções do robô: validação, NVS de mentira, reinício da quantidade de ToF e valor de fábrica |
+| `teste_contagem.cpp` | contagem de 5 s: botão de início na contagem e na luta, giro sem andar, modo autônomo ligado e desligado |
+| `teste_vigia.cpp` | dojô vazio: busca normal no começo, vigia parada, saída ao ver o oponente e borda com prioridade |
+| `teste_borda.cpp` | limiar da calibração de pista gravado e lido de volta, janelas de mínimo e máximo |
+| `teste_botao.cpp` | filtro do botão de início (aperto de verdade, pulsos falsos, pino preso desde o boot, trepidação) e pinagem do `config.h`: nenhum GPIO com dois usos, sensores de linha no ADC1, botão e chave DIP fora dos GPIO 34 a 39, XSHUT e IN em pinos de saída e nada nos GPIO 0, 1, 3 e 6 a 11 |
+
+O `teste_arena.cpp` roda 150 lutas de um robô de mentira que larga como manda a CoRA, anda até a borda, recua, gira para o centro estimado e repete cinco vezes, com o modelo das rodas certo ou errado em 15%. Com 12 sementes e as duas geometrias (9000 medidas):
+
+| Medida | Resultado |
+|---|---|
+| Erro do centro depois de 5 toques na borda, mediana | 19 a 23 mm |
+| Erro do centro depois de 5 toques, 90% das lutas | 46 a 60 mm |
+| Incerteza coerente com o erro (erro abaixo de 2,5 sigma + 2 cm) | 99% a 100% |
+| Localização marcada como confiável com erro acima de 10 cm | 1,2% a 4,5% |
+| Leitura do oponente a 6 cm da borda descartada como fora | 3 em 9000 (0,03%) |
+| Pessoa a 12 cm além da borda descartada | 45% a 51% |
+
+Os três descartes errados aconteceram com o filtro confiante e errado por mais de 30 cm, caso que o motor sem encoder não permite eliminar. O descarte das pessoas não precisa ser completo: o que escapa bate no alcance de 600 mm, na regra da borda de trás e no rastreador.
+
+## Painel no navegador (`painel/`)
+
+| Arquivo | O que faz |
+|---|---|
+| `robo_falso.mjs` | robô de mentira que imita `/ping`, `/stream` e `/cmd` do firmware |
+| `robo_real.cpp` | o `telemetria.cpp` de verdade compilado no computador, que entrega o painel em `http://127.0.0.1:8080/` |
+| `smoke_wifi.mjs` | conexão, quadros, comandos em ordem, reconexão e o passo a passo da calibração dos ToF no dojô (vazio, perto e longe, aviso, sensor que não vê o adversário, pular e recomeçar) |
+| `teste_calibracao.mjs` | conta da calibração de pista (pior preto, pior branco, limiar, polaridade, D0, dados de menos), sem navegador |
+| `smoke_calibracao.mjs` | assistente da calibração da pista: preto, passes, tabela, histogramas, `bordalim`, D0, cancelar e desconectar |
+| `smoke_demo.mjs` | cartões Alinhar com o oponente, Controle remoto (WASD) e Chaves do config.h |
+| `smoke_opcoes.mjs` | cartão Opções do robô: cada botão, o reinício do ToF, os avisos do regulamento, o padrão de fábrica e o Wi-Fi leve cortando o stream para uns 10 quadros por segundo |
+| `smoke_robo_real.mjs` | o painel entregue pelo `robo_real`: conecta sozinho, recebe o cabeçalho e os quadros, manda comandos e reconecta |
+
+## Lutas simuladas (`sim/`)
+
+O `luta` compila o firmware de verdade (percepção, ToF, rastreador, localização, borda, estados, cinemática e motores) junto com um mundo simulado: física das rodas com atrito e tração, VL53L0X com cone, sinal, ruído e leituras falsas, TCRT5000 com o analógico do preto, do branco e do chão de fora, e um oponente com inteligência própria. Os robôs largam como manda a CoRA, cada um na sua metade, atrás da linha Shikiri e virado para qualquer lado, e a luta dura até alguém sair do dojô ou 90 s. O robô do Grupo D tem as medidas do STEP do projeto mecânico (rampa 118 mm à frente do eixo, traseira 31 mm atrás, 149 mm de largura, 980 g e o centro de massa 26,9 mm à frente do eixo). O `roda_lutas.py` roda as lutas em paralelo, monta a tabela e, com `--exige`, falha com queda própria ou, com `--fantasma-max S`, com mais de S segundos mirando algo fora do dojô numa luta; `--extra` passa opções a cada luta.
+
+| Oponente | Comportamento |
+|---|---|
+| parado | caixa parada, com os motores desligados e a redução travada |
+| pesado | parado, com pneu mais grudento e lâmina melhor |
+| rápido | ataca a 1,3 m/s, com motor de alta rotação e pouco torque |
+| lento | ataca a 0,2 m/s, com redução alta, muito torque, pneu grudento e lâmina melhor |
+| errante | anda sem rumo pelo dojô e ataca só de perto |
+| espelho | o mesmo motor, a mesma roda e a mesma lâmina do robô do Grupo D, atacando do mesmo jeito |
+
+| Opção | Efeito |
+|---|---|
+| `-s N`, `-o TIPO`, `-c COR`, `-d BITS`, `-t S`, `-b V` | semente, oponente, cor (claro, escuro ou furtivo), chave DIP, duração do round e tensão da bateria |
+| `-f` | pessoas paradas a 12 a 80 cm da borda, visíveis para os ToF |
+| `-v`, `-a`, `-r ARQ` | Log do firmware, diagnóstico a cada 100 ms (arena e oponente estimados contra os de verdade) e rastro em JSON |
+| `-x` | dojô vazio: o oponente some e o round vai até o fim; a linha `vazio:` diz quando a vigia começou, quanto o robô andou e girou nela e se ele caiu |
+| `-k S`, `-K` | depois que o oponente cai, a luta segue S segundos com ele parado logo além da borda e visível para os ToF (`-K` esconde); a linha `pos:` traz as fugas da borda, as voltas ao branco no giro, o rumo ao fim de cada giro, o tempo atacando o caído e se o robô caiu ou parou |
+| `-w MM[:F]`, `-e NOME`, `-y MM` | leitura firme a MM mm (±8 mm, ou ±`-y`) num sensor (o LE, ou o `-e`) em F das medidas: um fio na frente; `-w 126 -e FE -y 3` imita o FE do robô em 29/10 |
+| `-p`, `-W`, `-V` | 3,4 s parado antes do start, aprendizado do `fundo` nesse tempo e o oponente escondido enquanto o robô aprende |
+| `-A`, `-C` | calibração no dojô inteira antes da luta (o robô no centro, o `tofcal vazio` com o oponente escondido, e o oponente perto e longe de cada sensor; uma linha `tofcal:` por sensor), ou só o `tofcal vazio` no centro |
+| `-g F` | chão no cone dos ToF: em F das medidas sem alvo, leitura falsa fraca do chão, com status de fase inválida em 30% delas |
+| `-F` | filtro de leitura falsa dos ToF desligado |
+
+### Bateria com pessoas em volta do dojô
+
+Com 3 estratégias, 6 oponentes, claro e escuro e 15 largadas cada (540 lutas), o robô venceu 351 lutas, perdeu 121 e empatou 68, e nunca saiu do dojô sozinho: 90 de 90 contra o parado e contra o pesado, 87 contra o rápido e 84 contra o errante. O lento, com mais torque e uma lâmina melhor, ganhou as 90 lutas, e o espelho, de força igual, terminou empatado em 66 de 90; nos dois casos o robô fica travado empurrando um oponente que não cede. Sem as pessoas e com o oponente furtivo, a bateria de 810 lutas também terminou sem queda própria.
+
+### 5, 5t ou 7 sensores
+
+288 lutas (3 estratégias, 6 oponentes, claro e escuro, 8 largadas), com pessoas em volta e a geometria do CAD final (29/10):
+
+| ToF em uso | Vitórias | Derrotas | Empates | Tempo médio até vencer | Lutas mirando gente fora do dojô por mais de 3 s | Fugas da borda |
+|---|---|---|---|---|---|---|
+| 5 com as laterais | 187 | 60 | 41 | 6,4 s | 0 (máximo 0,9 s) | 418 |
+| 5 com o par de trás (5t) | 186 | 63 | 39 | 8,1 s | 0 (máximo 0,8 s) | 771 |
+| 7 | 188 | 61 | 39 | 5,7 s | 0 (máximo 1,1 s) | 324 |
+
+Com o par de trás atrás das rodas, como no editor 3D v11, o 5t teve 5 lutas mirando gente fora do dojô por mais de 3 s (máximo 5,2 s), todas com a localização ainda sem confiança; com o par junto no meio da traseira, nenhuma passou de 0,8 s.
+
+A escolha do par de trás saiu de uma simulação com o rastreador do firmware, robô de 152 mm e oponente preto de 15,2 cm: 500 ataques em linha reta a 0,4 a 1,2 m/s com o robô parado, 300 buscas seguindo o rumo do firmware a partir de posições sorteadas e 240 sequências de rastreio com o oponente andando.
+
+| Robô de 152 mm | 5 | 7, par na frente a ±45° | 7, par atrás a ±160° |
+|---|---|---|---|
+| Ataques que chegam sem ser vistos | 36% | 36% | 8% |
+| Ataques por trás que chegam sem ser vistos | 83% | 82% | 9% |
+| Tempo médio de busca com o oponente parado (90% dos casos) | 206 ms (700 ms) | 185 ms (660 ms) | 35 ms (140 ms) |
+| Tempo médio de busca com o oponente andando (90% dos casos) | 317 ms (922 ms) | 268 ms (880 ms) | 34 ms (120 ms) |
+| Erro de ângulo na frente, 90% dos casos | 7,5° | 6,1° | 7,5° |
+| Posições do dojô dentro de algum cone | 58% | 64% | 88% |
+
+O ângulo de ±160° veio de uma varredura: com o par a ±140°, ±150°, ±160° e ±170°, os ataques por trás sem aviso ficaram em 17%, 12%, 9% e 8%. Os alcances limitados vieram da bateria de 540 lutas com pessoas em volta: no LE e no LD, o maior tempo mirando uma pessoa foi de 49,7 s com 180 mm, 29,8 s com 150 mm, 5,9 s com 120 mm, 29,6 s com 100 mm e 1,0 s com 80 mm (347 a 355 vitórias em todos); no par de trás, com o alcance inteiro de 600 mm ele mirou uma pessoa por até 53 s em 11 lutas, e com 80 mm e 200 mm o máximo foi de 0,5 s e 0,7 s (350 e 352 vitórias).
+
+### Fio, chão e calibração no dojô
+
+Com 144 lutas por caso (3 estratégias, 6 oponentes, claro e escuro, 4 largadas, pessoas em volta), um fio a 45 mm do LE (`-w 45`, 27/10, geometria do editor v11):
+
+| Caso | Vitórias | Derrotas | Empates | Fugas da borda |
+|---|---|---|---|---|
+| Sem fio | 96 | 28 | 20 | 223 |
+| Sem fio, com o fundo aprendido | 96 | 28 | 20 | 223 (as 144 lutas iguais, uma por uma) |
+| Fio a 45 mm do LE | 90 | 38 | 16 | 711 |
+| Fio a 45 mm do LE, com o fundo aprendido | 95 | 29 | 20 | 269 |
+| Fio em 40% das medidas | 94 | 34 | 16 | 274 |
+| Fio em 40% das medidas, com o fundo aprendido | 96 | 29 | 19 | 218 |
+
+O chão no cone (`-g 0.6`, 28/10), com 288 lutas por caso:
+
+| Caso | Vitórias | Derrotas | Empates | Fugas da borda | Mirando gente fora do dojô |
+|---|---|---|---|---|---|
+| Sem chão, filtro desligado (`-F`) | 184 | 64 | 40 | 410 | 9,0 s (as 288 lutas iguais às de antes do filtro) |
+| Sem chão, filtro ligado | 185 | 64 | 39 | 482 | 11,3 s |
+| Sem chão, filtro ligado e aprendido | 183 | 66 | 39 | 357 | 8,4 s |
+| Chão em 60% das medidas, filtro desligado | 180 | 71 | 37 | 615 | 38,5 s |
+| Chão em 60%, filtro ligado sem aprender | 184 | 66 | 38 | 499 | 21,9 s |
+| Chão em 60%, filtro ligado e aprendido | 182 | 68 | 38 | 421 | 11,9 s |
+| Chão em 20%, filtro ligado e aprendido | 182 | 67 | 39 | 427 | 10,4 s |
+
+O dojô vazio com o chão (`-x -g 0.6 -p -W -V`, 12 rounds) entrou na vigia em todos, a uma mediana de 4 s, sem cair; sem o filtro o robô corria atrás das leituras do chão e não entrava.
+
+A calibração no dojô (`-A`, 29/10, CAD final), com 144 lutas por caso:
+
+| Caso | Vitórias | Derrotas | Empates | Mirando gente fora do dojô (soma; pior luta) | Estimativa certa antes do primeiro contato |
+|---|---|---|---|---|---|
+| `fundo` na largada (`-p -W -V`) | 95 | 29 | 20 | 6,6 s; 1,0 s | 85% |
+| `tofcal` no centro (`-A`) | 96 | 28 | 20 | 5,1 s; 1,1 s | 85% |
+| FE lendo 126 mm firme, com o `fundo` | 96 | 38 | 10 | 22,3 s; 4,6 s | 41% |
+| FE lendo 126 mm firme, com o `tofcal` | 96 | 30 | 18 | 12,1 s; 1,5 s | 78% |
+| Chão em 60% das medidas, com o `fundo` | 93 | 31 | 20 | 7,1 s; 0,8 s | 82% |
+| Chão em 60% das medidas, com o `tofcal` | 95 | 29 | 20 | 8,3 s; 1,1 s | 84% |
+
+A última coluna é a parte do tempo, antes de encostar, em que o oponente estava no cone de algum sensor e o rastreador o punha a menos de 20° do lugar certo. Com o FE "vendo" 126 mm e só o `fundo`, o rastreador põe o oponente na leitura do FE; com o `tofcal`, a faixa vira fundo e o resultado volta perto do de sem a leitura firme.
+
+### Depois de empurrar o oponente para fora
+
+Com `-k 4` (288 lutas, 3 estratégias, 6 oponentes, claro e escuro, pessoas em volta, 7 ToF, 28/10):
+
+| Firmware | Fugas da borda | Atacando o oponente caído | Rumo ao fim do giro (média e mediana do erro até o centro) | Dojô livre à frente | Parado pelo fim de luta |
+|---|---|---|---|---|---|
+| Anterior | 2772 | 414 s (2,2 s por luta) | 158° e 160° | 24% | nenhuma |
+| Novo | 341 | 112 s | 48° e 32° | 83% | 34 de 184 vitórias |
+| Novo com o fim por um sensor | 183 | 43 s | 23° e 22° | 95% | 183 de 184 vitórias |
+
+O firmware anterior voltava para cima da faixa atrás do oponente caído, com o rumo quase oposto ao centro. Sem a condição do ataque (oponente perto só conta no ataque ou encostado), o fim de luta parou 4 vezes com o oponente ainda no dojô; com ela, um sensor parou em 182 de 185 vitórias e os dois em 38, nenhuma vez com o oponente no dojô.
+
+### Outros resultados
+
+- **Vigia.** Com oponente no dojô a vigia não entra: as 288 lutas e as 180 do combate deram o mesmo resultado, luta por luta, com e sem ela. Com o dojô vazio (`-x`, 3 estratégias, 20 sementes, com e sem pessoas, 120 rounds), a vigia começou em todos (mediana de 3,9 s), o robô não caiu e ficou a uma mediana de 3 mm do ponto onde parou; em 9 rounds com pessoas ele saiu da vigia por uma leitura de pessoa, e em 2 um pulso pôs um sensor de linha na faixa branca.
+- **Perfil escuro.** Contra oponentes escuros e furtivos (240 lutas, Rush, com e sem a DIP 4), o perfil escuro baixou o tempo até achar um oponente furtivo parado de 1,0 s para 0,5 s e o tempo até vencer o errante escuro de 8,6 s para 4,4 s.
+- **Empurrão travado.** Com 360 lutas por versão, soltar o empurrão travado com ré e curva derrubou as vitórias contra o errante de 56 para 28 a 33 e transformou 49 empates contra o espelho em derrotas, com o limite de 1,6 s, 2,5 s ou 4 s; girar sob pressão, girar no eixo ou dar ré em curva também perderam.
+- **Abertura do Flank.** Com 40 lutas por versão largando de frente: arco de 60° por 1 s, 30 derrotas; 75° por 0,7 s, 12; 80°, 5, mas numa luta o arco deixou o robô na borda de frente para uma pessoa, mirando nela por 4,7 s.
+
+## Combate com dois firmwares (`combate/`)
+
+O `combate` coloca dois robôs com o mesmo firmware no mesmo dojô: o do Grupo D e um adversário igual, com motores de 1000, 600 ou 319 rpm. Cada módulo do firmware entra duas vezes no mesmo programa, uma no namespace `fa` e outra no `fb` (`fw_modulo.cpp`), e o Arduino de mentira (`hal_combate.cpp`) atende o robô da vez com o relógio, a chave DIP, o botão de start, os sensores e o PWM da ponte H.
+
+### Física
+
+| Item | Valor | Origem |
+|---|---|---|
+| Massa | 980 g em cada robô | pedido da equipe |
+| Centro de massa | 26,9 mm à frente do eixo, 24 mm acima do chão | balanço de massa do projeto mecânico |
+| Apoios | pneus com 77% do peso, ponta da rampa com 23% | estática com a ponta a 118 mm do eixo |
+| Pneu StickyMAX S20 na madeira pintada | atrito 1,15 parado e 1,30 escorregando, com a transição em 5 cm/s | borracha macia em superfície lisa [ROTH; DRISCOLL; HOLT, 1942; GROSCH, 1963]; medidas do pneu [ROBOCORE, 2024]; medir com o robô de rodas travadas puxado por um dinamômetro |
+| PLA arrastando no dojô e PLA contra PLA | 0,35 e 0,30 | estimativa |
+| Choque entre os robôs | contato contínuo com restituição de 0,4 e rigidez de 30 N/mm | [FLORES et al., 2011]; conferida com 0,2 e 0,6 |
+| Gravidade | 9,7847 m/s² | GRS80 na latitude da UFMG com as correções de ar livre e de Bouguer para 830 m [MORITZ, 2000; HOFMANN-WELLENHOF; MORITZ, 2006] |
+| Ar | 1,065 kg/m³, Cd de 1 na frente de 14,9 x 5,15 cm | atmosfera padrão a 830 m [ISO, 1975; HOERNER, 1965] |
+| JGB37-520, 319, 600 e 1000 rpm | reduções de 18,8, 10 e 6:1; 1,9, 1,1 e 0,6 kgf.cm; 1,2 A travado | [RCDRONE, s.d.] |
+| Bateria 3S | 12,0 a 12,5 V sem carga, 0,15 ohm com o BMS e os fios | estimativa |
+| Dojô | madeira pintada de 77 cm, faixa de 2,5 cm, Shikiri de 1 x 10 cm afastadas 10 cm | [ROBOCORE, s.d.]; regulamento da CoRA 2026 |
+
+A carga em cada apoio sai do equilíbrio de momentos com o peso, a aceleração e a força do contato, e o pneu sem peso não tem tração. Quando a frente de um robô encosta na lateral ou na traseira do outro, a rampa de 17,7 graus transforma o empurrão em força vertical até o pneu mais próximo do outro ficar sem peso. Os VL53L0X lançam raios no cone de 25 graus contra as faces do outro robô: a face da frente inclinada devolve menos luz, os pneus pretos quase nada e as caixas de redução metálicas aparecem com qualquer cor de PLA [STMICROELECTRONICS, s.d.]. A física à mão deixa de fora a rampa entrando fundo embaixo do outro robô, o tombamento, a deformação do pneu e a poeira no dojô.
+
+### Resultado
+
+Na bateria de 180 lutas (3 estratégias, adversário preto e branco, 1000, 600 e 319 rpm, 10 largadas sorteadas cada, estratégia do adversário sorteada), o Grupo D venceu 59, perdeu 56 e empatou 65, sem nenhuma queda própria.
+
+| Adversário | Vitórias | Derrotas | Empates |
+|---|---|---|---|
+| 1000 rpm | 41 | 10 | 9 |
+| 600 rpm | 10 | 22 | 28 |
+| 319 rpm, igual | 8 | 24 | 28 |
+
+| Largada do Grupo D | Vitórias | Derrotas | Empates |
+|---|---|---|---|
+| de frente para o adversário | 27 | 1 | 26 |
+| de lado | 12 | 14 | 10 |
+| de costas | 20 | 41 | 29 |
+
+O motor de 1000 rpm tem um terço do torque: travado, ele empurra com uns 7,4 N, abaixo dos 8,5 a 9,6 N que os pneus do Grupo D aguentam. O de 600 rpm empurra com 13,5 N, acima do limite de tração do pneu, então esbarra no mesmo limite do de 319 rpm: contra os dois, os robôs ficam empurrando de frente até o fim. As derrotas vêm da largada de costas, em que o robô recebe o adversário na traseira (41 das 56). Com o atrito do pneu 20% menor (pó no dojô), as 180 lutas deram 65 vitórias, 53 derrotas e 62 empates, e o empurrão contra o de 1000 rpm levou uns 13 s; a restituição de 0,2 ou 0,6 quase não muda nada.
+
+### Otimização do ataque com os motores de 319 rpm
+
+O `varre.py` compara uma variante do firmware com o firmware atual congelado numa cópia (`FW_B` no `compila.sh`), nas mesmas lutas sorteadas, com o placar pareado (lutas em que melhorou e em que piorou), porque a diferença entre ajustes é de 1% a 2% e o erro padrão de 1000 lutas é de 1,5%.
+
+```
+python teste/combate/varre.py NOME --def K_ATAQUE=2.0f --base COPIA_DO_FIRMWARE --n 1000 --tempo 20 --estrategias rush --largada frente --contra REFERENCIA
+```
+
+A colocação decide mais que qualquer parâmetro. Com 400 lutas sorteadas de 90 s, o Rush largando de frente para o adversário fez 119 vitórias, 0 derrotas e 42 empates (161 lutas); com o rumo sorteado, 74, 38 e 49. O Flank de frente perdeu 28 de 125 lutas e o Fan out ganhou 52 de 114 sem perder, então a escolha é o Rush, sempre de frente. Dar alcance inteiro aos laterais e ao par de trás subiria o saldo nas largadas livres, mas com pessoas a 5 a 40 cm da borda o ganho some (362 vitórias com o limite atual, 335 com 600 mm e 342 com 300 mm). Colocar o robô torto não custa muito: com o desvio do rumo sorteado em torno de 8° ou de 15°, o Rush de frente fez 555 e 532 vitórias em 800 lutas, contra 704 em 1000 no padrão.
+
+Rush de frente, 1000 lutas de 20 s, referência com 704 vitórias, 1 derrota e 295 empates:
+
+| Variante | Vitórias | Derrotas | Pareado (melhorou / piorou) |
+|---|---|---|---|
+| velocidade de ataque em 85% / 70% da máxima | 688 / 628 | 1 / 1 | 5 / 21 e 9 / 85 |
+| `K_MIRA` 4 / 9 | 697 / 681 | 5 / 1 | 16 / 24 e 7 / 30 |
+| `ACEL_MAX_MMS2` 4000 / 9000 | 709 / 709 | 1 / 1 | 11 / 6 e 7 / 2 |
+| mira do ataque deslocada de +8° / -8° | 713 / 708 | 2 / 1 | 13 / 4 e 10 / 6 |
+| `K_ATAQUE` 10 / 4 / 3 / 2 / 1,5 / 1 / 0 | 684 / 708 / 715 / 715 / 712 / 719 / 721 | 1 / 1 / 1 / 1 / 5 / 2 / 3 | 3 / 23, 6 / 2, 14 / 3, 14 / 3, 13 / 7, 18 / 3 e 22 / 5 |
+| `CENTRO_DEG`, `ANG_MIRA_CURVA`, `GIRO_MIRA_MAX_DPS` e `APROX_RAPIDA_MMS` | 703 a 705 | 1 | 0 a 2 de cada lado |
+
+O único ajuste que ganha de forma consistente é o giro de correção menor no ataque: com o oponente centrado, o giro pedido tira avanço das rodas. O `K_ATAQUE` ficou em 2 (com 0 o robô não corrige nada e perdeu 3 lutas), com ganho de 1% a 2% também com o rumo desalinhado, com o atrito 20% menor e maior e em lutas de 90 s, e vitórias uns 6% mais rápidas. A aceleração maior piora as largadas de rumo livre (177 derrotas em 800 lutas contra 163), então ficou em 6000. Dos 295 empates de 1000 lutas, 283 são contra os motores de 319 e 600 rpm: o impasse com o oponente de força igual, que nenhum ajuste quebra. O regulamento da CoRA desempata pelo menor peso aferido na balança, então cada grama a menos conta.
+
+### Manobras do empurrão travado
+
+| N | Manobra | Contra o robô igual (319 rpm, 60 lutas) | Contra o de 1000 rpm (60 lutas) |
+|---|---|---|---|
+| 0 | nenhuma (padrão) | 12 vitórias, 19 derrotas, 29 empates | 44, 14, 2 |
+| 1 | lateral | 12, 29, 19 | 45, 14, 1 |
+| 2 | torque | 12, 19, 29 | 45, 14, 1 |
+| 3 | zigue | 12, 19, 29 | 45, 14, 1 |
+| 4 | giro | 13, 38, 9 | 44, 14, 2 |
+| 5 | pulso | 12, 19, 29 | 44, 14, 2 |
+
+Contra o robô igual, que continua empurrando, a ré com volta pela lateral trocou 10 dos 29 empates por derrotas e o giro trocou 20, porque o adversário empurrou o Grupo D para fora durante a manobra. Com o chassi anterior, o torque e o zigue-zague tinham trocado 66 e 92 empates por derrotas, então o resultado depende da geometria; as manobras ficam para o teste no dojô.
+
+### Física do MuJoCo
+
+O MuJoCo [TODOROV; EREZ; TASSA, 2012] entra como segunda física do mesmo simulador (`-F mujoco`), com corpos rígidos de seis graus de liberdade e as malhas do STEP; o firmware, o Arduino de mentira e os sensores são os mesmos. A física à mão continua como padrão, porque roda sem dependências e é mais rápida.
+
+```
+pip install mujoco==3.16.0
+MUJOCO=1 bash teste/combate/compila.sh nativo teste/combate/combate_mj
+python teste/combate/bateria.py teste/combate/combate_mj --sementes 10 --extra "-F mujoco" --json mj.json
+MUJOCO=1 bash teste/combate/compila.sh empurrao
+python teste/combate/compara_fisicas.py teste/combate/empurrao --lutas 100
+```
+
+No empurrão frente a frente sem firmware (100 por linha), a física à mão não decide nenhum empurrão contra os motores de 319 e 600 rpm e decide os 100 contra o de 1000 rpm, em 1,76 s. No MuJoCo, a rampa de um robô entra por baixo da do outro, levanta o nariz dele até uns 12° e todos os empurrões se decidem em menos de 1 s; o robô levantado perde 99 a 100 de 100. Na bateria de 180 lutas com o firmware, o MuJoCo deu 94 vitórias, 86 derrotas e nenhum empate (física à mão: 59, 56 e 65), sem queda própria. A divergência fica aberta: o MuJoCo prevê que entrar por baixo da lâmina do outro ajuda quem entra, e o dojô real mostrou o contrário. O que falta é medida: o atrito do pneu na madeira, a altura real da ponta da rampa, o centro de massa pesado e um vídeo de luta no dojô.
+
+## Integração contínua
+
+O `.github/workflows/compilacao.yml` é o mesmo nos dois branches. Na `main`, e em pull request para ela, roda só a compilação do firmware; no `dev`, todos os jobs:
+
+| Job | O que faz e quando falha |
+|---|---|
+| Firmware | compila para o ESP32 Dev Module nos cores 2.0.17 e 3.3.0, com a VL53L0X 1.3.1, com 5 e 7 sensores, com e sem motores e com o Wi-Fi (partição Minimal SPIFFS), e mostra o uso de flash e RAM |
+| Testes no computador | os testes de `unidade/` |
+| Lutas simuladas | 288 lutas com pessoas em volta, com 7 ToF e com o 5t; o dojô vazio; o fio no LE com o fundo; a calibração no dojô em cada sensor (falha se um sensor não vê o oponente perto ou longe ou se o longe fica a mais de 15% do esperado); 144 lutas com o FE lendo 126 mm firme e a calibração antes; o caso depois de empurrar o oponente para fora; o chão no cone com o aprendizado e o dojô vazio com o chão. Falha com queda própria ou mais de 3 s mirando algo fora do dojô numa luta |
+| Combate com dois firmwares | 48 lutas, falha com queda própria, e confere os arquivos gerados com o firmware |
+| Combate com a física do MuJoCo | 40 empurrões por motor e 54 lutas, com limites para a decisão, o equilíbrio entre robôs iguais e o robô levantado |
+| Painel no navegador | os testes de `painel/` num Chrome sem tela |
+| Painel e conferências | gera o painel de novo a partir do `painel/painel_src.html` e falha se o versionado estiver diferente, e confere os outros arquivos gerados com o `config.h` |
+
+## Referências
+
+FLORES, Paulo; MACHADO, Margarida; SILVA, Miguel T.; MARTINS, Jorge M. On the continuous contact force models for soft materials in multibody dynamics. **Multibody System Dynamics**, v. 25, n. 3, p. 357-375, 2011. DOI: 10.1007/s11044-010-9237-4.
+
+GROSCH, K. A. The relation between the friction and visco-elastic properties of rubber. **Proceedings of the Royal Society of London A**, v. 274, n. 1356, p. 21-39, 1963.
+
+HOERNER, Sighard F. **Fluid-dynamic drag**: practical information on aerodynamic drag and hydrodynamic resistance. Midland Park: Hoerner, 1965.
+
+HOFMANN-WELLENHOF, Bernhard; MORITZ, Helmut. **Physical geodesy**. 2. ed. Viena: Springer, 2006.
+
+INTERNATIONAL ORGANIZATION FOR STANDARDIZATION. **ISO 2533**: standard atmosphere. Genebra: ISO, 1975.
+
+MORITZ, Helmut. Geodetic Reference System 1980. **Journal of Geodesy**, v. 74, n. 1, p. 128-133, 2000.
+
+RCDRONE. **JGB37-520 DC gear motor**: tabela de especificações. [S.l.]: RCDrone, [s.d.]. Disponível em: https://rcdrone.top/products/jgb37-520-dc-gear-motor. Acesso em: 13 out. 2026.
+
+ROBOCORE. **Regras de Sumô**. São Paulo: RoboCore, [s.d.]. Documento das regras da competição.
+
+ROBOCORE. **Desenho técnico do pneu StickyMAX 32 mm**: borracha de silicone amarela de 20 Shore A, versão 1.1. São Paulo: RoboCore, 2024. Desenho em PDF.
+
+ROTH, F. L.; DRISCOLL, R. L.; HOLT, W. L. Frictional properties of rubber. **Journal of Research of the National Bureau of Standards**, v. 28, p. 439-462, 1942.
+
+STMICROELECTRONICS. **VL53L0X**: world's smallest time-of-flight ranging and gesture detection sensor. Genebra: STMicroelectronics, [s.d.]. Folha de dados.
+
+TODOROV, Emanuel; EREZ, Tom; TASSA, Yuval. MuJoCo: a physics engine for model-based control. In: IEEE/RSJ INTERNATIONAL CONFERENCE ON INTELLIGENT ROBOTS AND SYSTEMS, 2012, Vilamoura. **Anais** [...]. Piscataway: IEEE, 2012. p. 5026-5033. DOI: 10.1109/IROS.2012.6386109.

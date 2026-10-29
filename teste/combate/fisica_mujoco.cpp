@@ -1,6 +1,6 @@
 // fisica_mujoco.cpp
 // Segunda física do simulador de combate: o MuJoCo no lugar das contas à mão do fisica.cpp.
-// Explicação, parâmetros e limites no README ("Física do MuJoCo") e no fisica_mujoco.h.
+// Explicação, parâmetros e limites no teste/README.md ("Física do MuJoCo") e no fisica_mujoco.h.
 //
 // O que o MuJoCo resolve: o contato em 3D entre as malhas do chassi dos dois robôs (a rampa de um
 // entrando por baixo da lâmina do outro, o levantamento e o tombamento), a ponta da rampa
