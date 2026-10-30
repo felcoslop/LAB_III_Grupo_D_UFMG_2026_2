@@ -94,6 +94,19 @@ static int indiceToF(uint8_t endereco) {
   return -1;
 }
 
+// nome na lista separada por vírgulas (opção -j)
+static bool naLista(const char* lista, const char* nome) {
+  size_t n = strlen(nome);
+  for (const char* p = lista; *p; ) {
+    const char* f = strchr(p, ',');
+    size_t m = f ? (size_t)(f - p) : strlen(p);
+    if (m == n && !strncmp(p, nome, n)) return true;
+    if (!f) break;
+    p = f + 1;
+  }
+  return false;
+}
+
 bool VL53L0X::init(bool) {
   // o sensor recém-ligado responde no 0x29; o firmware liga um de cada vez pelo XSHUT, então o
   // último XSHUT que virou entrada diz qual sensor está respondendo. Sensor falho não liga.
@@ -125,6 +138,8 @@ void VL53L0X::atualiza() {
     double razao = 0;
     valor = (uint16_t)H.mundo->tofMede(TOF[i].x, TOF[i].y, TOF[i].ang, pf, nullptr, &razao);
     stChip = valor >= 8000 ? 4 : 11;
+    // -D: o alvo no cone não volta nesta medida
+    if (H.perdaFrac > 0 && valor < 8000 && H.mundo->uniforme(0, 1) < H.perdaFrac) { valor = 8190; razao = 0; stChip = 4; }
     // -B: onde a borda de baixo do cone pega o chão (uns 10 cm à frente da lente, no eixo do sensor)
     int chaoOnde = 0;                      // 0 preto, 1 faixa branca, 2 fora do dojô
     if (H.faixaBranca && H.chaoFrac > 0) {
@@ -166,6 +181,14 @@ void VL53L0X::atualiza() {
       valor = (uint16_t)mm;
       razao = H.mundo->uniforme(1.0, 1.6);
       stChip = H.mundo->uniforme(0, 1) < 0.3 ? 6 : 11;
+    }
+    // -j: chão firme no sensor; o chip fica com o retorno mais forte, e o alvo mais fraco que o chão some atrás dele
+    if (H.chaoFirmeMm > 0 && H.chaoFirmeMcps >= sinal && naLista(H.chaoFirmeNomes, TOF[i].nome)) {
+      double sAlvo = valor < 8000 ? razao * sinal : 0;
+      if (sAlvo < H.chaoFirmeMcps) {
+        int mm = H.chaoFirmeMm + (int)lround(H.mundo->uniforme(-H.chaoFirmeVar, H.chaoFirmeVar));
+        valor = (uint16_t)(mm < 5 ? 5 : mm); razao = H.chaoFirmeMcps / sinal; stChip = 11;
+      }
     }
     if (H.fioMm > 0 && !strcmp(TOF[i].nome, H.fioSensor) && H.mundo->uniforme(0, 1) < H.fioFrac) {
       int f = H.fioMm + (int)lround(H.mundo->uniforme(-H.fioVar, H.fioVar));

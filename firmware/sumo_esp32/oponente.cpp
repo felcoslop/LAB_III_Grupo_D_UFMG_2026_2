@@ -65,6 +65,16 @@ static Preferences prefs;             // acesso à memória NVS do ESP32
 // fundo (FUNDO_* no config.h): faixa ignorada de cada sensor, já com a folga; 0 = sem fundo. A tarefa dos sensores lê
 // a faixa e, durante a medida, soma as leituras; o loop começa e termina a medida e grava o resultado.
 static volatile int16_t fundoMin[TOF_MAX], fundoMax[TOF_MAX];
+// Sinal (MCPS) da leitura mais forte dentro da faixa do fundo no aprendizado; 0 = desconhecido (faixa gravada por
+// firmware anterior). Dentro da faixa, uma leitura FUNDO_SINAL_FATOR vezes mais forte que isso é um objeto de verdade
+// (o oponente perto), e não o fundo: o chão visto pela borda de baixo do cone devolve pouco sinal (0,2 a 0,5 MCPS no
+// tofcal vazio do robô), e o oponente preto a 8 cm devolve uns 4 MCPS.
+static volatile float    fundoSinal[TOF_MAX];
+static bool fundoForte(uint8_t i, float sinal) {
+  if (FUNDO_SINAL_FATOR <= 0 || fundoSinal[i] <= 0) return false;
+  float lim = FUNDO_SINAL_FATOR * fundoSinal[i];
+  return sinal >= (lim > FUNDO_SINAL_MIN_MCPS ? lim : FUNDO_SINAL_MIN_MCPS);
+}
 static volatile bool     aprendendo = false;
 static volatile uint8_t  apModo = 0;               // 1: com nada na frente; 2 e 3: adversário perto e longe (tofcal)
 static bool              apCentro = false;         // modo 1 com o robô no centro do dojô (tofcal vazio)
@@ -223,6 +233,9 @@ static void calCarrega() {
     snprintf(k1, sizeof(k1), "%s_f1", TOF[i].nome);
     if (prefs.isKey(k0) && prefs.isKey(k1)) { fundoMin[i] = (int16_t)prefs.getUShort(k0, 0); fundoMax[i] = (int16_t)prefs.getUShort(k1, 0); }
     else fundoMin[i] = fundoMax[i] = 0;
+    char kf[12];
+    snprintf(kf, sizeof(kf), "%s_fs", TOF[i].nome);
+    fundoSinal[i] = fundoMax[i] > 0 && prefs.isKey(kf) ? prefs.getFloat(kf, 0.0f) : 0.0f;
     char ks[12];
     snprintf(ks, sizeof(ks), "%s_s", TOF[i].nome);
     sinalMin[i] = prefs.isKey(ks) ? prefs.getFloat(ks, 0.0f) : 0.0f;
@@ -365,6 +378,8 @@ bool tof_fundo_terminou() {
         temFundo = true;
       }
     }
+    char kf[12];
+    snprintf(kf, sizeof(kf), "%s_fs", TOF[i].nome);
     if (temFundo) { prefs.putUShort(k0, (uint16_t)fundoMin[i]); prefs.putUShort(k1, (uint16_t)fundoMax[i]); }
     else { fundoMin[i] = fundoMax[i] = 0; prefs.remove(k0); prefs.remove(k1); }
     // sinal: leituras falsas fora do fundo e dentro do alcance (com o robô no centro do dojô, dentro do dojô: o que
@@ -412,6 +427,17 @@ bool tof_fundo_terminou() {
       apFalsas[i] = nF; apSinalMax[i] = sMax; apFixo[i] = 0; apFixoFundo[i] = true;
       fixo = false;
     }
+    // sinal do fundo: a leitura mais forte dentro da faixa (o oponente perto devolve várias vezes isso)
+    fundoSinal[i] = 0;
+    if (temFundo) {
+      float sf = 0;
+      for (uint16_t k = 0; k < m; k++) {
+        int16_t c = apC[AP(i, k)];
+        if (c >= fundoMin[i] && c <= fundoMax[i]) { float sk = apS[AP(i, k)] * 0.001f; if (sk > sf) sf = sk; }
+      }
+      fundoSinal[i] = sf;
+      if (sf > 0) prefs.putFloat(kf, sf); else prefs.remove(kf);
+    } else prefs.remove(kf);
     if (ok[i] && !fixo && nF >= 3) {
       float s = sMax * TOF_SINAL_MARGEM;
       sinalMin[i] = s > TOF_SINAL_TETO_MCPS ? TOF_SINAL_TETO_MCPS : s;
@@ -444,9 +470,11 @@ void tof_fundo_zera() {
     char k[12];
     snprintf(k, sizeof(k), "%s_f0", TOF[i].nome); prefs.remove(k);
     snprintf(k, sizeof(k), "%s_f1", TOF[i].nome); prefs.remove(k);
+    snprintf(k, sizeof(k), "%s_fs", TOF[i].nome); prefs.remove(k);
     snprintf(k, sizeof(k), "%s_s", TOF[i].nome);  prefs.remove(k);
     snprintf(k, sizeof(k), "%s_k", TOF[i].nome);  prefs.remove(k);
     fundoMin[i] = fundoMax[i] = 0;
+    fundoSinal[i] = 0;
     sinalMin[i] = 0;
     kAlvo[i] = 0;
   }
@@ -542,6 +570,7 @@ int16_t tof_alvo_alcance(uint8_t i) {
 uint16_t tof_fundo_medidas(uint8_t i)   { return i < N_TOF ? apT[i] : 0; }
 int16_t  tof_fundo_min(uint8_t i)      { return i < N_TOF ? fundoMin[i] : 0; }
 int16_t  tof_fundo_max(uint8_t i)      { return i < N_TOF ? fundoMax[i] : 0; }
+float    tof_fundo_sinal(uint8_t i)    { return i < N_TOF ? fundoSinal[i] : 0.0f; }
 uint16_t tof_fundo_leituras(uint8_t i) { return i < N_TOF ? apN[i] : 0; }
 uint16_t tof_fundo_perto(uint8_t i)    { return i < N_TOF ? apK[i] : 0; }
 
@@ -780,7 +809,7 @@ static void leSensores() {
           vc[AP(i, apM[i])] = c; vs[AP(i, apM[i])] = (uint16_t)(s > 65535 ? 65535 : s); apM[i]++;
         }
       } else if (filtroLigado && !stOk) motivo = 1;
-      else if (c > 0 && fundoMax[i] > 0 && c >= fundoMin[i] && c <= fundoMax[i]) motivo = 3;
+      else if (c > 0 && fundoMax[i] > 0 && c >= fundoMin[i] && c <= fundoMax[i] && !fundoForte(i, sinal)) motivo = 3;
       else if (filtroLigado && limiarSinal(i) > 0 && sinal < limiarSinal(i)) motivo = 2;
       else if (filtroLigado && TOF_CONFIRMA > 1) {
         nSeg[i] = mesmaDistancia(c, antes1) ? (nSeg[i] < 255 ? nSeg[i] + 1 : 255) : 1;

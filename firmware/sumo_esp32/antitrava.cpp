@@ -7,6 +7,7 @@
 #include "arena.h"
 #include "oponente.h"
 #include "telemetria.h"
+#include "estados.h"
 
 static uint8_t  manobra = ANTI_TRAVA_MANOBRA;   // manobra escolhida (comando "trava N")
 static uint8_t  emCurso = MT_NENHUMA;           // manobra em andamento
@@ -49,13 +50,13 @@ static float difAng(float a, float b) {
 // Lado com mais espaço até a borda (localização no dojô); sem localização confiável, o lado
 // contrário ao deslocamento da caixa, que tira a frente do robô de baixo do empurrão.
 static int8_t ladoLivre() {
-  if (P.arena.confiavel) return arena_livre(90) >= arena_livre(-90) ? 1 : -1;
+  if (estados_arena_ok()) return arena_livre(90) >= arena_livre(-90) ? 1 : -1;
   return P.op.angulo >= 0 ? -1 : 1;
 }
 
 // Espaço atrás para a ré da manobra lateral (as mesmas condições da DESTRAVA)
 static bool espacoAtras() {
-  return !P.borda.tras && !oponente_borda_tras_recente() && (!P.arena.confiavel || arena_livre(180) > ANTI_TRAVA_LIVRE_MM);
+  return !P.borda.tras && !oponente_borda_tras_recente() && (!estados_arena_ok() || arena_livre(180) > ANTI_TRAVA_LIVRE_MM);
 }
 
 static void termina() { ativa = false; tPausa = P.t_ms | 1; tRef = 0; }
@@ -77,9 +78,12 @@ static int8_t ladoDiagonal() {
 static bool recua() {
   uint32_t tf = P.t_ms - tFase;
   if (fase == 0) {
-    // ré reta com a tensão toda (perfil da borda, sem rampa e sem o limite térmico) até a borda de trás
-    // a caixa do rastreador (filtrada, a mesma da detecção) se afasta quando o oponente fica para trás; o afastamento
-    // precisa durar ANTI_TRAVA_RECUA_FIRME_MS, para um salto da estimativa não passar por oponente solto
+    // ré reta com a tensão toda (perfil da borda, sem rampa e sem o limite térmico) até um dos sensores de linha de
+    // trás ver a faixa branca (pedido do Felipe, 30/10: a ré vai inteira, 100%, até a linha)
+#if ANTI_TRAVA_RECUA_CONFERE
+    // conferência opcional: a caixa do rastreador (filtrada, a mesma da detecção) se afasta quando o oponente fica
+    // para trás; o afastamento precisa durar ANTI_TRAVA_RECUA_FIRME_MS, para um salto da estimativa não passar por
+    // oponente solto
     float folga = hypotf(P.op.x, P.op.y) - dIni;
     bool colado = folga < ANTI_TRAVA_RECUA_SOLTO_MM;
     if (colado) tLonge = 0;
@@ -96,7 +100,7 @@ static bool recua() {
       return false;
     }
     bool borda = P.borda.tras;
-    bool perto = P.arena.confiavel && arena_livre(180) <= ANTI_TRAVA_RECUA_LIVRE_MM;
+    bool perto = estados_arena_ok() && arena_livre(180) <= ANTI_TRAVA_RECUA_LIVRE_MM;
     if (!borda && !perto && tf < ANTI_TRAVA_RECUA_MAX_MS) { cinematica_comanda(-VEL_MAX_MMS, 0, PERFIL_BORDA); return true; }
     const char* motivo = borda ? "borda de tras" : (perto ? "borda perto pela localizacao" : "tempo maximo");
     if (ANTI_TRAVA_RECUA_SEGUE_MS > 0 && colado) {
@@ -106,6 +110,11 @@ static bool recua() {
       Log.printf("# recua: %s em %u ms com o oponente colado: volta a empurrar, sem recua nesta luta\n", motivo, (unsigned)tf);
       return false;
     }
+#else
+    bool borda = P.borda.tras;
+    if (!borda && tf < ANTI_TRAVA_RECUA_MAX_MS) { cinematica_comanda(-VEL_MAX_MMS, 0, PERFIL_BORDA); return true; }
+    const char* motivo = borda ? "linha branca atras" : "tempo maximo";
+#endif
     lado = ladoDiagonal();
     Log.printf("# recua: %s em %u ms, diagonal para a %s\n", motivo, (unsigned)tf, lado > 0 ? "esquerda" : "direita");
     fase = 1; tFase = P.t_ms; tf = 0; marco = cinematica_giro();
@@ -194,6 +203,7 @@ bool antitrava_passo(bool podeAgir) {
   }
   tFora = 0;
   if (P.t_ms - tRef < (cinematica_limite_termico() ? ANTI_TRAVA_T_QUENTE_MS : ANTI_TRAVA_T_MS)) return false;
+#if ANTI_TRAVA_RECUA_CONFERE
   if (manobra == MT_RECUA && seguidor) {          // oponente que segue na ré: só o aviso, como a manobra 0
     disparos++;
     Log.printf("# caixa parada ha %u ms: recua desligada nesta luta (oponente segue na re)\n", (unsigned)(P.t_ms - tRef));
@@ -201,14 +211,14 @@ bool antitrava_passo(bool podeAgir) {
     return false;
   }
   if (manobra == MT_RECUA && (P.borda.tras || oponente_borda_tras_recente() ||
-                              (P.arena.confiavel && arena_livre(180) < ANTI_TRAVA_RECUA_ATRAS_MM))) {
+                              (estados_arena_ok() && arena_livre(180) < ANTI_TRAVA_RECUA_ATRAS_MM))) {
     // pouco espaço atrás (borda de trás vista há pouco ou pela localização): a ré não ganha distância nenhuma e
     // deixaria o robô na borda com o oponente na frente
     Log.printf("# caixa parada ha %u ms, mas sem espaco atras para a recua: continua empurrando\n", (unsigned)(P.t_ms - tRef));
     tRef = 0; tPausa = P.t_ms | 1;
     return false;
   }
-  if (manobra == MT_RECUA && !cinematica_limite_termico() && P.arena.confiavel && arena_livre(0) <= ANTI_TRAVA_RECUA_FRENTE_MM) {
+  if (manobra == MT_RECUA && !cinematica_limite_termico() && estados_arena_ok() && arena_livre(0) <= ANTI_TRAVA_RECUA_FRENTE_MM) {
     // o oponente encostado já está na beirada do dojô pela localização: o empurrão está perto de dar certo, e a ré
     // entregaria o lugar; com o motor frio o robô continua empurrando (com o motor quente, a ré sai mesmo assim)
     Log.printf("# caixa parada ha %u ms, mas o oponente esta na borda (%.0f mm livres na frente): continua empurrando\n",
@@ -216,6 +226,7 @@ bool antitrava_passo(bool podeAgir) {
     tRef = 0; tPausa = P.t_ms | 1;
     return false;
   }
+#endif
   disparos++;
   lado = ladoLivre();
   emCurso = manobra;

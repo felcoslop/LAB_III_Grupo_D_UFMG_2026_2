@@ -46,6 +46,12 @@
 //   -P A:B      com -f: pessoas de A a B metros da borda (padrão 0,60:1,20, a regra da equipe desde 30/10, com os
 //               alcances de 400 e 450 mm dos ToF; até 29/10, 0,12:0,80, que hoje pede os alcances de 140 e 200 mm)
 //   -N F        com -R -g: fator no sinal do chão (0,3 imita uma aba abaixo da lente)
+//   -j MM:VAR:S:NOMES  com -R: chão firme nos sensores da lista (ex.: FE,FC,FD), lido a MM ± VAR mm com S MCPS; o chip
+//               devolve o retorno mais forte, então o alvo com menos sinal fica escondido atrás do chão (o FE do robô
+//               em 30/10). Com -W -V -C o tofcal vazio aprende essa faixa como fundo
+//   -O GAP:ANG  depois da largada sorteada, o oponente vai para GAP mm à frente da ponta da rampa, a ANG graus do rumo
+//               do robô, virado para ele (busca com o oponente perto)
+//   -D P        em P das medidas, o ToF não devolve o alvo de verdade (face inclinada ou escura do adversário)
 //   -Z          teste parado de detecção, sem start: depois da calibração (se houver), o robô e o oponente vão para
 //               lugares sorteados (o robô em metade das vezes perto da borda; o oponente ausente em 20% das vezes) e,
 //               depois de 1,5 s, uma linha "Z,presente,dist,ang,visto,errAng,errDist,tDet,fantasma,existe"
@@ -192,6 +198,7 @@ int main(int argc, char** argv) {
   bool caidoInvisivel = false;
   double pesMin = -1, pesMax = -1;      // -P: distância das pessoas à borda (m)
   bool estatico = false;                // -Z
+  double opGap = -1, opAng = 0;         // -O: oponente perto, a opGap mm da ponta da rampa e a opAng graus
   for (int i = 1; i < argc; i++) {
     std::string a = argv[i];
     auto prox = [&]() { return i + 1 < argc ? argv[++i] : (char*)""; };
@@ -223,6 +230,13 @@ int main(int argc, char** argv) {
     else if (a == "-Z") estatico = true;
     else if (a == "-N") H.chaoEscala = atof(prox());
     else if (a == "-P") { std::string v = prox(); pesMin = atof(v.c_str()); size_t k = v.find(':'); pesMax = k != std::string::npos ? atof(v.c_str() + k + 1) : pesMin; }
+    else if (a == "-j") {
+      if (sscanf(prox(), "%d:%d:%lf:%63s", &H.chaoFirmeMm, &H.chaoFirmeVar, &H.chaoFirmeMcps, H.chaoFirmeNomes) != 4) {
+        fprintf(stderr, "-j MM:VAR:S:NOMES, por exemplo -j 95:11:0.45:FE,FC,FD\n"); return 2;
+      }
+    }
+    else if (a == "-O") { std::string v = prox(); opGap = atof(v.c_str()); size_t k = v.find(':'); opAng = k != std::string::npos ? atof(v.c_str() + k + 1) : 0; }
+    else if (a == "-D") H.perdaFrac = atof(prox());
   }
   Mundo M(semente * 2654435761u + 17);
   H.mundo = &M;
@@ -241,6 +255,11 @@ int main(int argc, char** argv) {
   posiciona(M, M.nosso, +1, jeitoNosso);
   posiciona(M, M.op, -1, jeitoOp);
   if (vazio) { M.op.x = 50; M.op.y = 50; }      // longe de tudo: nenhum sensor alcança
+  else if (opGap >= 0) {
+    // -O: oponente a opGap mm da ponta da rampa, a opAng graus do rumo do robô, virado para ele
+    const double a = M.nosso.th + opAng * M_PI / 180, d = M.nosso.p.frente + opGap / 1000.0 + M.op.p.frente;
+    M.op.x = M.nosso.x + d * std::cos(a); M.op.y = M.nosso.y + d * std::sin(a); M.op.th = a + M_PI;
+  }
   if (pessoas) {
     // pessoas e juiz em volta do dojô: pernas de 12 a 80 cm da borda (ou -P), refletância de roupa comum
     int n = 4 + (int)M.uniforme(0, 3);

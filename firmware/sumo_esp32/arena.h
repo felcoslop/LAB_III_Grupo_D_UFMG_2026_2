@@ -15,11 +15,12 @@
 // 1, a cada 5 ms). Resultado do teste/unidade/teste_arena.cpp (150 lutas, modelo das rodas certo ou
 // errado em 15%): depois de 5 toques na borda, erro mediano do centro de 20 a 25 mm e 90% das
 // lutas abaixo de 60 mm.
-// Usos: a fuga da borda gira na direção do centro e volta para o meio do dojô; a varredura da
-// busca fica centrada na direção do centro e, perto do meio, passa para a outra metade; a busca,
-// o flanco e as manobras do travamento escolhem o lado com mais espaço (a recua também acaba a ré
-// pela borda estimada); e a percepção descarta leituras de ToF e posições do mapa do rastreador
-// que cairiam fora do dojô (pessoas, juiz, parede), para o robô nunca ir atrás de algo de fora.
+// Usos: a fuga da borda gira na direção do centro e volta para o meio do dojô; o flanco, o Fan
+// out e as manobras do travamento medem o espaço livre até a borda; e a percepção descarta
+// leituras de ToF e posições do mapa do rastreador que cairiam fora do dojô (pessoas, juiz,
+// parede), para o robô nunca ir atrás de algo de fora. A máquina de estados confere a estimativa a
+// cada borda nova (estados.cpp, confereArena): o centro do dojô do lado de onde veio a borda indica
+// a localização errada, e ela fica sem uso por ARENA_DUVIDA_MS no giro, na busca e nas manobras.
 #pragma once
 #include <Arduino.h>
 

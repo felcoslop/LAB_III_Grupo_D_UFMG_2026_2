@@ -240,7 +240,7 @@ int main() {
   P.op.contato = false; passo(4);
 
 #if ANTI_TRAVA
-  // manobra 6 (recua): o empurrão travado vira ré reta com a tensão toda até a borda de trás; a borda de trás fica com
+  // manobra 6 (recua): o empurrão travado vira ré reta com a tensão toda até a linha de trás; a borda de trás fica com
   // a manobra (sem AVANCO_BORDA), que faz a curva para a diagonal com a roda de dentro parada e sai reta com tudo
   antitrava_define(MT_RECUA);
   auto recuaTrava = [&]() {
@@ -274,8 +274,9 @@ int main() {
   oponente(false, 0); P.op.contato = false; bordaFrente(0); passo(2);
   confere(!antitrava_ativa() && estado_atual() == RECUO, "recua: borda da frente no meio da manobra vira a fuga normal", estado_atual());
   semBorda(); oponente(false, 0); P.op.contato = false; passo(400);
-  // oponente que vem junto, colado durante a ré: a ré para em ANTI_TRAVA_RECUA_SEGUE_MS, o robô volta a empurrar e a
-  // recua não sai mais nesta luta
+#if ANTI_TRAVA_RECUA_CONFERE
+  // conferências (ANTI_TRAVA_RECUA_CONFERE 1): oponente que vem junto, colado durante a ré: a ré para em
+  // ANTI_TRAVA_RECUA_SEGUE_MS, o robô volta a empurrar e a recua não sai mais nesta luta
   recuaTrava();
   confere(antitrava_ativa() && pwmE == -255, "recua: oponente colado, comeco da re", pwmE);
   passo(ANTI_TRAVA_RECUA_SEGUE_MS + 10);
@@ -288,6 +289,27 @@ int main() {
   recuaTrava(); passo(40);
   bordaTras(0); passo(4);
   confere(!antitrava_ativa() && estado_atual() == AVANCO_BORDA, "recua: borda de tras com o oponente colado: sem curva, AVANCO_BORDA", estado_atual());
+#else
+  // de fábrica (pedido do Felipe, 30/10): com o oponente colado durante a ré inteira, a ré continua com tudo até a linha
+  // de trás, sai na diagonal e depois o robô volta ao normal
+  recuaTrava();
+  confere(antitrava_ativa() && pwmE == -255, "recua: oponente colado, comeco da re", pwmE);
+  passo(ANTI_TRAVA_RECUA_SEGUE_MS + 400);
+  confere(antitrava_ativa() && pwmE == -255 && pwmD == -255, "recua de fabrica: oponente colado, a re continua com tudo", pwmE);
+  bordaTras(-1); passo(4);
+  confere(antitrava_ativa() && pwmE == 255 && pwmD == 0, "recua de fabrica: linha no sensor de tras da esquerda: diagonal para a direita", pwmE - pwmD);
+  semBorda();
+  { uint32_t t0 = millis(); while (antitrava_ativa() && millis() - t0 < ANTI_TRAVA_DIAG_MAX_MS + ANTI_TRAVA_SAIDA_MAX_MS + 40) passo(); }
+  confere(!antitrava_ativa(), "recua de fabrica: fim da manobra depois da diagonal", antitrava_ativa());
+  passo(20);
+  confere(estado_atual() == ATAQUE || estado_atual() == MIRA, "recua de fabrica: oponente a vista, volta a atacar", estado_atual());
+  // sensor de trás que não vê a faixa: a ré acaba no tempo máximo, e a diagonal sai mesmo assim
+  recuaTrava();
+  passo(ANTI_TRAVA_RECUA_MAX_MS - 100);
+  confere(antitrava_ativa() && pwmE == -255 && pwmD == -255, "recua de fabrica: sem linha, a re segue ate ANTI_TRAVA_RECUA_MAX_MS", pwmE);
+  passo(140);
+  confere(antitrava_ativa() && pwmE == 255 && pwmD == 0, "recua de fabrica: tempo maximo da re, curva para a diagonal", pwmE - pwmD);
+#endif
   semBorda(); oponente(false, 0); P.op.contato = false; P.op.x = P.op.y = 0; passo(400);
   antitrava_define(MT_NENHUMA);
 #endif
@@ -503,11 +525,12 @@ int main() {
   }
   ajustes().fim_luta = fimFabrica;
 
-  // BUSCA sem pista (Rush), varredura de BUSCA_VARRE_DEG para cada lado: sem localização ela fica na metade da frente
-  // (e avança), e com a localização confiável perto do centro ela segue, depois de uma ida e volta, para a outra metade
+  // BUSCA sem pista (Rush), varredura de BUSCA_VARRE_DEG para cada lado da frente de quando ela começou, com ou sem a
+  // localização: com o centro do dojô estimado atrás (120 graus), a varredura continua em volta da frente, onde o
+  // oponente sumiu (de 30/10 à tarde até a noite ela ficou centrada no centro do dojô)
   for (int loc = 0; loc <= 1; loc++) {
     luta(); oponente(false, 0);
-    if (loc) { P.arena.valida = P.arena.confiavel = true; P.arena.dist = 100; P.arena.ang = 0; P.arena.sigma = 30; }
+    if (loc) { P.arena.valida = P.arena.confiavel = true; P.arena.dist = 100; P.arena.ang = 120; P.arena.sigma = 30; }
     float g0 = cinematica_giro(), gMin = 0, gMax = 0;
     for (int k = 0; k < 2000; k++) {
       passo(2);
@@ -517,9 +540,57 @@ int main() {
     }
     confere(gMax > BUSCA_VARRE_DEG - 10 && gMax < BUSCA_VARRE_DEG + 30, loc ? "BUSCA localizada: primeira ponta da varredura a +BUSCA_VARRE_DEG"
                                                                               : "BUSCA sem localizacao: ponta da varredura a +BUSCA_VARRE_DEG", gMax);
-    if (loc) confere(gMin < -BUSCA_VARRE_DEG - 120, "BUSCA localizada perto do centro: a varredura passa para a outra metade", gMin);
-    else     confere(gMin > -BUSCA_VARRE_DEG - 30, "BUSCA sem localizacao: a varredura fica na metade da frente", gMin);
+    confere(gMin < -BUSCA_VARRE_DEG + 10 && gMin > -BUSCA_VARRE_DEG - 30, loc ? "BUSCA localizada: a varredura fica em volta da frente"
+                                                                              : "BUSCA sem localizacao: a varredura fica na metade da frente", gMin);
   }
+  P.arena = Arena{};
+
+  // BUSCA atrás da caixa do rastreador (rumo provável, sem sensor confirmando): giro proporcional ao ângulo, como na
+  // mira, andando em curva até BUSCA_CAIXA_DEG e girando no eixo acima disso
+  auto caixa = [&](float ang) {
+    oponente(false, 0);
+    P.op.angulo = ang; P.op.existe = 0.8f; P.op.confianca = 0.5f;
+    P.rumo.modo = RUMO_PROVAVEL; P.rumo.angulo = ang; P.rumo.dist_mm = 200;
+  };
+  luta(); caixa(10); passo(300);
+  confere(estado_atual() == BUSCA && pwmE > 0 && pwmD > pwmE, "BUSCA com a caixa a +10 graus: curva para a esquerda, andando", pwmD - pwmE);
+  float w10 = cinematica_w_dps();
+  caixa(20); passo(300);
+  confere(cinematica_w_dps() > w10 * 1.5f, "BUSCA com a caixa a +20 graus: giro maior (proporcional ao angulo)", cinematica_w_dps() - w10);
+  caixa(-60); passo(300);
+  confere(pwmE > 0 && pwmD < 0 && fabsf(cinematica_v_mms()) < 30, "BUSCA com a caixa a -60 graus: giro no eixo para a direita", cinematica_w_dps());
+  caixa(0); passo(300);
+  confere(pwmE > 100 && abs(pwmE - pwmD) <= 4, "BUSCA com a caixa na frente: anda reto", pwmE - pwmD);
+
+  // ATAQUE às cegas depois do contato: a correção do giro segue a caixa do rastreador, e a caixa além de ATAQUE_CAIXA_DEG
+  // (o oponente saiu da frente) encerra o empurrão e passa para a BUSCA atrás dela
+  luta(); oponente(true, 0, 30); P.op.contato = true; passo(200);
+  confere(estado_atual() == ATAQUE, "contato de frente: ATAQUE", estado_atual());
+  caixa(8); passo(40);
+  confere(estado_atual() == ATAQUE && cinematica_w_dps() > 3, "ATAQUE sem ver, caixa a +8 graus: segue empurrando e corrige para a esquerda", cinematica_w_dps());
+  caixa(45); passo(4);
+  confere(estado_atual() == BUSCA, "ATAQUE sem ver, caixa a +45 graus: o empurrao acaba e a BUSCA vai atras da caixa", estado_atual());
+  passo(200);
+  confere(pwmD > 0 && pwmE < 0, "... girando para a caixa (esquerda)", pwmD - pwmE);
+
+  // localização conferida na borda: a frente no branco com o centro do dojô estimado na frente é localização errada; por
+  // ARENA_DUVIDA_MS o giro da borda vai para longe da faixa, como sem localização, e não para o centro estimado
+  luta(); oponente(false, 0);
+  P.arena = Arena{}; P.arena.valida = P.arena.confiavel = true; P.arena.ang = 170; P.arena.dist = 300; P.arena.sigma = 20;
+  bordaFrente(0); passo(4);
+  confere(estados_arena_ok(), "frente no branco com o centro atras: localizacao continua valendo", estados_arena_ok());
+  semBorda(); passo(1000);
+  luta(); oponente(false, 0);
+  P.arena = Arena{}; P.arena.valida = P.arena.confiavel = true; P.arena.ang = 10; P.arena.dist = 300; P.arena.sigma = 20;
+  bordaFrente(-1); passo(4);
+  confere(!estados_arena_ok(), "frente no branco com o centro estimado na frente: localizacao fora de uso", estados_arena_ok());
+  semBorda();
+  { uint32_t tr = millis(); while (estado_atual() == RECUO && millis() - tr < 800) passo(); }
+  confere(estado_atual() == GIRO_BORDA, "localizacao errada: GIRO_BORDA", estado_atual());
+  passo(60);
+  confere(pwmE > 0 && pwmD < 0, "localizacao errada, borda na esquerda: gira para a direita, longe da faixa", pwmE - pwmD);
+  passo(ARENA_DUVIDA_MS);
+  confere(estados_arena_ok(), "depois de ARENA_DUVIDA_MS a localizacao volta a valer", estados_arena_ok());
   P.arena = Arena{};
 
   // DIP 4: perfil escuro pedido aos sensores e travado no start; duas estratégias ligadas valem a de menor número
