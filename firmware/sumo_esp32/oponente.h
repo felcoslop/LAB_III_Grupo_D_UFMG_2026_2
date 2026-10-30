@@ -60,6 +60,7 @@ bool     tof_fundo_terminou();        // true uma vez, quando a medida termina e
 void     tof_fundo_zera();            // apaga o fundo de todos os sensores
 int16_t  tof_fundo_min(uint8_t i);    // começo da faixa ignorada em mm (0 = sem fundo)
 int16_t  tof_fundo_max(uint8_t i);    // fim da faixa ignorada em mm
+float    tof_fundo_sinal(uint8_t i);  // sinal (MCPS) do fundo no aprendizado; 0 = desconhecido (faixa de firmware anterior)
 uint16_t tof_fundo_leituras(uint8_t i);   // da última medida: leituras do sensor
 uint16_t tof_fundo_perto(uint8_t i);      // e quantas caíram a até FUNDO_MAX_MM
 uint16_t tof_fundo_medidas(uint8_t i);    // medidas, contando as sem alvo
