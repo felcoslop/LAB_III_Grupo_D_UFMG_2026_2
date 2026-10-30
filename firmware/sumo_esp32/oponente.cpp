@@ -93,7 +93,11 @@ static float             kAlvo[TOF_MAX];
 static uint16_t          alvoN[TOF_MAX];
 static int16_t           alvoPertoMm[TOF_MAX], alvoLongeMm[TOF_MAX];
 static float             alvoPertoS[TOF_MAX], alvoLongeS[TOF_MAX];
-static uint8_t           alvoRes[TOF_MAX];        // longe: 0 não viu, 1 sinal mantido, 2 sinal baixado, 3 baixado até o ruído
+static uint8_t           alvoRes[TOF_MAX];        // longe: 0 não viu, 1 sinal mantido, 2 sinal baixado, 3 baixado até o ruído,
+                                                  // 4 o fundo do sensor esconde o adversário
+// o que aconteceu com cada medida do sensor medido (TofAlvoDiag): contado pela tarefa dos sensores durante a medida
+static volatile uint16_t adSem, adStatus, adVal, adFora, adFundo, adFraco;
+static volatile float    adSomaC, adSomaS;
 
 // filtro de leitura falsa (TOF_* no config.h): sinal mínimo aprendido de cada sensor (0 = vale TOF_SINAL_MIN_MCPS),
 // liga/desliga gravado na NVS e estado da confirmação
@@ -304,6 +308,7 @@ bool tof_alvo_mede(uint8_t i, bool longe) {
   alvoI = i;
   alvoN[i] = 0;
   if (longe) alvoRes[i] = 0;
+  adSem = adStatus = adVal = adFora = adFundo = adFraco = 0; adSomaC = adSomaS = 0;
   return aprendeComeca(longe ? 3 : 2, ALVO_MEDE_MS);
 }
 uint8_t tof_aprende_modo() { return aprendendo ? apModo : 0; }
@@ -502,7 +507,7 @@ bool tof_alvo_terminou() {
       }
     }
     prefs.end();
-  } else if (longe) alvoRes[i] = 0;
+  } else if (longe) alvoRes[i] = adFundo > 0 && 2 * adFundo >= adVal ? 4 : 0;
   for (uint8_t k = 0; k < N_TOF; k++) { cAnt[k] = cAnt2[k] = -1; nSeg[k] = 0; }
   liberaAmostras();
   return true;
@@ -515,6 +520,14 @@ float    tof_alvo_perto_sinal(uint8_t i){ return i < N_TOF ? alvoPertoS[i] : 0.0
 int16_t  tof_alvo_longe_med(uint8_t i)  { return i < N_TOF ? alvoLongeMm[i] : 0; }
 float    tof_alvo_longe_sinal(uint8_t i){ return i < N_TOF ? alvoLongeS[i] : 0.0f; }
 uint8_t  tof_alvo_resultado(uint8_t i)  { return i < N_TOF ? alvoRes[i] : 0; }
+void tof_alvo_diag(TofAlvoDiag& d) {
+  const uint8_t i = alvoI;
+  d.medidas = apT[i]; d.semAlvo = adSem; d.status = adStatus; d.validas = adVal;
+  d.fora = adFora; d.fundo = adFundo; d.fraco = adFraco; d.aceitas = alvoN[i];
+  d.dMedia = adVal ? (int16_t)lroundf(adSomaC / adVal) : 0;
+  d.sMedia = adVal ? adSomaS / adVal : 0.0f;
+  d.jan0 = alvoJan0; d.jan1 = alvoJan1;
+}
 int16_t  tof_alcance(uint8_t i)         { return i < N_TOF ? alcance[i] : 0; }
 float    tof_ruido_sinal(uint8_t i)     { return i < N_TOF && sinalMin[i] > 0 ? sinalMin[i] / TOF_SINAL_MARGEM : 0.0f; }
 // Até onde (mm da face) o sensor vê o adversário medido no tofcal longe, com o sinal exigido agora e o limite do chip;
@@ -745,9 +758,18 @@ static void leSensores() {
         const bool longe = apModo == 3;
         float ruido = longe && sinalMin[i] > 0 ? sinalMin[i] / TOF_SINAL_MARGEM : 0.0f;
         bool noFundo = longe && fundoMax[i] > 0 && c >= fundoMin[i] && c <= fundoMax[i];
-        if (i == alvoI && stOk && vc && vs && apM[i] < AP_AMOSTRAS && c >= alvoJan0 && c <= alvoJan1 && sinal > ruido && !noFundo) {
-          float sv = sinal * 1000.0f;
-          vc[AP(i, apM[i])] = c; vs[AP(i, apM[i])] = (uint16_t)(sv > 65535 ? 65535 : sv); apM[i]++;
+        if (i == alvoI && vc && vs) {
+          if (!stOk) adStatus++;
+          else {
+            adVal++; adSomaC += c; adSomaS += sinal;
+            if (c < alvoJan0 || c > alvoJan1) adFora++;
+            else if (noFundo) adFundo++;
+            else if (sinal <= ruido) adFraco++;
+            else if (apM[i] < AP_AMOSTRAS) {
+              float sv = sinal * 1000.0f;
+              vc[AP(i, apM[i])] = c; vs[AP(i, apM[i])] = (uint16_t)(sv > 65535 ? 65535 : sv); apM[i]++;
+            }
+          }
         }
       } else if (aprendendo) {                              // medida do aprendizado: a leitura conta, e nada é escondido
         if (apN[i] < 65535) apN[i]++;
@@ -772,7 +794,10 @@ static void leSensores() {
       else if (motivo == 2) dgFraca[i]++;
       else if (motivo == 3) dgFundo[i]++;
       else if (motivo == 4) dgPulo[i]++;
-    } else { cAnt[i] = cAnt2[i] = -1; nSeg[i] = 0; }
+    } else {
+      cAnt[i] = cAnt2[i] = -1; nSeg[i] = 0;
+      if (aprendendo && apModo >= 2 && i == alvoI) adSem++;   // tofcal perto/longe: o sensor medido não viu nada à frente
+    }
     if (aprendendo && apT[i] < 65535) apT[i]++;
 
     if (motivo == 1 || motivo == 2) {

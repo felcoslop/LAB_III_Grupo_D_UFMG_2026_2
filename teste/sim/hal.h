@@ -23,6 +23,15 @@ struct Hal {
   // uma distância de cada sensor (medida no robô do Grupo D em 28/10: LE 60 ± 16 mm, FE 308 ± 92, FC 361 ± 104,
   // FD 111 ± 44), com sinal de 1 a 1,6 vezes o limite do chip e status de fase inválida em 30% delas
   double   chaoFrac = 0;
+  // modelo medido no robô (opção -R, 29/10): o sinal do ToF sai em MCPS físicos, sinal = K x refletância / d² com
+  // K = 0,42 MCPS.m² (o branco de 88% fica no limite de 0,1 MCPS a 2 m, como na folha de dados, e o adversário
+  // escuro do tofcal no robô deu 0,022 a 0,037 MCPS.m²), e o limite do chip (0,25 ou 0,10 MCPS) decide se há leitura.
+  // O chão no cone (-g) sai com o sinal medido no tofcal vazio do robô: até chaoMaxMcps de cada sensor.
+  bool     realista = false;
+  // com -g: o chão visto pela borda de baixo do cone (uns 10 cm à frente da lente) na faixa branca devolve 4 vezes mais
+  // sinal e quase sempre, e além da borda (o chão de fora fica 2,5 cm mais baixo) não devolve nada (opção -B)
+  bool     faixaBranca = false;
+  double   chaoEscala = 1.0;    // -N: fator no sinal do chão (0,3 imita uma aba abaixo da lente cortando o chão do cone)
   int      duty[40] = {0};      // duty de 0 a 255 em cada GPIO (ledcWrite)
   int      pinoDoCanal[16] = {0};
   // contadores tirados do Log do firmware

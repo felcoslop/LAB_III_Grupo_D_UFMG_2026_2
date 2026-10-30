@@ -260,7 +260,7 @@ code{font:12px var(--mono);background:#0d1418;padding:0 4px;border-radius:4px}
     <div class="seg" data-aj="linha"><button data-v="0">Como no CAD</button><button data-v="1">De lado (90°)</button></div>
     <div class="ajL"><b>Sensores de oponente (ToF)</b><small>Quais estão ligados: 5 com as laterais (FE, FC, FD, LE e LD), 5 com o par de trás no lugar das laterais (FE, FC, FD, TE e TD) ou os 7. Os que ficam de fora são desligados pelo XSHUT. Ao mudar, o robô reinicia sozinho em 1 s e o painel volta a conectar.</small></div>
     <div class="seg" data-aj="tof"><button data-v="5">5: frente e laterais</button><button data-v="5t">5: frente e trás</button><button data-v="7">7 sensores</button></div>
-    <div class="ajL"><b>Contagem de 5 s</b><small>Com "Gira até alinhar", o robô só gira em pulsos, sem andar, até ficar de frente para o oponente, e o botão de início reinicia a contagem (também no meio da luta, com o modo autônomo ligado).</small><small class="ajReg">O regulamento da CoRA manda o robô ficar parado nesses 5 s: deixe em "Parado" na competição.</small></div>
+    <div class="ajL"><b>Contagem de 5 s</b><small>Com "Gira até alinhar", o robô só gira em pulsos, sem andar, até ficar de frente para o oponente. O botão de início liga e desliga: apertado de novo na contagem ou no meio da luta, para o robô, e o aperto seguinte começa outra contagem.</small><small class="ajReg">O regulamento da CoRA manda o robô ficar parado nesses 5 s: deixe em "Parado" na competição.</small></div>
     <div class="seg" data-aj="alinha"><button data-v="0">Parado</button><button data-v="1">Gira até alinhar</button></div>
     <div class="ajL"><b>Wi-Fi durante a luta</b><small>Com "Fica ligado", o painel acompanha a luta pelo Wi-Fi, mesmo conectando depois do start. Precisa de USAR_WIFI 1 no config.h.</small><small class="ajReg">O regulamento proíbe rádio durante a luta: use só em demonstração e testes.</small></div>
     <div class="seg" data-aj="wifi"><button data-v="0">Desliga ao largar</button><button data-v="1">Fica ligado</button></div>
@@ -1478,7 +1478,7 @@ const S = {
         {n:"BTE",x:-24,y:71,alt:3,lim:600,preto:0,branco:0,nvs:false,abaixo:true},{n:"BTD",x:-24,y:-71,alt:3,lim:600,preto:0,branco:0,nvs:false,abaixo:true} ],
   bmask: 0, bcru: 0, bmv: [], bTempo: 0,
   v: [-1,-1,-1,-1,-1], r: [-1,-1,-1,-1,-1],
-  tgt: {visto:false}, acao: 0, lado: 0, estado: 0, saude: 0, alcance: 600, alcLat: 80, alcTras: 200, tD: 0, arena: null, luta: null,
+  tgt: {visto:false}, acao: 0, lado: 0, estado: 0, saude: 0, alcance: 600, alcLat: 400, alcTras: 450, tD: 0, arena: null, luta: null,
   jan: [], trail: [], reg: null,
   bayes: false, opLado: 152, alcPreto: 550, mapa: null
 };
@@ -2182,7 +2182,7 @@ function cfgUi() {
   tb.innerHTML = L.map(([k, v, ideal, ok, para]) => {
     const bom = ok.includes(v), s = bom ? '<span class="ok">✔ certo</span>' : `<span class="no">mudar para ${ideal}</span>`;
     return `<tr><td><code>${k}</code></td><td class="n">${v}</td><td class="n">${ok.length > 1 && bom ? ok.join(" ou ") : ideal}</td><td>${s}</td><td>${esc(para)}</td></tr>`;
-  }).join("") + `<tr><td><code>TOF_ALCANCE_LATERAL_MM</code></td><td class="n">${S.alcLat}</td><td class="n">80</td><td><span class="mut">informativo</span></td><td>alcance dos ToF laterais (LE e LD). O alinhamento não depende dele: o robô gira até um ToF da frente enxergar.</td></tr>
+  }).join("") + `<tr><td><code>TOF_ALCANCE_LATERAL_MM</code></td><td class="n">${S.alcLat}</td><td class="n">400</td><td><span class="mut">informativo</span></td><td>alcance dos ToF laterais (LE e LD), com a plateia a 60 cm ou mais da borda; com gente mais perto, 140. O alinhamento não depende dele: o robô gira até um ToF da frente enxergar.</td></tr>
     <tr><td>rádio Wi-Fi agora</td><td class="n">${c.radio ? "ligado" : "desligado"}</td><td class="n">-</td><td><span class="mut">informativo</span></td><td>desliga sozinho ao sair da ESPERA sem painel conectado (WIFI_DESLIGA_SEM_PAINEL 1), a não ser com a opção Wi-Fi durante a luta em "Fica ligado"; o comando <code>wifi off</code> desliga na hora.</td></tr>`;
   const errado = L.filter(([k, v, i, ok]) => !ok.includes(v)).map(l => l[0]);
   nota.innerHTML = (errado.length ? `<b style="color:var(--warn)">Ajuste no config.h: ${errado.join(", ")}.</b> ` : '<b style="color:var(--acc)">A configuração do robô serve para esta situação.</b> ') +
@@ -3170,7 +3170,7 @@ function iniciarDemo() {
   demo = true; $("status").textContent = "demo"; $("status").className = "pill demo"; $("bDemo").textContent = "Parar demo";
   S.ok = S.geo.map(() => true); S.cal = S.geo.map(() => ({g: 1, o: 0, nvs: false}));
   S.bg.forEach(g => { g.nvs = true; g.preto = 3000; g.branco = 450; g.lim = Math.round(450 + 0.35 * 2550); });
-  S.bayes = true; S.opLado = 152; S.alcPreto = 550; S.alcance = 600; S.alcLat = 80; S.alcTras = 200; fz.ja = false; fz.lado = 0; dObj.presente = true; rtInit();
+  S.bayes = true; S.opLado = 152; S.alcPreto = 550; S.alcance = 600; S.alcLat = 400; S.alcTras = 450; fz.ja = false; fz.lado = 0; dObj.presente = true; rtInit();
   Object.assign(rob, {x: 0, y: 0, h: 0}); Object.assign(dm, {avanca: false, t: 0, w: 0, v: 0});
   $("bOp").style.display = ""; $("bOp").textContent = "Tirar oponente"; $("lMexe").style.display = "";
   log("[demo] oponente quadrado PRETO simulado (lado informado), com o mesmo rastreador do firmware. Arraste no radar 2D para mover.", "u");

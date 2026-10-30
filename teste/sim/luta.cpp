@@ -40,6 +40,15 @@
 //               aprende e volta para a largada dele antes do start
 //   -g F        chão no cone dos ToF: em F das medidas sem alvo, leitura falsa fraca do chão (hal.h)
 //   -F          filtro de leitura falsa dos ToF desligado (comando tofiltro 0)
+//   -R          modelo medido no robô (29/10): sinal do ToF em MCPS físicos (hal.h), adversário escuro com 0,07 de
+//               refletância (0,03 MCPS.m², o do tofcal no robô), furtivo 0,035, chão (-g) com o sinal do tofcal vazio
+//               e as pessoas (-f) a 60 a 120 cm da borda
+//   -B          com -g: o chão na faixa branca devolve sinal forte, e além da borda nada (hal.h)
+//   -P A:B      com -f: pessoas de A a B metros da borda (padrão 0,12:0,80; com -R, 0,60:1,20)
+//   -N F        com -R -g: fator no sinal do chão (0,3 imita uma aba abaixo da lente)
+//   -Z          teste parado de detecção, sem start: depois da calibração (se houver), o robô e o oponente vão para
+//               lugares sorteados (o robô em metade das vezes perto da borda; o oponente ausente em 20% das vezes) e,
+//               depois de 1,5 s, uma linha "Z,presente,dist,ang,visto,errAng,errDist,tDet,fantasma,existe"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -181,6 +190,8 @@ int main(int argc, char** argv) {
   bool calCentro = false, calAlvo = false;
   double tRound = 90, vBat = -1, posVitoria = 0;
   bool caidoInvisivel = false;
+  double pesMin = -1, pesMax = -1;      // -P: distância das pessoas à borda (m)
+  bool estatico = false;                // -Z
   for (int i = 1; i < argc; i++) {
     std::string a = argv[i];
     auto prox = [&]() { return i + 1 < argc ? argv[++i] : (char*)""; };
@@ -207,6 +218,11 @@ int main(int argc, char** argv) {
     else if (a == "-A") { calAlvo = true; calCentro = true; preFase = true; aprendeFundo = true; aprendeVazio = true; }
     else if (a == "-g") H.chaoFrac = atof(prox());
     else if (a == "-F") semFiltro = true;
+    else if (a == "-R") H.realista = true;
+    else if (a == "-B") H.faixaBranca = true;
+    else if (a == "-Z") estatico = true;
+    else if (a == "-N") H.chaoEscala = atof(prox());
+    else if (a == "-P") { std::string v = prox(); pesMin = atof(v.c_str()); size_t k = v.find(':'); pesMax = k != std::string::npos ? atof(v.c_str() + k + 1) : pesMin; }
   }
   Mundo M(semente * 2654435761u + 17);
   H.mundo = &M;
@@ -216,6 +232,8 @@ int main(int argc, char** argv) {
   // claro: 0,6; escuro: preto comum (0,05); furtivo: preto fosco (0,025) com laterais inclinadas
   // que desviam o infravermelho, como o chassi da proposta do Grupo D e o URC10
   M.op.p.refl = cor == "claro" ? 0.6 : (cor == "furtivo" ? 0.025 : 0.05);
+  if (H.realista && cor != "claro") M.op.p.refl = cor == "furtivo" ? 0.035 : 0.07;   // -R: o adversário do tofcal no robô
+  if (pesMin < 0) { pesMin = H.realista ? 0.60 : 0.12; pesMax = H.realista ? 1.20 : 0.80; }
   M.op.p.furtivo = cor == "furtivo";
   if (vBat < 0) vBat = M.uniforme(11.4, 12.6);
   M.nosso.p.vBat = vBat;
@@ -224,10 +242,10 @@ int main(int argc, char** argv) {
   posiciona(M, M.op, -1, jeitoOp);
   if (vazio) { M.op.x = 50; M.op.y = 50; }      // longe de tudo: nenhum sensor alcança
   if (pessoas) {
-    // pessoas e juiz em volta do dojô: pernas de 12 a 80 cm da borda, refletância de roupa comum
+    // pessoas e juiz em volta do dojô: pernas de 12 a 80 cm da borda (ou -P), refletância de roupa comum
     int n = 4 + (int)M.uniforme(0, 3);
     for (int k = 0; k < n; k++) {
-      double a = M.uniforme(-M_PI, M_PI), r = R_DOJO + M.uniforme(0.12, 0.80);
+      double a = M.uniforme(-M_PI, M_PI), r = R_DOJO + M.uniforme(pesMin, pesMax);
       M.fora.push_back({r * std::cos(a), r * std::sin(a), 0.06, M.uniforme(0.2, 0.6)});
     }
   }
@@ -243,7 +261,7 @@ int main(int argc, char** argv) {
   const double dtFis = 0.00025;
   const uint64_t passoLoop = 1000;      // loop do firmware a cada 1 ms
   uint64_t tStart = H.us + 200000 + (preFase ? (uint64_t)(FUNDO_APRENDE_MS + 400) * 1000 : 0);   // start 0,2 s depois do boot
-  if (calAlvo) tStart = UINT64_MAX / 2;     // -A: o start sai quando a calibração termina
+  if (calAlvo || estatico) tStart = UINT64_MAX / 2;     // -A: o start sai quando a calibração termina; -Z: não sai
   if (semFiltro) tof_filtro_liga(false);
   if (aprendeFundo) { tof_fundo_zera(); tof_fundo_aprende(calCentro); }
   // tofcal vazio (-C): o robô vai para o centro do dojô (centro do corpo, mesmo rumo) e volta para a largada no fim
@@ -285,6 +303,7 @@ int main(int argc, char** argv) {
   std::vector<double> errGiro, livreGiro;
   // fim de luta pela borda (FIM_LUTA_NA_BORDA): quando o firmware voltou sozinho para a ESPERA e se o oponente já estava fora
   double tFimFw = -1; bool opForaNoFim = false;
+  int zFase = 0; double tZ0 = 0, tZDet = -1; bool zPres = false;   // -Z
   M.t = H.us * 1e-6;
   while (true) {
     // botão de start: solta 50 ms depois do instante do start. O firmware só aceita o aperto depois de START_SEGURA_MS
@@ -305,7 +324,7 @@ int main(int argc, char** argv) {
       else {                               // fim: os dois voltam para a largada e o start sai daqui a 0,4 s
         M.nosso.x = xLarg; M.nosso.y = yLarg; M.nosso.th = thLarg; M.op.x = xOp; M.op.y = yOp; M.op.th = thOp;
         M.nosso.vx = M.nosso.vy = M.nosso.w = 0; M.op.vx = M.op.vy = M.op.w = 0;
-        tStart = H.us + 400000;
+        tStart = estatico ? UINT64_MAX / 2 : H.us + 400000;
         calSensor = -2;
       }
     }
@@ -405,6 +424,53 @@ int main(int argc, char** argv) {
              ox * 1000, oy * 1000, P.op.aproximacao, P.op.colados, P.op.contato ? "CONTATO" : "");
     }
 #endif
+    // -Z: teste parado de detecção
+    if (estatico) {
+      if (zFase == 0 && (!calAlvo || calSensor == -2) && !tof_fundo_aprendendo() && M.t > 0.3) {
+        auto dentro = [&](const Robo& r, double folga) {
+          double cx[4], cy[4];
+          r.cantos(cx, cy);
+          for (int k = 0; k < 4; k++) if (std::hypot(cx[k], cy[k]) > R_DOJO - folga) return false;
+          return true;
+        };
+        const bool naBorda = M.uniforme(0, 1) < 0.5;
+        for (int t = 0; t < 500; t++) {
+          double rr = naBorda ? M.uniforme(0.20, 0.31) : 0.30 * std::sqrt(M.uniforme(0, 1)), a = M.uniforme(-M_PI, M_PI);
+          M.nosso.x = rr * std::cos(a); M.nosso.y = rr * std::sin(a); M.nosso.th = M.uniforme(-M_PI, M_PI);
+          if (dentro(M.nosso, 0.003)) break;
+        }
+        zPres = M.uniforme(0, 1) < 0.8;
+        if (zPres) {
+          for (int t = 0; t < 500; t++) {
+            double rr = 0.33 * std::sqrt(M.uniforme(0, 1)), a = M.uniforme(-M_PI, M_PI);
+            M.op.x = rr * std::cos(a); M.op.y = rr * std::sin(a); M.op.th = M.uniforme(-M_PI, M_PI);
+            if (dentro(M.op, 0.003) && std::hypot(M.op.x - M.nosso.x, M.op.y - M.nosso.y) > 0.24) break;
+          }
+        }
+        M.opOculto = !zPres;
+        M.nosso.vx = M.nosso.vy = M.nosso.w = 0; M.op.vx = M.op.vy = M.op.w = 0;
+        zFase = 1; tZ0 = M.t;
+      } else if (zFase == 1) {
+        double ox, oy;
+        M.nosso.paraCorpo(M.op.x, M.op.y, ox, oy);
+        const double angReal = std::atan2(oy, ox) * 180 / M_PI, distReal = std::hypot(ox, oy) * 1000;
+        const double errA = std::fabs(std::remainder(P.op.angulo - angReal, 360.0));
+        if (zPres && tZDet < 0 && P.op.visto && errA < 15) tZDet = M.t - tZ0;
+        if (M.t >= tZ0 + 1.5) {
+          // estimativa mais perto de uma pessoa que do oponente (ou visto sem oponente): fantasma
+          double c = std::cos(M.nosso.th), sn = std::sin(M.nosso.th);
+          double ex = M.nosso.x + (c * P.op.x - sn * P.op.y) / 1000, ey = M.nosso.y + (sn * P.op.x + c * P.op.y) / 1000;
+          double dOp = zPres ? std::hypot(ex - M.op.x, ey - M.op.y) : 1e9, dFora = 1e9;
+          for (auto& o : M.fora) dFora = std::min(dFora, std::hypot(ex - o.x, ey - o.y));
+          int fant = P.op.visto && (!zPres || dFora + 0.08 < dOp) ? (dFora < 0.25 ? 2 : 1) : 0;   // 2: na pessoa, 1: outra coisa
+          const double errD = P.op.visto ? std::fabs(std::hypot(P.op.x, P.op.y) - distReal) : -1;
+          printf("Z,%d,%.0f,%.1f,%d,%.1f,%.0f,%.3f,%d,%.2f\n", zPres ? 1 : 0, zPres ? distReal : -1.0, zPres ? angReal : 0.0,
+                 P.op.visto ? 1 : 0, zPres ? errA : -1.0, zPres ? errD : -1.0, tZDet, fant, P.op.existe);
+          return 0;
+        }
+      }
+      continue;
+    }
     // fim do round
     if (posVitoria > 0 && !vazio && M.op.fora && !M.nosso.fora) {
       if (tVitoria < 0) {

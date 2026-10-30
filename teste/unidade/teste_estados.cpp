@@ -264,10 +264,10 @@ int main() {
 
   // Aberturas: com o oponente à vista quando os 5 s acabam, vindo rápido de frente, cada estratégia
   // chega de um jeito. Rush vai direto, Flank sai em arco largo, Fan out vai em zigue-zague.
-  auto largadaComOponente = [&](uint8_t chave) {
+  auto largadaComOponente = [&](uint8_t chave, float aprox = 600) {
     dip = chave; estados_parar(); semBorda(); oponente(false, 0); P.arena = Arena{};
     passo(40);
-    oponente(true, 3, 300); P.op.aproximacao = 600;
+    oponente(true, 3, 300); P.op.aproximacao = aprox;
     P.saude.pronto = true; P.start = true; passo(); passo(T_CONTAGEM_MS + 10);
   };
   largadaComOponente(0x01); passo(20);
@@ -278,16 +278,89 @@ int main() {
   confere(abs(pwmE - pwmD) > 100, "arco do Flank: uma roda bem mais rapida que a outra", abs(pwmE - pwmD));
   oponente(true, 80, 200); P.op.aproximacao = 0; passo(4);
   confere(estado_atual() == MIRA, "Flank passou do lado do oponente: vira para ele", estado_atual());
-  largadaComOponente(0x04); passo(20);
+  // Fan out: zigue-zague (LEQUE). O oponente fica parado no mundo a +3 graus do rumo inicial; o rumo do robô é o giro
+  // estimado pela cinemática (o ângulo visto sai dele).
+  largadaComOponente(0x04, 0);
   confere(estado_atual() == LEQUE, "abertura do Fan out: zigue-zague (LEQUE)", estado_atual());
-  int lado0 = pwmD > pwmE ? 1 : -1;
-  bool alternou = false;
-  float avanco = 0;
-  for (int k = 0; k < 250; k++) { passo(2); if ((pwmD > pwmE ? 1 : -1) != lado0) alternou = true; avanco += cinematica_v_mms() / 250; }
-  confere(alternou, "LEQUE: o rumo vai de um lado para o outro do oponente", alternou);
-  confere(avanco > 120, "LEQUE: o robo avanca enquanto ziguezagueia (mm/s em media)", avanco);
+#if ZIG_MODO == 2
+  {
+    // pernas fechadas: a frente vai de um lado para o outro do oponente, nunca mais aberta que ZIG_DESVIO_DEG, e cada
+    // perna acaba pela distância andada (a primeira tem a metade)
+    const float g0 = cinematica_giro();
+    float pior = 0, avanco = 0, d0 = cinematica_dist(), primeira = -1;
+    int lado = 0, trocas = 0, n = 0;
+    for (int k = 0; k < 1000 && estado_atual() == LEQUE; k++) {
+      float e = 3 - (cinematica_giro() - g0);
+      oponente(true, e, 300); P.op.aproximacao = 0;
+      passo();
+      if (fabsf(e) > pior) pior = fabsf(e);
+      int l = pwmD > pwmE ? 1 : pwmE > pwmD ? -1 : lado;
+      if (lado && l != lado) { trocas++; if (primeira < 0) primeira = cinematica_dist() - d0; }
+      lado = l; avanco += cinematica_v_mms(); n++;
+    }
+    confere(trocas >= 3, "LEQUE: o rumo vai de um lado para o outro do oponente (trocas de lado)", trocas);
+    confere(pior <= ZIG_DESVIO_DEG + 5, "LEQUE: a frente nunca abre mais que o desvio do zigue-zague (graus)", pior);
+    confere(primeira > ZIG_PERNA_MM / 2 - 25 && primeira < ZIG_PERNA_MM / 2 + 25, "LEQUE: a primeira perna tem meia perna (mm até a troca)", primeira);
+    confere(avanco / (n ? n : 1) > 150, "LEQUE: o robô avança enquanto ziguezagueia (mm/s em média)", avanco / (n ? n : 1));
+    confere(estado_atual() != LEQUE, "LEQUE: depois do tempo máximo, a escolha normal (mira ou ataque)", estado_atual());
+  }
+#else
+  {
+    const float g0 = cinematica_giro(), d0 = cinematica_dist();
+    char seq[16] = {0}; int ns = 0; bool cheio = true;
+    float rumoPivo[2] = {0, 0}, reta[2] = {0, 0}, dReta0 = 0; int nPivo = 0, nReta = 0; char ant = 0;
+    char cand = 0; int nCand = 0; float candGiro = 0, candDist = 0;
+    for (int k = 0; k < 1000 && estado_atual() == LEQUE; k++) {
+      oponente(true, 3 - (cinematica_giro() - g0), 300);
+      P.op.aproximacao = 0;
+      passo();
+      // primitiva desta volta pelo PWM: F contrapulso (alguma roda empurrada contra o sentido em que gira), E e D pivô
+      // (rodas opostas), R reta (as duas para a frente)
+      bool contra = (float)pwmE * cinematica_roda_esq() < 0 || (float)pwmD * cinematica_roda_dir() < 0;
+      char c = contra ? 'F' : (pwmE > 0 && pwmD > 0) ? 'R' : (pwmE < 0 && pwmD > 0) ? 'E' : (pwmE > 0 && pwmD < 0) ? 'D' : 'F';
+      if (c == 'F') { cand = 0; continue; }
+      cheio = cheio && abs(pwmE) == 255 && abs(pwmD) == 255;
+      // uma primitiva conta com 3 voltas seguidas (no fim do contrapulso uma roda pode passar do zero numa volta)
+      if (c != cand) { cand = c; nCand = 0; candGiro = cinematica_giro(); candDist = cinematica_dist(); }
+      if (++nCand == 3 && c != ant) {
+        // o rumo vale no começo da reta (pivô e contrapulso já feitos); a reta vale no começo do pivô seguinte
+        if (c == 'R') { if (nPivo < 2) rumoPivo[nPivo] = candGiro - g0; nPivo++; dReta0 = candDist; }
+        else if (ant == 'R') { if (nReta < 2) reta[nReta] = candDist - dReta0; nReta++; }
+        if (ns < 15) seq[ns++] = c;
+        ant = c;
+      }
+    }
+    if (ant == 'R' && nReta < 2) reta[nReta++] = cinematica_dist() - dReta0;
+    (void)d0;
+    bool formato = ns == 4 && seq[1] == 'R' && seq[3] == 'R' && ((seq[0] == 'E' && seq[2] == 'D') || (seq[0] == 'D' && seq[2] == 'E'));
+    printf("        primitivas do zigue-zague: %s\n", seq);
+    confere(formato, "LEQUE: pivô, reta, pivô para o outro lado, reta", ns);
+    confere(cheio, "LEQUE: pivôs e retas com as duas rodas em 100% (primitivas do livro)", cheio);
+    int S = seq[0] == 'E' ? 1 : -1;
+    // com o contrapulso descontado, o ângulo e a distância caem no alvo
+    confere(fabsf(rumoPivo[0] - (3 + S * ZIG_GIRO1_DEG)) <= 1.5f, "LEQUE: primeiro pivô a ZIG_GIRO1_DEG do oponente, para o lado sorteado", rumoPivo[0]);
+    confere(fabsf(reta[0] - ZIG_RETA1_MM) <= 3, "LEQUE: primeira reta, com o contrapulso (mm)", reta[0]);
+    confere(fabsf(rumoPivo[1] - (3 - S * ZIG_GIRO2_DEG)) <= 1.5f, "LEQUE: segundo pivô até ZIG_GIRO2_DEG além do oponente, do outro lado", rumoPivo[1]);
+    confere(fabsf(reta[1] - ZIG_RETA2_MM) <= 3, "LEQUE: segunda reta, com o contrapulso (mm)", reta[1]);
+    confere(estado_atual() != LEQUE, "LEQUE: depois da segunda reta, a escolha normal (mira ou ataque)", estado_atual());
+  }
+#endif
+#if ZIG_MODO == 1 && ZIG_INVESTIDA_MM > 0
+  // investida perto no começo do zigue-zague: vira de frente em vez de mostrar a lateral
+  largadaComOponente(0x04, 600);
+  confere(estado_atual() == MIRA || estado_atual() == ATAQUE, "LEQUE com o oponente vindo rápido e perto: vira de frente", estado_atual());
+#endif
+  // centrado perto no meio do zigue-zague: ataque na hora
+  largadaComOponente(0x04, 0);
+  oponente(true, 40, 250); P.op.aproximacao = 0; passo(60);
+  confere(estado_atual() == LEQUE, "LEQUE: oponente de lado e longe, o zigue-zague continua", estado_atual());
   oponente(true, 2, 100); passo(4);
   confere(estado_atual() == ATAQUE, "LEQUE perto do oponente: ataque direto", estado_atual());
+  // borda no meio do zigue-zague: fuga na hora, como em qualquer estado
+  largadaComOponente(0x04, 0);
+  passo(60); bordaFrente(0); passo(4);
+  confere(estado_atual() == RECUO, "LEQUE com a borda na frente: RECUO na hora", estado_atual());
+  semBorda();
   P.op.aproximacao = 0; dip = 0;
 
   // batida de frente (os dois sensores da frente juntos), sem localização e sem oponente: giro de 180 graus e BUSCA
