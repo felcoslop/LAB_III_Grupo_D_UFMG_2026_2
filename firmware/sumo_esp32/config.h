@@ -194,33 +194,26 @@ inline const CfgToF* tof_em_uso() {
 // 340 + 309 - 76 = 573 mm do centro do robô; com 27 mm de folga, o alcance fica em 600 mm. O que
 // passa desse raio, ou cai fora do dojô pela localização (arena.cpp), não vira oponente.
 #define TOF_ALCANCE_MM    600
-// Os ToF laterais (|ângulo| de 80 a 120 graus: LE e LD) só valem
-// até este alcance, a partir da face do sensor. No robô montado os dois sensores de cada lado
-// olham para o mesmo lado ou quase (duas janelas por lateral), e a plateia em volta do dojô aparecia
-// nos dois ao mesmo tempo: o rastreador somava as duas leituras e mirava uma pessoa por dezenas de
-// segundos. Com 80 mm o lado só enxerga o oponente encostado ou quase (a frente, a 600 mm, cuida do
-// resto). Na bateria com pessoas em volta do dojô (540 lutas) o maior tempo mirando uma pessoa foi
-// de 49,7 s com 180 mm, 29,8 s com 150 mm, 5,9 s com 120 mm, 29,6 s com 100 mm e 1,0 s com 80 mm, e
-// as vitórias ficaram entre 347 e 355 em todos. COMO AJUSTAR: aumente (100 a 150) se o robô perder o
-// oponente que passa pela lateral a mais de 8 cm; diminua (50 a 60) se ainda mirar a plateia. Um
-// valor alto (1000 ou mais) desliga o limite.
-// TOF_ALCANCE_TRAS_MM vale para o par que olha para trás (TE e TD, |ângulo| de 120 graus ou mais, a
-// 160 no robô montado). Na bateria de 540 lutas com pessoas em volta do dojô, o par de trás com o
-// alcance inteiro de 600 mm mirou a plateia por até 53 s em 11 lutas; limitado a 80 mm (o mesmo dos
-// laterais) ou a 200 mm, o maior tempo mirando uma pessoa foi de 0,5 s e de 0,7 s, com 350 e 352
-// vitórias (351 com o par reto a 90 graus). COMO AJUSTAR: o mesmo dos laterais; com 7 sensores o
-// robô enxerga por trás o oponente que chega a até esta distância do sensor.
-// DISTÂNCIA DA PLATEIA AO DOJÔ: contada da borda de fora da faixa branca, com a plateia plana e de frente
-// para o robô, nenhum ToF lê a plateia a mais de 48 cm do robô com a ponta da rampa na linha olhando para
-// fora (limite de TOF_ALCANCE_MM, 600 mm em volta do eixo), 19 cm com a traseira na linha e o robô de
-// costas para a plateia (TE e TD, com TOF_ALCANCE_TRAS_MM) e 24 cm com o robô de lado (FE ou FD, que
-// apontam 20 graus para fora; LE e LD 8 cm, TE e TD 5 cm). Mudar os alcances muda esses números: a conta
-// está no README (seção "Distância da plateia ao dojô"). Pessoa de verdade, mais estreita que uma
-// parede, é lida de menos longe. Com a localização do dojô válida, o firmware ainda ignora leitura
-// mais de ARENA_MARGEM_MM além do raio do dojô; a distância vale na largada, antes de a localização
-// convergir, e se a incerteza passar de ARENA_SIGMA_DESCARTE.
-#define TOF_ALCANCE_LATERAL_MM 80
-#define TOF_ALCANCE_TRAS_MM 200
+// TOF_ALCANCE_LATERAL_MM vale para os laterais (LE e LD, |ângulo| de 80 a 120 graus) e TOF_ALCANCE_TRAS_MM para o par
+// de trás (TE e TD, |ângulo| de 120 graus ou mais), a partir da face do sensor. Eles existem por causa da plateia: com
+// pessoas a 12 a 80 cm da borda, laterais de 100 a 180 mm chegaram a mirar uma pessoa por 30 a 50 s numa luta, e por
+// isso o padrão foi 80 e 200 mm. Com a plateia a 60 cm ou mais (regra da equipe, 29/10), nenhum ToF a alcança com 400 e
+// 450 mm (veja abaixo), e o simulador calibrado com o robô (teste/sim -R: ruído do chão e retorno do adversário
+// medidos no tofcal) mostrou, em 432 lutas e 400 posições paradas por caso: com 80/200, o robô parado via o oponente em
+// 34% das posições (lado 1%, trás 31%) e levava 0,61 s (mediana) para achá-lo depois da largada; com 400/450, 56%
+// (lado 32%, trás 65%) e 0,15 s, 93 derrotas contra 100, nenhuma queda própria e nenhum instante mirando a plateia. Com
+// 140/140 (e 500 na frente), 34% (trás 4%) e 107 derrotas. Acima de 400/450 nada melhora: o limite passa a ser o sinal
+// do adversário escuro contra o ruído do chão. COMO AJUSTAR: com plateia ou juiz a menos de 45 cm da borda, volte a
+// 200 (trás) e 140 (laterais) e confira com o painel; um valor alto (1000 ou mais) desliga o limite.
+// DISTÂNCIA DA PLATEIA AO DOJÔ: contada da borda de fora da faixa branca, com a plateia plana e de frente para o robô,
+// nenhum ToF lê a plateia a mais de 48 cm com a ponta da rampa na linha olhando para fora (FC, pelo TOF_ALCANCE_MM de
+// 600 mm em volta do eixo), 44 cm com a traseira na linha (TE e TD) e 40 cm com o robô de lado (LE ou LD). Mudar os
+// alcances muda esses números: a conta é o ferramentas/alcance_plateia.py (branch dev). Pessoa de verdade, mais estreita
+// que uma parede, é lida de menos longe. Com a localização do dojô válida, o firmware ainda ignora leitura mais de
+// ARENA_MARGEM_MM além do raio do dojô; a distância vale na largada, antes de a localização convergir, e se a
+// incerteza passar de ARENA_SIGMA_DESCARTE.
+#define TOF_ALCANCE_LATERAL_MM 400
+#define TOF_ALCANCE_TRAS_MM 450
 #define TOF_MIN_MM        15      // leitura menor que isso é descartada
 // Fundo dos ToF: peça do próprio robô dentro do cone de um sensor (fio, parafuso, quina do chassi), que ele mede o tempo
 // todo e o rastreador tomaria por oponente encostado (o sensor "alucina"). O comando "fundo" (botão "Aprender com
@@ -821,7 +814,7 @@ inline Ajustes& ajustes() {
 #define T_FLANCO_MAX_MS      1500
 #define FLANCO_LIVRE_MIN_MM  220    // espaço mínimo até a borda na direção da curva
 // Fan out: a busca oscila o rumo de um lado para o outro e avança devagar, varrendo com os
-// sensores da frente uma faixa larga; o ataque é igual ao do Rush.
+// sensores da frente uma faixa larga; a chegada no oponente é em zigue-zague (abaixo).
 #define FAN_AMPL_DEG         45
 #define FAN_GIRO_DPS         260
 #define FAN_VEL_MMS          140
@@ -832,18 +825,49 @@ inline Ajustes& ajustes() {
 // dele. Com 60 graus e 1 s, o Flank largando de frente perdeu 30 de 40 lutas simuladas, porque o
 // oponente que vem reto pega a lateral do arco; com 75 graus e 0,7 s, perdeu 12. Com 80 graus
 // perdeu 5, mas numa luta do teste/sim o arco deixou o robô na borda de frente para uma pessoa,
-// e ele passou 4,7 s mirando nela. O Fan out chega em zigue-zague (estado LEQUE): o rumo vai de
-// um lado para o outro do oponente, e perto dele o ataque é direto. No dojô de 77 cm os dois
-// robôs se veem logo na largada, então sem as aberturas as três estratégias faziam a mesma coisa.
+// e ele passou 4,7 s mirando nela. O Fan out abre em zigue-zague (estado LEQUE, abaixo). No dojô de 77 cm os
+// dois robôs se veem logo na largada, então sem as aberturas as três estratégias faziam a mesma coisa.
 #define ABERTURA_ANG_MAX_DEG  60    // oponente além deste ângulo na largada: a mira vem antes
 #define ABERTURA_FLANCO_DEG   75
 #define T_ABERTURA_FLANCO_MS  700
-#define LEQUE_DESVIO_DEG      30    // o rumo oscila 30 graus para cada lado do oponente
-#define T_LEQUE_MEIO_MS       200   // tempo de cada perna do zigue-zague
-#define LEQUE_VEL             0.8f  // fração da velocidade máxima no zigue-zague
-#define LEQUE_FECHA_MM        140   // perto disso o leque vira ataque direto
-#define LEQUE_ANG_MAX_DEG     70
-#define T_LEQUE_MAX_MS        1500
+// Zigue-zague do Fan out (estado LEQUE): a abertura preferida do autor do Sumo Robot Blackbook (capítulo 11), feita de
+// primitivas medidas, com os sensores lidos o tempo todo (capítulo 10). O lado da primeira perna é sorteado na largada,
+// para o caminho não ser previsível. Dois jeitos (ZIG_MODO), comparados no simulador de combate contra o firmware
+// anterior, 300 lutas largando de frente (teste/README.md, 30/10):
+//   2 (padrão) pernas fechadas: em cada perna o rumo pedido é o oponente mais ZIG_DESVIO_DEG para um lado, corrigido a
+//     cada volta do loop, e a perna acaba pela distância andada (a primeira tem meia perna, para o caminho ficar
+//     simétrico em volta da linha até o oponente). A frente nunca abre mais que o desvio, e perto dele o ataque é
+//     direto. Com 15 graus e ataque a 200 mm: 148 vitórias e nenhuma derrota (o Fan out anterior, de 30 graus trocando
+//     a cada 200 ms: 125 e 1; o Rush: 156 e 0). Quanto menor o desvio, mais perto do Rush: 30 graus, 123 vitórias;
+//     20, 134; 10, 149.
+//   1 primitivas do JSumo Genesis 2 (a placa do autor): pivô de ZIG_GIRO1_DEG para um lado da linha até o oponente,
+//     contrapulso, reta de ZIG_RETA1_MM, contrapulso, pivô para o outro lado até ZIG_GIRO2_DEG além do oponente (medido
+//     de novo), contrapulso e reta de ZIG_RETA2_MM, com as rodas em 100%. Cada primitiva acaba pelo ângulo ou pela
+//     distância da cinemática, descontado o que o robô ainda anda no contrapulso. No dojô de 77 cm o adversário chega
+//     em ~0,45 s, no meio do pivô, e pega a lateral: a sequência do Genesis 2 com pivôs de 45 graus fez 78 vitórias e
+//     77 derrotas; com estes valores (pivô de 25 graus, retas de 40 e 100 mm e virando de frente para a investida),
+//     111 e 4. Fica para o teste no dojô de verdade (#define ZIG_MODO 1, ou -DZIG_MODO=1 na compilação).
+#ifndef ZIG_MODO
+#define ZIG_MODO              2
+#endif
+#define ZIG_DESVIO_DEG        15    // modo 2: rumo de cada perna, para um lado do oponente
+#define ZIG_PERNA_MM          70    // modo 2: comprimento de cada perna (a primeira tem a metade)
+#define ZIG_VEL               0.8f  // modo 2: fração da velocidade máxima
+#define ZIG_ANG_MAX_DEG       70    // modo 2: oponente aberto além disso, mira
+#define ZIG_ATAQUE_MM         200   // os dois: oponente a menos disso (no modo 1, centrado), ataque direto
+#define ZIG_LADO              0     // lado da primeira perna: 0 sorteado na largada, 1 esquerda, -1 direita,
+                                    // 2 longe do lado do oponente, 3 para o lado do oponente
+#define ZIG_NA_LUTA           1     // 1: o zigue-zague volta no meio da luta, com o oponente longe e na frente
+#define ZIG_LUTA_MIN_MM       260   // distância mínima até o oponente para o zigue-zague no meio da luta
+#define T_ZIG_MAX_MS          1500  // segurança: o zigue-zague inteiro não passa disso
+#define ZIG_GIRO1_DEG         25    // modo 1: primeiro pivô, a partir da linha até o oponente
+#define ZIG_RETA1_MM          40    // modo 1: primeira reta
+#define ZIG_GIRO2_DEG         15    // modo 1: segundo pivô, até este ângulo além do oponente, do outro lado
+#define ZIG_GIRO2_SEGUE       1     // modo 1: o alvo do segundo pivô acompanha o oponente visto durante o pivô
+#define ZIG_RETA2_MM          100   // modo 1: segunda reta (no Genesis 2, o dobro do tempo da primeira)
+#define ZIG_FREIO_MAX_MS      60    // modo 1: contrapulso até as rodas pararem, no máximo isso (o Genesis 2 usa 30 ms)
+#define ZIG_INVESTIDA_MM      400   // modo 1: oponente vindo rápido (APROX_RAPIDA_MMS) mais perto que isso: vira de
+                                    // frente e recebe com o torque todo; 0 desliga
 
 // ============================================================================
 // Travamento (estados.cpp) e aquecimento dos motores (cinematica.cpp)

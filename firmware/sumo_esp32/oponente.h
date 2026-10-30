@@ -81,7 +81,23 @@ int16_t  tof_alvo_perto_mm(uint8_t i);    // medianas da medida perto e da longe
 float    tof_alvo_perto_sinal(uint8_t i);
 int16_t  tof_alvo_longe_med(uint8_t i);
 float    tof_alvo_longe_sinal(uint8_t i);
-uint8_t  tof_alvo_resultado(uint8_t i);   // longe: 0 não viu, 1 sinal mantido, 2 sinal baixado, 3 baixado até o ruído
+uint8_t  tof_alvo_resultado(uint8_t i);   // longe: 0 não viu, 1 sinal mantido, 2 sinal baixado, 3 baixado até o ruído,
+                                          // 4 não viu porque o fundo do sensor fica na frente do adversário
+// da última medida do adversário: o que aconteceu com cada medida do sensor medido (para dizer por que ele não viu)
+struct TofAlvoDiag {
+  uint16_t medidas;     // medidas do sensor durante a medida
+  uint16_t semAlvo;     // sem distância (nada à frente)
+  uint16_t status;      // status inválido do chip
+  uint16_t validas;     // com distância e status válido; destas:
+  uint16_t fora;        //   fora da janela de distância aceita
+  uint16_t fundo;       //   dentro do fundo do sensor (só na longe)
+  uint16_t fraco;       //   mais fracas que o ruído do tofcal vazio (só na longe)
+  uint16_t aceitas;     //   do adversário
+  int16_t  dMedia;      // média da distância das válidas (mm, 0 sem nenhuma)
+  float    sMedia;      // e do sinal (MCPS)
+  int16_t  jan0, jan1;  // janela de distância aceita (mm)
+};
+void     tof_alvo_diag(TofAlvoDiag& d);
 float    tof_ruido_sinal(uint8_t i);      // ruído aprendido no passo 1 (MCPS, 0 = nada aprendido)
 int16_t  tof_alcance(uint8_t i);          // maior leitura aceita do sensor (mm da face): o círculo de TOF_ALCANCE_MM e os limites
 int16_t  tof_alvo_alcance(uint8_t i);     // até onde o sensor vê esse adversário agora (mm, 0 = não medido)

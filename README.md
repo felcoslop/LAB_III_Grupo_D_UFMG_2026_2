@@ -146,7 +146,7 @@ Os quatro TCRT5000 ficam com a face do par infravermelho a 3 mm do chão: BFE e 
 
 A quantidade de ToF em uso é uma opção do painel, gravada no robô: 5 (LE, FE, FC, FD e LD), 5t (FE, FC, FD, TE e TD, sem as laterais) ou 7. Os sensores fora de uso ficam com o XSHUT em LOW, e cada sensor leva o próprio XSHUT, endereço, posição e calibração gravada (procurada pelo nome), então trocar de escolha não mistura os sensores. O `QTD_TOF` e o `TOF5_FRENTE_TRAS` do `config.h` são só o valor de fábrica.
 
-O capítulo 2 do Sumo Robot Blackbook pede número ímpar de sensores, com um no centro para centralizar o oponente, e sensores vigiando todas as áreas por onde o oponente pode atacar [DEDE, s.d.]. Com 5 sensores, a traseira (de 115° a 180°) fica sem cobertura; o par de trás a ±160° vigia essa área, e na simulação os ataques que chegam sem ser vistos caíram de 36% para 8%. Nas lutas simuladas com pessoas em volta do dojô, as três escolhas ficaram parecidas no placar; sem as laterais, o oponente ao lado fica fora de todos os cones e o 5t vence mais devagar. O LE e o LD só leem até 80 mm e o par de trás até 200 mm (`TOF_ALCANCE_LATERAL_MM` e `TOF_ALCANCE_TRAS_MM`), para não mirarem a plateia em volta do dojô.
+O capítulo 2 do Sumo Robot Blackbook pede número ímpar de sensores, com um no centro para centralizar o oponente, e sensores vigiando todas as áreas por onde o oponente pode atacar [DEDE, s.d.]. Com 5 sensores, a traseira (de 115° a 180°) fica sem cobertura; o par de trás a ±160° vigia essa área, e na simulação os ataques que chegam sem ser vistos caíram de 36% para 8%. Nas lutas simuladas com pessoas em volta do dojô, as três escolhas ficaram parecidas no placar; sem as laterais, o oponente ao lado fica fora de todos os cones e o 5t vence mais devagar. O LE e o LD leem até 400 mm e o par de trás até 450 mm (`TOF_ALCANCE_LATERAL_MM` e `TOF_ALCANCE_TRAS_MM`), com a plateia a 60 cm ou mais da borda: no simulador calibrado com o robô (o retorno do adversário escuro e o ruído do chão medidos no `tofcal`), o robô parado passou a ver o oponente em 56% das posições do dojô (34% com os antigos 80 e 200 mm), achou o oponente depois da largada em 0,15 s em vez de 0,61 s (medianas) e nunca mirou a plateia. Com gente mais perto que 45 cm da borda, volte para 140 e 200 mm.
 
 ![Radar 2D do painel com 7 sensores e o oponente atrás, visto só pelo TE](doc/img/radar_7_sensores.jpg)
 
@@ -184,7 +184,7 @@ As três estratégias da proposta do Grupo D [GRUPO D, 2026a] ficam nas vias 1 a
 |---|---|---|---|---|---|
 | ligada | desligada | desligada | Rush | giro no eixo para o lado do rumo, com avanços curtos | mira em curva e ataque com o torque todo |
 | desligada | ligada | desligada | Flank | igual ao Rush | na largada, arco largo, mirando 75° ao lado do oponente; depois, espiral que fecha na lateral dele |
-| desligada | desligada | ligada | Fan out | leque: o rumo oscila 45° para cada lado e o robô avança devagar | zigue-zague (estado LEQUE): o rumo vai 30° para cada lado do oponente, trocando a cada 200 ms, e perto dele o ataque é direto |
+| desligada | desligada | ligada | Fan out | leque: o rumo oscila 45° para cada lado e o robô avança devagar | zigue-zague (estado LEQUE): o rumo vai 15° para cada lado do oponente, em pernas de 7 cm (a primeira, para o lado sorteado, com a metade), e a 20 cm o ataque é direto |
 
 | DIP 4 | Perfil | Sensores | Rastreador |
 |---|---|---|---|
@@ -193,7 +193,9 @@ As três estratégias da proposta do Grupo D [GRUPO D, 2026a] ficam nas vias 1 a
 
 Um robô preto e fosco devolve pouca luz ao VL53L0X e, no perfil claro, some antes do fim do dojô. O perfil escuro troca velocidade e limpeza da medida por sensibilidade, e o rastreador absorve as leituras falsas a mais com o modelo de ruído do perfil.
 
-Cada estratégia tem a sua abertura, com o oponente a até 60° da frente quando os 5 s acabam. O Rush vai direto. O Flank sai num arco largo, mirando 75° ao lado do oponente por até 0,7 s, para o lado com mais espaço até a borda, e vira para ele quando o oponente fica a 75° da frente; depois da largada, com o oponente a mais de 24 cm, mira 35° ao lado dele, o que vira uma espiral até a lateral, e ataca direto a 18 cm, com o oponente aberto mais de 75°, depois de 1,5 s ou se ele investir. O Fan out chega em zigue-zague e ataca direto a 14 cm; o leque só avança com pelo menos 20 cm livres à frente.
+Cada estratégia tem a sua abertura, com o oponente a até 60° da frente quando os 5 s acabam. O Rush vai direto. O Flank sai num arco largo, mirando 75° ao lado do oponente por até 0,7 s, para o lado com mais espaço até a borda, e vira para ele quando o oponente fica a 75° da frente; depois da largada, com o oponente a mais de 24 cm, mira 35° ao lado dele, o que vira uma espiral até a lateral, e ataca direto a 18 cm, com o oponente aberto mais de 75°, depois de 1,5 s ou se ele investir. O Fan out chega em zigue-zague e ataca direto a 20 cm; o leque só avança com pelo menos 20 cm livres à frente.
+
+O zigue-zague é a abertura preferida do autor do Sumo Robot Blackbook [DEDE, s.d.], montada com primitivas medidas e com os sensores lidos o tempo todo. Cada perna acaba pela distância que a cinemática estima (o modelo que o `mov` confere com a régua), o rumo de cada perna é corrigido a cada volta do loop para a frente nunca abrir mais que 15° do oponente, e o lado da primeira perna é sorteado na largada, para o caminho não ser previsível. No simulador de combate, contra o firmware anterior e largando de frente (300 lutas), ele fez 148 vitórias e nenhuma derrota, contra 125 e 1 do zigue-zague anterior (30° trocando a cada 200 ms) e 156 e 0 do Rush. A sequência do código do autor (JSumo Genesis 2: pivô, contrapulso, reta, pivô para o outro lado, contrapulso e reta, com as rodas em 100%) fica no firmware como `ZIG_MODO 1`, com cada pivô e cada reta acabando no ângulo e na distância medidos, descontado o que o robô anda no contrapulso. No dojô de 77 cm, com o JGB37-520 de 319 rpm, o adversário chega em uns 0,45 s, no meio do pivô, e pega a lateral: com pivôs de 45° ela fez 78 vitórias e 77 derrotas, e com pivôs de 25°, retas de 4 e 10 cm e virando de frente para a investida, 111 e 4. O terminal mostra no fim de cada zigue-zague o que ele fez (`# zigue-zague: ...`), para conferir as primitivas no dojô.
 
 Algumas regras valem nas três. Um oponente que vem de frente a mais de 300 mm/s (investida) é recebido de frente, com o torque todo, porque oferecer a lateral numa curva a um robô rápido é o pior caso. Com o oponente colado na frente, o ToF pode perder a leitura por estar perto demais, e o ataque continua por 400 ms sem confirmação. Com o oponente colado atrás (7 sensores ou 5t), o robô empurra de ré em vez de girar 180° na frente dele. Uma leitura abaixo de 15 mm, o mínimo do VL53L0X, conta como oponente encostado naquele lado. E a busca sem pista começa voltando para o meio do dojô quando a localização mostra o robô a mais de 15 cm do centro.
 
@@ -457,9 +459,9 @@ O limiar fica no meio do vão entre o pior preto (a leitura mais branca que o pr
 
 ### Teste da máquina de estados e modo autônomo
 
-O `go` (ou o botão de início) começa a contagem de 5 s e depois a luta, com a estratégia e o perfil da chave naquele momento; o `stop` volta para ESPERA. Com `USAR_MOTORES 0`, nenhum pino de motor muda, mas o `ver` e o painel mostram o estado, a estratégia, o PWM e a velocidade estimada de cada roda, e um objeto movido em volta dos sensores mostra as trocas entre BUSCA, MIRA, FLANCO e ATAQUE.
+O `go` (ou o botão de início) começa a contagem de 5 s e depois a luta, com a estratégia e o perfil da chave naquele momento; o `stop` volta para ESPERA. O botão de início liga e desliga: apertado de novo na contagem ou no meio da luta, ele para o robô em ESPERA (o terminal mostra `# botao de inicio: contagem cancelada` ou `luta interrompida`), e o aperto seguinte começa outra contagem de 5 s. Na luta, um esbarrão no botão para o robô. Com `USAR_MOTORES 0`, nenhum pino de motor muda, mas o `ver` e o painel mostram o estado, a estratégia, o PWM e a velocidade estimada de cada roda, e um objeto movido em volta dos sensores mostra as trocas entre BUSCA, MIRA, FLANCO e ATAQUE.
 
-Com o modo autônomo ligado (opção do painel, que vale na próxima ligada, ou `AUTO_START 1` de fábrica), o robô parte sozinho: 1 s depois de os sensores ficarem prontos (pelo menos 3 ToF) ele entra na contagem de 5 s, como se o botão tivesse sido apertado. Só vale uma vez por ligada: depois de um `stop` o robô fica na ESPERA. Sem a chave DIP, valem a estratégia Rush e o oponente claro. O botão de início (ou o `go`) reinicia a contagem de 5 s, também no meio da luta com o modo autônomo ligado.
+Com o modo autônomo ligado (opção do painel, que vale na próxima ligada, ou `AUTO_START 1` de fábrica), o robô parte sozinho: 1 s depois de os sensores ficarem prontos (pelo menos 3 ToF) ele entra na contagem de 5 s, como se o botão tivesse sido apertado. Só vale uma vez por ligada: depois de um `stop` o robô fica na ESPERA. Sem a chave DIP, valem a estratégia Rush e o oponente claro. O `go` reinicia a contagem de 5 s, também no meio da luta com o modo autônomo ligado; o botão de início para o robô, como sem o modo autônomo, e o aperto seguinte começa a contagem.
 
 ### Demonstração com o painel
 
@@ -502,7 +504,7 @@ Os ajustes ficam no `config.h`, comentados um por um. Os principais:
 | `QTD_TOF`, `TOF5_FRENTE_TRAS` e `AUTO_START` | 5, 0 e 0 | valores de fábrica das opções do painel |
 | `GEOMETRIA_BANCADA` | 0 | sempre 0 (posições do robô montado) |
 | `TOF_ALCANCE_MM` | 600 | alcance da frente: no pior caso dentro do dojô, a face do oponente fica a 573 mm do centro do robô; mais longe é parede ou pessoa |
-| `TOF_ALCANCE_LATERAL_MM` e `TOF_ALCANCE_TRAS_MM` | 80 e 200 | alcance do LE e do LD e do par de trás; aumente se perder o oponente que passa pelo lado ou chega por trás, diminua se mirar a plateia |
+| `TOF_ALCANCE_LATERAL_MM` e `TOF_ALCANCE_TRAS_MM` | 400 e 450 | alcance do LE e do LD e do par de trás, com a plateia a 60 cm ou mais da borda; com gente mais perto, 140 e 200 |
 | `TOF_MINIMO_PARA_LUTAR` | 3 | ToF mínimos para o robô iniciar |
 | `CENTRO_DEG` | 7 | ângulo máximo para o oponente contar como centrado (o ataque exige isso) |
 | `FUNDO_*`, `TOF_SINAL_*`, `TOF_CONFIRMA` e `ALVO_*` | | aprendizado do fundo, filtro de leitura falsa e calibração no dojô |
@@ -513,7 +515,7 @@ Os ajustes ficam no `config.h`, comentados um por um. Os principais:
 | `ACEL_MAX_MMS2` e `FREIO_MIN_MMS2` | 6000 e 4400 | limite de aceleração das manobras e pior frenagem na borda |
 | `K_MIRA`, `K_ATAQUE` e `GIRO_MIRA_MAX_DPS` | 6, 2 e 370 | ganho da mira, ganho de correção no ataque e giro máximo da mira |
 | `APROX_RAPIDA_MMS`, `DIST_RE_MM` e `RETORNO_DIST_MM` | 300, 260 e 150 | investida recebida de frente, ataque de ré com o oponente colado atrás e volta ao centro na busca |
-| `FLANCO_*` e `FAN_*` | | desvio, distância e tempos do Flank e do leque do Fan out |
+| `FLANCO_*`, `FAN_*` e `ZIG_*` | | desvio, distância e tempos do Flank, do leque do Fan out e do zigue-zague (`ZIG_MODO` 2 pernas fechadas, 1 primitivas do Genesis 2) |
 | `RECUO_MIN_MM`, `GIRO_BORDA_DPS` e `T_GIRO_BORDA_MAX_MS` | 60, 370 e 900 | ré depois da borda, giro de recuperação e limite dele |
 | `BORDA_MEM_*` | | memória da borda da frente |
 | `FIM_LUTA_NA_BORDA` e `FIM_DOIS_SENSORES` | 0 e 0 | valor de fábrica do fim de luta pela borda |
@@ -534,8 +536,8 @@ Para nenhum ToF ler uma pessoa, a plateia precisa ficar longe o bastante da bord
 | Robô na linha | Sensor que chega mais longe | Plateia fora do alcance a mais de |
 |---|---|---|
 | Ponta da rampa na linha, olhando para fora | FC (FE e FD: 47 cm) | 48 cm |
-| Traseira na linha, de costas para a plateia | TE e TD | 19 cm |
-| De lado, com o lado esquerdo ou direito na linha | FE ou FD, que apontam 20° para fora (LE e LD: 8 cm, TE e TD: 5 cm) | 24 cm |
+| Traseira na linha, de costas para a plateia | TE e TD | 44 cm |
+| De lado, com o lado esquerdo ou direito na linha | LE ou LD (FE e FD: 24 cm, TE e TD: 18 cm) | 40 cm |
 
 Os números são do desenho do cone, sem medida no dojô; uma pessoa, mais estreita que um plano, é lida de menos longe. Com a localização válida, o firmware ainda ignora a leitura que cai mais de 30 mm além do raio do dojô, então esses números valem de verdade na largada, antes de a localização convergir.
 
@@ -602,6 +604,7 @@ stateDiagram-v2
     [*] --> ESPERA
     ESPERA --> CONTAGEM: start com sensores OK
     CONTAGEM --> LUTA: 5 s
+    CONTAGEM --> ESPERA: botão de início de novo ou stop
     state LUTA {
         [*] --> BUSCA
         BUSCA --> MIRA: oponente visto
@@ -631,7 +634,7 @@ stateDiagram-v2
     GIRO_BORDA --> LUTA: oponente visto ou de frente para o centro
     GIRO_BORDA --> RECUO: borda de novo na frente
     GIRO_BORDA --> AVANCO_BORDA: borda de novo atrás
-    LUTA --> ESPERA: stop
+    LUTA --> ESPERA: botão de início de novo ou stop
 ```
 
 Na BUSCA, longe do centro do dojô, o robô volta para o meio procurando no caminho; perto do centro, no Rush e no Flank, gira no eixo para o lado do rumo e, depois de 1,5 s girando sem pista, avança 0,25 s para mudar o ponto de vista. O ataque só acontece com o sensor central vendo o oponente centrado (até 7°), como recomenda o Blackbook [DEDE, s.d.].
