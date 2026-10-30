@@ -10,7 +10,7 @@ Firmware e painel de telemetria do robô sumô autônomo da classe de 1 kg do **
 
 Este branch (`main`) tem o que serve para montar, gravar e operar o robô: firmware, painel, CAD e documentação. Os testes, os simuladores e os scripts que geram arquivos ficam no branch [`dev`](https://github.com/felcoslop/LAB_III_Grupo_D_UFMG_2026_2/tree/dev), explicados no [`teste/README.md`](https://github.com/felcoslop/LAB_III_Grupo_D_UFMG_2026_2/blob/dev/teste/README.md) dele, com os resultados das lutas simuladas.
 
-![Painel do robô em modo demo, com radar 2D, ambiente 3D, tabela de precisão e sensores de borda](doc/img/painel_demo.jpg)
+![Painel do robô em modo demo, com o robô montado, os 7 sensores, o radar 2D, o ambiente 3D, a tabela de precisão e os sensores de borda](doc/img/painel_demo.jpg)
 
 ## Sumário
 
@@ -148,7 +148,7 @@ A quantidade de ToF em uso é uma opção do painel, gravada no robô: 5 (LE, FE
 
 O capítulo 2 do Sumo Robot Blackbook pede número ímpar de sensores, com um no centro para centralizar o oponente, e sensores vigiando todas as áreas por onde o oponente pode atacar [DEDE, s.d.]. Com 5 sensores, a traseira (de 115° a 180°) fica sem cobertura; o par de trás a ±160° vigia essa área, e na simulação os ataques que chegam sem ser vistos caíram de 36% para 8%. Nas lutas simuladas com pessoas em volta do dojô, as três escolhas ficaram parecidas no placar; sem as laterais, o oponente ao lado fica fora de todos os cones e o 5t vence mais devagar. O LE e o LD leem até 400 mm e o par de trás até 450 mm (`TOF_ALCANCE_LATERAL_MM` e `TOF_ALCANCE_TRAS_MM`), com a plateia a 60 cm ou mais da borda: no simulador calibrado com o robô (o retorno do adversário escuro e o ruído do chão medidos no `tofcal`), o robô parado passou a ver o oponente em 56% das posições do dojô (34% com os antigos 80 e 200 mm), achou o oponente depois da largada em 0,15 s em vez de 0,61 s (medianas) e nunca mirou a plateia. Com gente mais perto que 45 cm da borda, volte para 140 e 200 mm.
 
-![Radar 2D do painel com 7 sensores e o oponente atrás, visto só pelo TE](doc/img/radar_7_sensores.jpg)
+![Radar 2D do painel com o robô montado, os 7 sensores e o oponente atrás, visto pelo TE](doc/img/radar_7_sensores.jpg)
 
 O único GPIO livre é o 33, que poderia acionar o XSHUT de um 8º sensor, mas deixaria o número de sensores par, o que o livro desaconselha [DEDE, s.d.].
 
