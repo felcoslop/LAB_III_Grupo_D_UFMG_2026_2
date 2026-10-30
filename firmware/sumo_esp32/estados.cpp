@@ -956,12 +956,13 @@ void estados_passo() {
         pedidoStart = false;
         movAtivo = false;
         alinhaAtivo = false; alinhaOk = false; alinhaFase = 0;
+        // o start nunca é recusado (pedido do Felipe, 30/10): sensores faltando ou o perfil ainda em troca só geram aviso
         if (!P.saude.pronto)
-          Log.printf("! NAO INICIA: so %u de %u sensores de oponente OK (minimo %d). Rode 'lista'.\n",
+          Log.printf("! ATENCAO: so %u de %u sensores de oponente OK (minimo %d); a luta comeca mesmo assim. Rode 'lista'.\n",
                      P.saude.tof_ok, P.saude.tof_total, TOF_MINIMO_PARA_LUTAR);
-        else if (tof_perfil_escuro() != escuro)
-          Log.println(F("! NAO INICIA: perfil do oponente ainda sendo aplicado nos sensores, aperte de novo"));
-        else {
+        if (tof_perfil_escuro() != escuro)
+          Log.println(F("! ATENCAO: perfil do oponente ainda sendo aplicado nos sensores; termina durante a contagem"));
+        {
           if (chave_conflito()) Log.println(F("! chave DIP com mais de uma estrategia ligada: vale a de menor numero"));
           Log.printf("# largada pelo %s: contagem de 5 s\n", origemStart());
           entra(CONTAGEM);

@@ -676,7 +676,11 @@ inline Ajustes& ajustes() {
 // conferido também pelo giro estimado, para o setor não escorregar. Sai da vigia na hora em que algum sensor vê o
 // oponente ou o rastreador volta a achar que ele existe (VIGIA_EXISTE_SAI, histerese). A borda continua com
 // prioridade. Com oponente no dojô a vigia quase nunca entra (ver a bateria no teste/README.md do dev). VIGIA_DOJO_VAZIO 0 desliga.
-#define VIGIA_DOJO_VAZIO     1
+// Desligada de fábrica desde 30/10 (pedido do Felipe): o robô nunca para sozinho, nem depois de tirar o oponente;
+// continua procurando até o botão de início ou o stop. 1 liga a vigia de novo.
+#ifndef VIGIA_DOJO_VAZIO
+#define VIGIA_DOJO_VAZIO     0
+#endif
 #define VIGIA_SEM_VER_MS     4000   // sem ver o oponente por esse tempo (contado desde a largada ou desde a última vez visto)
 #define VIGIA_VARREDURA_DEG  360    // e girando pelo menos isso nesse tempo
 #define VIGIA_EXISTE_ENTRA   0.15f  // chance de existir oponente abaixo disso para entrar
