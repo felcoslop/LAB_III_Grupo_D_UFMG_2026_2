@@ -646,7 +646,7 @@ stateDiagram-v2
     LUTA --> ESPERA: botão de início de novo ou stop
 ```
 
-Na BUSCA, longe do centro do dojô, o robô volta para o meio procurando no caminho; perto do centro, no Rush e no Flank, gira no eixo para o lado do rumo e, depois de 1,5 s girando sem pista, avança 0,25 s para mudar o ponto de vista. O ataque só acontece com o sensor central vendo o oponente centrado (até 7°), como recomenda o Blackbook [DEDE, s.d.].
+Na BUSCA, longe do centro do dojô (com a localização confiável), o robô volta para o meio procurando no caminho; sem pista, ele varre com os sensores da frente, que enxergam mais longe, 100° para cada lado do rumo em que começou, invertendo o sentido, e depois de cada ida e volta avança uns 12 cm de frente para onde começou (depois da fuga da borda, o centro do dojô). Depois de encostar no oponente, o ataque continua empurrando até a borda, mesmo sem ver o oponente por até 1,5 s, e o Flank só volta a flanquear depois de 4 s sem contato. O ataque só acontece com o sensor central vendo o oponente centrado (até 7°), como recomenda o Blackbook [DEDE, s.d.].
 
 ### Protocolo do painel
 

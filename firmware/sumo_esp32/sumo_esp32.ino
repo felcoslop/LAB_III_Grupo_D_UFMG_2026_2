@@ -13,6 +13,7 @@
 // lê P e pede avanço e giro para a cinemática (cinematica), que comanda os motores, e o debug
 // mostra tudo pela USB no terminal e no painel.
 
+#include <esp_system.h>
 #include "config.h"
 #include "telemetria.h"
 #include "percepcao.h"
@@ -30,6 +31,10 @@ void setup() {
   delay(300);
   ajustes_carrega();       // opções do painel gravadas na NVS (quantidade de ToF, modo autônomo...), antes de qualquer módulo
   Log.println(F("\n# ===== ROBO SUMO | ESP32 ====="));
+  // motivo do reinício: queda de tensão (brownout) indica bateria da lógica fraca ou regulador no limite
+  if (esp_reset_reason() == ESP_RST_BROWNOUT)
+    Log.println(F("! o ESP32 reiniciou por QUEDA DE TENSAO (brownout): bateria da logica fraca ou regulador no limite; meca e recarregue"));
+  else Log.printf("# motivo do reinicio: %d (1 ligou, 3 software, 4 erro, 9 brownout)\n", (int)esp_reset_reason());
   telemetria_init();       // com USAR_WIFI 1 a rede (SUMO-ROBO) e o servidor do painel começam aqui; com 0 não faz nada
   percepcao_init();        // inicialização do I2C, dos ToF, da borda e do botão (percepcao.cpp)
   estados_init();          // máquina de estados começa em ESPERA (estados.cpp)
