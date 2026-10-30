@@ -255,6 +255,7 @@ details .texto p { margin: 0; }
             <button type="button" data-v="3" aria-pressed="false">Zigue</button>
             <button type="button" data-v="4" aria-pressed="false">Giro</button>
             <button type="button" data-v="5" aria-pressed="false">Pulso</button>
+            <button type="button" data-v="6" aria-pressed="false">Recua</button>
           </div>
           <p class="nota" id="notaTrava">Caixa do rastreador parada por 1,2 s no ataque: o firmware só avisa no log, como vem configurado.</p>
         </div>
@@ -479,7 +480,7 @@ const RODA_Y = 0.016, RODA_Z = 0.0634;
 const TOF = [[55, 72, 90], [85, 35, 17], [95, 0, 0], [85, -35, -17], [55, -72, -90], [33, 74, 160], [33, -74, -160]];
 const CORES_TOF = ["#b98cff", "#4fa3ff", "#35d49a", "#ff9f43", "#ff6fae", "#6fe3ff", "#ffd36f"];
 const BORDA = [[88, 62], [88, -62], [-60, 34], [-60, -34]];
-const ALCANCE_MM = 600, ALCANCE_LATERAL_MM = 400, ALCANCE_TRAS_MM = 450, OP_LADO_MM = 152, LENTE_MM = 19.8, MEIO_CONE = 12.5 * Math.PI / 180;
+const ALCANCE_MM = 650, ALCANCE_LATERAL_MM = 200, ALCANCE_TRAS_MM = 220, OP_LADO_MM = 152, LENTE_MM = 19.8, MEIO_CONE = 12.5 * Math.PI / 180;
 // alcance de cada ToF como no firmware (rastreador_alcance_sensor): a maior leitura que ainda cai no círculo de 600 mm
 // em volta do eixo, limitada a TOF_ALCANCE_LATERAL_MM nos laterais (80 a 120 graus) e a TOF_ALCANCE_TRAS_MM nos que
 // olham para trás (120 graus ou mais); uma leitura além disso o firmware descarta e o oponente nem aparece
@@ -678,7 +679,8 @@ const NOTA_TRAVA = [
   "Continua empurrando com giro de 150 graus por segundo para o lado com mais espaço, por 0,5 s. Vale a partir da próxima luta." + AVISO_IGUAL,
   "Empurra com giro alternando o lado a cada 125 ms, por 0,5 s. Vale a partir da próxima luta." + AVISO_IGUAL,
   "Giro no eixo por 0,2 s, com tensão toda desde o primeiro instante, e volta a mirar. Com o oponente empurrando, o robô gira só uns 10 graus. Vale a partir da próxima luta." + AVISO_IGUAL,
-  "Solta as rodas por 20 ms e volta a empurrar, três vezes: não muda a luta no simulador. Vale a partir da próxima luta."];
+  "Solta as rodas por 20 ms e volta a empurrar, três vezes: não muda a luta no simulador. Vale a partir da próxima luta.",
+  "Ré reta com a tensão toda até a borda de trás, curva de 45 graus para a diagonal e saída reta de 12 cm fora da linha do oponente; depois o ataque volta de lado. Com o oponente já na beirada do dojô e o motor frio, continua empurrando. Vale a partir da próxima luta. Contra o robô igual, que vem colado na ré, a conferência para a ré em uns 5 cm e o robô volta a empurrar: 30 derrotas em 300 lutas, contra 26 sem manobra."];
 segmentos("selTrava", "trava", () => { $("notaTrava").textContent = NOTA_TRAVA[escolha.trava]; });
 segmentos("selManual", "manual", () => {
   $("manche").hidden = escolha.manual === 0;
@@ -748,7 +750,7 @@ let fimMostrado = false, fimExibido = false, tFimReal = 0;
 // alerta de robô travado: o firmware marca o empurrão travado (1), a ré da DESTRAVA (2) e a manobra da caixa parada (3);
 // o alerta fica 1 s depois de o sinal cair para dar tempo de ler
 const TRAVA_TXT = ["", "empurrão travado", "destravando com ré", "manobra do travamento"];
-const NOME_MANOBRA = ["", "lateral", "torque", "zigue", "giro", "pulso"];
+const NOME_MANOBRA = ["", "lateral", "torque", "zigue", "giro", "pulso", "recua"];
 const tTrava = [-1e9, -1e9], nvTrava = [0, 0];
 const sessao = { v: 0, e: 0, d: 0 };
 const ESTR = ["Rush", "Flank", "Fan out"];
