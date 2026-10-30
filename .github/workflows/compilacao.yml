@@ -169,7 +169,7 @@ jobs:
       - name: Vigia com o dojô vazio
         run: |
           g++ -std=c++11 -Wall -Wextra -Werror $INC teste/unidade/teste_vigia.cpp \
-            $FW/estados.cpp $FW/cinematica.cpp $FW/arena.cpp $FW/chave.cpp $FW/antitrava.cpp -o teste_vigia
+            $FW/estados.cpp $FW/cinematica.cpp $FW/arena.cpp $FW/chave.cpp $FW/antitrava.cpp -DVIGIA_DOJO_VAZIO=1 -o teste_vigia
           ./teste_vigia
       # borda: limiar explícito da calibração de pista, janelas de mínimo e máximo, gravação na NVS de mentira
       - name: Borda (limiar de pista e janelas)
@@ -213,9 +213,11 @@ jobs:
       # dojô vazio (oponente sumido), com pessoas em volta: a vigia precisa começar e o robô não pode cair
       - name: Dojô vazio (vigia)
         run: |
+          # a vigia vem desligada de fábrica (VIGIA_DOJO_VAZIO 0); este passo e o do chão conferem a vigia ligada
+          bash teste/sim/compila.sh teste/sim/luta_vigia -DVIGIA_DOJO_VAZIO=1
           falhou=0
           for d in 1 2 4; do for s in 1 2 3 4 5 6 7 8; do
-            l=$(teste/sim/luta -s $s -d $d -x -f | tail -1); echo "dip $d semente $s | $l" | tee -a vazio.txt
+            l=$(teste/sim/luta_vigia -s $s -d $d -x -f | tail -1); echo "dip $d semente $s | $l" | tee -a vazio.txt
             case "$l" in *CAIU*|*"vigia aos -1.0"*) echo "::error::dojô vazio, dip $d semente $s: $l"; falhou=1;; esac
           done; done
           exit $falhou
@@ -285,7 +287,7 @@ jobs:
         run: |
           falhou=0
           for d in 1 2 4; do for s in 1 2 3 4; do
-            l=$(teste/sim/luta -s $s -d $d -x -f -g 0.6 -p -W -V | tail -1); echo "dip $d semente $s | $l" | tee -a vazio_chao.txt
+            l=$(teste/sim/luta_vigia -s $s -d $d -x -f -g 0.6 -p -W -V | tail -1); echo "dip $d semente $s | $l" | tee -a vazio_chao.txt
             case "$l" in *CAIU*|*"vigia aos -1.0"*) echo "::error::dojô vazio com o chão, dip $d semente $s: $l"; falhou=1;; esac
           done; done
           exit $falhou
