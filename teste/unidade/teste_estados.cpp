@@ -205,7 +205,9 @@ int main() {
   oponente(false, 0); P.op.contato = true; passo(200);
   confere(estado_atual() == ATAQUE && pwmE > 200, "sem leitura mas em contato: o ATAQUE continua", pwmE);
   P.op.contato = false; passo(4);
-  confere(estado_atual() == BUSCA, "contato acabou e nada visto: BUSCA", estado_atual());
+  confere(estado_atual() == ATAQUE && pwmE > 200, "contato acabou: o empurrão segue até a borda por EMPURRA_SEGURA_MS", pwmE);
+  passo(EMPURRA_SEGURA_MS);
+  confere(estado_atual() == BUSCA, "depois de EMPURRA_SEGURA_MS sem contato e nada visto: BUSCA", estado_atual());
 
   // ataque de ré com o oponente colado atrás (7 sensores)
   luta(); oponente(true, 176, 100); passo(100);

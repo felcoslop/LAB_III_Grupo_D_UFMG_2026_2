@@ -125,7 +125,8 @@ int main() {
   confere(andou < 10.0f, "vigia por 30 s: nenhum avanço (distância estimada, mm)", andou);
   confere(mx >= lado - 8 && mx <= lado + 12, "a frente vai até uns +45 graus (esquerda) e não passa (graus)", mx);
   confere(mn <= -lado + 8 && mn >= -lado - 12, "e até uns -45 graus (direita) e não passa (graus)", mn);
-  confere(seq.size() >= 4 && seq[0] == 'E', "começa para a esquerda e vai trocando de lado (E, D, E, D...)", trocas);
+  // o primeiro trecho pode ser o resto do giro da varredura da BUSCA, que ainda parava quando a vigia começou
+  confere(seq.find("EDED") != std::string::npos, "vai trocando de lado (E, D, E, D...)", trocas);
   confere(estado_atual() == BUSCA, "continua em BUSCA, sem lutar com o vazio", estado_atual());
   printf("       sentidos dos trechos: %s | giro total %.0f graus em 30 s\n", seq.c_str(), giro);
 
