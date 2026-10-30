@@ -19,6 +19,11 @@
 #include "ajustes.h"
 #include <Wire.h>
 #include <strings.h>   // strcasecmp
+// sinal a partir do qual uma leitura dentro da faixa do fundo vale como objeto (oponente.cpp, fundoForte)
+static float fundoLimite(uint8_t i) {
+  float l = FUNDO_SINAL_FATOR * tof_fundo_sinal(i);
+  return l > FUNDO_SINAL_MIN_MCPS ? l : FUNDO_SINAL_MIN_MCPS;
+}
 
 static char     linha[48];          // comando que está sendo digitado
 static uint8_t  nLinha = 0;
@@ -83,8 +88,14 @@ static void lista() {
                   tof_cal_gravada(i) ? "ESP32" : "config",
                   !tof_ok(i) ? "FALHOU" : ((tof_obstruidos() >> i) & 1 ? "OBSTRUIDO (le menos de 15 mm parado)" : "OK"));
   for (uint8_t i = 0; i < N_TOF; i++)
-    if (tof_fundo_max(i) > 0) Log.printf("# fundo %-3s leituras de %d a %d mm ignoradas (peca do robo no cone; fundo zera apaga)\n", TOF[i].nome,
-                                         tof_fundo_min(i), tof_fundo_max(i));
+    if (tof_fundo_max(i) > 0) {
+      if (tof_fundo_sinal(i) > 0)
+        Log.printf("# fundo %-3s leituras de %d a %d mm ignoradas, menos as com sinal acima de %.2f MCPS (fundo zera apaga)\n", TOF[i].nome,
+                   tof_fundo_min(i), tof_fundo_max(i), fundoLimite(i));
+      else
+        Log.printf("# fundo %-3s leituras de %d a %d mm ignoradas (gravado por firmware anterior: refaca o tofcal vazio para o oponente perto voltar a valer)\n",
+                   TOF[i].nome, tof_fundo_min(i), tof_fundo_max(i));
+    }
   Log.printf("# filtro de leitura falsa dos ToF: %s\n", tof_filtro_ligado() ? "LIGADO (tofiltro 0 desliga)" : "DESLIGADO (tofiltro 1 liga)");
   for (uint8_t i = 0; i < N_TOF; i++)
     if (tof_sinal_min(i) > 0) Log.printf("# sinal %-3s exige %.2f MCPS (aprendido com nada na frente; oponente preto ate ~%d mm)\n", TOF[i].nome,
@@ -843,12 +854,12 @@ static void fundoPasso() {
     if (!tof_ok(i)) { Log.printf("# fundo %-3s: sensor sem resposta, nada gravado\n", TOF[i].nome); continue; }
     if (tof_fundo_fixo_virou(i)) {
       n++;
-      Log.printf("# fundo %-3s: leitura firme a %d-%d mm sem nada na frente (chao com o sensor inclinado, quina da rampa ou fio) -> leituras de %d a %d mm ignoradas\n",
-                 TOF[i].nome, tof_fundo_min(i) + FUNDO_TOL_MM, tof_fundo_max(i) - FUNDO_TOL_MM, tof_fundo_min(i), tof_fundo_max(i));
+      Log.printf("# fundo %-3s: leitura firme a %d-%d mm sem nada na frente (chao com o sensor inclinado, quina da rampa ou fio) -> leituras de %d a %d mm ignoradas, menos as com sinal acima de %.2f MCPS (oponente)\n",
+                 TOF[i].nome, tof_fundo_min(i) + FUNDO_TOL_MM, tof_fundo_max(i) - FUNDO_TOL_MM, tof_fundo_min(i), tof_fundo_max(i), fundoLimite(i));
     } else if (tof_fundo_max(i) > 0) {
       n++;
-      Log.printf("# fundo %-3s: peca a %d-%d mm em %u%% das leituras -> leituras de %d a %d mm ignoradas\n", TOF[i].nome,
-                 tof_fundo_min(i) + FUNDO_TOL_MM, tof_fundo_max(i) - FUNDO_TOL_MM, pct, tof_fundo_min(i), tof_fundo_max(i));
+      Log.printf("# fundo %-3s: peca a %d-%d mm em %u%% das leituras -> leituras de %d a %d mm ignoradas, menos as com sinal acima de %.2f MCPS (oponente)\n", TOF[i].nome,
+                 tof_fundo_min(i) + FUNDO_TOL_MM, tof_fundo_max(i) - FUNDO_TOL_MM, pct, tof_fundo_min(i), tof_fundo_max(i), fundoLimite(i));
     } else Log.printf("# fundo %-3s: nenhuma peca fixa perto (%u%% das leituras a ate %d mm)\n", TOF[i].nome, pct, FUNDO_MAX_MM);
     uint16_t med = tof_fundo_medidas(i), f = tof_fundo_falsas(i);
     unsigned pf = med ? (unsigned)(100UL * f / med) : 0;

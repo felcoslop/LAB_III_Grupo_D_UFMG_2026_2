@@ -69,25 +69,18 @@ static float    zigMarco = 0;          // giro ou distância no fim da primitiva
 static float    zigFeito[4] = {0};     // o que cada primitiva fez na estimativa da cinemática: pivô 1, reta 1, pivô 2, reta 2
 static void zigResumo();               // linha do terminal com o que o zigue-zague fez (mais abaixo)
 static int8_t   fanSentido = 1, buscaSentido0 = 1;   // sentido atual da varredura da BUSCA e o do começo dela
-static uint8_t  buscaVoltas = 0;      // pontas da varredura da BUSCA desde o último avanço ou troca de metade
+static uint8_t  buscaVoltas = 0;      // pontas da varredura da BUSCA desde o último avanço
 static float    buscaCentro = 0;      // rumo central da varredura no referencial da odometria (giro acumulado, graus)
 static float    buscaRelAnt = 0;      // ângulo da frente em relação ao rumo central na volta anterior
-static bool     buscaNova = true;     // a varredura recomeça (rumo central novo) na próxima volta sem pista
-static float buscaRel() {             // frente em relação ao rumo central, de -180 a 180 graus
-  float r = cinematica_giro() - buscaCentro;
-  while (r > 180) r -= 360;
-  while (r < -180) r += 360;
-  return r;
-}
-// Começo da varredura: o rumo central é a direção do centro do dojô pela localização (arena.cpp) ou, sem ela, a frente
-// de agora (depois da fuga da borda, a frente já fica virada para dentro). O primeiro sentido é o do rumo do
-// rastreador (o lado do mapa com mais chance de ter o oponente, ou o último lado em que ele apareceu); com o centro
-// do dojô fora da faixa da varredura, o giro vai primeiro para o lado dele, pelo caminho mais curto.
+static bool     buscaNova = true;     // a varredura recomeça na próxima volta sem pista
+// Começo da varredura: o rumo central é a frente de agora, que aponta para onde o oponente estava (a busca começa logo
+// depois de perdê-lo, ou depois de ir atrás da caixa do rastreador) ou, depois da fuga da borda, para dentro do dojô. O
+// primeiro sentido é o do rumo do rastreador: o lado do mapa com mais chance de ter o oponente, ou o último lado em
+// que ele apareceu. Em 30/10 a varredura chegou a ficar centrada no centro do dojô pela localização, e o robô virava
+// para longe do oponente que tinha acabado de sumir dos sensores (ia de um lado para o outro com ele a 8 cm).
 static void buscaComeca() {
-  float c = P.arena.confiavel && P.arena.dist > BUSCA_CENTRO_MIN_MM ? P.arena.ang : 0.0f;
-  buscaCentro = cinematica_giro() + c; buscaRelAnt = -c; buscaVoltas = 0;
-  float lado = fabsf(c) > BUSCA_VARRE_DEG ? c : P.rumo.angulo;
-  fanSentido = buscaSentido0 = lado >= 0 ? 1 : -1;
+  buscaCentro = cinematica_giro(); buscaRelAnt = 0; buscaVoltas = 0;
+  fanSentido = buscaSentido0 = P.rumo.angulo >= 0 ? 1 : -1;
   buscaNova = false;
 }
 static uint32_t tAntPasso = 0;
@@ -389,11 +382,33 @@ static bool investida() {
   return P.op.visto && P.op.aproximacao > APROX_RAPIDA_MMS && fabsf(P.op.angulo) <= APROX_RAPIDA_DEG;
 }
 
+// Localização conferida com a borda (pedido do Felipe, 30/10: na borda o robô às vezes virava para o lado errado e
+// seguia pela faixa). A borda que acabou de aparecer diz de que lado o centro do dojô não pode estar: com a frente no
+// branco o centro fica atrás, com a traseira no branco ele fica na frente, e com um lado no branco ele fica do outro
+// lado. Se a localização diz o contrário, ela está errada (rodas que patinaram no empurrão, modelo das rodas diferente
+// do robô), e o robô deixa de usá-la por ARENA_DUVIDA_MS: gira para longe da borda e procura como sem localização.
+static uint32_t tArenaDuvida = 0;
+static bool arenaOk() { return P.arena.confiavel && !(tArenaDuvida && P.t_ms - tArenaDuvida < ARENA_DUVIDA_MS); }
+bool estados_arena_ok() { return arenaOk(); }
+static void confereArena(bool frente, bool tras, int8_t lado) {
+  if (!P.arena.confiavel) return;
+  float a = P.arena.ang;
+  const char* qual = nullptr;
+  if (frente && !tras && fabsf(a) < 90 - ARENA_COERENCIA_DEG)       qual = "frente no branco e o centro na frente";
+  else if (tras && !frente && fabsf(a) > 90 + ARENA_COERENCIA_DEG)  qual = "traseira no branco e o centro atras";
+  else if (lado < 0 && a > ARENA_COERENCIA_DEG)                     qual = "lado esquerdo no branco e o centro na esquerda";
+  else if (lado > 0 && a < -ARENA_COERENCIA_DEG)                    qual = "lado direito no branco e o centro na direita";
+  if (!qual) return;
+  if (!(tArenaDuvida && P.t_ms - tArenaDuvida < ARENA_DUVIDA_MS))
+    Log.printf("# localizacao errada (%s, a %+.0f graus): giro e busca sem ela por %u ms\n", qual, a, (unsigned)ARENA_DUVIDA_MS);
+  tArenaDuvida = P.t_ms | 1;
+}
+
 // O flanco só vale na estratégia Flank, com o oponente visto longe o bastante e à frente, sem
 // investida e depois de um tempo do último flanco. O lado é o que tem mais espaço até a borda;
 // sem localização, o lado que pede menos giro.
 static bool escolheLadoFlanco() {
-  if (P.arena.confiavel) {
+  if (arenaOk()) {
     float le = arena_livre(P.op.angulo + FLANCO_DESVIO_DEG), ld = arena_livre(P.op.angulo - FLANCO_DESVIO_DEG);
     if (le < FLANCO_LIVRE_MIN_MM && ld < FLANCO_LIVRE_MIN_MM) return false;
     ladoFlanco = le >= ld ? 1 : -1;
@@ -469,7 +484,7 @@ static void iniciaDestrava() {
   destravas++;
   ladoDestrava = P.op.angulo >= 0 ? 1 : -1;
   destravaComRe = !P.borda.tras && !oponente_borda_tras_recente() && !(tReBateu && P.t_ms - tReBateu < 5000) &&
-                  (!P.arena.confiavel || arena_livre(180) > DESTRAVA_LIVRE_MM);
+                  (!arenaOk() || arena_livre(180) > DESTRAVA_LIVRE_MM);
   Log.printf("# giro preso pelo oponente a %+.0f graus: %s\n", P.op.angulo, destravaComRe ? "re curta" : "avanco curto");
   entra(DESTRAVA);
 }
@@ -496,7 +511,7 @@ static void abertura() {
 // o ângulo da batida (ANG_GIRO_FRENTE no config.h), e nos outros casos ANG_GIRO_BORDA para longe do lado da borda.
 static void preparaGiro() {
   bool deFrente = est == RECUO && (toqueFrente & 3) == 3;
-  if (P.arena.confiavel) { alvoGiro = P.arena.ang; return; }
+  if (arenaOk()) { alvoGiro = P.arena.ang; return; }
   if (deFrente) {
     // ângulo da batida: o segundo sensor andou d a mais que o primeiro até a faixa, numa largura w entre os dois
     float w = 0;
@@ -588,6 +603,8 @@ static void decideFuga() {
   }
   ladoBorda = P.borda.lado;
   bool frente = fe || fd, tras = te || td;
+  confereArena(frente && !((fe && te && !fd && !td) || (fd && td && !fe && !te)), tras && !((fe && te && !fd && !td) || (fd && td && !fe && !te)),
+               (fe && te && !fd && !td) ? -1 : ((fd && td && !fe && !te) ? 1 : 0));
   if ((fe && te && !fd && !td) || (fd && td && !fe && !te)) { ladoBorda = fe ? -1 : 1; entra(SAIDA_LATERAL); }
   else if (frente && tras)                                  { entra(GIRO_BORDA); preparaGiro(); }
   else if (frente) {
@@ -605,10 +622,11 @@ static void decideFuga() {
   else                                                      entra(AVANCO_BORDA);
 }
 
-// Busca sem pista. Longe do centro (pela localização), o robô volta para o meio do dojô
-// procurando no caminho. Sem pista, a varredura com os ToF da frente vai de um lado para o outro
-// em volta de um rumo central (a direção do centro do dojô, quando a localização sabe), como
-// explica o busca() abaixo; Rush e Flank varrem girando no eixo, e o Fan out avança devagar.
+// Busca. Com a caixa do rastreador no mapa (oponente que sumiu dos sensores há pouco), o robô vai
+// até ela. Sem caixa e longe do centro (pela localização), volta para o meio procurando no
+// caminho. Sem pista nenhuma, a varredura com os ToF da frente vai de um lado para o outro em volta
+// da frente de quando ela começou (busca() abaixo); Rush e Flank varrem girando no eixo, e o Fan
+// out avança devagar.
 // Dojô vazio: muito tempo sem ver, uma volta inteira sem achar e o rastreador sem pista (com histerese para sair).
 static bool dojoVazio() {
   if (!VIGIA_DOJO_VAZIO || P.op.visto || P.rumo.modo != RUMO_PROCURAR) return false;
@@ -651,18 +669,22 @@ bool estados_vigia() { return est == BUSCA && vigiaLigada; }
 static void busca() {
   if (dojoVazio()) { vigia(); return; }
   if (vigiaLigada) { saiVigia("o rastreador voltou a achar o oponente"); buscaAvanca = false; tBusca = P.t_ms; }
-  int8_t s = P.rumo.angulo >= 0 ? 1 : -1;     // +1 gira para a esquerda, -1 para a direita
 #if MODO_DEFENSIVO
-  cinematica_comanda(0, s * GIRO_BUSCA_DPS);
+  cinematica_comanda(0, (P.rumo.angulo >= 0 ? 1 : -1) * GIRO_BUSCA_DPS);   // +1 gira para a esquerda, -1 para a direita
   return;
 #endif
-  if (P.rumo.modo == RUMO_PROVAVEL) {          // o mapa ainda sabe onde o oponente deve estar
-    if (fabsf(P.rumo.angulo) <= 12) cinematica_comanda(VEL_BUSCA_MMS, 0);
-    else                            cinematica_comanda(0, s * GIRO_BUSCA_DPS);
+  if (P.rumo.modo == RUMO_PROVAVEL) {
+    // O mapa ainda sabe onde o oponente deve estar (a caixa do painel), sem sensor confirmando agora: o robô vai até
+    // a caixa com a curva da mira (giro proporcional ao ângulo). Antes o giro era cheio até 12 graus, e no robô o vai e
+    // vem do giro, com o atraso do rastreador, fazia o robô passar da caixa para um lado e para o outro.
+    float a = P.rumo.angulo;
+    float w = constrain(K_MIRA * a, -(float)GIRO_MIRA_MAX_DPS, (float)GIRO_MIRA_MAX_DPS);
+    float v = fabsf(a) <= BUSCA_CAIXA_DEG ? VEL_BUSCA_MMS * cosf(a * (float)DEG_TO_RAD) : 0;
+    cinematica_comanda(v, w);
     buscaNova = true;
     return;
   }
-  if (P.arena.confiavel && P.arena.dist > RETORNO_DIST_MM) {   // volta ao centro do dojô
+  if (arenaOk() && P.arena.dist > RETORNO_DIST_MM) {   // volta ao centro do dojô
     float a = P.arena.ang;
     float w = constrain(K_MIRA * a, -(float)GIRO_MIRA_MAX_DPS, (float)GIRO_MIRA_MAX_DPS);
     float v = fabsf(a) <= 60 ? VEL_RETORNO_MMS * cosf(a * (float)DEG_TO_RAD) : 0;
@@ -670,32 +692,20 @@ static void busca() {
     buscaNova = true;
     return;
   }
-  // Sem pista: varredura de um lado para o outro com os ToF da frente (os que enxergam mais longe), BUSCA_VARRE_DEG para
-  // cada lado de um rumo central, invertendo o sentido nas pontas (buscaComeca acima). Com a localização confiável o
-  // robô está perto do meio (mais longe, ele volta para o centro antes), o oponente pode estar em qualquer direção, e
-  // depois de uma ida e volta a varredura segue no mesmo sentido para a outra metade do dojô (rumo central + 180 graus):
-  // assim o oponente atrás, longe do alcance curto do par de trás, também cai na frente. Sem a localização, o robô pode
-  // estar na beirada com a outra metade fora do dojô; depois de cada ida e volta ele avança T_BUSCA_AVANCO_MS de frente
-  // para o rumo central (para dentro), o que tira o robô da borda e muda o ponto de vista. O Fan out avança devagar
-  // durante a varredura.
+  // Sem pista nenhuma (nem sensor, nem caixa no mapa): varredura de um lado para o outro com os ToF da frente (os que
+  // enxergam mais longe), BUSCA_VARRE_DEG para cada lado do rumo central (buscaComeca acima), invertendo o sentido nas
+  // pontas, e um avanço de T_BUSCA_AVANCO_MS de frente para o rumo central depois de cada ida e volta, que muda o ponto
+  // de vista (pedido do Felipe, 30/10). O Fan out avança devagar durante a varredura.
   if (buscaNova) buscaComeca();
-  float rel = buscaRel();
+  float rel = cinematica_giro() - buscaCentro;
   int8_t s0 = fanSentido;
-  bool ponta  = rel * s0 >= BUSCA_VARRE_DEG && buscaRelAnt * s0 < BUSCA_VARRE_DEG;
-  bool cruzou = buscaRelAnt * rel <= 0 && fabsf(rel) < 90 && fabsf(buscaRelAnt) < 90;
+  if (rel * s0 >= BUSCA_VARRE_DEG) { fanSentido = -s0; buscaVoltas++; }
+  // ida e volta feita: o avanço sai quando a frente passa de novo pelo rumo central, e não na ponta da varredura,
+  // que pode estar virada para a borda
+  if (buscaVoltas >= 2 && buscaRelAnt * rel <= 0 && fanSentido == buscaSentido0) { buscaAvanca = true; tBusca = P.t_ms; buscaVoltas = 0; }
   buscaRelAnt = rel;
-  if (ponta) {
-    buscaVoltas++;
-    if (P.arena.confiavel && buscaVoltas >= 2) {      // outra metade, sem inverter o giro
-      buscaCentro += 180.0f; buscaVoltas = 0;
-      buscaRelAnt = buscaRel();
-    } else fanSentido = -s0;
-  }
-  if (!P.arena.confiavel && buscaVoltas >= 2 && cruzou && fanSentido == buscaSentido0) {
-    buscaAvanca = true; tBusca = P.t_ms; buscaVoltas = 0;
-  }
-  bool espaco = !P.arena.confiavel || arena_livre(0) > FAN_LIVRE_MIN_MM;
-  if (buscaAvanca) {                             // avanço de reajuste de posição, de frente para o rumo central
+  bool espaco = !arenaOk() || arena_livre(0) > FAN_LIVRE_MIN_MM;
+  if (buscaAvanca) {                             // avanço curto de reajuste de posição
     if (espaco && P.t_ms - tBusca < T_BUSCA_AVANCO_MS) { cinematica_comanda(VEL_BUSCA_MMS, 0); return; }
     buscaAvanca = false;
   }
@@ -884,7 +894,7 @@ static void leque(float dt) {
 // Começo da luta: estratégia e perfil travados e localização iniciada com o oponente visto
 // durante a contagem (ele está parado na outra metade do dojô).
 static void comecaLuta() {
-  destravas = 0; tEmpurra = 0; tGiroRef = 0; avisouEmpurrao = false; tUltContato = 0;
+  destravas = 0; tEmpurra = 0; tGiroRef = 0; avisouEmpurrao = false; tUltContato = 0; tArenaDuvida = 0;
 #if ANTI_TRAVA
   antitrava_inicia_luta();
 #endif
@@ -967,7 +977,18 @@ void estados_passo() {
 #if ANTI_TRAVA
   // caixa do oponente parada no ataque: a manobra comanda as rodas enquanto dura; a borda (acima)
   // e o giro preso vêm antes e cancelam a manobra
-  if (emLuta() && antitrava_passo(est == ATAQUE)) return;
+  {
+    bool ativaAntes = antitrava_ativa();
+    bool comandou = emLuta() && antitrava_passo(est == ATAQUE);
+    if (ativaAntes && !antitrava_ativa() && est == ATAQUE) {
+      // fim da manobra: o robô acabou de sair da linha do oponente (recua) ou de mudar o empurrão, e o empurrão às
+      // cegas do ATAQUE (EMPURRA_SEGURA_MS) não vale mais; a decisão recomeça pelo que os sensores e o mapa dizem
+      tUltContato = 0;
+      if (P.op.visto) decideComOponente(); else entra(BUSCA);
+      t = 0;
+    }
+    if (comandou) return;
+  }
 #endif
 
   switch (est) {
@@ -1084,13 +1105,17 @@ void estados_passo() {
       bool outroLado = P.op.visto && fabsf(P.op.angulo) > 60 && P.op.dist_mm > CONTATO_MM * 2;
       if (!P.op.visto && !P.op.contato && !empurra) { entra(BUSCA); break; }
       if (P.op.visto && !P.op.centrado && fabsf(P.op.angulo) > CENTRO_DEG + 6 && !P.op.contato && (!empurra || outroLado)) { entra(MIRA); break; }
+      // sem sensor confirmando, a caixa do rastreador diz que o oponente saiu da frente: o empurrão às cegas acaba e a
+      // BUSCA vai até a caixa (no robô, em 30/10, ele seguia reto com o oponente já do lado)
+      if (!P.op.visto && !P.op.contato && P.rumo.modo == RUMO_PROVAVEL && fabsf(P.op.angulo) > ATAQUE_CAIXA_DEG) { entra(BUSCA); break; }
     }
 #if MODO_DEFENSIVO
       cinematica_para();                             // no modo defensivo a lâmina fica parada no chão
 #else
       // empurrão na velocidade máxima, com uma correção de giro pequena (K_ATAQUE, menor que a da
       // mira) para o oponente não escorregar para fora do centro: até CENTRO_DEG o giro pedido é pequeno
-      cinematica_comanda(VEL_MAX_MMS, P.op.visto ? K_ATAQUE * P.op.angulo : 0);
+      // sem sensor confirmando (oponente colado demais para o ToF), a correção segue a caixa do rastreador
+      cinematica_comanda(VEL_MAX_MMS, (P.op.visto || P.rumo.modo == RUMO_PROVAVEL) ? K_ATAQUE * P.op.angulo : 0);
 #endif
       break;
 
@@ -1106,7 +1131,7 @@ void estados_passo() {
       // e vira a frente para o centro do dojô (ou para longe do lado da borda).
       float w = 0;
       if (t >= T_RECUO_BLOQ_MS && P.borda.frente) {
-        int8_t s = P.arena.confiavel ? (P.arena.ang >= 0 ? 1 : -1) : (ladoBorda != 0 ? -ladoBorda : 1);
+        int8_t s = arenaOk() ? (P.arena.ang >= 0 ? 1 : -1) : (ladoBorda != 0 ? -ladoBorda : 1);
         w = s * GIRO_BORDA_DPS * 0.6f;
       }
       cinematica_comanda(-VEL_MAX_MMS, w, PERFIL_BORDA);
