@@ -207,7 +207,7 @@ Na prática, as três diferem só na chegada: o Rush mira e vai reto, com a fren
 
 Algumas regras valem nas três. Um oponente que vem de frente a mais de 300 mm/s (investida) é recebido de frente, com o torque todo, porque oferecer a lateral numa curva a um robô rápido é o pior caso. Com o oponente colado na frente, o ToF pode perder a leitura por estar perto demais, e o ataque continua por 400 ms sem confirmação. Com o oponente colado atrás (7 sensores ou 5t), o robô empurra de ré em vez de girar 180° na frente dele. Uma leitura abaixo de 15 mm, o mínimo do VL53L0X, conta como oponente encostado naquele lado. E a busca sem pista começa voltando para o meio do dojô quando a localização mostra o robô a mais de 15 cm do centro.
 
-**Dojô vazio (vigia).** Depois de 4 s sem ver o oponente (`VIGIA_SEM_VER_MS`), de uma volta inteira de giro desde a última vez que ele foi visto e com o rastreador achando que não há oponente no alcance, o robô para no lugar e só o cone da frente varre ±45° em volta do rumo em que ele parou, em pulsos de 15° separados por 0,6 s parado. Ele sai da vigia na hora em que algum sensor vê o oponente, e a borda continua com prioridade.
+**Dojô vazio.** O robô nunca para sozinho: depois de tirar o oponente do dojô, ele continua procurando até o botão de início ou o `stop`. A vigia (parar no lugar e varrer só com o cone da frente depois de 4 s sem ver ninguém) vem desligada desde 30/10; `VIGIA_DOJO_VAZIO 1` no `config.h` liga de novo.
 
 ### Fuga da borda
 
@@ -349,7 +349,7 @@ O pedido de gravação só é lido com o robô em ESPERA, sem teste `mov` ou `pw
 
 ### Primeiro teste pela USB
 
-No boot, o terminal mostra a lista de comandos e a tabela de sensores. O comando `lista` deve mostrar todos os ToF como OK; com menos de três, o robô não inicia a luta e o terminal avisa "NAO INICIA". O `scan` deve encontrar os endereços de 0x30 a 0x34 (até 0x36 com 7 sensores; com o 5t, de 0x31 a 0x33, 0x35 e 0x36), e um endereço 0x29 indica um sensor sem o fio XSHUT. No modo `id`, a mão cobrindo um sensor por vez faz o terminal escrever o nome dele, o que ajuda a conferir as etiquetas e a cor de cada fio.
+No boot, o terminal mostra a lista de comandos e a tabela de sensores. O comando `lista` deve mostrar todos os ToF como OK; com menos de três, o robô inicia a luta mesmo assim e o terminal avisa "ATENCAO". O `scan` deve encontrar os endereços de 0x30 a 0x34 (até 0x36 com 7 sensores; com o 5t, de 0x31 a 0x33, 0x35 e 0x36), e um endereço 0x29 indica um sensor sem o fio XSHUT. No modo `id`, a mão cobrindo um sensor por vez faz o terminal escrever o nome dele, o que ajuda a conferir as etiquetas e a cor de cada fio.
 
 ### Comandos
 
@@ -467,7 +467,7 @@ O limiar fica no meio do vão entre o pior preto (a leitura mais branca que o pr
 
 ### Teste da máquina de estados e modo autônomo
 
-O `go` (ou o botão de início) começa a contagem de 5 s e depois a luta, com a estratégia e o perfil da chave naquele momento; o `stop` volta para ESPERA. O botão de início liga e desliga: apertado de novo na contagem ou no meio da luta, ele para o robô em ESPERA (o terminal mostra `# botao de inicio: contagem cancelada` ou `luta interrompida`), e o aperto seguinte começa outra contagem de 5 s. Na luta, um esbarrão no botão para o robô. Com `USAR_MOTORES 0`, nenhum pino de motor muda, mas o `ver` e o painel mostram o estado, a estratégia, o PWM e a velocidade estimada de cada roda, e um objeto movido em volta dos sensores mostra as trocas entre BUSCA, MIRA, FLANCO e ATAQUE.
+O `go` (ou o botão de início) começa a contagem de 5 s e depois a luta, com a estratégia e o perfil da chave naquele momento; o `stop` volta para ESPERA. O botão de início liga e desliga, em qualquer estado: com o robô lutando (ou na contagem), um aperto para na hora e ele fica em ESPERA (o terminal mostra `# botao de inicio: contagem cancelada` ou `luta interrompida`), e o aperto seguinte começa outra contagem de 5 s. Na luta, um esbarrão no botão para o robô. Com `USAR_MOTORES 0`, nenhum pino de motor muda, mas o `ver` e o painel mostram o estado, a estratégia, o PWM e a velocidade estimada de cada roda, e um objeto movido em volta dos sensores mostra as trocas entre BUSCA, MIRA, FLANCO e ATAQUE.
 
 Com o modo autônomo ligado (opção do painel, que vale na próxima ligada, ou `AUTO_START 1` de fábrica), o robô parte sozinho: 1 s depois de os sensores ficarem prontos (pelo menos 3 ToF) ele entra na contagem de 5 s, como se o botão tivesse sido apertado. Só vale uma vez por ligada: depois de um `stop` o robô fica na ESPERA. Sem a chave DIP, valem a estratégia Rush e o oponente claro. O `go` reinicia a contagem de 5 s, também no meio da luta com o modo autônomo ligado; o botão de início para o robô, como sem o modo autônomo, e o aperto seguinte começa a contagem.
 
