@@ -15,6 +15,7 @@
 #include "telemetria.h"
 #include "arena.h"
 #include "chave.h"
+#include "antitrava.h"
 
 uint32_t relogio_us = 0;
 Percepcao P;
@@ -238,6 +239,59 @@ int main() {
   confere(estado_atual() == ATAQUE && pwmE > 200 && estados_travado() == 1, "empurrao em contato longo: continua no ATAQUE (travamento 1)", pwmE);
   P.op.contato = false; passo(4);
 
+#if ANTI_TRAVA
+  // manobra 6 (recua): o empurrão travado vira ré reta com a tensão toda até a borda de trás; a borda de trás fica com
+  // a manobra (sem AVANCO_BORDA), que faz a curva para a diagonal com a roda de dentro parada e sai reta com tudo
+  antitrava_define(MT_RECUA);
+  auto recuaTrava = [&]() {
+    luta(); oponente(true, 2, 20); P.op.contato = true; P.op.x = 96; P.op.y = 3; passo(400);
+    uint32_t t0 = millis();
+    while (!antitrava_ativa() && millis() - t0 < ANTI_TRAVA_T_MS + 400) passo();
+  };
+  luta(); oponente(true, 2, 20); P.op.contato = true; P.op.x = 96; P.op.y = 3; passo(400);
+  confere(estado_atual() == ATAQUE && !antitrava_ativa(), "recua: ataque em contato, ainda sem manobra", estado_atual());
+  recuaTrava(); passo(20);
+  confere(antitrava_ativa() && pwmE == -255 && pwmD == -255, "recua: empurrao travado vira re com PWM -255 nas duas rodas", pwmE);
+  // o oponente não vem junto: a caixa dele se afasta e a ré segue até a borda
+  oponente(true, 2, 120); P.op.x = 196; passo(300);
+  confere(antitrava_ativa() && pwmE == -255 && pwmD == -255, "recua: sem borda, a re continua com tudo", pwmE);
+  bordaTras(0); passo(4);
+  confere(estado_atual() == ATAQUE && antitrava_ativa(), "recua: borda de tras fica com a manobra (sem AVANCO_BORDA)", estado_atual());
+  // os dois de trás no branco e o oponente 2 graus para a esquerda: diagonal para a direita (roda esquerda com tudo)
+  confere(pwmE == 255 && pwmD == 0, "recua: curva para a diagonal direita, roda direita parada", pwmE - pwmD);
+  semBorda();
+  float g0 = cinematica_giro();
+  { uint32_t t0 = millis(); while (antitrava_ativa() && pwmD == 0 && millis() - t0 < ANTI_TRAVA_DIAG_MAX_MS + 20) passo(); }
+  confere(fabsf(cinematica_giro() - g0 + ANTI_TRAVA_DIAG_DEG) < 12, "recua: curva de ANTI_TRAVA_DIAG_DEG para a direita (estimada)", cinematica_giro() - g0);
+  confere(antitrava_ativa() && pwmE == 255 && pwmD == 255, "recua: saida reta com tudo depois da curva", pwmD);
+  { uint32_t t0 = millis(); while (antitrava_ativa() && millis() - t0 < ANTI_TRAVA_SAIDA_MAX_MS + 20) passo(); }
+  confere(!antitrava_ativa() && estado_atual() == ATAQUE, "recua: fim da manobra, o ATAQUE volta a comandar", estado_atual());
+  // só o sensor de trás da direita no branco: a traseira está torta, e a curva vai para a esquerda (roda direita com tudo)
+  recuaTrava(); oponente(true, 2, 120); P.op.x = 196; passo(20);
+  bordaTras(1); passo(4);
+  confere(antitrava_ativa() && pwmE == 0 && pwmD == 255, "recua: so o sensor de tras da direita: diagonal para a esquerda", pwmD - pwmE);
+  // borda da frente no meio da manobra (oponente fora da vista): a fuga normal ganha
+  oponente(false, 0); P.op.contato = false; bordaFrente(0); passo(2);
+  confere(!antitrava_ativa() && estado_atual() == RECUO, "recua: borda da frente no meio da manobra vira a fuga normal", estado_atual());
+  semBorda(); oponente(false, 0); P.op.contato = false; passo(400);
+  // oponente que vem junto, colado durante a ré: a ré para em ANTI_TRAVA_RECUA_SEGUE_MS, o robô volta a empurrar e a
+  // recua não sai mais nesta luta
+  recuaTrava();
+  confere(antitrava_ativa() && pwmE == -255, "recua: oponente colado, comeco da re", pwmE);
+  passo(ANTI_TRAVA_RECUA_SEGUE_MS + 10);
+  confere(!antitrava_ativa() && estado_atual() == ATAQUE, "recua: oponente veio junto na re: a re para no ATAQUE", estado_atual());
+  passo(200);
+  confere(!antitrava_ativa() && pwmE > 200 && pwmD > 200, "recua: ... e o robo volta a empurrar", pwmE);
+  passo(ANTI_TRAVA_PAUSA_MS + ANTI_TRAVA_T_MS + 300);
+  confere(!antitrava_ativa() && pwmE > 0 && antitrava_disparos() >= 2, "recua: depois disso, so o aviso nesta luta", antitrava_disparos());
+  // borda de trás antes da conferência, com o oponente ainda colado: nada de curva; a fuga normal da borda (para a frente)
+  recuaTrava(); passo(40);
+  bordaTras(0); passo(4);
+  confere(!antitrava_ativa() && estado_atual() == AVANCO_BORDA, "recua: borda de tras com o oponente colado: sem curva, AVANCO_BORDA", estado_atual());
+  semBorda(); oponente(false, 0); P.op.contato = false; P.op.x = P.op.y = 0; passo(400);
+  antitrava_define(MT_NENHUMA);
+#endif
+
   // Flank (DIP 2): oponente longe e na frente vira FLANCO, com o rumo desviado para um lado
   dip = 0x02; luta();
   confere(estados_estrategia() == FLANK, "DIP 2 ligada: estrategia FLANK travada no start", estados_estrategia());
@@ -448,6 +502,25 @@ int main() {
             modo == 2 ? "os dois da frente com o oponente, fim com os dois: para" : "os dois da frente com o oponente, fim desligado: volta a procurar", estado_atual());
   }
   ajustes().fim_luta = fimFabrica;
+
+  // BUSCA sem pista (Rush), varredura de BUSCA_VARRE_DEG para cada lado: sem localização ela fica na metade da frente
+  // (e avança), e com a localização confiável perto do centro ela segue, depois de uma ida e volta, para a outra metade
+  for (int loc = 0; loc <= 1; loc++) {
+    luta(); oponente(false, 0);
+    if (loc) { P.arena.valida = P.arena.confiavel = true; P.arena.dist = 100; P.arena.ang = 0; P.arena.sigma = 30; }
+    float g0 = cinematica_giro(), gMin = 0, gMax = 0;
+    for (int k = 0; k < 2000; k++) {
+      passo(2);
+      float g = cinematica_giro() - g0;
+      if (g < gMin) gMin = g;
+      if (g > gMax) gMax = g;
+    }
+    confere(gMax > BUSCA_VARRE_DEG - 10 && gMax < BUSCA_VARRE_DEG + 30, loc ? "BUSCA localizada: primeira ponta da varredura a +BUSCA_VARRE_DEG"
+                                                                              : "BUSCA sem localizacao: ponta da varredura a +BUSCA_VARRE_DEG", gMax);
+    if (loc) confere(gMin < -BUSCA_VARRE_DEG - 120, "BUSCA localizada perto do centro: a varredura passa para a outra metade", gMin);
+    else     confere(gMin > -BUSCA_VARRE_DEG - 30, "BUSCA sem localizacao: a varredura fica na metade da frente", gMin);
+  }
+  P.arena = Arena{};
 
   // DIP 4: perfil escuro pedido aos sensores e travado no start; duas estratégias ligadas valem a de menor número
   dip = 0x08 | 0x06; luta();

@@ -202,6 +202,8 @@ O firmware anterior voltava para cima da faixa atrás do oponente caído, com o 
 ### Outros resultados
 
 - **Vigia.** Com oponente no dojô a vigia não entra: as 288 lutas e as 180 do combate deram o mesmo resultado, luta por luta, com e sem ela. Com o dojô vazio (`-x`, 3 estratégias, 20 sementes, com e sem pessoas, 120 rounds), a vigia começou em todos (mediana de 3,9 s), o robô não caiu e ficou a uma mediana de 3 mm do ponto onde parou; em 9 rounds com pessoas ele saiu da vigia por uma leitura de pessoa, e em 2 um pulso pôs um sensor de linha na faixa branca.
+- **Alcances de 650, 200 e 220 mm.** No combate com a largada sorteada (300 lutas contra o firmware do `dev`, que tinha 600, 400 e 450 mm), só a troca dos alcances deu 78 vitórias e 88 derrotas, contra 99 e 37 (71 lutas piores e 11 melhores); 70 das 71 com o Grupo D de lado ou de costas, perdidas em 1,5 s (mediana), com o adversário batendo antes de ser visto. Largando de frente, nada mudou (126 e 26 contra 125 e 27). No `teste/sim` com pessoas em volta (180 lutas contra oponentes parados e errantes), o tempo até a primeira estimativa certa depois da largada subiu de 0,01 a 0,05 s para 0,4 a 0,8 s, e as vitórias caíram de 177 para 172. Com o dojô vazio depois da vitória (`-k 20`), o robô foi menos vezes para a borda atrás do oponente caído (7,2 fugas por round contra 9,7).
+- **Busca guiada pela localização.** Com o oponente no dojô, a varredura sem pista quase não acontece: o rastreador acha o oponente antes. No combate com a largada sorteada e os alcances antigos, a busca nova deu 100 vitórias e 35 derrotas, contra 99 e 37 (2 lutas melhores e nenhuma pior), e no `teste/sim` as 180 lutas contra oponentes parados e errantes deram o mesmo resultado, luta por luta. Com o dojô vazio depois da vitória (`-k 20`, 54 rounds), 9,2 fugas da borda por round contra 9,7.
 - **Perfil escuro.** Contra oponentes escuros e furtivos (240 lutas, Rush, com e sem a DIP 4), o perfil escuro baixou o tempo até achar um oponente furtivo parado de 1,0 s para 0,5 s e o tempo até vencer o errante escuro de 8,6 s para 4,4 s.
 - **Empurrão travado.** Com 360 lutas por versão, soltar o empurrão travado com ré e curva derrubou as vitórias contra o errante de 56 para 28 a 33 e transformou 49 empates contra o espelho em derrotas, com o limite de 1,6 s, 2,5 s ou 4 s; girar sob pressão, girar no eixo ou dar ré em curva também perderam.
 - **Abertura do Flank.** Com 40 lutas por versão largando de frente: arco de 60° por 1 s, 30 derrotas; 75° por 0,7 s, 12; 80°, 5, mas numa luta o arco deixou o robô na borda de frente para uma pessoa, mirando nela por 4,7 s.
@@ -230,21 +232,21 @@ A carga em cada apoio sai do equilíbrio de momentos com o peso, a aceleração 
 
 ### Resultado
 
-Na bateria de 180 lutas (3 estratégias, adversário preto e branco, 1000, 600 e 319 rpm, 10 largadas sorteadas cada, estratégia do adversário sorteada), o Grupo D venceu 51, perdeu 33 e empatou 96, sem nenhuma queda própria (30/10, com os alcances de 400 e 450 mm e o zigue-zague novo do Fan out nos dois robôs).
+Na bateria de 180 lutas (3 estratégias, adversário preto e branco, 1000, 600 e 319 rpm, 10 largadas sorteadas cada, estratégia do adversário sorteada), o Grupo D venceu 45, perdeu 66 e empatou 69, sem nenhuma queda própria (30/10, com os alcances de 650, 200 e 220 mm e a busca guiada pela localização nos dois robôs). Com 400 e 450 mm nos lados e atrás (bateria anterior do mesmo dia), as 180 lutas deram 51, 33 e 96.
 
 | Adversário | Vitórias | Derrotas | Empates |
 |---|---|---|---|
-| 1000 rpm | 46 | 0 | 14 |
-| 600 rpm | 4 | 19 | 37 |
-| 319 rpm, igual | 1 | 14 | 45 |
+| 1000 rpm | 41 | 8 | 11 |
+| 600 rpm | 4 | 31 | 25 |
+| 319 rpm, igual | 0 | 27 | 33 |
 
 | Largada do Grupo D | Vitórias | Derrotas | Empates |
 |---|---|---|---|
-| de frente para o adversário | 16 | 4 | 34 |
-| de lado | 12 | 2 | 22 |
-| de costas | 23 | 27 | 40 |
+| de frente para o adversário | 17 | 6 | 31 |
+| de lado | 8 | 16 | 12 |
+| de costas | 20 | 44 | 26 |
 
-O motor de 1000 rpm tem um terço do torque: travado, ele empurra com uns 7,4 N, abaixo dos 8,5 a 9,6 N que os pneus do Grupo D aguentam. O de 600 rpm empurra com 13,5 N, acima do limite de tração do pneu, então esbarra no mesmo limite do de 319 rpm: contra os dois, os robôs ficam empurrando de frente até o fim. As derrotas vêm da largada de costas, em que o robô recebe o adversário na traseira (27 das 33). Com o atrito do pneu 20% menor (pó no dojô), na bateria de 27/10, as 180 lutas deram 65 vitórias, 53 derrotas e 62 empates, e o empurrão contra o de 1000 rpm levou uns 13 s; a restituição de 0,2 ou 0,6 quase não muda nada.
+O motor de 1000 rpm tem um terço do torque: travado, ele empurra com uns 7,4 N, abaixo dos 8,5 a 9,6 N que os pneus do Grupo D aguentam. O de 600 rpm empurra com 13,5 N, acima do limite de tração do pneu, então esbarra no mesmo limite do de 319 rpm: contra os dois, os robôs ficam empurrando de frente até o fim. As derrotas vêm da largada de costas (44 das 66) e de lado (16): com 200 e 220 mm nos lados e atrás, o robô só vê quem chega pela lateral ou pela traseira quando ele já está perto. Com o atrito do pneu 20% menor (pó no dojô), na bateria de 27/10, as 180 lutas deram 65 vitórias, 53 derrotas e 62 empates, e o empurrão contra o de 1000 rpm levou uns 13 s; a restituição de 0,2 ou 0,6 quase não muda nada.
 
 ### Otimização do ataque com os motores de 319 rpm
 
@@ -301,6 +303,17 @@ No dojô de 77 cm o adversário chega em uns 0,45 s, no meio do primeiro pivô, 
 | 5 | pulso | 12, 19, 29 | 44, 14, 2 |
 
 Contra o robô igual, que continua empurrando, a ré com volta pela lateral trocou 10 dos 29 empates por derrotas e o giro trocou 20, porque o adversário empurrou o Grupo D para fora durante a manobra. Com o chassi anterior, o torque e o zigue-zague tinham trocado 66 e 92 empates por derrotas, então o resultado depende da geometria; as manobras ficam para o teste no dojô.
+
+A manobra 6 (recua, 30/10) dá ré reta com a tensão toda até a borda de trás, faz uma curva de 45° e sai reta 12 cm fora da linha do oponente. Varredura com `varre.py --n 300 --tempo 90 --extra "-x 6"`, contra o firmware do `dev` congelado (só avisa), nas mesmas lutas sorteadas para cada versão:
+
+| Versão | Largada de frente (V, D, E) | Largada sorteada (V, D, E) |
+|---|---|---|
+| só avisa (padrão) | 126, 26, 148 | 78, 89, 133 |
+| recua com a ré sempre até a borda, como pedida (`ANTI_TRAVA_RECUA_SEGUE_MS 0`) | 93, 204, 3 | |
+| recua com a conferência de 250 ms só no começo da ré | 127, 49, 124 | 81, 113, 106 |
+| recua padrão: conferência de 160 ms, de novo na borda e no oponente que volta a encostar, e espaço atrás | 126, 30, 144 | 81, 91, 128 |
+
+O adversário do simulador é o mesmo firmware, que continua empurrando e vem colado na ré: sem conferência, na borda de trás ele empurra o Grupo D para fora durante a curva (178 lutas piores em 300). Com a conferência, a ré para em uns 5 cm, o robô volta a empurrar e a recua sai da luta; o que sobra de prejuízo (4 lutas piores de frente, 2 (e 3 melhores) com a largada sorteada) vem de empurrões que travam com a traseira a poucos centímetros da borda, antes de a localização convergir. O modelo térmico chegou a 22 K acima do ambiente em 90 s de empurrão travado, longe do limite de 60 K. A manobra serve contra quem para de empurrar quando perde o contato, o que o simulador não tem; por isso ela fica desligada de fábrica.
 
 ### Física do MuJoCo
 
