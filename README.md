@@ -72,7 +72,7 @@ A pinagem completa e a ligação fio a fio estão em [Hardware](#hardware).
 2. Ligue a lógica na KCD1 e espere o boot: o robô fica em ESPERA.
 3. Conecte a bateria dos motores (3S).
 
-Para desligar: `stop` (ou o botão PARAR do painel), desconecte a bateria dos motores e desligue a KCD1. Evite o cabo USB com a KCD1 ligada, porque as duas fontes ficam no mesmo 3,3 V da placa: para usar a USB, desligue a KCD1, ou use o Wi-Fi.
+Para desligar: botão de início, `stop` ou o botão PARAR do painel, depois desconecte a bateria dos motores e desligue a KCD1. A luta e a contagem ficam só na memória do ESP32: desligar a KCD1 no meio da luta zera tudo, e na ligada seguinte o robô fica em ESPERA até o próximo aperto (com o modo autônomo ligado, ele larga sozinho). Desconectar só a bateria dos motores não para a luta, porque o firmware não mede a tensão dela: o ESP32 continua lutando e o robô sai andando quando a bateria volta. Pare antes com o botão ou o `stop`. Evite o cabo USB com a KCD1 ligada, porque as duas fontes ficam no mesmo 3,3 V da placa: para usar a USB, desligue a KCD1, ou use o Wi-Fi.
 
 ### Primeira vez com o robô montado
 
@@ -196,6 +196,14 @@ Um robô preto e fosco devolve pouca luz ao VL53L0X e, no perfil claro, some ant
 Cada estratégia tem a sua abertura, com o oponente a até 60° da frente quando os 5 s acabam. O Rush vai direto. O Flank sai num arco largo, mirando 75° ao lado do oponente por até 0,7 s, para o lado com mais espaço até a borda, e vira para ele quando o oponente fica a 75° da frente; depois da largada, com o oponente a mais de 24 cm, mira 35° ao lado dele, o que vira uma espiral até a lateral, e ataca direto a 18 cm, com o oponente aberto mais de 75°, depois de 1,5 s ou se ele investir. O Fan out chega em zigue-zague e ataca direto a 20 cm; o leque só avança com pelo menos 20 cm livres à frente.
 
 O zigue-zague é a abertura preferida do autor do Sumo Robot Blackbook [DEDE, s.d.], montada com primitivas medidas e com os sensores lidos o tempo todo. Cada perna acaba pela distância que a cinemática estima (o modelo que o `mov` confere com a régua), o rumo de cada perna é corrigido a cada volta do loop para a frente nunca abrir mais que 15° do oponente, e o lado da primeira perna é sorteado na largada, para o caminho não ser previsível. No simulador de combate, contra o firmware anterior e largando de frente (300 lutas), ele fez 148 vitórias e nenhuma derrota, contra 125 e 1 do zigue-zague anterior (30° trocando a cada 200 ms) e 156 e 0 do Rush. A sequência do código do autor (JSumo Genesis 2: pivô, contrapulso, reta, pivô para o outro lado, contrapulso e reta, com as rodas em 100%) fica no firmware como `ZIG_MODO 1`, com cada pivô e cada reta acabando no ângulo e na distância medidos, descontado o que o robô anda no contrapulso. No dojô de 77 cm, com o JGB37-520 de 319 rpm, o adversário chega em uns 0,45 s, no meio do pivô, e pega a lateral: com pivôs de 45° ela fez 78 vitórias e 77 derrotas, e com pivôs de 25°, retas de 4 e 10 cm e virando de frente para a investida, 111 e 4. O terminal mostra no fim de cada zigue-zague o que ele fez (`# zigue-zague: ...`), para conferir as primitivas no dojô.
+
+Na prática, as três diferem só na chegada: o Rush mira e vai reto, com a frente sempre no oponente; o Fan out chega trocando de lado em pernas curtas, com a frente a no máximo 15° dele, o que tira o robô da linha em que o adversário mirou sem mostrar a lateral; e o Flank sai num arco largo para pegar a lateral do adversário, mas mostra a própria lateral durante o arco. Largando de frente para o adversário, no simulador de combate (300 lutas por estratégia contra o firmware anterior, 30/10), o Rush fez 156 vitórias e nenhuma derrota, o Fan out 148 e nenhuma e o Flank 89 e 52: contra quem vem reto, o arco do Flank é pego de lado. O Flank fica para o adversário que espera parado ou demora a achar o robô.
+
+| Estratégia (largando de frente) | Vitórias | Derrotas | Empates |
+|---|---|---|---|
+| Rush | 156 | 0 | 144 |
+| Fan out (zigue-zague) | 148 | 0 | 152 |
+| Flank | 89 | 52 | 159 |
 
 Algumas regras valem nas três. Um oponente que vem de frente a mais de 300 mm/s (investida) é recebido de frente, com o torque todo, porque oferecer a lateral numa curva a um robô rápido é o pior caso. Com o oponente colado na frente, o ToF pode perder a leitura por estar perto demais, e o ataque continua por 400 ms sem confirmação. Com o oponente colado atrás (7 sensores ou 5t), o robô empurra de ré em vez de girar 180° na frente dele. Uma leitura abaixo de 15 mm, o mínimo do VL53L0X, conta como oponente encostado naquele lado. E a busca sem pista começa voltando para o meio do dojô quando a localização mostra o robô a mais de 15 cm do centro.
 
@@ -610,12 +618,13 @@ stateDiagram-v2
         BUSCA --> MIRA: oponente visto
         BUSCA --> ATAQUE: oponente centrado
         BUSCA --> FLANCO: Flank, oponente longe ou largada
-        BUSCA --> LEQUE: Fan out, oponente à vista
+        BUSCA --> LEQUE: Fan out, na largada ou com o oponente longe e na frente
         BUSCA --> ATAQUE_RE: oponente colado atrás
         MIRA --> ATAQUE: centrado
         MIRA --> BUSCA: perdido
         FLANCO --> ATAQUE: perto, aberto ou investida
-        LEQUE --> ATAQUE: perto ou aberto
+        LEQUE --> ATAQUE: a 20 cm, centrado
+        LEQUE --> MIRA: aberto mais de 70° ou zigue-zague no fim
         ATAQUE --> MIRA: fora do centro
         ATAQUE --> BUSCA: perdido
         ATAQUE_RE --> MIRA: saiu de trás
