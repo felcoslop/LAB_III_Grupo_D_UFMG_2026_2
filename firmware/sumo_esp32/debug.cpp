@@ -65,7 +65,7 @@ static void ajuda() {
   Log.println(F("# perfil claro|escuro|chave         perfil do oponente (chave = segue a DIP 4)"));
   Log.println(F("# arena              localizacao no dojo: centro, incerteza e espaco livre"));
 #if ANTI_TRAVA
-  Log.println(F("# trava [N]          manobra do empurrao travado: 0 nenhuma 1 lateral 2 torque 3 zigue 4 giro 5 pulso"));
+  Log.println(F("# trava [N]          manobra do empurrao travado: 0 nenhuma 1 lateral 2 torque 3 zigue 4 giro 5 pulso 6 recua"));
 #endif
   Log.println(F("# go | stop          inicia (5 s) / para a maquina de estados"));
   Log.println(F("# s1 | s0            liga/desliga stream para o painel (HTML)"));
@@ -810,7 +810,7 @@ static void executa(char* c) {
   else if (!strcmp(c, "trava") || !strncmp(c, "trava ", 6)) {
     int m = -1;
     if (c[5] == ' ' && sscanf(c + 6, "%d", &m) == 1 && m >= 0 && m < MT_N) antitrava_define((uint8_t)m);
-    else if (c[5] == ' ') Log.println(F("! uso: trava N (0 nenhuma, 1 lateral, 2 torque, 3 zigue, 4 giro, 5 pulso)"));
+    else if (c[5] == ' ') Log.println(F("! uso: trava N (0 nenhuma, 1 lateral, 2 torque, 3 zigue, 4 giro, 5 pulso, 6 recua)"));
     Log.printf("# manobra do empurrao travado: %u %s\n", antitrava_manobra(), antitrava_nome(antitrava_manobra()));
   }
 #endif
