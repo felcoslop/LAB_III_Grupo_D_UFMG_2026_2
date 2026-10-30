@@ -41,10 +41,10 @@
 //   -g F        chão no cone dos ToF: em F das medidas sem alvo, leitura falsa fraca do chão (hal.h)
 //   -F          filtro de leitura falsa dos ToF desligado (comando tofiltro 0)
 //   -R          modelo medido no robô (29/10): sinal do ToF em MCPS físicos (hal.h), adversário escuro com 0,07 de
-//               refletância (0,03 MCPS.m², o do tofcal no robô), furtivo 0,035, chão (-g) com o sinal do tofcal vazio
-//               e as pessoas (-f) a 60 a 120 cm da borda
+//               refletância (0,03 MCPS.m², o do tofcal no robô), furtivo 0,035 e chão (-g) com o sinal do tofcal vazio
 //   -B          com -g: o chão na faixa branca devolve sinal forte, e além da borda nada (hal.h)
-//   -P A:B      com -f: pessoas de A a B metros da borda (padrão 0,12:0,80; com -R, 0,60:1,20)
+//   -P A:B      com -f: pessoas de A a B metros da borda (padrão 0,60:1,20, a regra da equipe desde 30/10, com os
+//               alcances de 400 e 450 mm dos ToF; até 29/10, 0,12:0,80, que hoje pede os alcances de 140 e 200 mm)
 //   -N F        com -R -g: fator no sinal do chão (0,3 imita uma aba abaixo da lente)
 //   -Z          teste parado de detecção, sem start: depois da calibração (se houver), o robô e o oponente vão para
 //               lugares sorteados (o robô em metade das vezes perto da borda; o oponente ausente em 20% das vezes) e,
@@ -233,7 +233,7 @@ int main(int argc, char** argv) {
   // que desviam o infravermelho, como o chassi da proposta do Grupo D e o URC10
   M.op.p.refl = cor == "claro" ? 0.6 : (cor == "furtivo" ? 0.025 : 0.05);
   if (H.realista && cor != "claro") M.op.p.refl = cor == "furtivo" ? 0.035 : 0.07;   // -R: o adversário do tofcal no robô
-  if (pesMin < 0) { pesMin = H.realista ? 0.60 : 0.12; pesMax = H.realista ? 1.20 : 0.80; }
+  if (pesMin < 0) { pesMin = 0.60; pesMax = 1.20; }   // plateia a 60 cm ou mais da borda (regra da equipe, 30/10)
   M.op.p.furtivo = cor == "furtivo";
   if (vBat < 0) vBat = M.uniforme(11.4, 12.6);
   M.nosso.p.vBat = vBat;

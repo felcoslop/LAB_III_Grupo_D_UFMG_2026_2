@@ -89,7 +89,7 @@ O `luta` compila o firmware de verdade (percepção, ToF, rastreador, localizaç
 | Opção | Efeito |
 |---|---|
 | `-s N`, `-o TIPO`, `-c COR`, `-d BITS`, `-t S`, `-b V` | semente, oponente, cor (claro, escuro ou furtivo), chave DIP, duração do round e tensão da bateria |
-| `-f` | pessoas paradas a 12 a 80 cm da borda, visíveis para os ToF |
+| `-f` | pessoas paradas a 60 a 120 cm da borda (a regra da equipe desde 30/10), visíveis para os ToF; até 29/10 ficavam a 12 a 80 cm |
 | `-v`, `-a`, `-r ARQ` | Log do firmware, diagnóstico a cada 100 ms (arena e oponente estimados contra os de verdade) e rastro em JSON |
 | `-x` | dojô vazio: o oponente some e o round vai até o fim; a linha `vazio:` diz quando a vigia começou, quanto o robô andou e girou nela e se ele caiu |
 | `-k S`, `-K` | depois que o oponente cai, a luta segue S segundos com ele parado logo além da borda e visível para os ToF (`-K` esconde); a linha `pos:` traz as fugas da borda, as voltas ao branco no giro, o rumo ao fim de cada giro, o tempo atacando o caído e se o robô caiu ou parou |
@@ -98,10 +98,10 @@ O `luta` compila o firmware de verdade (percepção, ToF, rastreador, localizaç
 | `-A`, `-C` | calibração no dojô inteira antes da luta (o robô no centro, o `tofcal vazio` com o oponente escondido, e o oponente perto e longe de cada sensor; uma linha `tofcal:` por sensor), ou só o `tofcal vazio` no centro |
 | `-g F` | chão no cone dos ToF: em F das medidas sem alvo, leitura falsa fraca do chão, com status de fase inválida em 30% delas |
 | `-F` | filtro de leitura falsa dos ToF desligado |
-| `-R` | modelo medido no robô (29/10): o sinal do ToF sai em MCPS físicos (0,42 MCPS.m² vezes a refletância, dividido pela distância ao quadrado) e o limite do chip decide se há leitura; o adversário escuro tem 0,07 de refletância (o retorno de 0,03 MCPS.m² do `tofcal` no robô), o furtivo 0,035, o chão do `-g` vem com o sinal do `tofcal vazio` de cada sensor e as pessoas do `-f` ficam a 60 a 120 cm da borda |
+| `-R` | modelo medido no robô (29/10): o sinal do ToF sai em MCPS físicos (0,42 MCPS.m² vezes a refletância, dividido pela distância ao quadrado) e o limite do chip decide se há leitura; o adversário escuro tem 0,07 de refletância (o retorno de 0,03 MCPS.m² do `tofcal` no robô), o furtivo 0,035 e o chão do `-g` vem com o sinal do `tofcal vazio` de cada sensor |
 | `-B` | com `-g`: o chão na faixa branca, visto pela borda de baixo do cone, devolve 4 vezes mais sinal, e além da borda nada |
 | `-N F` | com `-R -g`: fator no sinal do chão (0,3 imita uma aba abaixo da lente) |
-| `-P A:B` | com `-f`: pessoas de A a B metros da borda |
+| `-P A:B` | com `-f`: pessoas de A a B metros da borda; `-P 0.12:0.8` repete a plateia perto de antes, que pede os alcances de 140 e 200 mm nos laterais e atrás |
 | `-Z` | teste parado de detecção, sem start: depois da calibração (`-A`), robô e oponente vão para lugares sorteados e, 1,5 s depois, a linha `Z,...` diz se o oponente estava lá, se foi visto, o erro de ângulo e de distância e se houve fantasma |
 
 ### Bateria com pessoas em volta do dojô
@@ -117,6 +117,8 @@ Com 3 estratégias, 6 oponentes, claro e escuro e 15 largadas cada (540 lutas), 
 | 5 com as laterais | 187 | 60 | 41 | 6,4 s | 0 (máximo 0,9 s) | 418 |
 | 5 com o par de trás (5t) | 186 | 63 | 39 | 8,1 s | 0 (máximo 0,8 s) | 771 |
 | 7 | 188 | 61 | 39 | 5,7 s | 0 (máximo 1,1 s) | 324 |
+
+Com os alcances de 400 e 450 mm, o zigue-zague novo do Fan out e a plateia a 60 a 120 cm da borda (30/10, as mesmas 288 lutas): 7 ToF 190 vitórias, 53 derrotas e 45 empates; 5t 190, 51 e 47; nenhuma queda própria e nenhum instante mirando a plateia. Com a plateia a 12 a 80 cm (`-P 0.12:0.8`), os alcances novos fazem o 5t mirar gente por mais de 3 s em 3 lutas e, num round de dojô vazio com o Flank, a vigia não começa: com gente tão perto, os alcances voltam para 140 e 200 mm.
 
 Com o par de trás atrás das rodas, como no editor 3D v11, o 5t teve 5 lutas mirando gente fora do dojô por mais de 3 s (máximo 5,2 s), todas com a localização ainda sem confiança; com o par junto no meio da traseira, nenhuma passou de 0,8 s.
 
@@ -283,6 +285,7 @@ Varredura de 30/10 (`varre.py --estrategias fanout --largada frente --n 300 --te
 | pernas fechadas de 70 mm, desvio de 30° / 20° / 15° / 10° | 123 / 134 / 143 / 149 | 0 | |
 | pernas fechadas, desvio de 15° e ataque a 200 mm (`ZIG_MODO 2`, padrão) | 148 | 0 | 23 / 0 |
 | Rush, para comparar | 156 | 0 | |
+| Flank, para comparar | 89 | 52 | |
 
 No dojô de 77 cm o adversário chega em uns 0,45 s, no meio do primeiro pivô, e pega a lateral do robô: quanto mais tempo a frente fica longe do oponente, mais derrotas. Com as largadas sorteadas (300 lutas de 20 s), o padrão fez 119 vitórias e 12 derrotas, contra 112 e 19 do anterior (14 lutas melhores, 1 pior), sem queda própria. O comprimento da perna (40 a 160 mm), a velocidade (60% a 100%), o lado da primeira perna e o zigue-zague no meio da luta quase não mudaram o placar.
 
