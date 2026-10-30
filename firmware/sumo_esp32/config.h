@@ -187,33 +187,32 @@ inline const CfgToF* tof_em_uso() {
 
 #define TOF_TIMING_US     20000   // 20 ms por medida no perfil de oponente claro (o escuro usa 33 ms)
 #define DOHYO_DIAMETRO_MM 770     // dojô da CoRA: 77 cm, a faixa branca faz parte dele
-// Alcance contado a partir do centro do robô; leitura mais longe vira "nada". Pior caso dentro
-// do dojô: o centro do robô chega a uns 340 mm do centro do dojô (sensor de borda na faixa, que
-// começa a 360 mm, mais a distância de parada) e o oponente, inteiro dentro do dojô, tem o
-// centro a até 385 - 76 = 309 mm do centro. Nos dois lados opostos, a face do oponente fica a
-// 340 + 309 - 76 = 573 mm do centro do robô; com 27 mm de folga, o alcance fica em 600 mm. O que
-// passa desse raio, ou cai fora do dojô pela localização (arena.cpp), não vira oponente.
-#define TOF_ALCANCE_MM    600
+// Alcance contado a partir do eixo das rodas; leitura mais longe vira "nada". Pior caso dentro do dojô: o robô com a
+// traseira na borda de fora (eixo a 385 - 31 = 354 mm do centro) e o oponente encostado na borda oposta, com a face de
+// dentro a 385 - 152 = 233 mm do centro: 354 + 233 = 587 mm do eixo. Com 600 mm sobravam 13 mm, menos que o erro do
+// VL53L0X a 50 cm (2 a 3 cm), e no robô, em 30/10, o oponente nessa posição não aparecia mesmo de frente; com 650 mm
+// sobram uns 6 cm. O que passa desse raio, ou cai fora do dojô pela localização (arena.cpp), não vira oponente.
+#define TOF_ALCANCE_MM    650
 // TOF_ALCANCE_LATERAL_MM vale para os laterais (LE e LD, |ângulo| de 80 a 120 graus) e TOF_ALCANCE_TRAS_MM para o par
-// de trás (TE e TD, |ângulo| de 120 graus ou mais), a partir da face do sensor. Eles existem por causa da plateia: com
-// pessoas a 12 a 80 cm da borda, laterais de 100 a 180 mm chegaram a mirar uma pessoa por 30 a 50 s numa luta, e por
-// isso o padrão foi 80 e 200 mm. Com a plateia a 60 cm ou mais (regra da equipe, 29/10), nenhum ToF a alcança com 400 e
-// 450 mm (veja abaixo), e o simulador calibrado com o robô (teste/sim -R: ruído do chão e retorno do adversário
-// medidos no tofcal) mostrou, em 432 lutas e 400 posições paradas por caso: com 80/200, o robô parado via o oponente em
-// 34% das posições (lado 1%, trás 31%) e levava 0,61 s (mediana) para achá-lo depois da largada; com 400/450, 56%
-// (lado 32%, trás 65%) e 0,15 s, 93 derrotas contra 100, nenhuma queda própria e nenhum instante mirando a plateia. Com
-// 140/140 (e 500 na frente), 34% (trás 4%) e 107 derrotas. Acima de 400/450 nada melhora: o limite passa a ser o sinal
-// do adversário escuro contra o ruído do chão. COMO AJUSTAR: com plateia ou juiz a menos de 45 cm da borda, volte a
-// 200 (trás) e 140 (laterais) e confira com o painel; um valor alto (1000 ou mais) desliga o limite.
+// de trás (TE e TD, |ângulo| de 120 graus ou mais), a partir da face do sensor. Eles existem por causa da plateia e das
+// leituras falsas: valores escolhidos pelo Felipe no robô em 30/10 (200 e 220 mm), depois de testar 400 e 450 mm. No
+// simulador calibrado com o robô (teste/sim -R, 432 lutas e 400 posições paradas por caso), com a plateia a 60 cm ou
+// mais: 80/200 viam o oponente parado em 34% das posições e levavam 0,61 s (mediana) até achar o oponente depois da largada,
+// com 100 derrotas; 400/450, 56%, 0,15 s e 93 derrotas; 140/140 (e 500 na frente), 34% e 107 derrotas. Alcance curto
+// nos lados e atrás quer dizer ver o oponente só quando ele já está perto; a busca compensa girando a frente, que
+// enxerga mais longe. No simulador de combate com a largada sorteada (300 lutas), 200/220 perderam 71 lutas que
+// 400/450 não perdiam, 70 delas com o robô de lado ou de costas na largada (o adversário bate antes de ser visto);
+// largando de frente, nada mudou. COMO AJUSTAR: plateia a 60 cm ou mais e nenhuma leitura falsa, 400 e 450 detectam
+// melhor; gente perto, 140 a 200.
 // DISTÂNCIA DA PLATEIA AO DOJÔ: contada da borda de fora da faixa branca, com a plateia plana e de frente para o robô,
-// nenhum ToF lê a plateia a mais de 48 cm com a ponta da rampa na linha olhando para fora (FC, pelo TOF_ALCANCE_MM de
-// 600 mm em volta do eixo), 44 cm com a traseira na linha (TE e TD) e 40 cm com o robô de lado (LE ou LD). Mudar os
-// alcances muda esses números: a conta é o ferramentas/alcance_plateia.py (branch dev). Pessoa de verdade, mais estreita
-// que uma parede, é lida de menos longe. Com a localização do dojô válida, o firmware ainda ignora leitura mais de
-// ARENA_MARGEM_MM além do raio do dojô; a distância vale na largada, antes de a localização convergir, e se a
-// incerteza passar de ARENA_SIGMA_DESCARTE.
-#define TOF_ALCANCE_LATERAL_MM 400
-#define TOF_ALCANCE_TRAS_MM 450
+// nenhum ToF lê a plateia a mais de 53 cm com a ponta da rampa na linha olhando para fora (FC, pelo TOF_ALCANCE_MM de
+// 650 mm em volta do eixo), 21 cm com a traseira na linha (TE e TD) e 26 cm com o robô de lado (FE ou FD, que apontam
+// 20 graus para fora; LE e LD, 20 cm). Mudar os alcances muda esses números: a conta é o ferramentas/alcance_plateia.py
+// (branch dev). Pessoa de verdade, mais estreita que uma parede, é lida de menos longe. Com a localização do dojô
+// válida, o firmware ainda ignora leitura mais de ARENA_MARGEM_MM além do raio do dojô; a distância vale na largada,
+// antes de a localização convergir, e se a incerteza passar de ARENA_SIGMA_DESCARTE.
+#define TOF_ALCANCE_LATERAL_MM 200
+#define TOF_ALCANCE_TRAS_MM 220
 #define TOF_MIN_MM        15      // leitura menor que isso é descartada
 // Fundo dos ToF: peça do próprio robô dentro do cone de um sensor (fio, parafuso, quina do chassi), que ele mede o tempo
 // todo e o rastreador tomaria por oponente encostado (o sensor "alucina"). O comando "fundo" (botão "Aprender com
@@ -665,8 +664,9 @@ inline Ajustes& ajustes() {
   return a;
 }
 #define T_BUSCA_GIRO_MS   1500   // BUSCA: tempo girando nos pontos cegos sem achar nada
-#define T_BUSCA_AVANCO_MS 500    // BUSCA: avanço de uns 12 cm, de frente para onde a varredura começou, que muda o ponto de vista
-#define BUSCA_VARRE_DEG   100    // BUSCA sem pista: varredura de 100 graus para cada lado, invertendo o sentido
+#define T_BUSCA_AVANCO_MS 500    // BUSCA sem localização: avanço de uns 12 cm para dentro (rumo central) depois de cada ida e volta
+#define BUSCA_VARRE_DEG   100    // BUSCA sem pista: varredura de 100 graus para cada lado do rumo central, invertendo o sentido
+#define BUSCA_CENTRO_MIN_MM 60   // localização confiável e o robô mais longe que isso do centro: o rumo central é o centro do dojô
 // Vigia com o dojô vazio (oponente caiu ou não existe). Na BUSCA, depois de VIGIA_SEM_VER_MS sem ver o oponente, de
 // uma volta inteira de giro desde a última vez que ele foi visto (VIGIA_VARREDURA_DEG) e com o rastreador achando que
 // não há oponente no alcance (existe abaixo de VIGIA_EXISTE_ENTRA, sem rumo provável), o robô para no lugar: nada de
@@ -899,22 +899,33 @@ inline Ajustes& ajustes() {
 // Descomente UMA linha só. Com todas comentadas, o robô só avisa: o terminal, o painel e o LED
 // (PINO_LED_TRAVA, abaixo) mostram "robô travado" e o robô continua empurrando. Nas lutas
 // simuladas contra um oponente de 319 rpm nenhuma manobra ganhou mais de uma luta a mais que o
-// aviso: a Lateral e o Giro entregaram o lugar ao oponente e as outras três não mudaram nada. Só
-// vale a pena ligar uma delas depois de testar no dojô.
+// aviso: a Lateral e o Giro entregaram o lugar ao oponente e as outras três não mudaram nada. A
+// Recua com a ré sempre até a borda (ANTI_TRAVA_RECUA_SEGUE_MS 0) perdeu 204 de 300 lutas contra o
+// firmware igual, que vem colado na ré e empurra o robô para fora na curva; com as conferências
+// abaixo, 30 derrotas contra 26 do aviso. Só vale a pena ligar uma delas depois de
+// testar no dojô.
 //   Só avisa  -> nenhuma linha descomentada (padrão)
 //   Lateral   -> ré em arco e volta pela lateral do oponente
 //   Torque    -> continua empurrando com um giro suave (desequilibra o oponente)
 //   Zigue     -> empurra com giro alternando de lado a cada ANTI_TRAVA_ZIGUE_MS
 //   Giro      -> giro no eixo com tensão toda por ANTI_TRAVA_GIRO_MS
 //   Pulso     -> solta as rodas por ANTI_TRAVA_SOLTA_MS e empurra de novo, em ciclos
+//   Recua     -> ré reta com a tensão toda até a borda de trás, curva de 45 graus para a diagonal e
+//                saída reta fora da linha do oponente; depois o ataque volta de lado (pedido do
+//                Felipe, 30/10, para o motor não ficar travado esquentando). Com o oponente vindo
+//                junto na ré, a ré para em uns 5 cm e o robô volta a empurrar (antitrava.h)
+// Com o motor quente no modelo térmico (MOTOR_QUENTE_K, abaixo), a manobra escolhida sai depois de
+// ANTI_TRAVA_T_QUENTE_MS de empurrão travado, e não de ANTI_TRAVA_T_MS.
 // ANTI_TRAVA 0 (logo abaixo) tira o módulo inteiro, inclusive o aviso. O comando "trava N" do
-// terminal troca a manobra sem gravar (0 só avisa, 1 lateral, 2 torque, 3 zigue, 4 giro, 5 pulso).
+// terminal troca a manobra sem gravar (0 só avisa, 1 lateral, 2 torque, 3 zigue, 4 giro, 5 pulso,
+// 6 recua).
 // ----------------------------------------------------------------------------------------------
 //#define ANTI_TRAVA_MANOBRA   1   // Lateral
 //#define ANTI_TRAVA_MANOBRA   2   // Torque
 //#define ANTI_TRAVA_MANOBRA   3   // Zigue
 //#define ANTI_TRAVA_MANOBRA   4   // Giro
 //#define ANTI_TRAVA_MANOBRA   5   // Pulso
+//#define ANTI_TRAVA_MANOBRA   6   // Recua (ré até a borda e saída na diagonal)
 #ifndef ANTI_TRAVA
 #define ANTI_TRAVA           1
 #endif
@@ -922,6 +933,7 @@ inline Ajustes& ajustes() {
 #define ANTI_TRAVA_MANOBRA   0     // Só avisa
 #endif
 #define ANTI_TRAVA_T_MS      1200   // caixa parada no ataque por mais disso: travado
+#define ANTI_TRAVA_T_QUENTE_MS 600  // o mesmo com o motor quente (limite térmico ligado)
 #define ANTI_TRAVA_TOL_MM    25     // tolerância da distância da caixa (erro do rastreador perto de 10 mm)
 #define ANTI_TRAVA_TOL_DEG   12     // tolerância do lado da caixa (erro do rastreador de 3 a 8 graus na frente)
 #define ANTI_TRAVA_PERTO_MM  60     // menor leitura do oponente até isso (ou contato) conta como encostado
@@ -938,6 +950,21 @@ inline Ajustes& ajustes() {
 #define ANTI_TRAVA_GIRO_MS   200    // giro strike: giro no eixo com tensão toda (sem a rampa de aceleração)
 #define ANTI_TRAVA_PULSO_MS  300    // pulso: ciclo de solta e empurra
 #define ANTI_TRAVA_SOLTA_MS  20     // rodas soltas em cada pulso
+#define ANTI_TRAVA_RECUA_MAX_MS 1500  // recua: tempo máximo da ré (o dojô inteiro tem 77 cm, uns 1,6 s de ré)
+#define ANTI_TRAVA_RECUA_LIVRE_MM 90  // recua: com a localização confiável, a ré acaba com a borda a isso do eixo
+#define ANTI_TRAVA_RECUA_FRENTE_MM 280 // recua: com a borda a menos disso na frente (oponente na beirada), segue empurrando
+                                       // enquanto o motor estiver frio
+#ifndef ANTI_TRAVA_RECUA_SEGUE_MS
+#define ANTI_TRAVA_RECUA_SEGUE_MS 160  // recua: oponente colado a ré inteira até aqui (ele segue): volta a empurrar e a recua
+                                       // fica desligada na luta (0 vai até a borda mesmo assim)
+#endif
+#define ANTI_TRAVA_RECUA_SOLTO_MM 30   // recua: caixa do oponente mais longe que isso do começo da ré...
+#define ANTI_TRAVA_RECUA_FIRME_MS 30   // ...por esse tempo: ele ficou para trás (em 160 ms de ré o robô anda uns 5 cm)
+#define ANTI_TRAVA_RECUA_ATRAS_MM 250  // recua: com a localização confiável, menos espaço que isso atrás: continua empurrando
+#define ANTI_TRAVA_DIAG_DEG  45     // recua: giro da curva para a diagonal
+#define ANTI_TRAVA_DIAG_MAX_MS 350  // recua: tempo máximo da curva
+#define ANTI_TRAVA_SAIDA_MM  120    // recua: saída reta na diagonal, fora da linha do oponente
+#define ANTI_TRAVA_SAIDA_MAX_MS 400 // recua: tempo máximo da saída reta
 // Modelo térmico de cada motor: corrente = (tensão aplicada - força contraeletromotriz) /
 // resistência, com resistência de 12 V / 1,2 A = 10 ohms (tabela do motor) e força
 // contraeletromotriz zero com a roda travada. Aquecimento de primeira ordem com capacidade e

@@ -15,10 +15,11 @@
 // 1, a cada 5 ms). Resultado do teste/unidade/teste_arena.cpp (150 lutas, modelo das rodas certo ou
 // errado em 15%): depois de 5 toques na borda, erro mediano do centro de 20 a 25 mm e 90% das
 // lutas abaixo de 60 mm.
-// Usos: a fuga da borda gira na direção do centro e volta para o meio do dojô; a busca e o
-// flanco escolhem o lado com mais espaço; e a percepção descarta leituras de ToF e posições do
-// mapa do rastreador que cairiam fora do dojô (pessoas, juiz, parede), para o robô nunca ir
-// atrás de algo de fora.
+// Usos: a fuga da borda gira na direção do centro e volta para o meio do dojô; a varredura da
+// busca fica centrada na direção do centro e, perto do meio, passa para a outra metade; a busca,
+// o flanco e as manobras do travamento escolhem o lado com mais espaço (a recua também acaba a ré
+// pela borda estimada); e a percepção descarta leituras de ToF e posições do mapa do rastreador
+// que cairiam fora do dojô (pessoas, juiz, parede), para o robô nunca ir atrás de algo de fora.
 #pragma once
 #include <Arduino.h>
 

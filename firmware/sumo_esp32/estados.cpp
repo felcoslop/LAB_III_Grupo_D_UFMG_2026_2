@@ -68,9 +68,28 @@ static uint32_t tZigFase = 0, tZig0 = 0;
 static float    zigMarco = 0;          // giro ou distância no fim da primitiva anterior
 static float    zigFeito[4] = {0};     // o que cada primitiva fez na estimativa da cinemática: pivô 1, reta 1, pivô 2, reta 2
 static void zigResumo();               // linha do terminal com o que o zigue-zague fez (mais abaixo)
-static float    fanGiro = 0;           // giro acumulado no leque (graus)
-static int8_t   fanSentido = 1, buscaSentido0 = 1;
-static uint8_t  buscaVoltas = 0;      // pontas da varredura da BUSCA desde o último avanço   // sentido atual da varredura da BUSCA e o do começo dela
+static int8_t   fanSentido = 1, buscaSentido0 = 1;   // sentido atual da varredura da BUSCA e o do começo dela
+static uint8_t  buscaVoltas = 0;      // pontas da varredura da BUSCA desde o último avanço ou troca de metade
+static float    buscaCentro = 0;      // rumo central da varredura no referencial da odometria (giro acumulado, graus)
+static float    buscaRelAnt = 0;      // ângulo da frente em relação ao rumo central na volta anterior
+static bool     buscaNova = true;     // a varredura recomeça (rumo central novo) na próxima volta sem pista
+static float buscaRel() {             // frente em relação ao rumo central, de -180 a 180 graus
+  float r = cinematica_giro() - buscaCentro;
+  while (r > 180) r -= 360;
+  while (r < -180) r += 360;
+  return r;
+}
+// Começo da varredura: o rumo central é a direção do centro do dojô pela localização (arena.cpp) ou, sem ela, a frente
+// de agora (depois da fuga da borda, a frente já fica virada para dentro). O primeiro sentido é o do rumo do
+// rastreador (o lado do mapa com mais chance de ter o oponente, ou o último lado em que ele apareceu); com o centro
+// do dojô fora da faixa da varredura, o giro vai primeiro para o lado dele, pelo caminho mais curto.
+static void buscaComeca() {
+  float c = P.arena.confiavel && P.arena.dist > BUSCA_CENTRO_MIN_MM ? P.arena.ang : 0.0f;
+  buscaCentro = cinematica_giro() + c; buscaRelAnt = -c; buscaVoltas = 0;
+  float lado = fabsf(c) > BUSCA_VARRE_DEG ? c : P.rumo.angulo;
+  fanSentido = buscaSentido0 = lado >= 0 ? 1 : -1;
+  buscaNova = false;
+}
 static uint32_t tAntPasso = 0;
 static uint32_t tReVisto = 0;          // última vez com o oponente colado atrás
 static uint32_t tEmpurra = 0;          // começo do empurrão em contato atual (0 sem empurrão)
@@ -124,7 +143,7 @@ static void entra(Estado novo) {
   if (est == BUSCA) { vigiaLigada = false; vigiaPulso = false; }   // fora da BUSCA não há vigia; ao voltar, ela recomeça parada
   est = novo;
   tEntrada = P.t_ms;
-  if (novo == BUSCA) { buscaAvanca = false; tBusca = P.t_ms; fanGiro = 0; fanSentido = buscaSentido0 = P.rumo.angulo >= 0 ? 1 : -1; buscaVoltas = 0; }
+  if (novo == BUSCA) { buscaAvanca = false; tBusca = P.t_ms; buscaNova = true; }
   if (novo == GIRO_BORDA) cinematica_zera_odometria();   // o giro de recuperação é medido a partir daqui
   if (novo == ATAQUE_RE) tReVisto = P.t_ms;
   if (novo == LEQUE) zigInicia();
@@ -587,9 +606,9 @@ static void decideFuga() {
 }
 
 // Busca sem pista. Longe do centro (pela localização), o robô volta para o meio do dojô
-// procurando no caminho. Perto do centro, cada estratégia procura do seu jeito: Rush e Flank
-// giram no eixo para o lado do rumo (a seta do painel) com avanços curtos para mudar o ponto de
-// vista; Fan out oscila o rumo de um lado para o outro e avança devagar.
+// procurando no caminho. Sem pista, a varredura com os ToF da frente vai de um lado para o outro
+// em volta de um rumo central (a direção do centro do dojô, quando a localização sabe), como
+// explica o busca() abaixo; Rush e Flank varrem girando no eixo, e o Fan out avança devagar.
 // Dojô vazio: muito tempo sem ver, uma volta inteira sem achar e o rastreador sem pista (com histerese para sair).
 static bool dojoVazio() {
   if (!VIGIA_DOJO_VAZIO || P.op.visto || P.rumo.modo != RUMO_PROCURAR) return false;
@@ -629,7 +648,7 @@ static void vigia() {
 
 bool estados_vigia() { return est == BUSCA && vigiaLigada; }
 
-static void busca(float dt) {
+static void busca() {
   if (dojoVazio()) { vigia(); return; }
   if (vigiaLigada) { saiVigia("o rastreador voltou a achar o oponente"); buscaAvanca = false; tBusca = P.t_ms; }
   int8_t s = P.rumo.angulo >= 0 ? 1 : -1;     // +1 gira para a esquerda, -1 para a direita
@@ -640,6 +659,7 @@ static void busca(float dt) {
   if (P.rumo.modo == RUMO_PROVAVEL) {          // o mapa ainda sabe onde o oponente deve estar
     if (fabsf(P.rumo.angulo) <= 12) cinematica_comanda(VEL_BUSCA_MMS, 0);
     else                            cinematica_comanda(0, s * GIRO_BUSCA_DPS);
+    buscaNova = true;
     return;
   }
   if (P.arena.confiavel && P.arena.dist > RETORNO_DIST_MM) {   // volta ao centro do dojô
@@ -647,20 +667,35 @@ static void busca(float dt) {
     float w = constrain(K_MIRA * a, -(float)GIRO_MIRA_MAX_DPS, (float)GIRO_MIRA_MAX_DPS);
     float v = fabsf(a) <= 60 ? VEL_RETORNO_MMS * cosf(a * (float)DEG_TO_RAD) : 0;
     cinematica_comanda(v, w);
+    buscaNova = true;
     return;
   }
-  // Sem pista: varredura de um lado para o outro com os ToF da frente (os que enxergam mais longe), invertendo o
-  // sentido a cada BUSCA_VARRE_DEG para cada lado do rumo em que a varredura começou (pedido do Felipe, 30/10). Depois
-  // de cada ida e volta sem achar nada, um avanço curto muda o ponto de vista, se houver espaço à frente. O Fan out
-  // avança devagar durante a varredura.
-  float antes = fanGiro;
-  fanGiro += cinematica_w_dps() * dt;
-  if (fanGiro * fanSentido >= BUSCA_VARRE_DEG) { fanSentido = -fanSentido; buscaVoltas++; }
-  // ida e volta feita: o avanço sai quando a frente passa de novo pelo rumo em que a varredura começou (depois da
-  // fuga da borda, de frente para o centro do dojô), e não na ponta da varredura, que pode estar virada para a borda
-  if (buscaVoltas >= 2 && antes * fanGiro <= 0 && fanSentido == buscaSentido0) { buscaAvanca = true; tBusca = P.t_ms; buscaVoltas = 0; }
+  // Sem pista: varredura de um lado para o outro com os ToF da frente (os que enxergam mais longe), BUSCA_VARRE_DEG para
+  // cada lado de um rumo central, invertendo o sentido nas pontas (buscaComeca acima). Com a localização confiável o
+  // robô está perto do meio (mais longe, ele volta para o centro antes), o oponente pode estar em qualquer direção, e
+  // depois de uma ida e volta a varredura segue no mesmo sentido para a outra metade do dojô (rumo central + 180 graus):
+  // assim o oponente atrás, longe do alcance curto do par de trás, também cai na frente. Sem a localização, o robô pode
+  // estar na beirada com a outra metade fora do dojô; depois de cada ida e volta ele avança T_BUSCA_AVANCO_MS de frente
+  // para o rumo central (para dentro), o que tira o robô da borda e muda o ponto de vista. O Fan out avança devagar
+  // durante a varredura.
+  if (buscaNova) buscaComeca();
+  float rel = buscaRel();
+  int8_t s0 = fanSentido;
+  bool ponta  = rel * s0 >= BUSCA_VARRE_DEG && buscaRelAnt * s0 < BUSCA_VARRE_DEG;
+  bool cruzou = buscaRelAnt * rel <= 0 && fabsf(rel) < 90 && fabsf(buscaRelAnt) < 90;
+  buscaRelAnt = rel;
+  if (ponta) {
+    buscaVoltas++;
+    if (P.arena.confiavel && buscaVoltas >= 2) {      // outra metade, sem inverter o giro
+      buscaCentro += 180.0f; buscaVoltas = 0;
+      buscaRelAnt = buscaRel();
+    } else fanSentido = -s0;
+  }
+  if (!P.arena.confiavel && buscaVoltas >= 2 && cruzou && fanSentido == buscaSentido0) {
+    buscaAvanca = true; tBusca = P.t_ms; buscaVoltas = 0;
+  }
   bool espaco = !P.arena.confiavel || arena_livre(0) > FAN_LIVRE_MIN_MM;
-  if (buscaAvanca) {                             // avanço curto de reajuste de posição
+  if (buscaAvanca) {                             // avanço de reajuste de posição, de frente para o rumo central
     if (espaco && P.t_ms - tBusca < T_BUSCA_AVANCO_MS) { cinematica_comanda(VEL_BUSCA_MMS, 0); return; }
     buscaAvanca = false;
   }
@@ -903,6 +938,10 @@ void estados_passo() {
   // oponente) leva de novo à fuga.
   bool emFuga = est == RECUO || est == AVANCO_BORDA || est == SAIDA_LATERAL ||
                 (est == GIRO_BORDA && P.borda.frente && P.borda.tras);
+#if ANTI_TRAVA
+  // a manobra recua (ré até a borda de trás) cuida dessa borda: a saída dela já é para a frente
+  if (antitrava_cuida_borda()) emFuga = true;
+#endif
   if (emLuta() && !emFuga && P.borda.detectada) {
     if (est == DESTRAVA && destravaComRe && P.borda.tras) tReBateu = P.t_ms | 1;
 #if ANTI_TRAVA
@@ -1001,7 +1040,7 @@ void estados_passo() {
     case BUSCA:
       led(false);                                    // em luta o LED fica apagado
       if (P.op.visto) { decideComOponente(); break; }
-      busca(dt);
+      busca();
       break;
 
     case MIRA:
