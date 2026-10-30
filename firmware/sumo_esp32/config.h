@@ -665,7 +665,8 @@ inline Ajustes& ajustes() {
   return a;
 }
 #define T_BUSCA_GIRO_MS   1500   // BUSCA: tempo girando nos pontos cegos sem achar nada
-#define T_BUSCA_AVANCO_MS 250    // BUSCA: tempo do avanço curto que muda o ponto de vista
+#define T_BUSCA_AVANCO_MS 500    // BUSCA: avanço de uns 12 cm, de frente para onde a varredura começou, que muda o ponto de vista
+#define BUSCA_VARRE_DEG   100    // BUSCA sem pista: varredura de 100 graus para cada lado, invertendo o sentido
 // Vigia com o dojô vazio (oponente caiu ou não existe). Na BUSCA, depois de VIGIA_SEM_VER_MS sem ver o oponente, de
 // uma volta inteira de giro desde a última vez que ele foi visto (VIGIA_VARREDURA_DEG) e com o rastreador achando que
 // não há oponente no alcance (existe abaixo de VIGIA_EXISTE_ENTRA, sem rumo provável), o robô para no lugar: nada de
@@ -801,6 +802,7 @@ inline Ajustes& ajustes() {
 // lente); o ataque continua por este tempo sem confirmação, com a borda sempre em primeiro lugar.
 #define CONTATO_MM           60
 #define T_SEGURA_CONTATO_MS  400
+#define EMPURRA_SEGURA_MS    1500   // depois do último contato, o ataque continua empurrando por até 1,5 s sem ver o oponente
 // Ataque de ré: com o oponente colado atrás (centro dele a até DIST_RE_MM do centro do robô e a até
 // ANG_RE_DEG da traseira), o robô empurra de ré em vez de girar 180 graus na frente dele.
 #define DIST_RE_MM           260
@@ -817,6 +819,7 @@ inline Ajustes& ajustes() {
 #define FLANCO_ABRE_DEG      75     // oponente além deste ângulo: o robô já passou do lado dele
 #define T_FLANCO_MAX_MS      1500
 #define FLANCO_LIVRE_MIN_MM  220    // espaço mínimo até a borda na direção da curva
+#define FLANCO_POS_CONTATO_MS 4000  // depois de encostar no oponente, o Flank só flanqueia de novo após 4 s sem contato
 // Fan out: a busca oscila o rumo de um lado para o outro e avança devagar, varrendo com os
 // sensores da frente uma faixa larga; a chegada no oponente é em zigue-zague (abaixo).
 #define FAN_AMPL_DEG         45

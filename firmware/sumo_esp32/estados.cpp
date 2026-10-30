@@ -69,7 +69,8 @@ static float    zigMarco = 0;          // giro ou distância no fim da primitiva
 static float    zigFeito[4] = {0};     // o que cada primitiva fez na estimativa da cinemática: pivô 1, reta 1, pivô 2, reta 2
 static void zigResumo();               // linha do terminal com o que o zigue-zague fez (mais abaixo)
 static float    fanGiro = 0;           // giro acumulado no leque (graus)
-static int8_t   fanSentido = 1;
+static int8_t   fanSentido = 1, buscaSentido0 = 1;
+static uint8_t  buscaVoltas = 0;      // pontas da varredura da BUSCA desde o último avanço   // sentido atual da varredura da BUSCA e o do começo dela
 static uint32_t tAntPasso = 0;
 static uint32_t tReVisto = 0;          // última vez com o oponente colado atrás
 static uint32_t tEmpurra = 0;          // começo do empurrão em contato atual (0 sem empurrão)
@@ -123,7 +124,7 @@ static void entra(Estado novo) {
   if (est == BUSCA) { vigiaLigada = false; vigiaPulso = false; }   // fora da BUSCA não há vigia; ao voltar, ela recomeça parada
   est = novo;
   tEntrada = P.t_ms;
-  if (novo == BUSCA) { buscaAvanca = false; tBusca = P.t_ms; fanGiro = 0; }
+  if (novo == BUSCA) { buscaAvanca = false; tBusca = P.t_ms; fanGiro = 0; fanSentido = buscaSentido0 = P.rumo.angulo >= 0 ? 1 : -1; buscaVoltas = 0; }
   if (novo == GIRO_BORDA) cinematica_zera_odometria();   // o giro de recuperação é medido a partir daqui
   if (novo == ATAQUE_RE) tReVisto = P.t_ms;
   if (novo == LEQUE) zigInicia();
@@ -380,8 +381,12 @@ static bool escolheLadoFlanco() {
   } else ladoFlanco = P.op.angulo >= 0 ? -1 : 1;
   return true;
 }
+static uint32_t tUltContato = 0;       // última vez com o oponente encostado na luta
 static bool podeFlanquear() {
   if (estrategia != FLANK || !P.op.visto || investida()) return false;
+  // depois de encostar no oponente o Flank termina o empurrão como o Rush: um flanco novo só depois de
+  // FLANCO_POS_CONTATO_MS sem contato (no robô, em 30/10, ele batia, recuava um pouco e saía girando para o lado)
+  if (tUltContato && P.t_ms - tUltContato < FLANCO_POS_CONTATO_MS) return false;
   if (P.t_ms - tFimFlanco < 2000 && tFimFlanco) return false;
   float d = P.op.dist_mm > 0 ? P.op.dist_mm : P.rumo.dist_mm - OPONENTE_LADO_MM / 2;
   if (d < FLANCO_FECHA_MM + 60 || fabsf(P.op.angulo) > FLANCO_ABRE_DEG - 15) return false;
@@ -644,20 +649,23 @@ static void busca(float dt) {
     cinematica_comanda(v, w);
     return;
   }
-  if (estrategia == FAN_OUT) {
-    fanGiro += cinematica_w_dps() * dt;
-    if (fanGiro * fanSentido >= FAN_AMPL_DEG) { fanSentido = -fanSentido; fanGiro = fanSentido * -FAN_AMPL_DEG; }
-    bool espaco = !P.arena.confiavel || arena_livre(0) > FAN_LIVRE_MIN_MM;
-    cinematica_comanda(espaco ? FAN_VEL_MMS : 0, fanSentido * FAN_GIRO_DPS);
-    return;
-  }
+  // Sem pista: varredura de um lado para o outro com os ToF da frente (os que enxergam mais longe), invertendo o
+  // sentido a cada BUSCA_VARRE_DEG para cada lado do rumo em que a varredura começou (pedido do Felipe, 30/10). Depois
+  // de cada ida e volta sem achar nada, um avanço curto muda o ponto de vista, se houver espaço à frente. O Fan out
+  // avança devagar durante a varredura.
+  float antes = fanGiro;
+  fanGiro += cinematica_w_dps() * dt;
+  if (fanGiro * fanSentido >= BUSCA_VARRE_DEG) { fanSentido = -fanSentido; buscaVoltas++; }
+  // ida e volta feita: o avanço sai quando a frente passa de novo pelo rumo em que a varredura começou (depois da
+  // fuga da borda, de frente para o centro do dojô), e não na ponta da varredura, que pode estar virada para a borda
+  if (buscaVoltas >= 2 && antes * fanGiro <= 0 && fanSentido == buscaSentido0) { buscaAvanca = true; tBusca = P.t_ms; buscaVoltas = 0; }
+  bool espaco = !P.arena.confiavel || arena_livre(0) > FAN_LIVRE_MIN_MM;
   if (buscaAvanca) {                             // avanço curto de reajuste de posição
-    cinematica_comanda(VEL_BUSCA_MMS, 0);
-    if (P.t_ms - tBusca >= T_BUSCA_AVANCO_MS) { buscaAvanca = false; tBusca = P.t_ms; }
-    return;
+    if (espaco && P.t_ms - tBusca < T_BUSCA_AVANCO_MS) { cinematica_comanda(VEL_BUSCA_MMS, 0); return; }
+    buscaAvanca = false;
   }
-  cinematica_comanda(0, s * GIRO_BUSCA_DPS);     // giro no eixo para o lado do rumo
-  if (P.rumo.modo == RUMO_PROCURAR && P.t_ms - tBusca >= T_BUSCA_GIRO_MS) { buscaAvanca = true; tBusca = P.t_ms; }
+  if (estrategia == FAN_OUT) cinematica_comanda(espaco ? FAN_VEL_MMS : 0, fanSentido * FAN_GIRO_DPS);
+  else                       cinematica_comanda(0, fanSentido * GIRO_BUSCA_DPS);
 }
 
 // Flanco: o rumo pedido é o ângulo do oponente mais FLANCO_DESVIO_DEG para o lado escolhido. Com
@@ -841,7 +849,7 @@ static void leque(float dt) {
 // Começo da luta: estratégia e perfil travados e localização iniciada com o oponente visto
 // durante a contagem (ele está parado na outra metade do dojô).
 static void comecaLuta() {
-  destravas = 0; tEmpurra = 0; tGiroRef = 0; avisouEmpurrao = false;
+  destravas = 0; tEmpurra = 0; tGiroRef = 0; avisouEmpurrao = false; tUltContato = 0;
 #if ANTI_TRAVA
   antitrava_inicia_luta();
 #endif
@@ -860,6 +868,7 @@ void estados_passo() {
 
   // dojô vazio: tempo e giro desde a última vez que o oponente foi visto (a vigia da BUSCA usa os dois)
   if (emLuta()) {
+    if (P.op.contato || colados(true)) tUltContato = P.t_ms | 1;
     if (P.op.visto) { tUltVistoLuta = P.t_ms; giroSemVer = 0; saiVigia("oponente visto"); }
     else giroSemVer += fabsf(cinematica_w_dps()) * dt;
   }
@@ -1028,8 +1037,15 @@ void estados_passo() {
     case ATAQUE:
       // Com o oponente colado na frente, o ToF pode perder a leitura por um instante: o empurrão
       // continua (P.op.contato) e o robô só volta a mirar quando o alvo sai do centro com folga.
-      if (!P.op.visto && !P.op.contato) { entra(BUSCA); break; }
-      if (P.op.visto && !P.op.centrado && fabsf(P.op.angulo) > CENTRO_DEG + 6 && !P.op.contato) { entra(MIRA); break; }
+    {
+      // Depois de encostar, o empurrão vai até a borda (pedido do Felipe, 30/10: o robô dava só um toque e largava):
+      // por EMPURRA_SEGURA_MS depois do último contato o robô continua empurrando mesmo sem ver o oponente ou com ele
+      // um pouco fora do centro; só larga se o oponente aparecer claramente em outro lado. A borda (decideFuga) encerra.
+      bool empurra = tUltContato && P.t_ms - tUltContato <= EMPURRA_SEGURA_MS;
+      bool outroLado = P.op.visto && fabsf(P.op.angulo) > 60 && P.op.dist_mm > CONTATO_MM * 2;
+      if (!P.op.visto && !P.op.contato && !empurra) { entra(BUSCA); break; }
+      if (P.op.visto && !P.op.centrado && fabsf(P.op.angulo) > CENTRO_DEG + 6 && !P.op.contato && (!empurra || outroLado)) { entra(MIRA); break; }
+    }
 #if MODO_DEFENSIVO
       cinematica_para();                             // no modo defensivo a lâmina fica parada no chão
 #else
