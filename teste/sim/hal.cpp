@@ -119,10 +119,41 @@ void VL53L0X::atualiza() {
     // longe, com mais ruído e mais leitura falsa
     sim::PerfilToF pf = longo ? sim::PerfilToF{0.00165 / 1.7, 1.5, 0.008, 2000}
                               : sim::PerfilToF{0.00165, 1.0, 0.003, 1200};
+    // -R: no tofMede, sinal = refletância x 0,01 / d², então K = 0,42 MCPS.m² vira 42 x sinal em MCPS, e a leitura
+    // vale quando passa do limite do chip que o firmware escolheu (setSignalRateLimit)
+    if (H.realista) pf.limiar = sinal / 42.0;
     double razao = 0;
     valor = (uint16_t)H.mundo->tofMede(TOF[i].x, TOF[i].y, TOF[i].ang, pf, nullptr, &razao);
     stChip = valor >= 8000 ? 4 : 11;
-    if (valor >= 8000 && H.chaoFrac > 0 && H.mundo->uniforme(0, 1) < H.chaoFrac) {
+    // -B: onde a borda de baixo do cone pega o chão (uns 10 cm à frente da lente, no eixo do sensor)
+    int chaoOnde = 0;                      // 0 preto, 1 faixa branca, 2 fora do dojô
+    if (H.faixaBranca && H.chaoFrac > 0) {
+      double wx, wy;
+      H.mundo->nosso.paraMundo(TOF[i].x / 1000.0, TOF[i].y / 1000.0, wx, wy);
+      double a = H.mundo->nosso.th + TOF[i].ang * M_PI / 180, px = wx + 0.10 * cos(a), py = wy + 0.10 * sin(a);
+      double r = hypot(px, py);
+      chaoOnde = r > sim::R_DOJO ? 2 : (r > sim::R_DOJO - sim::FAIXA ? 1 : 0);
+    }
+    if (H.realista && H.chaoFrac > 0 && valor >= 8000 && chaoOnde != 2 &&
+        H.mundo->uniforme(0, 1) < (chaoOnde == 1 ? 0.9 : H.chaoFrac)) {
+      // chão medido no robô: sinal de até chaoMax MCPS (tofcal vazio de 29/10: FC 0,46, FD 0,24, laterais e TE 0,46)
+      const char* n = TOF[i].nome;
+      double chaoMax = (!strcmp(n, "FD") ? 0.24 : 0.46) * H.chaoEscala;
+      double s = H.mundo->uniforme(0.4, 1.0) * chaoMax * (chaoOnde == 1 ? 4.0 : 1.0);
+      if (s >= sinal) {                    // abaixo do limite do chip o VL53L0X não dá distância
+        int mu = 150, dp = 40;
+        if (!strcmp(n, "LE") || !strcmp(n, "LD")) { mu = 60; dp = 16; }
+        else if (!strcmp(n, "FE")) { mu = 308; dp = 92; }
+        else if (!strcmp(n, "FC")) { mu = 361; dp = 104; }
+        else if (!strcmp(n, "FD")) { mu = 111; dp = 44; }
+        if (chaoOnde == 1) { mu = 100; dp = 15; }    // a faixa branca, onde o cone pega o chão
+        int mm = (int)lround(mu + H.mundo->normal(dp));
+        if (mm < 5) mm = 5;
+        valor = (uint16_t)mm;
+        razao = s / sinal;
+        stChip = chaoOnde == 1 || H.mundo->uniforme(0, 1) >= 0.3 ? 11 : 6;
+      }
+    } else if (!H.realista && valor >= 8000 && H.chaoFrac > 0 && H.mundo->uniforme(0, 1) < H.chaoFrac) {
       // chão na borda de baixo do cone: retorno fraco, distância pulando em volta da de cada sensor
       int mu = 150, dp = 40;
       const char* n = TOF[i].nome;

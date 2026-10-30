@@ -98,6 +98,11 @@ O `luta` compila o firmware de verdade (percepção, ToF, rastreador, localizaç
 | `-A`, `-C` | calibração no dojô inteira antes da luta (o robô no centro, o `tofcal vazio` com o oponente escondido, e o oponente perto e longe de cada sensor; uma linha `tofcal:` por sensor), ou só o `tofcal vazio` no centro |
 | `-g F` | chão no cone dos ToF: em F das medidas sem alvo, leitura falsa fraca do chão, com status de fase inválida em 30% delas |
 | `-F` | filtro de leitura falsa dos ToF desligado |
+| `-R` | modelo medido no robô (29/10): o sinal do ToF sai em MCPS físicos (0,42 MCPS.m² vezes a refletância, dividido pela distância ao quadrado) e o limite do chip decide se há leitura; o adversário escuro tem 0,07 de refletância (o retorno de 0,03 MCPS.m² do `tofcal` no robô), o furtivo 0,035, o chão do `-g` vem com o sinal do `tofcal vazio` de cada sensor e as pessoas do `-f` ficam a 60 a 120 cm da borda |
+| `-B` | com `-g`: o chão na faixa branca, visto pela borda de baixo do cone, devolve 4 vezes mais sinal, e além da borda nada |
+| `-N F` | com `-R -g`: fator no sinal do chão (0,3 imita uma aba abaixo da lente) |
+| `-P A:B` | com `-f`: pessoas de A a B metros da borda |
+| `-Z` | teste parado de detecção, sem start: depois da calibração (`-A`), robô e oponente vão para lugares sorteados e, 1,5 s depois, a linha `Z,...` diz se o oponente estava lá, se foi visto, o erro de ângulo e de distância e se houve fantasma |
 
 ### Bateria com pessoas em volta do dojô
 
@@ -168,6 +173,18 @@ A calibração no dojô (`-A`, 29/10, CAD final), com 144 lutas por caso:
 
 A última coluna é a parte do tempo, antes de encostar, em que o oponente estava no cone de algum sensor e o rastreador o punha a menos de 20° do lugar certo. Com o FE "vendo" 126 mm e só o `fundo`, o rastreador põe o oponente na leitura do FE; com o `tofcal`, a faixa vira fundo e o resultado volta perto do de sem a leitura firme.
 
+### Alcance dos ToF com o modelo medido no robô
+
+Com o modelo medido (`-R -g 0.6 -A -f`, plateia a 60 a 120 cm da borda, 30/10), 432 lutas e 400 posições paradas (`-Z`) por caso, o alcance da frente (`TOF_ALCANCE_MM`) fixo em 600 mm:
+
+| Laterais / par de trás | Oponente visto parado (lado; trás) | Mediana até achar o oponente | Derrotas em 432 lutas | Mirando a plateia |
+|---|---|---|---|---|
+| 80 / 200 mm (anterior) | 34% (1%; 31%) | 0,61 s | 100 | nenhum instante |
+| 140 / 140 mm (e 500 na frente) | 34% (trás 4%) | | 107 | nenhum instante |
+| 400 / 450 mm (novo) | 56% (32%; 65%) | 0,15 s | 93 | nenhum instante |
+
+Acima de 400 e 450 mm nada melhorou: o limite passa a ser o sinal do adversário escuro contra o ruído do chão. Com a plateia plana e de frente para o robô, nenhum ToF a lê a mais de 48 cm da borda com a ponta da rampa na linha (FC), 44 cm com a traseira na linha (TE e TD) e 40 cm com o robô de lado (LE ou LD); a conta é o `ferramentas/alcance_plateia.py`.
+
 ### Depois de empurrar o oponente para fora
 
 Com `-k 4` (288 lutas, 3 estratégias, 6 oponentes, claro e escuro, pessoas em volta, 7 ToF, 28/10):
@@ -211,21 +228,21 @@ A carga em cada apoio sai do equilíbrio de momentos com o peso, a aceleração 
 
 ### Resultado
 
-Na bateria de 180 lutas (3 estratégias, adversário preto e branco, 1000, 600 e 319 rpm, 10 largadas sorteadas cada, estratégia do adversário sorteada), o Grupo D venceu 59, perdeu 56 e empatou 65, sem nenhuma queda própria.
+Na bateria de 180 lutas (3 estratégias, adversário preto e branco, 1000, 600 e 319 rpm, 10 largadas sorteadas cada, estratégia do adversário sorteada), o Grupo D venceu 51, perdeu 33 e empatou 96, sem nenhuma queda própria (30/10, com os alcances de 400 e 450 mm e o zigue-zague novo do Fan out nos dois robôs).
 
 | Adversário | Vitórias | Derrotas | Empates |
 |---|---|---|---|
-| 1000 rpm | 41 | 10 | 9 |
-| 600 rpm | 10 | 22 | 28 |
-| 319 rpm, igual | 8 | 24 | 28 |
+| 1000 rpm | 46 | 0 | 14 |
+| 600 rpm | 4 | 19 | 37 |
+| 319 rpm, igual | 1 | 14 | 45 |
 
 | Largada do Grupo D | Vitórias | Derrotas | Empates |
 |---|---|---|---|
-| de frente para o adversário | 27 | 1 | 26 |
-| de lado | 12 | 14 | 10 |
-| de costas | 20 | 41 | 29 |
+| de frente para o adversário | 16 | 4 | 34 |
+| de lado | 12 | 2 | 22 |
+| de costas | 23 | 27 | 40 |
 
-O motor de 1000 rpm tem um terço do torque: travado, ele empurra com uns 7,4 N, abaixo dos 8,5 a 9,6 N que os pneus do Grupo D aguentam. O de 600 rpm empurra com 13,5 N, acima do limite de tração do pneu, então esbarra no mesmo limite do de 319 rpm: contra os dois, os robôs ficam empurrando de frente até o fim. As derrotas vêm da largada de costas, em que o robô recebe o adversário na traseira (41 das 56). Com o atrito do pneu 20% menor (pó no dojô), as 180 lutas deram 65 vitórias, 53 derrotas e 62 empates, e o empurrão contra o de 1000 rpm levou uns 13 s; a restituição de 0,2 ou 0,6 quase não muda nada.
+O motor de 1000 rpm tem um terço do torque: travado, ele empurra com uns 7,4 N, abaixo dos 8,5 a 9,6 N que os pneus do Grupo D aguentam. O de 600 rpm empurra com 13,5 N, acima do limite de tração do pneu, então esbarra no mesmo limite do de 319 rpm: contra os dois, os robôs ficam empurrando de frente até o fim. As derrotas vêm da largada de costas, em que o robô recebe o adversário na traseira (27 das 33). Com o atrito do pneu 20% menor (pó no dojô), na bateria de 27/10, as 180 lutas deram 65 vitórias, 53 derrotas e 62 empates, e o empurrão contra o de 1000 rpm levou uns 13 s; a restituição de 0,2 ou 0,6 quase não muda nada.
 
 ### Otimização do ataque com os motores de 319 rpm
 
@@ -249,6 +266,25 @@ Rush de frente, 1000 lutas de 20 s, referência com 704 vitórias, 1 derrota e 2
 | `CENTRO_DEG`, `ANG_MIRA_CURVA`, `GIRO_MIRA_MAX_DPS` e `APROX_RAPIDA_MMS` | 703 a 705 | 1 | 0 a 2 de cada lado |
 
 O único ajuste que ganha de forma consistente é o giro de correção menor no ataque: com o oponente centrado, o giro pedido tira avanço das rodas. O `K_ATAQUE` ficou em 2 (com 0 o robô não corrige nada e perdeu 3 lutas), com ganho de 1% a 2% também com o rumo desalinhado, com o atrito 20% menor e maior e em lutas de 90 s, e vitórias uns 6% mais rápidas. A aceleração maior piora as largadas de rumo livre (177 derrotas em 800 lutas contra 163), então ficou em 6000. Dos 295 empates de 1000 lutas, 283 são contra os motores de 319 e 600 rpm: o impasse com o oponente de força igual, que nenhum ajuste quebra. O regulamento da CoRA desempata pelo menor peso aferido na balança, então cada grama a menos conta.
+
+### Zigue-zague do Fan out
+
+Varredura de 30/10 (`varre.py --estrategias fanout --largada frente --n 300 --tempo 6`, o Grupo D sempre no Fan out, contra o firmware anterior congelado; as lutas decididas acabam antes de 5 s):
+
+| Variante | Vitórias | Derrotas | Pareado (melhorou / piorou) |
+|---|---|---|---|
+| zigue-zague anterior (rumo 30° para cada lado, trocando a cada 200 ms) | 125 | 1 | referência |
+| sequência do Genesis 2: pivô de 45°, reta de 80 mm, pivô até 15° além do oponente, reta de 160 mm | 78 | 77 | 5 / 107 |
+| a mesma, pivô de 30° / 60° | 92 / 69 | 43 / 85 | |
+| a mesma, primeira reta de 50 / 120 mm | 88 / 64 | 42 / 118 | |
+| a mesma, sem contrapulso | 69 | 90 | |
+| a mesma, virando de frente para a investida a 400 mm | 93 | 51 | |
+| pivô de 25°, retas de 40 e 100 mm, ataque a 200 mm e virando de frente para a investida (`ZIG_MODO 1`) | 111 | 4 | 10 / 24 |
+| pernas fechadas de 70 mm, desvio de 30° / 20° / 15° / 10° | 123 / 134 / 143 / 149 | 0 | |
+| pernas fechadas, desvio de 15° e ataque a 200 mm (`ZIG_MODO 2`, padrão) | 148 | 0 | 23 / 0 |
+| Rush, para comparar | 156 | 0 | |
+
+No dojô de 77 cm o adversário chega em uns 0,45 s, no meio do primeiro pivô, e pega a lateral do robô: quanto mais tempo a frente fica longe do oponente, mais derrotas. Com as largadas sorteadas (300 lutas de 20 s), o padrão fez 119 vitórias e 12 derrotas, contra 112 e 19 do anterior (14 lutas melhores, 1 pior), sem queda própria. O comprimento da perna (40 a 160 mm), a velocidade (60% a 100%), o lado da primeira perna e o zigue-zague no meio da luta quase não mudaram o placar.
 
 ### Manobras do empurrão travado
 

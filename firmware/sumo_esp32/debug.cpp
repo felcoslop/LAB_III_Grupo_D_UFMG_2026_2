@@ -887,8 +887,35 @@ static void alvoPasso() {
   }
   if (!tof_alvo_terminou()) return;
   if (tof_alvo_leituras(i) < 10) {
-    Log.printf("! tofcal %s %s: o %s nao viu o adversario (%u leituras na janela%s); confira a posicao e repita\n", longe ? "longe" : "perto",
-               TOF[i].nome, TOF[i].nome, tof_alvo_leituras(i), longe ? ", ou ele vem mais fraco que o ruido do tofcal vazio" : "");
+    // por que o sensor não viu: a maior parte das medidas diz o motivo
+    TofAlvoDiag g;
+    tof_alvo_diag(g);
+    const char* m = longe ? "longe" : "perto";
+    const char* n = TOF[i].nome;
+    if (g.medidas == 0)
+      Log.printf("! tofcal %s %s: o %s nao viu o adversario: o sensor nao mediu nada em 2 s (confira com lista)\n", m, n, n);
+    else if (longe && g.fundo > 0 && 2 * g.fundo >= g.validas)
+      Log.printf("! tofcal %s %s: o %s nao viu o adversario: com ele no lugar, o %s le ~%d mm (sinal %.2f MCPS), dentro do fundo "
+                 "dele (%d a %d mm). Essa leitura firme fica na frente do adversario e o esconde: chao no cone (sensor inclinado "
+                 "para baixo) ou algo na frente da lente. Deixe o sensor reto e refaca o tofcal vazio, ou use Pular sensor (o %s "
+                 "continua vendo o adversario mais perto que %d mm)\n",
+                 m, n, n, n, g.dMedia, g.sMedia, tof_fundo_min(i), tof_fundo_max(i), n, tof_fundo_min(i));
+    else if (longe && g.fraco > 0 && 2 * g.fraco >= g.validas)
+      Log.printf("! tofcal %s %s: o %s nao viu o adversario: ele aparece a ~%d mm, mas com sinal de %.2f MCPS, abaixo do ruido do "
+                 "tofcal vazio (%.2f MCPS). O chao no cone e quase tao forte quanto o adversario: uma aba abaixo da lente ou o "
+                 "sensor um pouco inclinado para cima resolvem; refaca o tofcal vazio com o dojo vazio\n",
+                 m, n, n, g.dMedia, g.sMedia, tof_ruido_sinal(i));
+    else if (g.fora > 0 && 2 * g.fora >= g.validas)
+      Log.printf("! tofcal %s %s: o %s nao viu o adversario: le ~%d mm, fora da janela esperada (%d a %d mm); confira se o robo "
+                 "esta no centro e o adversario de frente para o %s, na distancia pedida\n", m, n, n, g.dMedia, g.jan0, g.jan1, n);
+    else if (g.status > g.validas)
+      Log.printf("! tofcal %s %s: o %s nao viu o adversario: %u de %u medidas invalidas pelo chip; confira se nada encosta na "
+                 "lente ou na janela do suporte\n", m, n, n, g.status, g.medidas);
+    else
+      Log.printf("! tofcal %s %s: o %s nao viu o adversario (%u de %u medidas sem nada a frente); confira a posicao e repita\n",
+                 m, n, n, g.semAlvo, g.medidas);
+    Log.printf("#   tofcal %s %s: %u medidas: %u sem alvo, %u invalidas, %u fora da janela, %u no fundo, %u fracas, %u aceitas\n",
+               m, n, g.medidas, g.semAlvo, g.status, g.fora, g.fundo, g.fraco, g.aceitas);
     streamCabecalho();
     return;
   }

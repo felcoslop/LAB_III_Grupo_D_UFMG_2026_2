@@ -120,6 +120,12 @@ jobs:
           g++ -std=c++11 -Wall -Wextra -Werror $INC teste/unidade/teste_estados.cpp \
             $FW/estados.cpp $FW/cinematica.cpp $FW/arena.cpp $FW/chave.cpp $FW/antitrava.cpp -o teste_estados
           ./teste_estados
+      # o zigue-zague do Fan out com as primitivas do JSumo Genesis 2 (ZIG_MODO 1), que fica como opção no config.h
+      - name: Máquina de estados com o zigue-zague do Genesis 2 (ZIG_MODO 1)
+        run: |
+          g++ -std=c++11 -Wall -Wextra -Werror -DZIG_MODO=1 $INC teste/unidade/teste_estados.cpp \
+            $FW/estados.cpp $FW/cinematica.cpp $FW/arena.cpp $FW/chave.cpp $FW/antitrava.cpp -o teste_estados_zig1
+          ./teste_estados_zig1
       # robô sem botão de início: parte sozinho só com os sensores prontos, uma vez por ligada
       - name: Partida automática (AUTO_START 1)
         run: |

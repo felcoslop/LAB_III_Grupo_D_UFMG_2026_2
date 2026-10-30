@@ -59,6 +59,15 @@ static int8_t   ladoFlanco = 1;        // +1 passa pela esquerda do oponente, -1
 static uint32_t tFimFlanco = 0;        // fim do último flanco (o flanco só volta depois de um tempo)
 static bool     aberturaFlanco = false; // FLANCO da abertura do Flank: arco largo, sem esperar a investida acabar
 static uint32_t tFimLeque = 0;         // fim do último zigue-zague do Fan out
+// zigue-zague do Fan out (estado LEQUE): fase da sequência, lado do primeiro pivô (+1 esquerda), direção da linha até o
+// oponente no referencial da odometria (giro acumulado + ângulo do oponente) e alvo da fase atual (graus ou mm)
+static uint8_t  zigFase = 0;
+static int8_t   zigLado = 1, zigSentido = 1;   // zigSentido: sentido do pivô atual (+1 para a esquerda)
+static float    zigRumo = 0, zigAlvo = 0;
+static uint32_t tZigFase = 0, tZig0 = 0;
+static float    zigMarco = 0;          // giro ou distância no fim da primitiva anterior
+static float    zigFeito[4] = {0};     // o que cada primitiva fez na estimativa da cinemática: pivô 1, reta 1, pivô 2, reta 2
+static void zigResumo();               // linha do terminal com o que o zigue-zague fez (mais abaixo)
 static float    fanGiro = 0;           // giro acumulado no leque (graus)
 static int8_t   fanSentido = 1;
 static uint32_t tAntPasso = 0;
@@ -103,18 +112,21 @@ Estrategia  estados_estrategia()  { return estrategia; }
 bool        estados_escuro()      { return escuro; }
 uint16_t    estados_destravas()   { return destravas; }
 
+static void zigInicia();                // começo do zigue-zague do Fan out (mais abaixo)
+
 // Troca de estado. Toda troca aparece no log e reinicia os tempos usados pelos estados.
 static void entra(Estado novo) {
   if (novo == est) return;
   Log.printf("# estado: %s -> %s\n", NOMES[est], NOMES[novo]);
   if (est == FLANCO) { tFimFlanco = P.t_ms; aberturaFlanco = false; }
-  if (est == LEQUE) tFimLeque = P.t_ms;
+  if (est == LEQUE) { tFimLeque = P.t_ms; zigResumo(); }
   if (est == BUSCA) { vigiaLigada = false; vigiaPulso = false; }   // fora da BUSCA não há vigia; ao voltar, ela recomeça parada
   est = novo;
   tEntrada = P.t_ms;
   if (novo == BUSCA) { buscaAvanca = false; tBusca = P.t_ms; fanGiro = 0; }
   if (novo == GIRO_BORDA) cinematica_zera_odometria();   // o giro de recuperação é medido a partir daqui
   if (novo == ATAQUE_RE) tReVisto = P.t_ms;
+  if (novo == LEQUE) zigInicia();
   tBordaLimpa = P.t_ms;
   if (novo == ESPERA || novo == CONTAGEM) { fimLuta = false; oponente_borda_frente_apaga(); }
 }
@@ -376,13 +388,17 @@ static bool podeFlanquear() {
   return escolheLadoFlanco();
 }
 
-// O zigue-zague do Fan out vale com o oponente à vista, longe e na frente, sem investida e
-// depois de um tempo do último.
+// O zigue-zague do Fan out no meio da luta (ZIG_NA_LUTA) vale com o oponente à vista, longe e na
+// frente, sem investida e depois de um tempo do último.
 static float distOponente() { return P.op.dist_mm > 0 ? P.op.dist_mm : P.rumo.dist_mm - OPONENTE_LADO_MM / 2; }
 static bool podeLeque() {
+#if ZIG_NA_LUTA
   if (estrategia != FAN_OUT || !P.op.visto || investida()) return false;
   if (tFimLeque && P.t_ms - tFimLeque < 2000) return false;
-  return distOponente() > LEQUE_FECHA_MM + 120 && fabsf(P.op.angulo) <= ABERTURA_ANG_MAX_DEG;
+  return distOponente() > ZIG_LUTA_MIN_MM && fabsf(P.op.angulo) <= ABERTURA_ANG_MAX_DEG;
+#else
+  return false;
+#endif
 }
 
 // Oponente colado atrás (com 7 sensores ou com o 5t, que veem atrás): girar 180 graus na frente dele
@@ -663,6 +679,165 @@ static void flanco(uint32_t t) {
   cinematica_comanda(VEL_MAX_MMS * (c > 0.35f ? c : 0.35f), w);
 }
 
+// Fan out: zigue-zague (estado LEQUE), a abertura preferida do autor do Sumo Robot Blackbook (capítulo 11), no
+// formato do código da placa dele (JSumo Genesis 2): pivô para um lado da linha até o oponente, contrapulso, reta
+// curta, contrapulso, pivô para o outro lado, contrapulso, reta mais longa, contrapulso. Cada primitiva roda com as
+// rodas em 100% (PERFIL_BORDA). O livro manda medir as primitivas (quanto o robô anda e gira em tanto tempo, o
+// comando mov) e montar a tática com elas; aqui o modelo da cinemática é essa medida, e cada primitiva termina pelo
+// ângulo ou pela distância estimada, e não por um tempo fixo que muda com a bateria. O fim de cada primitiva desconta
+// o que o robô ainda gira ou anda no contrapulso, para o ângulo e a distância caírem no alvo. O segundo pivô é medido
+// a partir de onde o oponente está agora (ele pode ter andado). Os sensores são lidos o tempo todo (capítulo 10):
+// oponente encostado ou centrado perto vira ataque na hora, colado atrás vira ataque de ré, e a borda (decideFuga)
+// vem antes de tudo, como em qualquer estado. No fim, a escolha normal: sensor de lado gira, sensor da frente avança.
+enum : uint8_t { ZIG_GIRO1, ZIG_FREIO1, ZIG_RETA1, ZIG_FREIO2, ZIG_GIRO2, ZIG_FREIO3, ZIG_RETA2, ZIG_FREIO4, ZIG_FIM };
+
+#if ZIG_MODO == 1
+// Quanto a roda ainda anda (mm) do começo do contrapulso até parar, saindo de v0 com a tensão toda ao contrário. No
+// modelo da cinemática (atraso MOTOR_TAU_MS, regime VEL_MAX_MMS), v(t) = -Vm + (v0 + Vm) e^(-t/tau), e a integral até
+// v = 0 dá tau (v0 - Vm ln(1 + v0/Vm)): uns 9 mm saindo da velocidade máxima.
+static float sobraFreio(float v0) {
+#if ZIG_FREIO_MAX_MS > 0
+  v0 = fabsf(v0);
+  return MOTOR_TAU_MS / 1000.0f * (v0 - VEL_MAX_MMS * logf(1.0f + v0 / VEL_MAX_MMS));
+#else
+  (void)v0;
+  return 0;
+#endif
+}
+#endif
+
+static void zigInicia() {
+#if ZIG_LADO == 0
+  // sorteado: o fim dos 5 s cai num microssegundo qualquer, e o ruído do ângulo medido mistura mais
+  zigLado = (((micros() >> 4) ^ (uint32_t)lroundf(fabsf(P.op.angulo) * 64)) & 1) ? 1 : -1;
+#elif ZIG_LADO == 2
+  zigLado = P.op.angulo >= 0 ? -1 : 1;                     // primeiro para longe do lado em que o oponente está
+#elif ZIG_LADO == 3
+  zigLado = P.op.angulo >= 0 ? 1 : -1;                     // primeiro para o lado em que o oponente está
+#else
+  zigLado = ZIG_LADO > 0 ? 1 : -1;
+#endif
+  zigRumo = cinematica_giro() + P.op.angulo;
+  zigFase = ZIG_GIRO1; zigAlvo = zigRumo + zigLado * ZIG_GIRO1_DEG; tZigFase = tZig0 = P.t_ms;
+  zigSentido = zigAlvo >= cinematica_giro() ? 1 : -1;
+  zigMarco = cinematica_giro();
+  for (float& f : zigFeito) f = 0;
+#if ZIG_MODO == 2
+  zigSentido = zigLado; zigMarco = cinematica_dist();
+#endif
+  Log.printf("# zigue-zague: primeiro pivo para a %s, oponente a %+.0f graus e %.0f mm\n", zigLado > 0 ? "esquerda" : "direita",
+             P.op.angulo, distOponente());
+}
+
+#if ZIG_MODO == 1
+// Uma volta da fase atual (dt: tempo desde a volta anterior, em s); true quando a fase acabou e a próxima já pode
+// rodar nesta mesma volta.
+static bool zigPasso(float dt) {
+  switch (zigFase) {
+    case ZIG_GIRO1: case ZIG_GIRO2: {              // pivô no eixo, as duas rodas em 100% em sentidos opostos
+      if (zigFase == ZIG_GIRO2 && ZIG_GIRO2_SEGUE && P.op.visto) {   // o alvo acompanha o oponente visto durante o pivô
+        zigRumo = cinematica_giro() + P.op.angulo;
+        zigAlvo = zigRumo - zigLado * ZIG_GIRO2_DEG;
+      }
+      // o pivô acaba quando o que falta cabe no giro do contrapulso (o sentido é o do começo da fase: se o alvo
+      // passar para trás do robô, o pivô acaba ali mesmo)
+      float falta = zigSentido * (zigAlvo - cinematica_giro()), w = zigSentido * cinematica_w_dps();
+      float sobra = w > 0 ? sobraFreio(w * (float)DEG_TO_RAD * BITOLA_MM / 2) * 2 / BITOLA_MM * (float)RAD_TO_DEG : 0;
+      if (falta <= sobra) break;
+      cinematica_comanda(0, zigSentido * GIRO_MAX_DPS, PERFIL_BORDA);
+      return false;
+    }
+    case ZIG_RETA1: case ZIG_RETA2: {              // reta com as duas rodas em 100%
+      float falta = zigAlvo - cinematica_dist(), v = cinematica_v_mms();
+      if (falta <= (v > 0 ? sobraFreio(v) : 0)) break;
+      cinematica_comanda(VEL_MAX_MMS, 0, PERFIL_BORDA);
+      return false;
+    }
+    case ZIG_FREIO1: case ZIG_FREIO2: case ZIG_FREIO3: case ZIG_FREIO4: {   // contrapulso em cada roda até ela parar
+      // cada roda recebe a tensão toda ao contrário enquanto mais uma volta do loop não a fizer passar do zero
+      // (no modelo, uma volta tira (Vm + |v|) dt / (tau + dt) da velocidade); depois fica solta
+      const float k = dt / (MOTOR_TAU_MS / 1000.0f + dt) / 2;
+      float e = cinematica_roda_esq(), d = cinematica_roda_dir();
+      bool freiaE = fabsf(e) > (VEL_MAX_MMS + fabsf(e)) * k, freiaD = fabsf(d) > (VEL_MAX_MMS + fabsf(d)) * k;
+      if ((!freiaE && !freiaD) || P.t_ms - tZigFase >= ZIG_FREIO_MAX_MS) break;
+      float ae = freiaE ? -copysignf(VEL_MAX_MMS / 2, e) : 0;
+      float ad = freiaD ? -copysignf(VEL_MAX_MMS / 2, d) : 0;
+      cinematica_comanda((ae + ad) / 2, (ad - ae) / BITOLA_MM * (float)RAD_TO_DEG, PERFIL_BORDA);
+      return false;
+    }
+    default:
+      return false;
+  }
+  // fim da fase: guarda o que a primitiva fez (contando o contrapulso) e prepara a próxima
+  if (zigFase == ZIG_FREIO1 || zigFase == ZIG_FREIO3) { zigFeito[zigFase == ZIG_FREIO1 ? 0 : 2] = cinematica_giro() - zigMarco; zigMarco = cinematica_dist(); }
+  if (zigFase == ZIG_FREIO2 || zigFase == ZIG_FREIO4) { zigFeito[zigFase == ZIG_FREIO2 ? 1 : 3] = cinematica_dist() - zigMarco; zigMarco = cinematica_giro(); }
+  zigFase++; tZigFase = P.t_ms;
+  if (zigFase == ZIG_RETA1) zigAlvo = cinematica_dist() + ZIG_RETA1_MM;
+  if (zigFase == ZIG_RETA2) zigAlvo = cinematica_dist() + ZIG_RETA2_MM;
+  if (zigFase == ZIG_GIRO2) {                       // o segundo pivô sai de onde o oponente está agora
+    if (P.op.visto || P.rumo.modo == RUMO_PROVAVEL) zigRumo = cinematica_giro() + P.op.angulo;
+    zigAlvo = zigRumo - zigLado * ZIG_GIRO2_DEG;
+    zigSentido = zigAlvo >= cinematica_giro() ? 1 : -1;
+  }
+  return zigFase != ZIG_FIM;
+}
+#endif
+
+// Uma linha por zigue-zague, para conferir as primitivas com a régua e o transferidor (como o comando mov).
+static void zigResumo() {
+#if ZIG_MODO == 2
+  Log.printf("# zigue-zague: %u ms, %.0f trocas de lado\n", (unsigned)(P.t_ms - tZig0), zigFeito[1]);
+  return;
+#endif
+  static const char* FASES[] = {"pivo 1", "freio 1", "reta 1", "freio 2", "pivo 2", "freio 3", "reta 2", "freio 4", "fim"};
+  if (zigFase < ZIG_FIM) {                         // saiu no meio: a primitiva atual conta até aqui
+    uint8_t i = zigFase / 2;
+    zigFeito[i] = (i % 2 ? cinematica_dist() : cinematica_giro()) - zigMarco;
+  }
+  Log.printf("# zigue-zague: %u ms, pivo 1 %+.0f graus, reta 1 %.0f mm, pivo 2 %+.0f graus, reta 2 %.0f mm%s%s\n",
+             (unsigned)(P.t_ms - tZig0), zigFeito[0], zigFeito[1], zigFeito[2], zigFeito[3],
+             zigFase == ZIG_FIM ? "" : ", saiu em ", zigFase == ZIG_FIM ? "" : FASES[zigFase]);
+}
+
+static void leque(float dt) {
+  if (atrasColado()) { entra(ATAQUE_RE); return; }
+  if (P.op.contato || (P.op.centrado && distOponente() <= ZIG_ATAQUE_MM)) { entra(ATAQUE); return; }
+#if ZIG_MODO == 1 && ZIG_INVESTIDA_MM > 0
+  // oponente vindo rápido e já perto: não há tempo de sair da frente dele, e de lado o robô perde; vira de frente e
+  // recebe com o torque todo, como nas três estratégias
+  if (P.op.visto && P.op.aproximacao > APROX_RAPIDA_MMS && distOponente() <= ZIG_INVESTIDA_MM) {
+    Log.printf("# zigue-zague: oponente vindo a %.0f mm/s e a %.0f mm, robo vira de frente\n", P.op.aproximacao, distOponente());
+    if (P.op.centrado) entra(ATAQUE); else entra(MIRA);
+    return;
+  }
+#endif
+#if ZIG_MODO == 2
+  // pernas fechadas: em cada perna o rumo pedido é o ângulo do oponente mais ZIG_DESVIO_DEG para um lado, corrigido a
+  // cada volta, e a perna acaba pela distância andada (a primeira tem meia perna, para o caminho ficar simétrico em
+  // volta da linha até o oponente); a frente nunca passa de ZIG_DESVIO_DEG do oponente
+  (void)dt;
+  if (!P.op.visto) { entra(BUSCA); return; }
+  if (distOponente() <= ZIG_ATAQUE_MM || fabsf(P.op.angulo) > ZIG_ANG_MAX_DEG || P.t_ms - tEntrada >= T_ZIG_MAX_MS) {
+    zigFase = ZIG_FIM;
+    if (P.op.centrado) entra(ATAQUE); else entra(MIRA);
+    return;
+  }
+  float perna = zigFeito[1] == 0 ? ZIG_PERNA_MM / 2.0f : ZIG_PERNA_MM;
+  if (cinematica_dist() - zigMarco >= perna) { zigSentido = -zigSentido; zigMarco = cinematica_dist(); zigFeito[1]++; }
+  float alvo = P.op.angulo + zigSentido * ZIG_DESVIO_DEG;
+  float w = constrain(K_MIRA * alvo, -(float)GIRO_MIRA_MAX_DPS, (float)GIRO_MIRA_MAX_DPS);
+  float c = cosf(alvo * (float)DEG_TO_RAD);
+  cinematica_comanda(VEL_MAX_MMS * ZIG_VEL * (c > 0.35f ? c : 0.35f), w);
+#else
+  if (P.t_ms - tEntrada >= T_ZIG_MAX_MS) zigFase = ZIG_FIM;
+  for (uint8_t k = 0; k < 3 && zigPasso(dt); k++) {}
+  if (zigFase == ZIG_FIM) {
+    entra(BUSCA);
+    if (P.op.visto) decideComOponente();
+  }
+#endif
+}
+
 // Começo da luta: estratégia e perfil travados e localização iniciada com o oponente visto
 // durante a contagem (ele está parado na outra metade do dojô).
 static void comecaLuta() {
@@ -689,8 +864,23 @@ void estados_passo() {
     else giroSemVer += fabsf(cinematica_w_dps()) * dt;
   }
 
-  // Modo autônomo: o botão de início (ou o comando go) no meio da luta para o robô e recomeça a contagem de 5 s.
-  if (emLuta() && ajustes().autonomo && (P.start || pedidoStart)) {
+  // Botão de início liga e desliga: um aperto na contagem ou na luta para o robô em ESPERA, e o aperto seguinte
+  // começa outra contagem de 5 s (na ESPERA, abaixo). O evento do aperto vale só nesta volta, então a função
+  // termina aqui para a ESPERA não tomá-lo por um novo start.
+  if (P.start && (est == CONTAGEM || emLuta())) {
+    Log.printf("# botao de inicio: %s, robo parado (aperte de novo para outra contagem de 5 s)\n",
+               est == CONTAGEM ? "contagem cancelada" : "luta interrompida");
+#if ANTI_TRAVA
+    antitrava_aborta();
+#endif
+    contagemFim();
+    estados_parar();
+    pedidoStart = false;
+    return;
+  }
+
+  // Modo autônomo: o comando go no meio da luta para o robô e recomeça a contagem de 5 s.
+  if (emLuta() && ajustes().autonomo && pedidoStart) {
     Log.printf("# %s: luta interrompida, contagem de 5 s reiniciada\n", origemStart());
     pedidoStart = false;
     cinematica_para();
@@ -781,7 +971,7 @@ void estados_passo() {
       break;
 
     case CONTAGEM:                                   // regra da CoRA: 5 s parado (só gira com o ajuste alinha ligado)
-      if (P.start || pedidoStart) {                  // botão de início ou go durante a contagem: os 5 s recomeçam
+      if (pedidoStart) {                             // go durante a contagem: os 5 s recomeçam (o botão para, acima)
         Log.printf("# %s: contagem de 5 s reiniciada\n", origemStart());
         pedidoStart = false;
         tEntrada = P.t_ms; t = 0;
@@ -818,20 +1008,9 @@ void estados_passo() {
       flanco(t);
       break;
 
-    case LEQUE: {                                    // Fan out: chegada em zigue-zague
-      if (!P.op.visto) { entra(BUSCA); break; }
-      if (atrasColado()) { entra(ATAQUE_RE); break; }
-      if (P.op.contato || distOponente() <= LEQUE_FECHA_MM || fabsf(P.op.angulo) > LEQUE_ANG_MAX_DEG || t >= T_LEQUE_MAX_MS) {
-        if (P.op.centrado) entra(ATAQUE); else entra(MIRA);
-        break;
-      }
-      int8_t lado = ((t / T_LEQUE_MEIO_MS) % 2) ? -1 : 1;
-      float alvo = P.op.angulo + lado * LEQUE_DESVIO_DEG;
-      float w = constrain(K_MIRA * alvo, -(float)GIRO_MIRA_MAX_DPS, (float)GIRO_MIRA_MAX_DPS);
-      float c = cosf(alvo * (float)DEG_TO_RAD);
-      cinematica_comanda(VEL_MAX_MMS * LEQUE_VEL * (c > 0.35f ? c : 0.35f), w);
+    case LEQUE:                                      // Fan out: zigue-zague de primitivas medidas
+      leque(dt);
       break;
-    }
 
     case ATAQUE_RE: {                                // empurrão de ré com o oponente colado atrás
       // Colado na traseira, o ToF de trás também pode perder a leitura: o empurrão continua por
