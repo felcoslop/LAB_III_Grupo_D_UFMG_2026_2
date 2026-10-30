@@ -46,6 +46,8 @@ uint16_t    estados_alinha_pulsos();  // pulsos de giro dados desde que ligou
 float       estados_alinha_giro();    // giro estimado desde que ligou, graus (positivo é esquerda)
 uint16_t    estados_alinha_limite();
 bool        estados_vigia();          // true com a BUSCA em vigia (dojô vazio: parado, varrendo o setor da frente)  // limite do giro de cada lado na demonstração (ALINHA_GIRO_MAX_DEG); 0 na contagem (que busca)
+// Localização do dojô em uso: confiável e sem contradição recente com a borda (ARENA_DUVIDA_MS no config.h)
+bool        estados_arena_ok();
 Estado      estado_atual();
 const char* estado_nome(Estado e);
 Estrategia  estados_estrategia();     // estratégia em uso (travada no start)

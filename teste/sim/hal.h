@@ -32,6 +32,14 @@ struct Hal {
   // sinal e quase sempre, e além da borda (o chão de fora fica 2,5 cm mais baixo) não devolve nada (opção -B)
   bool     faixaBranca = false;
   double   chaoEscala = 1.0;    // -N: fator no sinal do chão (0,3 imita uma aba abaixo da lente cortando o chão do cone)
+  // chão firme (opção -j, 30/10): nos sensores da lista chaoFirmeNomes (ex.: "FE,FC,FD"), a borda de baixo do cone pega
+  // o chão a chaoFirmeMm ± chaoFirmeVar mm, com chaoFirmeMcps MCPS (o FE do robô lia firme de 84 a 107 mm sem nada na
+  // frente). O VL53L0X devolve uma distância só, a do retorno mais forte: o alvo com menos sinal que o chão fica atrás
+  int      chaoFirmeMm = 0;
+  int      chaoFirmeVar = 11;
+  double   chaoFirmeMcps = 0.45;
+  char     chaoFirmeNomes[64] = {0};
+  double   perdaFrac = 0;       // -D: parte das medidas em que o alvo no cone não volta (face inclinada ou escura)
   int      duty[40] = {0};      // duty de 0 a 255 em cada GPIO (ledcWrite)
   int      pinoDoCanal[16] = {0};
   // contadores tirados do Log do firmware

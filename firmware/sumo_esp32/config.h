@@ -235,6 +235,13 @@ inline const CfgToF* tof_em_uso() {
 // ou parede perto do robô: nada é aprendido, com aviso no terminal. Um oponente dentro da faixa some só para aquele
 // sensor; os vizinhos continuam vendo.
 #define FUNDO_FIXO_MAX_MM 250
+// Dentro da faixa do fundo, uma leitura com sinal de pelo menos FUNDO_SINAL_FATOR vezes o mais forte do aprendizado
+// (e no mínimo FUNDO_SINAL_MIN_MCPS) é um objeto de verdade, e vale. Sem isso, o chão aprendido a 8 a 11 cm do FE no
+// robô (30/10) escondia o oponente justamente a essa distância, e o robô procurava com ele a 8 cm. O sinal do fundo é
+// gravado no aprendizado (tofcal vazio ou "fundo"): faixa gravada por firmware anterior continua escondendo tudo até
+// o aprendizado ser refeito. FUNDO_SINAL_FATOR 0 desliga.
+#define FUNDO_SINAL_FATOR    5.0f
+#define FUNDO_SINAL_MIN_MCPS 1.5f
 
 // Calibração dos ToF no dojô, passo a passo (comando "tofcal", cartão Calibração do painel). O robô fica com o centro
 // do corpo no centro do dojô, parado em ESPERA:
@@ -664,9 +671,10 @@ inline Ajustes& ajustes() {
   return a;
 }
 #define T_BUSCA_GIRO_MS   1500   // BUSCA: tempo girando nos pontos cegos sem achar nada
-#define T_BUSCA_AVANCO_MS 500    // BUSCA sem localização: avanço de uns 12 cm para dentro (rumo central) depois de cada ida e volta
+#define T_BUSCA_AVANCO_MS 500    // BUSCA: avanço de uns 12 cm, de frente para o rumo central, depois de cada ida e volta
 #define BUSCA_VARRE_DEG   100    // BUSCA sem pista: varredura de 100 graus para cada lado do rumo central, invertendo o sentido
-#define BUSCA_CENTRO_MIN_MM 60   // localização confiável e o robô mais longe que isso do centro: o rumo central é o centro do dojô
+#define BUSCA_CAIXA_DEG   30     // BUSCA atrás da caixa do rastreador: até esse ângulo o robô anda em curva, acima gira no eixo
+#define ATAQUE_CAIXA_DEG  30     // ATAQUE sem ver: caixa do rastreador além desse ângulo (oponente saiu da frente) vira BUSCA
 // Vigia com o dojô vazio (oponente caiu ou não existe). Na BUSCA, depois de VIGIA_SEM_VER_MS sem ver o oponente, de
 // uma volta inteira de giro desde a última vez que ele foi visto (VIGIA_VARREDURA_DEG) e com o rastreador achando que
 // não há oponente no alcance (existe abaixo de VIGIA_EXISTE_ENTRA, sem rumo provável), o robô para no lugar: nada de
@@ -810,6 +818,10 @@ inline Ajustes& ajustes() {
 // Volta ao centro: depois da fuga da borda (ou sempre que a localização mostra o robô longe do
 // meio), a busca leva o robô de volta para o centro do dojô, girando e procurando no caminho.
 #define RETORNO_DIST_MM      150    // abaixo disso o robô já está no meio
+// Localização conferida com cada borda: centro do dojô do lado de onde veio a borda (frente no branco e o centro na
+// frente, por exemplo) indica a localização errada, e a máquina de estados não a usa por ARENA_DUVIDA_MS
+#define ARENA_COERENCIA_DEG  20     // folga do ângulo nessa conferência (90 graus mais ou menos isso)
+#define ARENA_DUVIDA_MS      4000
 #define VEL_RETORNO_MMS      320
 // Flank: em vez de ir reto, o robô mira ao lado do oponente e chega pela lateral dele, numa curva
 // que fecha conforme a distância cai (espiral). O lado escolhido é o que tem mais espaço até a
@@ -900,20 +912,19 @@ inline Ajustes& ajustes() {
 // (PINO_LED_TRAVA, abaixo) mostram "robô travado" e o robô continua empurrando. Nas lutas
 // simuladas contra um oponente de 319 rpm nenhuma manobra ganhou mais de uma luta a mais que o
 // aviso: a Lateral e o Giro entregaram o lugar ao oponente e as outras três não mudaram nada. A
-// Recua com a ré sempre até a borda (ANTI_TRAVA_RECUA_SEGUE_MS 0) perdeu 204 de 300 lutas contra o
-// firmware igual, que vem colado na ré e empurra o robô para fora na curva; com as conferências
-// abaixo, 30 derrotas contra 26 do aviso. Só vale a pena ligar uma delas depois de
-// testar no dojô.
+// Recua (ré sempre até a linha de trás) perdeu 141 de 300 lutas contra o firmware igual, que vem
+// colado na ré e empurra o robô para fora na curva; com ANTI_TRAVA_RECUA_CONFERE 1, 19 derrotas
+// contra 17 do aviso. Contra quem não vem junto na ré, a Recua tira o robô da linha dele. Só vale a
+// pena ligar uma delas depois de testar no dojô.
 //   Só avisa  -> nenhuma linha descomentada (padrão)
 //   Lateral   -> ré em arco e volta pela lateral do oponente
 //   Torque    -> continua empurrando com um giro suave (desequilibra o oponente)
 //   Zigue     -> empurra com giro alternando de lado a cada ANTI_TRAVA_ZIGUE_MS
 //   Giro      -> giro no eixo com tensão toda por ANTI_TRAVA_GIRO_MS
 //   Pulso     -> solta as rodas por ANTI_TRAVA_SOLTA_MS e empurra de novo, em ciclos
-//   Recua     -> ré reta com a tensão toda até a borda de trás, curva de 45 graus para a diagonal e
-//                saída reta fora da linha do oponente; depois o ataque volta de lado (pedido do
-//                Felipe, 30/10, para o motor não ficar travado esquentando). Com o oponente vindo
-//                junto na ré, a ré para em uns 5 cm e o robô volta a empurrar (antitrava.h)
+//   Recua     -> ré reta com 100% até um sensor de linha de trás ver a faixa branca, curva de 45
+//                graus para a diagonal e saída reta fora da linha do oponente; depois o robô volta
+//                ao normal (pedido do Felipe, 30/10, para o motor não ficar travado esquentando)
 // Com o motor quente no modelo térmico (MOTOR_QUENTE_K, abaixo), a manobra escolhida sai depois de
 // ANTI_TRAVA_T_QUENTE_MS de empurrão travado, e não de ANTI_TRAVA_T_MS.
 // ANTI_TRAVA 0 (logo abaixo) tira o módulo inteiro, inclusive o aviso. O comando "trava N" do
@@ -950,17 +961,28 @@ inline Ajustes& ajustes() {
 #define ANTI_TRAVA_GIRO_MS   200    // giro strike: giro no eixo com tensão toda (sem a rampa de aceleração)
 #define ANTI_TRAVA_PULSO_MS  300    // pulso: ciclo de solta e empurra
 #define ANTI_TRAVA_SOLTA_MS  20     // rodas soltas em cada pulso
-#define ANTI_TRAVA_RECUA_MAX_MS 1500  // recua: tempo máximo da ré (o dojô inteiro tem 77 cm, uns 1,6 s de ré)
-#define ANTI_TRAVA_RECUA_LIVRE_MM 90  // recua: com a localização confiável, a ré acaba com a borda a isso do eixo
-#define ANTI_TRAVA_RECUA_FRENTE_MM 280 // recua: com a borda a menos disso na frente (oponente na beirada), segue empurrando
-                                       // enquanto o motor estiver frio
-#ifndef ANTI_TRAVA_RECUA_SEGUE_MS
-#define ANTI_TRAVA_RECUA_SEGUE_MS 160  // recua: oponente colado a ré inteira até aqui (ele segue): volta a empurrar e a recua
-                                       // fica desligada na luta (0 vai até a borda mesmo assim)
+// Recua: ré reta com a tensão toda (100%) até um dos sensores de linha de trás (BTE ou BTD) ver a faixa branca, curva
+// para a diagonal e saída reta; depois o robô volta ao normal (pedido do Felipe, 30/10). ANTI_TRAVA_RECUA_MAX_MS é só a
+// segurança para sensor de trás que não vê a faixa.
+#define ANTI_TRAVA_RECUA_MAX_MS 2000  // recua: tempo máximo da ré (o dojô inteiro tem 77 cm, uns 1,6 s de ré)
+// ANTI_TRAVA_RECUA_CONFERE 1 liga as conferências do simulador (desligadas de fábrica, porque cortam a ré): a ré para
+// e o robô volta a empurrar quando o oponente vem colado (no simulador, o adversário igual vem junto e derruba o robô
+// na curva: sem conferência, 141 derrotas em 300 lutas largando de frente; com ela, 19, contra 17 sem a manobra),
+// quando a localização mostra a borda a ANTI_TRAVA_RECUA_LIVRE_MM, quando falta espaço atrás e quando o oponente já
+// está na beirada com o motor frio.
+#ifndef ANTI_TRAVA_RECUA_CONFERE
+#define ANTI_TRAVA_RECUA_CONFERE 0
 #endif
-#define ANTI_TRAVA_RECUA_SOLTO_MM 30   // recua: caixa do oponente mais longe que isso do começo da ré...
+#define ANTI_TRAVA_RECUA_LIVRE_MM 90  // conferência: com a localização confiável, a ré acaba com a borda a isso do eixo
+#define ANTI_TRAVA_RECUA_FRENTE_MM 280 // conferência: com a borda a menos disso na frente (oponente na beirada), segue
+                                       // empurrando enquanto o motor estiver frio
+#ifndef ANTI_TRAVA_RECUA_SEGUE_MS
+#define ANTI_TRAVA_RECUA_SEGUE_MS 160  // conferência: oponente colado a ré inteira até aqui (ele segue): volta a empurrar e a
+                                       // recua fica desligada na luta
+#endif
+#define ANTI_TRAVA_RECUA_SOLTO_MM 30   // conferência: caixa do oponente mais longe que isso do começo da ré...
 #define ANTI_TRAVA_RECUA_FIRME_MS 30   // ...por esse tempo: ele ficou para trás (em 160 ms de ré o robô anda uns 5 cm)
-#define ANTI_TRAVA_RECUA_ATRAS_MM 250  // recua: com a localização confiável, menos espaço que isso atrás: continua empurrando
+#define ANTI_TRAVA_RECUA_ATRAS_MM 250  // conferência: com a localização confiável, menos espaço que isso atrás: segue empurrando
 #define ANTI_TRAVA_DIAG_DEG  45     // recua: giro da curva para a diagonal
 #define ANTI_TRAVA_DIAG_MAX_MS 350  // recua: tempo máximo da curva
 #define ANTI_TRAVA_SAIDA_MM  120    // recua: saída reta na diagonal, fora da linha do oponente
