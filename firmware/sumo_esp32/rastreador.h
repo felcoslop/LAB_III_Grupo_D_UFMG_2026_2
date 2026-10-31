@@ -30,6 +30,9 @@
 
 bool  rastreador_init();     // alocação e pré-cálculo das tabelas (uns 75 KB de RAM e 40 ms no boot)
 void  rastreador_zera();     // mapa de volta para "pode estar em qualquer lugar"
+// Rascunho do passo (uns 17 KB) emprestado ao aprendizado dos ToF, que roda com o robô parado; nullptr se não houver
+// rastreador ou se o pedido não couber. Quem pede garante que o rastreador_passo não roda enquanto usa a memória.
+void* rastreador_rascunho(size_t bytes);
 
 // z[i]: leitura corrigida do sensor i em mm (-1 sem nada); novo[i]: medida nova desde o último passo
 // giro_dps: giro do robô (positivo é esquerda); giroConhecido indica que o valor veio dos motores
