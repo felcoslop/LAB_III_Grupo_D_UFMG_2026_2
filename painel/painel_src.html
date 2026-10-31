@@ -964,6 +964,10 @@ function tcAvanca(pula) {
   if (tcMedindo() && !S.geo[TC.i]) TC.etapa = "fim";
 }
 function tcLinha(l) {
+  // o robô recusou o comando do passo (parado, outra medida, memória): o motivo aparece na hora, sem esperar os 9 s
+  if (TC.esperando && /^! (pare o robo antes|espere a medida em curso|sem memoria livre)/.test(l)) {
+    TC.esperando = false; $("tcErro").textContent = l.slice(2); tcUi(); return;
+  }
   const m = /^([#!]) tofcal (vazio|perto|longe)(?: (\w+))?: (.*)$/.exec(l);
   if (!m) return;
   const chave = m[2] + (m[3] || "");
