@@ -85,8 +85,11 @@ static volatile uint16_t apN[TOF_MAX], apK[TOF_MAX];
 static volatile int16_t  apMin[TOF_MAX], apMax[TOF_MAX];
 // amostras do aprendizado com nada na frente: distância corrigida e sinal (milésimos de MCPS) das medidas que passam
 // no status do chip; apT conta todas as medidas, até as sem alvo. Os dois vetores (uns 5,6 KB) ficam na memória livre
-// só durante o aprendizado: com o Wi-Fi, a memória estática da ESP32 não tem folga para eles o tempo todo.
+// só durante o aprendizado: com o Wi-Fi, a memória estática da ESP32 não tem folga para eles o tempo todo. Com o
+// rastreador ligado, eles ficam no rascunho dele (rastreador_rascunho), e o rastreador para enquanto isso: desde os
+// alcances de 650 mm (30/10) o mapa ocupa uns 78 KB, e com o Wi-Fi o malloc dos 5,6 KB falhava ("sem memoria livre").
 #define AP_AMOSTRAS 200
+static volatile bool     apEmprestado = false;   // amostras no rascunho do rastreador (que fica parado)
 static int16_t* volatile apC = nullptr;   // [TOF_MAX * AP_AMOSTRAS]
 static uint16_t* volatile apS = nullptr;
 #define AP(i, k) ((uint16_t)(i) * AP_AMOSTRAS + (k))
@@ -292,6 +295,15 @@ int16_t tof_alcance_preto(float s) {
 // ==================== fundo (peças do próprio robô no cone) ====================
 static bool aprendeComeca(uint8_t modo, uint32_t ms) {
   if (aprendendo) return false;
+  if (!apC && usaBayes) {
+    // o rascunho do rastreador: pego com o I2C reservado, entre dois ciclos da tarefa dos sensores, então o passo do
+    // rastreador não está no meio; o tofCiclo não chama o rastreador enquanto as amostras estão emprestadas
+    const size_t nC = sizeof(int16_t) * TOF_MAX * AP_AMOSTRAS, nS = sizeof(uint16_t) * TOF_MAX * AP_AMOSTRAS;
+    tof_i2c_pega();
+    uint8_t* r = (uint8_t*)rastreador_rascunho(nC + nS);
+    if (r) { apC = (int16_t*)r; apS = (uint16_t*)(r + nC); apEmprestado = true; }
+    tof_i2c_solta();
+  }
   if (!apC) apC = (int16_t*)malloc(sizeof(int16_t) * TOF_MAX * AP_AMOSTRAS);
   if (!apS) apS = (uint16_t*)malloc(sizeof(uint16_t) * TOF_MAX * AP_AMOSTRAS);
   if (!apC || !apS) { free(apC); free(apS); apC = nullptr; apS = nullptr; return false; }
@@ -330,9 +342,11 @@ uint8_t tof_aprende_modo() { return aprendendo ? apModo : 0; }
 static void liberaAmostras() {
   tof_i2c_pega();
   int16_t* c = apC; uint16_t* s = apS;
+  bool emprestado = apEmprestado;
   apC = nullptr; apS = nullptr;
+  apEmprestado = false;                            // o rastreador volta a rodar no próximo ciclo
   tof_i2c_solta();
-  free(c); free(s);
+  if (!emprestado) { free(c); free(s); }
 }
 void tof_fundo_cancela() { aprendendo = false; liberaAmostras(); }
 bool tof_fundo_aprendendo() { return aprendendo; }
@@ -949,7 +963,15 @@ static void tofCiclo() {
     if (usaBayes) { rastreador_perfil(e); rastreador_zera(); }
   }
   leSensores();
-  if (usaBayes) passoRastreador();
+  if (usaBayes) {
+    // parado enquanto o aprendizado usa o rascunho dele; na volta, mapa novo e passo sem o tempo parado no meio
+    static bool estavaEmprestado = false;
+    if (apEmprestado) estavaEmprestado = true;
+    else {
+      if (estavaEmprestado) { estavaEmprestado = false; rastreador_zera(); tPasso = millis(); }
+      passoRastreador();
+    }
+  }
   if (manutencaoLiberada && millis() - tRetry >= TOF_RETRY_MS) {
     tRetry = millis();
     bool falta = false;

@@ -198,6 +198,8 @@ static void zeraMapa() {
   est.existe = rExiste;
 }
 
+void* rastreador_rascunho(size_t bytes) { return q && bytes <= (size_t)NC * sizeof(float) ? (void*)q : nullptr; }
+
 // Alocação e pré-cálculo de todas as tabelas; chamada uma vez pelo tof_init (oponente.cpp).
 bool rastreador_init() {
   if (p) return true;
