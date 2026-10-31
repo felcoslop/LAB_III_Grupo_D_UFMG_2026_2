@@ -19,11 +19,27 @@
 #include "ajustes.h"
 #include <Wire.h>
 #include <strings.h>   // strcasecmp
+#include <Preferences.h>
+#include <math.h>
+#include <stdlib.h>
 // sinal a partir do qual uma leitura dentro da faixa do fundo vale como objeto (oponente.cpp, fundoForte)
 static float fundoLimite(uint8_t i) {
   float l = FUNDO_SINAL_FATOR * tof_fundo_sinal(i);
   return l > FUNDO_SINAL_MIN_MCPS ? l : FUNDO_SINAL_MIN_MCPS;
 }
+// Escala do giro (comando "giro"): gravada na NVS, vale desde o boot
+static void giroCarrega() {
+  Preferences pr;
+  if (pr.begin("cinem", true)) { if (pr.isKey("giro")) cinematica_giro_escala(pr.getFloat("giro", GIRO_ESCALA)); pr.end(); }
+}
+static void giroGrava(float e) {
+  cinematica_giro_escala(e);
+  Preferences pr;
+  if (pr.begin("cinem", false)) { pr.putFloat("giro", cinematica_giro_escala_atual()); pr.end(); }
+  Log.printf("# giro: escala %.2f gravada (o robo gira %.0f%% do que o modelo das rodas calcula)\n", cinematica_giro_escala_atual(),
+             100.0f * cinematica_giro_escala_atual());
+}
+
 
 static char     linha[48];          // comando que está sendo digitado
 static uint8_t  nLinha = 0;
@@ -63,6 +79,7 @@ static void ajuda() {
   Log.println(F("# tempo              duracao do ciclo (atual e pior caso)"));
   Log.println(F("# cin                modelo das rodas: velocidade, giro, feed-forward e parada"));
   Log.println(F("# mov V W MS [F]     teste parado: V mm/s e W graus/s por MS ms (ate 3000); F: 1 ignora a linha, 2 sem texto, 3 os dois"));
+  Log.println(F("# giro | giro real G escala do giro: depois de mov 0 360 1000, G = graus que o robo girou de verdade (grava)"));
   Log.println(F("# pwm E D MS [F]     teste dos fios: E% e D% de PWM (-100 a 100) por MS ms; F como no mov"));
   Log.println(F("# alinha on [S]      demo: gira no lugar, em pulsos, ate alinhar com o oponente da frente (sem busca, gira no maximo ALINHA_GIRO_MAX_DEG de cada lado; S segundos, padrao 60); alinha off para"));
   Log.println(F("# ajuste             opcoes do painel gravadas no robo: auto, linha, tof, alinha, wifi, leve, fim (ajuste NOME VALOR | ajuste padrao)"));
@@ -789,6 +806,24 @@ static void executa(char* c) {
       else { chave_forca_escuro(e); Log.printf("# perfil do oponente: %s%s\n", chave_escuro() ? "ESCURO" : "CLARO", e < 0 ? " (chave DIP 4)" : " (comando)"); }
     }
   }
+  else if (!strcmp(c, "giro")) {
+    Log.printf("# giro: escala %.2f (giro real / giro do modelo). Para medir: robo no dojo, mov 0 360 1000, veja quanto ele girou de "
+               "verdade e mande giro real GRAUS. Para trocar direto: giro 0.7\n", cinematica_giro_escala_atual());
+  }
+  else if (!strncmp(c, "giro real ", 10)) {
+    float g = atof(c + 10), est = estados_mov_giro();
+    if (g <= 0 || fabsf(est) < 30) Log.println(F("! giro real: rode antes mov 0 360 1000 e mande giro real GRAUS (o giro de verdade, em graus)"));
+    else {
+      float e = cinematica_giro_escala_atual() * g / fabsf(est);
+      if (e < 0.2f || e > 2.0f) Log.printf("! giro real: escala %.2f fora de 0,2 a 2; confira a medida\n", e);
+      else giroGrava(e);
+    }
+  }
+  else if (!strncmp(c, "giro ", 5)) {
+    float e = atof(c + 5);
+    if (e < 0.2f || e > 2.0f) Log.println(F("! uso: giro 0.7 (de 0.2 a 2), giro real GRAUS ou giro"));
+    else giroGrava(e);
+  }
   else if (!strncmp(c, "mov ", 4)) {
     float v = 0, w = 0; int ms = 0, fl = 0;
     int n = sscanf(c + 4, "%f %f %d %d", &v, &w, &ms, &fl);
@@ -835,7 +870,7 @@ static void executa(char* c) {
   else Log.printf("! comando desconhecido: %s (digite help)\n", c);
 }
 
-void debug_init() { ajuda(); lista(); ajustesImprime(); }   // no boot aparecem os comandos, a tabela de sensores e as opções do painel
+void debug_init() { giroCarrega(); ajuda(); lista(); ajustesImprime(); }   // no boot aparecem os comandos, a tabela de sensores e as opções do painel
 
 // Fim da medida do fundo (comando "fundo"): resultado de cada sensor no terminal e cabeçalho novo para o painel. Se o robô
 // sair da ESPERA no meio, a medida é cancelada (o oponente perto ou o robô andando estragariam o resultado).
