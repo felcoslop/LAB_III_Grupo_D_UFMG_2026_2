@@ -686,7 +686,8 @@ uint8_t tof_init() {
 #if COM_TAREFA
   if (!tarefa) {
     mutexI2C = xSemaphoreCreateMutex();
-    // prioridade 2, acima da tarefa ociosa; o núcleo 0 fica livre porque o firmware não liga o rádio.
+    // prioridade 2, acima da tarefa ociosa; o núcleo 0 divide o tempo com o rádio só com USAR_WIFI 1 (e o rádio
+    // desliga no start com a opção "Wi-Fi na luta desliga ao largar").
     // Pilha de 8 KB: as cópias da localização (Arena, 0,5 KB cada) e o mapa do rastreador passam
     // por ela, além do printf do Log.
     if (!mutexI2C || xTaskCreatePinnedToCore(tarefaSensores, "sensores", 8192, nullptr, 2, &tarefa, SENSORES_NUCLEO) != pdPASS) {
