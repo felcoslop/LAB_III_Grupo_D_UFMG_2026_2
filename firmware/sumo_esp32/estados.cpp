@@ -1105,17 +1105,15 @@ void estados_passo() {
       bool outroLado = P.op.visto && fabsf(P.op.angulo) > 60 && P.op.dist_mm > CONTATO_MM * 2;
       if (!P.op.visto && !P.op.contato && !empurra) { entra(BUSCA); break; }
       if (P.op.visto && !P.op.centrado && fabsf(P.op.angulo) > CENTRO_DEG + 6 && !P.op.contato && (!empurra || outroLado)) { entra(MIRA); break; }
-      // sem sensor confirmando, a caixa do rastreador diz que o oponente saiu da frente: o empurrão às cegas acaba e a
-      // BUSCA vai até a caixa (no robô, em 30/10, ele seguia reto com o oponente já do lado)
-      if (!P.op.visto && !P.op.contato && P.rumo.modo == RUMO_PROVAVEL && fabsf(P.op.angulo) > ATAQUE_CAIXA_DEG) { entra(BUSCA); break; }
     }
 #if MODO_DEFENSIVO
       cinematica_para();                             // no modo defensivo a lâmina fica parada no chão
 #else
       // empurrão na velocidade máxima, com uma correção de giro pequena (K_ATAQUE, menor que a da
       // mira) para o oponente não escorregar para fora do centro: até CENTRO_DEG o giro pedido é pequeno
-      // sem sensor confirmando (oponente colado demais para o ToF), a correção segue a caixa do rastreador
-      cinematica_comanda(VEL_MAX_MMS, (P.op.visto || P.rumo.modo == RUMO_PROVAVEL) ? K_ATAQUE * P.op.angulo : 0);
+      // sem sensor confirmando (oponente colado demais para o ToF), reto: a caixa do rastreador pula com o oponente
+      // colado, e de 30/10 a 31/10 o empurrão que seguia a caixa (e acabava com ela a mais de 30 graus) virava toquinho
+      cinematica_comanda(VEL_MAX_MMS, P.op.visto ? K_ATAQUE * P.op.angulo : 0);
 #endif
       break;
 

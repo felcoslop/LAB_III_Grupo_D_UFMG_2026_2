@@ -90,6 +90,10 @@ static void luta() {
 int main() {
   memset(&P, 0, sizeof(P));
   cinematica_init(); estados_init(); chave_init(); arena_init();
+#if ANTI_TRAVA
+  confere(ANTI_TRAVA_MANOBRA == MT_RECUA, "de fabrica, o empurrao travado sai com a recua (manobra 6)", ANTI_TRAVA_MANOBRA);
+  antitrava_define(MT_NENHUMA);                  // os testes de cada manobra escolhem a deles
+#endif
 
   luta();
   confere(estado_atual() == BUSCA, "start + 5 s: entra na BUSCA", estado_atual());
@@ -562,16 +566,12 @@ int main() {
   caixa(0); passo(300);
   confere(pwmE > 100 && abs(pwmE - pwmD) <= 4, "BUSCA com a caixa na frente: anda reto", pwmE - pwmD);
 
-  // ATAQUE às cegas depois do contato: a correção do giro segue a caixa do rastreador, e a caixa além de ATAQUE_CAIXA_DEG
-  // (o oponente saiu da frente) encerra o empurrão e passa para a BUSCA atrás dela
+  // ATAQUE às cegas depois do contato: empurrão reto até EMPURRA_SEGURA_MS, mesmo com a caixa do rastreador pulando para o
+  // lado (com o oponente colado ela pula; seguir a caixa virava toquinho no robô em 31/10)
   luta(); oponente(true, 0, 30); P.op.contato = true; passo(200);
   confere(estado_atual() == ATAQUE, "contato de frente: ATAQUE", estado_atual());
-  caixa(8); passo(40);
-  confere(estado_atual() == ATAQUE && cinematica_w_dps() > 3, "ATAQUE sem ver, caixa a +8 graus: segue empurrando e corrige para a esquerda", cinematica_w_dps());
-  caixa(45); passo(4);
-  confere(estado_atual() == BUSCA, "ATAQUE sem ver, caixa a +45 graus: o empurrao acaba e a BUSCA vai atras da caixa", estado_atual());
-  passo(200);
-  confere(pwmD > 0 && pwmE < 0, "... girando para a caixa (esquerda)", pwmD - pwmE);
+  caixa(45); passo(200);
+  confere(estado_atual() == ATAQUE && pwmE > 230 && pwmD > 230, "ATAQUE sem ver, caixa pulando a +45 graus: segue empurrando reto", pwmE - pwmD);
 
   // localização conferida na borda: a frente no branco com o centro do dojô estimado na frente é localização errada; por
   // ARENA_DUVIDA_MS o giro da borda vai para longe da faixa, como sem localização, e não para o centro estimado

@@ -276,18 +276,17 @@ inline const CfgToF* tof_em_uso() {
 //      encurta o alcance em oponente preto: o terminal mostra até onde ele continua visível.
 //   3. confirmação: a medida só vale depois de TOF_CONFIRMA medidas seguidas na mesma distância (diferença de até
 //      TOF_SALTO_MM + TOF_SALTO_FRAC vezes a distância); antes disso ela é "sem informação". Com 2, a primeira medida
-//      de um alvo novo espera a seguinte (uns 20 ms). TOF_CONFIRMA 1 desliga esta camada. Com 3 (31/10, pedido do
-//      Felipe: o radar piscava e a seta da busca ia para o lado da piscada), a medida espera mais uma (uns 20 ms a mais):
-//      no simulador com o chão no cone e sem o tofcal vazio, o tempo com leitura falsa aceita caiu de 66% para 41% e o
-//      oponente fantasma de 33 para 20 em 42 casos sem oponente; as lutas ficaram iguais (288 com pessoas: 191/59/38
-//      contra 190/60/38).
+//      de um alvo novo espera a seguinte (uns 20 ms). TOF_CONFIRMA 1 desliga esta camada. Com 3 (testado em 31/10), o
+//      simulador com o chão no cone e sem o tofcal vazio aceitou leitura falsa em 41% do tempo, contra 66% com 2, mas no
+//      robô ele passou a demorar para ver o adversário de lado durante o giro da busca, e voltou para 2: contra as
+//      piscadas do chão vale o tofcal vazio.
 // O comando "tofiltro 0" desliga as três camadas sem regravar (fica gravado; "tofiltro 1" liga de novo).
 #define TOF_FILTRO_STATUS    1
 #define TOF_STATUS_PERTO_MM  60
 #define TOF_SINAL_MIN_MCPS   0.0f
 #define TOF_SINAL_MARGEM     1.25f
 #define TOF_SINAL_TETO_MCPS  1.2f
-#define TOF_CONFIRMA         3      // 1 a 3
+#define TOF_CONFIRMA         2      // 1 a 3
 #define TOF_SALTO_MM         40
 #define TOF_SALTO_FRAC       0.10f
 #define TOF_TIMEOUT_MS    150     // sem medida nova por esse tempo, a leitura é descartada
@@ -678,7 +677,6 @@ inline Ajustes& ajustes() {
 #define T_BUSCA_AVANCO_MS 500    // BUSCA: avanço de uns 12 cm, de frente para o rumo central, depois de cada ida e volta
 #define BUSCA_VARRE_DEG   100    // BUSCA sem pista: varredura de 100 graus para cada lado do rumo central, invertendo o sentido
 #define BUSCA_CAIXA_DEG   30     // BUSCA atrás da caixa do rastreador: até esse ângulo o robô anda em curva, acima gira no eixo
-#define ATAQUE_CAIXA_DEG  30     // ATAQUE sem ver: caixa do rastreador além desse ângulo (oponente saiu da frente) vira BUSCA
 // Vigia com o dojô vazio (oponente caiu ou não existe). Na BUSCA, depois de VIGIA_SEM_VER_MS sem ver o oponente, de
 // uma volta inteira de giro desde a última vez que ele foi visto (VIGIA_VARREDURA_DEG) e com o rastreador achando que
 // não há oponente no alcance (existe abaixo de VIGIA_EXISTE_ENTRA, sem rumo provável), o robô para no lugar: nada de
@@ -940,12 +938,11 @@ inline Ajustes& ajustes() {
 //#define ANTI_TRAVA_MANOBRA   3   // Zigue
 //#define ANTI_TRAVA_MANOBRA   4   // Giro
 //#define ANTI_TRAVA_MANOBRA   5   // Pulso
-//#define ANTI_TRAVA_MANOBRA   6   // Recua (ré até a borda e saída na diagonal)
 #ifndef ANTI_TRAVA
 #define ANTI_TRAVA           1
 #endif
 #ifndef ANTI_TRAVA_MANOBRA
-#define ANTI_TRAVA_MANOBRA   0     // Só avisa
+#define ANTI_TRAVA_MANOBRA   6     // Recua, de fábrica desde 31/10 (pedido do Felipe); 0 só avisa
 #endif
 #define ANTI_TRAVA_T_MS      1200   // caixa parada no ataque por mais disso: travado
 #define ANTI_TRAVA_T_QUENTE_MS 600  // o mesmo com o motor quente (limite térmico ligado)
