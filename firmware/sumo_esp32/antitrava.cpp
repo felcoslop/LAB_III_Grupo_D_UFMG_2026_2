@@ -15,6 +15,7 @@ static bool     ativa = false;
 static uint32_t tIni = 0;                       // começo da manobra em andamento
 static uint32_t tPausa = 0;                     // fim da última manobra
 static uint32_t tRef = 0;                       // começo da janela com a caixa parada (0 sem janela)
+static uint32_t tPerto = 0;                     // última volta com o oponente perto ou encostado
 static uint32_t tFora = 0;                      // começo da saída da caixa da tolerância (0 dentro)
 static float    dRef = 0, aRef = 0;             // caixa no começo da janela (mm, graus)
 static int8_t   lado = 1;                       // +1 esquerda, -1 direita
@@ -191,6 +192,10 @@ bool antitrava_passo(bool podeAgir) {
   }
   bool perto = (P.op.visto || P.op.contato) &&
                (P.op.contato || (P.op.dist_mm >= 0 && P.op.dist_mm <= ANTI_TRAVA_PERTO_MM));
+  // colado demais, o ToF perde o oponente por instantes: uma falha de até ANTI_TRAVA_FORA_MS * 2 não zera a janela (sem
+  // isso, no empurrão travado a janela recomeçava a cada falha e a recua demorava ou nem saía)
+  if (perto) tPerto = P.t_ms | 1;
+  else if (tPerto && P.t_ms - tPerto < 2 * ANTI_TRAVA_FORA_MS) perto = true;
   if (!podeAgir || !perto || (tPausa && P.t_ms - tPausa < ANTI_TRAVA_PAUSA_MS)) { tRef = 0; return false; }
   float d = hypotf(P.op.x, P.op.y), a = atan2f(P.op.y, P.op.x) * (float)RAD_TO_DEG;
   if (!tRef) { tRef = P.t_ms; dRef = d; aRef = a; tFora = 0; return false; }
@@ -232,7 +237,7 @@ bool antitrava_passo(bool podeAgir) {
   emCurso = manobra;
   if (emCurso == MT_LATERAL && !espacoAtras()) emCurso = MT_TORQUE;   // sem espaço atrás, a ré entregaria a luta
   if (emCurso == MT_RECUA)
-    Log.printf("# caixa parada ha %u ms a %.0f mm e %+.0f graus%s: manobra recua (re ate a borda e saida na diagonal)\n",
+    Log.printf("# caixa parada ha %u ms a %.0f mm e %+.0f graus%s: manobra recua (re ate a linha de tras e saida na diagonal)\n",
                (unsigned)(P.t_ms - tRef), d, a, cinematica_limite_termico() ? " com o motor quente" : "");
   else
     Log.printf("# caixa parada ha %u ms a %.0f mm e %+.0f graus%s: manobra %s para a %s\n", (unsigned)(P.t_ms - tRef), d, a,

@@ -950,7 +950,12 @@ inline Ajustes& ajustes() {
 #ifndef ANTI_TRAVA_MANOBRA
 #define ANTI_TRAVA_MANOBRA   6     // Recua, de fábrica desde 31/10 (pedido do Felipe); 0 só avisa
 #endif
-#define ANTI_TRAVA_T_MS      1200   // caixa parada no ataque por mais disso: travado
+// Tempo da recua inteira contra a regra (RoboCore 9.4.1 e CoRA 2026: robôs presos sem progresso por 5 s encerram o
+// round): reconhecimento em ANTI_TRAVA_T_MS (1 s), ré até a linha de trás em no máximo ANTI_TRAVA_RECUA_MAX_MS (1,6 s,
+// o dojô inteiro de ré), curva em até ANTI_TRAVA_DIAG_MAX_MS (0,35 s) e saída reta em até ANTI_TRAVA_SAIDA_MAX_MS
+// (0,4 s): no pior caso o robô volta a buscar e atacar 3,35 s depois de travar, com 1,65 s de folga, e os robôs
+// já se separam quando a ré começa, 1 s depois de travar.
+#define ANTI_TRAVA_T_MS      1000   // caixa parada no ataque por mais disso: travado
 #define ANTI_TRAVA_T_QUENTE_MS 600  // o mesmo com o motor quente (limite térmico ligado)
 #define ANTI_TRAVA_TOL_MM    25     // tolerância da distância da caixa (erro do rastreador perto de 10 mm)
 #define ANTI_TRAVA_TOL_DEG   12     // tolerância do lado da caixa (erro do rastreador de 3 a 8 graus na frente)
@@ -971,7 +976,7 @@ inline Ajustes& ajustes() {
 // Recua: ré reta com a tensão toda (100%) até um dos sensores de linha de trás (BTE ou BTD) ver a faixa branca, curva
 // para a diagonal e saída reta; depois o robô volta ao normal (pedido do Felipe, 30/10). ANTI_TRAVA_RECUA_MAX_MS é só a
 // segurança para sensor de trás que não vê a faixa.
-#define ANTI_TRAVA_RECUA_MAX_MS 2000  // recua: tempo máximo da ré (o dojô inteiro tem 77 cm, uns 1,6 s de ré)
+#define ANTI_TRAVA_RECUA_MAX_MS 1600  // recua: tempo máximo da ré (o dojô inteiro tem 77 cm, uns 1,6 s de ré)
 // ANTI_TRAVA_RECUA_CONFERE 1 liga as conferências do simulador (desligadas de fábrica, porque cortam a ré): a ré para
 // e o robô volta a empurrar quando o oponente vem colado (no simulador, o adversário igual vem junto e derruba o robô
 // na curva: sem conferência, 141 derrotas em 300 lutas largando de frente; com ela, 19, contra 17 sem a manobra),
