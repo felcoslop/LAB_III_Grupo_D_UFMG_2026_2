@@ -1134,17 +1134,6 @@ static void fundeBayes(Oponente& op) {
   bool centroOk = idxCentro >= 0 && ok[idxCentro];
   bool centroVe = centroOk ? (op.mascara & (1u << idxCentro)) != 0 : true;
   op.centrado  = op.visto && centroVe && fabsf(e.angulo) <= CENTRO_DEG;
-  // Sensor do meio lendo o oponente perto (31/10): parado, no painel, o FC achava o adversário a 15 cm, mas na luta o robô
-  // mirava com giros pequenos sem atacar, porque o ângulo do mapa, girado pelo giro estimado das rodas, não ficava dentro
-  // de CENTRO_DEG. Com o mapa vendo o oponente e o FC lendo algo até CENTRO_DIRETO_MM, ele está no cone do FC: vale como
-  // centrado, com o ângulo limitado a CENTRO_DEG (regra do Blackbook: ataque com o sensor central vendo).
-  if (!op.centrado && op.visto && centroOk) {
-    int16_t f = filtrado[idxCentro];
-    if (f > 0 && f <= CENTRO_DIRETO_MM) {
-      op.centrado = true;
-      op.angulo = constrain(op.angulo, -(float)CENTRO_DEG, (float)CENTRO_DEG);
-    }
-  }
   // O lado para procurar é onde o mapa diz que ele está, mesmo sem ver. Bem na frente
   // (menos de 3 graus) qualquer lado serve e o anterior fica, para não ficar trocando.
   // Com a arena vazia (existe baixo) o lado também não muda.
