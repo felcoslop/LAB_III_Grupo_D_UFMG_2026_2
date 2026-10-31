@@ -121,7 +121,7 @@ Com 3 estratégias, 6 oponentes, claro e escuro e 15 largadas cada (540 lutas), 
 | 5 com o par de trás (5t) | 186 | 63 | 39 | 8,1 s | 0 (máximo 0,8 s) | 771 |
 | 7 | 188 | 61 | 39 | 5,7 s | 0 (máximo 1,1 s) | 324 |
 
-Na versão final do firmware (31/10, à noite: alcances de 650, 200 e 220 mm, recua de fábrica, empurrão reto até a borda, volta inteira na busca e escala do giro), as mesmas 288 lutas deram, com 7 ToF, 169 vitórias, 113 derrotas e 6 empates; com o 5t, 167 e 110 e 11; nenhuma queda própria. As derrotas a mais em relação ao robô que só avisa vêm da recua: o adversário do simulador continua empurrando e vem colado na ré.
+Na versão final do firmware (31/10, à noite: alcances de 650, 200 e 220 mm, recua de fábrica, empurrão reto até a borda, volta inteira na busca e escala do giro), as mesmas 288 lutas deram, com 7 ToF, 169 vitórias, 116 derrotas e 3 empates; com o 5t, 168, 109 e 11; nenhuma queda própria. As derrotas a mais em relação ao robô que só avisa vêm da recua: o adversário do simulador continua empurrando e vem colado na ré.
 
 Com os alcances de 400 e 450 mm, o zigue-zague novo do Fan out e a plateia a 60 a 120 cm da borda (30/10, as mesmas 288 lutas): 7 ToF 190 vitórias, 53 derrotas e 45 empates; 5t 190, 51 e 47; nenhuma queda própria e nenhum instante mirando a plateia. Com a plateia a 12 a 80 cm (`-P 0.12:0.8`), os alcances novos fazem o 5t mirar gente por mais de 3 s em 3 lutas e, num round de dojô vazio com o Flank, a vigia não começa: com gente tão perto, os alcances voltam para 140 e 200 mm.
 
@@ -238,21 +238,21 @@ A carga em cada apoio sai do equilíbrio de momentos com o peso, a aceleração 
 
 ### Resultado
 
-Na bateria de 180 lutas (3 estratégias, adversário preto e branco, 1000, 600 e 319 rpm, 10 largadas sorteadas cada, estratégia do adversário sorteada), o Grupo D venceu 27, perdeu 143 e empatou 10, sem nenhuma queda própria, com a versão final do firmware (31/10, à noite), a recua de fábrica no Grupo D e o adversário só avisando. Com o Grupo D também só avisando (até 31/10), as mesmas lutas deram 45, 66 e 69. Com 400 e 450 mm nos lados e atrás (bateria anterior do mesmo dia), as 180 lutas deram 51, 33 e 96.
+Na bateria de 180 lutas (3 estratégias, adversário preto e branco, 1000, 600 e 319 rpm, 10 largadas sorteadas cada, estratégia do adversário sorteada), o Grupo D venceu 23, perdeu 147 e empatou 10, sem nenhuma queda própria, com a versão final do firmware (31/10, à noite), a recua de fábrica no Grupo D e o adversário só avisando. Com o Grupo D também só avisando (até 31/10), as mesmas lutas deram 45, 66 e 69. Com 400 e 450 mm nos lados e atrás (bateria anterior do mesmo dia), as 180 lutas deram 51, 33 e 96.
 
 | Adversário | Vitórias | Derrotas | Empates |
 |---|---|---|---|
-| 1000 rpm | 22 | 28 | 10 |
+| 1000 rpm | 18 | 32 | 10 |
 | 600 rpm | 5 | 55 | 0 |
 | 319 rpm, igual | 0 | 60 | 0 |
 
 | Largada do Grupo D | Vitórias | Derrotas | Empates |
 |---|---|---|---|
-| de frente para o adversário | 9 | 43 | 2 |
+| de frente para o adversário | 5 | 47 | 2 |
 | de lado | 4 | 29 | 3 |
 | de costas | 14 | 71 | 5 |
 
-O motor de 1000 rpm tem um terço do torque: travado, ele empurra com uns 7,4 N, abaixo dos 8,5 a 9,6 N que os pneus do Grupo D aguentam. O de 600 rpm empurra com 13,5 N, acima do limite de tração do pneu, então esbarra no mesmo limite do de 319 rpm: contra os dois, o empurrão trava. Só avisando, os robôs ficavam empurrando de frente até o fim (empate); com a recua, o adversário do simulador, que continua empurrando, vem colado na ré e tira o Grupo D na curva, e 115 das 143 derrotas são contra esses dois motores. Sem contar a recua, as derrotas vêm da largada de costas e de lado: com 200 e 220 mm nos lados e atrás, o robô só vê quem chega pela lateral ou pela traseira quando ele já está perto. Com o atrito do pneu 20% menor (pó no dojô), na bateria de 27/10, as 180 lutas deram 65 vitórias, 53 derrotas e 62 empates, e o empurrão contra o de 1000 rpm levou uns 13 s; a restituição de 0,2 ou 0,6 quase não muda nada.
+O motor de 1000 rpm tem um terço do torque: travado, ele empurra com uns 7,4 N, abaixo dos 8,5 a 9,6 N que os pneus do Grupo D aguentam. O de 600 rpm empurra com 13,5 N, acima do limite de tração do pneu, então esbarra no mesmo limite do de 319 rpm: contra os dois, o empurrão trava. Só avisando, os robôs ficavam empurrando de frente até o fim (empate); com a recua, o adversário do simulador, que continua empurrando, vem colado na ré e tira o Grupo D na curva, e 115 das 147 derrotas são contra esses dois motores. Sem contar a recua, as derrotas vêm da largada de costas e de lado: com 200 e 220 mm nos lados e atrás, o robô só vê quem chega pela lateral ou pela traseira quando ele já está perto. Com o atrito do pneu 20% menor (pó no dojô), na bateria de 27/10, as 180 lutas deram 65 vitórias, 53 derrotas e 62 empates, e o empurrão contra o de 1000 rpm levou uns 13 s; a restituição de 0,2 ou 0,6 quase não muda nada.
 
 ### Otimização do ataque com os motores de 319 rpm
 
