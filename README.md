@@ -450,7 +450,7 @@ A leitura dos ToF passa por três camadas, cada uma ajustável no `config.h`:
 
 1. **Status do chip** (`TOF_FILTRO_STATUS`): só vale a medida que o VL53L0X marca como completa; as de alvo perto demais valem até 60 mm, para o oponente encostado continuar aparecendo.
 2. **Sinal mínimo** (`TOF_SINAL_*`): o aprendido no `tofcal` ou no `fundo`, no máximo 1,2 MCPS.
-3. **Confirmação** (`TOF_CONFIRMA`): a medida só vale depois de 2 medidas seguidas na mesma distância, uns 20 ms a mais para um alvo novo.
+3. **Confirmação** (`TOF_CONFIRMA`): a medida só vale depois de 3 medidas seguidas na mesma distância, uns 40 ms a mais para um alvo novo (com 2, até 31/10, o radar ainda piscava com o chão e a seta da busca ia para o lado da piscada).
 
 O `tofdiag` (botão **Diagnóstico dos ToF**) mede 3 s e mostra, para cada sensor, quantas medidas cada camada jogou fora, quantas valeram, o sinal e a luz ambiente: com nada na frente, "valem" deve ficar perto de zero, e luz ambiente acima de 1 MCPS é sol ou lâmpada halógena. `tofiltro 0` (botão **Desligar**) desliga as três camadas sem regravar o firmware, e `tofiltro 1` liga de novo. Antes do start, um ToF que lê menos de 15 mm aparece como OBSTRUIDO no `lista` (fio, lâmina ou poeira na frente da lente).
 
