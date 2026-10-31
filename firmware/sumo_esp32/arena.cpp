@@ -6,6 +6,7 @@
 #include "arena.h"
 #include "config.h"
 #include <math.h>
+#include <stdlib.h>
 
 static const float R_DOJO = DOHYO_DIAMETRO_MM / 2.0f;
 static const float R_FAIXA = R_DOJO - BORDA_FAIXA_MM;     // começo da faixa branca
@@ -25,8 +26,10 @@ static float    sv[ARENA_N], sg[ARENA_N];
 // arrastado, e a borda escolhe as hipóteses certas na reamostragem.
 static float    ca[ARENA_N], cg[ARENA_N], ex[ARENA_N], ey[ARENA_N];
 static bool     contatoAnt = false;
-static float    qx[ARENA_N], qy[ARENA_N], qv[ARENA_N], qg[ARENA_N];   // rascunho da reamostragem
-static float    qca[ARENA_N], qcg[ARENA_N], qex[ARENA_N], qey[ARENA_N];
+// Rascunho da reamostragem (8 vetores, uns 19 KB): na memória livre, reservado uma vez no boot (arena_init), porque
+// na memória estática da ESP32 não cabia mais com o Wi-Fi no core 3.3 (31/10: dram0_0_seg estourou por 8 bytes).
+struct Rascunho { float x[ARENA_N], y[ARENA_N], v[ARENA_N], g[ARENA_N], ca[ARENA_N], cg[ARENA_N], ex[ARENA_N], ey[ARENA_N]; };
+static Rascunho* rq = nullptr;
 static bool     valida = false;
 static uint32_t tAnt = 0, tPasso = 0;
 static float    accDx = 0, accDth = 0, accDt = 0;           // movimento estimado desde o último passo
@@ -122,7 +125,7 @@ static void calculaSaida() {
   TRAVA(); saida = a; DESTRAVA();
 }
 
-void arena_init() { valida = false; TRAVA(); saida = Arena{}; DESTRAVA(); tAnt = micros(); }
+void arena_init() { if (!rq) rq = (Rascunho*)malloc(sizeof(Rascunho)); valida = false; TRAVA(); saida = Arena{}; DESTRAVA(); tAnt = micros(); }
 
 static float escalaInicial() {
   float e = 1.0f + ARENA_RUIDO_MOV * gauss();
@@ -256,7 +259,9 @@ static void correcao(uint16_t cru, uint16_t confirmado) {
   float n2 = 0;
   for (int k = 0; k < ARENA_N; k++) { pw[k] /= tot; n2 += pw[k] * pw[k]; }
   // reamostragem sistemática quando o número efetivo de partículas cai abaixo da metade
-  if (1.0f / n2 < ARENA_N * 0.5f) {
+  if (rq && 1.0f / n2 < ARENA_N * 0.5f) {     // sem o rascunho (boot sem memória), sem reamostragem
+    float* qx = rq->x; float* qy = rq->y; float* qv = rq->v; float* qg = rq->g;
+    float* qca = rq->ca; float* qcg = rq->cg; float* qex = rq->ex; float* qey = rq->ey;
     float passo = 1.0f / ARENA_N, u = aleat() * passo, acum = pw[0];
     int i = 0;
     for (int k = 0; k < ARENA_N; k++) {
