@@ -302,6 +302,7 @@ inline const CfgToF* tof_em_uso() {
 // Fusão (Blackbook, capítulos 2 e 10)
 #define FUSAO_PERDE_MS    100     // sem confirmação de nenhum sensor por esse tempo, o alvo é perdido
 #define CENTRO_DEG        7       // |ângulo| até esse valor, com o sensor central vendo, conta como centrado
+#define CENTRO_DIRETO_MM  400     // FC lendo algo até essa distância, com o oponente visto pelo mapa: centrado, mesmo com o ângulo do mapa fora
 
 // FUSAO_BAYES 1 liga o rastreador bayesiano em grade (rastreador.cpp): ele sabe que existe
 // no máximo um oponente quadrado de OPONENTE_LADO_MM e usa também o que os sensores NÃO
