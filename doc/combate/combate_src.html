@@ -249,15 +249,15 @@ details .texto p { margin: 0; }
         <div class="grupo">
           <h3>Empurrão travado (Grupo D)</h3>
           <div class="segmentos a" id="selTrava">
-            <button type="button" data-v="0" aria-pressed="true">Só avisa</button>
+            <button type="button" data-v="0" aria-pressed="false">Só avisa</button>
             <button type="button" data-v="1" aria-pressed="false">Lateral</button>
             <button type="button" data-v="2" aria-pressed="false">Torque</button>
             <button type="button" data-v="3" aria-pressed="false">Zigue</button>
             <button type="button" data-v="4" aria-pressed="false">Giro</button>
             <button type="button" data-v="5" aria-pressed="false">Pulso</button>
-            <button type="button" data-v="6" aria-pressed="false">Recua</button>
+            <button type="button" data-v="6" aria-pressed="true">Recua</button>
           </div>
-          <p class="nota" id="notaTrava">Caixa do rastreador parada por 1,2 s no ataque: o firmware só avisa no log, como vem configurado.</p>
+          <p class="nota" id="notaTrava">Caixa do rastreador parada por 1,2 s no ataque: a recua, como o firmware vem configurado desde 31/10.</p>
         </div>
         <div class="grupo">
           <h3>Controle manual</h3>
@@ -661,7 +661,7 @@ function redimensiona() {
 new ResizeObserver(redimensiona).observe(vista);
 
 // ==================== controles da tela ====================
-const escolha = { estrA: 0, cor: 0, motor: 1, estrB: -1, pos: 0, posB: -1, vel: 1, manual: 0, trava: 0 };
+const escolha = { estrA: 0, cor: 0, motor: 1, estrB: -1, pos: 0, posB: -1, vel: 1, manual: 0, trava: 6 };
 function segmentos(id, chave, aoMudar) {
   const el = $(id);
   el.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
@@ -674,14 +674,15 @@ segmentos("selEstrA", "estrA"); segmentos("selCor", "cor", notaDip); segmentos("
 segmentos("selEstrB", "estrB"); segmentos("selPos", "pos"); segmentos("selPosB", "posB"); segmentos("selVel", "vel");
 const AVISO_IGUAL = " Contra o adversário de 319 rpm, que empurra de volta, o simulador dá derrota: sem a força das rodas o robô é levado para trás.";
 const NOTA_TRAVA = [
-  "Caixa do rastreador parada por 1,2 s no ataque: o firmware só avisa (alerta de robô travado e linha no log), como vem configurado.",
+  "Caixa do rastreador parada por 1,2 s no ataque: o firmware só avisa (alerta de robô travado e linha no log), como vinha configurado até 31/10.",
   "Ré em arco para o lado com mais espaço e volta em arco pela lateral do oponente. Vale a partir da próxima luta." + AVISO_IGUAL,
   "Continua empurrando com giro de 150 graus por segundo para o lado com mais espaço, por 0,5 s. Vale a partir da próxima luta." + AVISO_IGUAL,
   "Empurra com giro alternando o lado a cada 125 ms, por 0,5 s. Vale a partir da próxima luta." + AVISO_IGUAL,
   "Giro no eixo por 0,2 s, com tensão toda desde o primeiro instante, e volta a mirar. Com o oponente empurrando, o robô gira só uns 10 graus. Vale a partir da próxima luta." + AVISO_IGUAL,
   "Solta as rodas por 20 ms e volta a empurrar, três vezes: não muda a luta no simulador. Vale a partir da próxima luta.",
-  "Ré reta com 100% até a linha branca de trás, curva de 45 graus para a diagonal e saída reta de 12 cm fora da linha do oponente; depois o robô volta ao normal. Vale a partir da próxima luta. Contra o robô igual, que continua empurrando e vem colado na ré, o simulador dá 141 derrotas em 300 lutas largando de frente, contra 17 sem manobra: na curva, o adversário empurra o robô para fora."];
+  "Ré reta com 100% até a linha branca de trás, curva de 45 graus para a diagonal e saída reta de 12 cm fora da linha do oponente; depois o robô volta ao normal. Vale a partir da próxima luta. Contra o robô igual, que continua empurrando e vem colado na ré, o simulador dá 141 derrotas em 300 lutas largando de frente, contra 17 sem manobra: na curva, o adversário empurra o robô para fora. É a manobra de fábrica desde 31/10."];
 segmentos("selTrava", "trava", () => { $("notaTrava").textContent = NOTA_TRAVA[escolha.trava]; });
+$("notaTrava").textContent = NOTA_TRAVA[escolha.trava];
 segmentos("selManual", "manual", () => {
   $("manche").hidden = escolha.manual === 0;
   $("notaManual").textContent = escolha.manual === 0 ? "Os dois robôs seguem o firmware."
