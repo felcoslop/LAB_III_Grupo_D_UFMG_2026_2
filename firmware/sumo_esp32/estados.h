@@ -30,6 +30,7 @@ void        estados_parar();          // retorno para ESPERA (comando "stop")
 // (controle remoto do painel, que vale com a linha marcando ou não); TESTE_QUIETO 2 não escreve as linhas "# mov" e
 // "# pwm" (o controle por teclado manda um teste a cada 120 ms)
 enum : uint8_t { TESTE_IGNORA_BORDA = 1, TESTE_QUIETO = 2 };
+float       estados_mov_giro();       // giro estimado (graus) no fim do último "mov", para o comando "giro real"
 void        estados_teste_mov(float v_mms, float w_dps, uint16_t ms, uint8_t flags = 0);   // movimento de teste em ESPERA (comando "mov")
 void        estados_teste_pwm(int8_t esq_pct, int8_t dir_pct, uint16_t ms, uint8_t flags = 0); // PWM direto em cada roda (comando "pwm")
 bool        estados_teste_ativo();    // true durante um teste mov ou pwm

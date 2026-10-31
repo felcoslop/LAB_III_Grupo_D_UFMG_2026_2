@@ -450,6 +450,11 @@ inline int16_t borda_y(uint8_t i) {
 #define RODA_LARGURA_MM   20.0f    // largura do pneu no STEP (só o desenho do painel usa)
 // distância entre os centros dos pneus, medida no STEP LAB3-Modelagem (10/2026); conferir no chassi
 #define BITOLA_MM         126.8f
+// Giro de verdade dividido pelo giro do modelo das rodas. Girando no eixo, o pneu arrasta de lado e o robô gira menos que
+// o modelo calcula; sem encoder, só a medida no dojô corrige. Com o modelo acima do real, a varredura da busca, o giro da
+// borda e a diagonal da recua ficam curtos, e a caixa bayesiana gira mais que o robô. Medida: "mov 0 360 1000" no dojô,
+// conferir quanto o robô girou de verdade e mandar "giro real GRAUS" (grava no robô); "giro" mostra o valor em uso.
+#define GIRO_ESCALA       1.0f
 #define ACEL_MAX_MMS2     6000.0f  // limite das manobras normais, abaixo da tração (atrito ~1)
 #define FREIO_MIN_MMS2    4400.0f  // pior frenagem: roda patinando, atrito 0,7 e 80% do peso nas rodas
 #define BORDA_FAIXA_MM    25.0f    // largura da faixa branca da borda (regra RoboCore)
@@ -677,6 +682,7 @@ inline Ajustes& ajustes() {
 #define T_BUSCA_AVANCO_MS 500    // BUSCA: avanço de uns 12 cm, de frente para o rumo central, depois de cada ida e volta
 #define BUSCA_VARRE_DEG   100    // BUSCA sem pista: varredura de 100 graus para cada lado do rumo central, invertendo o sentido
 #define BUSCA_CAIXA_DEG   30     // BUSCA atrás da caixa do rastreador: até esse ângulo o robô anda em curva, acima gira no eixo
+#define BUSCA_PONTAS_VOLTA 6     // BUSCA sem pista: depois de tantas pontas da varredura (3 para cada lado), uma volta inteira
 // Vigia com o dojô vazio (oponente caiu ou não existe). Na BUSCA, depois de VIGIA_SEM_VER_MS sem ver o oponente, de
 // uma volta inteira de giro desde a última vez que ele foi visto (VIGIA_VARREDURA_DEG) e com o rastreador achando que
 // não há oponente no alcance (existe abaixo de VIGIA_EXISTE_ENTRA, sem rumo provável), o robô para no lugar: nada de

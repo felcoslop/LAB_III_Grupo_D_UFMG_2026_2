@@ -134,7 +134,10 @@ void cinematica_comanda(float v_mms, float w_dps, Perfil perfil) {
 void cinematica_para() { cinematica_comanda(0, 0, PERFIL_BORDA); }
 
 float cinematica_v_mms()     { return (rodaE + rodaD) / 2.0f; }
-float cinematica_w_dps()     { return (rodaD - rodaE) / BITOLA_MM * (float)RAD_TO_DEG; }
+static float giroEscala = GIRO_ESCALA;       // giro real / giro do modelo (comando "giro", config.h)
+float cinematica_w_dps()     { return giroEscala * (rodaD - rodaE) / BITOLA_MM * (float)RAD_TO_DEG; }
+void  cinematica_giro_escala(float e) { if (e >= 0.2f && e <= 2.0f) giroEscala = e; }
+float cinematica_giro_escala_atual()  { return giroEscala; }
 float cinematica_giro()      { return giroAcum; }
 void  cinematica_rodas_travadas(bool t) { travadas = t; }
 float cinematica_aquecimento_k()  { return aquecE > aquecD ? aquecE : aquecD; }

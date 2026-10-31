@@ -73,13 +73,16 @@ static uint8_t  buscaVoltas = 0;      // pontas da varredura da BUSCA desde o ú
 static float    buscaCentro = 0;      // rumo central da varredura no referencial da odometria (giro acumulado, graus)
 static float    buscaRelAnt = 0;      // ângulo da frente em relação ao rumo central na volta anterior
 static bool     buscaNova = true;     // a varredura recomeça na próxima volta sem pista
+static uint8_t  buscaPontas = 0;      // pontas da varredura desde o começo dela ou desde a última volta inteira
+static bool     buscaVolta = false;   // volta inteira no eixo em andamento (depois de BUSCA_PONTAS_VOLTA pontas)
+static float    buscaVoltaMarco = 0;  // giro no começo da volta inteira
 // Começo da varredura: o rumo central é a frente de agora, que aponta para onde o oponente estava (a busca começa logo
 // depois de perdê-lo, ou depois de ir atrás da caixa do rastreador) ou, depois da fuga da borda, para dentro do dojô. O
 // primeiro sentido é o do rumo do rastreador: o lado do mapa com mais chance de ter o oponente, ou o último lado em
 // que ele apareceu. Em 30/10 a varredura chegou a ficar centrada no centro do dojô pela localização, e o robô virava
 // para longe do oponente que tinha acabado de sumir dos sensores (ia de um lado para o outro com ele a 8 cm).
 static void buscaComeca() {
-  buscaCentro = cinematica_giro(); buscaRelAnt = 0; buscaVoltas = 0;
+  buscaCentro = cinematica_giro(); buscaRelAnt = 0; buscaVoltas = 0; buscaPontas = 0; buscaVolta = false;
   fanSentido = buscaSentido0 = P.rumo.angulo >= 0 ? 1 : -1;
   buscaNova = false;
 }
@@ -101,6 +104,8 @@ static int16_t  movE = 0, movD = 0;
 static uint32_t movFim = 0, movIni = 0;
 static bool     movIgnoraBorda = false; // controle remoto: a linha branca não encerra o mov/pwm
 static bool     movQuieto = false;      // sem as linhas "# mov" e "# pwm" no terminal
+static float    movGiroEst = 0;         // giro estimado no fim do último "mov" (comando "giro real")
+float estados_mov_giro() { return movGiroEst; }
 // demonstração de alinhamento (comando "alinha"), só em ESPERA
 static bool     alinhaAtivo = false;
 static bool     alinhaOk = false;       // alinhado (parado, dentro da tolerância)
@@ -697,12 +702,23 @@ static void busca() {
   // pontas, e um avanço de T_BUSCA_AVANCO_MS de frente para o rumo central depois de cada ida e volta, que muda o ponto
   // de vista (pedido do Felipe, 30/10). O Fan out avança devagar durante a varredura.
   if (buscaNova) buscaComeca();
+  if (buscaVolta) {
+    // volta inteira no eixo (pedido do Felipe, 31/10): depois de BUSCA_PONTAS_VOLTA pontas da varredura sem achar nada,
+    // o robô gira 360 graus para os sensores da frente passarem pelas costas, onde o par de trás só vê até 22 cm
+    if (fabsf(cinematica_giro() - buscaVoltaMarco) < 360.0f) { cinematica_comanda(0, buscaSentido0 * GIRO_BUSCA_DPS); return; }
+    buscaNova = true;
+    buscaComeca();
+  }
   float rel = cinematica_giro() - buscaCentro;
   int8_t s0 = fanSentido;
-  if (rel * s0 >= BUSCA_VARRE_DEG) { fanSentido = -s0; buscaVoltas++; }
+  if (rel * s0 >= BUSCA_VARRE_DEG) { fanSentido = -s0; buscaVoltas++; buscaPontas++; }
   // ida e volta feita: o avanço sai quando a frente passa de novo pelo rumo central, e não na ponta da varredura,
-  // que pode estar virada para a borda
-  if (buscaVoltas >= 2 && buscaRelAnt * rel <= 0 && fanSentido == buscaSentido0) { buscaAvanca = true; tBusca = P.t_ms; buscaVoltas = 0; }
+  // que pode estar virada para a borda; depois de BUSCA_PONTAS_VOLTA pontas, no lugar do avanço vem a volta inteira
+  if (buscaVoltas >= 2 && buscaRelAnt * rel <= 0 && fanSentido == buscaSentido0) {
+    buscaVoltas = 0;
+    if (buscaPontas >= BUSCA_PONTAS_VOLTA) { buscaVolta = true; buscaVoltaMarco = cinematica_giro(); buscaRelAnt = rel; return; }
+    buscaAvanca = true; tBusca = P.t_ms;
+  }
   buscaRelAnt = rel;
   bool espaco = !arenaOk() || arena_livre(0) > FAN_LIVRE_MIN_MM;
   if (buscaAvanca) {                             // avanço curto de reajuste de posição
@@ -1001,8 +1017,11 @@ void estados_passo() {
         movAtivo = false;
         if (movQuieto) { /* controle remoto: nenhuma linha no terminal */ }
         else if (movBruto) Log.printf("# pwm: fim%s em %u ms\n", P.borda.detectada && !movIgnoraBorda ? " (BORDA)" : "", (unsigned)(P.t_ms - movIni));
-        else               Log.printf("# mov: fim%s em %u ms | estimado %.0f mm e %.0f graus\n", P.borda.detectada && !movIgnoraBorda ? " (BORDA)" : "",
-                                      (unsigned)(P.t_ms - movIni), cinematica_dist(), cinematica_giro());
+        else {
+          movGiroEst = cinematica_giro();
+          Log.printf("# mov: fim%s em %u ms | estimado %.0f mm e %.0f graus\n", P.borda.detectada && !movIgnoraBorda ? " (BORDA)" : "",
+                     (unsigned)(P.t_ms - movIni), cinematica_dist(), movGiroEst);
+        }
       }
       if (movAtivo && movBruto) motores(movE, movD);
       else if (movAtivo)        cinematica_comanda(movV, movW);

@@ -549,6 +549,25 @@ int main() {
   }
   P.arena = Arena{};
 
+  // depois de BUSCA_PONTAS_VOLTA pontas da varredura sem achar nada (3 para cada lado), uma volta inteira no eixo
+  luta(); oponente(false, 0);
+  {
+    float g0 = cinematica_giro(), gMin = 0, gMax = 0;
+    int k = 0;
+    for (; k < 8000 && gMax - gMin < 450; k++) {
+      passo(2);
+      float g = cinematica_giro() - g0;
+      if (g < gMin) gMin = g;
+      if (g > gMax) gMax = g;
+    }
+    confere(gMax - gMin >= 450, "BUSCA sem pista: depois de 3 pontas para cada lado, volta inteira no eixo", gMax - gMin);
+    confere(k * 2 > 5000, "... e so depois das 6 pontas (mais de 5 s de varredura)", k * 2);
+  }
+  // escala do giro (comando giro): com o robô girando metade do que o modelo calcula, a estimativa cai pela metade
+  luta(); oponente(false, 0); passo(300);
+  { float w1 = cinematica_w_dps(); cinematica_giro_escala(0.5f); float w2 = cinematica_w_dps(); cinematica_giro_escala(1.0f);
+    confere(fabsf(w2 - 0.5f * w1) < 1 && fabsf(w1) > 100, "escala do giro 0,5: giro estimado pela metade", w2); }
+
   // BUSCA atrás da caixa do rastreador (rumo provável, sem sensor confirmando): giro proporcional ao ângulo, como na
   // mira, andando em curva até BUSCA_CAIXA_DEG e girando no eixo acima disso
   auto caixa = [&](float ang) {

@@ -48,6 +48,8 @@ void  cinematica_para();          // parada das duas rodas (os dois IN da ponte 
 float cinematica_v_mms();         // avanço estimado do robô
 float cinematica_w_dps();         // giro estimado do robô
 float cinematica_giro();          // giro acumulado (graus) desde o último cinematica_zera_odometria()
+void  cinematica_giro_escala(float e);    // giro real / giro do modelo (0,2 a 2; GIRO_ESCALA no config.h)
+float cinematica_giro_escala_atual();
 float cinematica_dist();          // avanço acumulado (mm) desde o último cinematica_zera_odometria()
 void  cinematica_zera_odometria();
 // Aquecimento estimado de cada motor (elevação em kelvin sobre o ambiente). A máquina de estados
