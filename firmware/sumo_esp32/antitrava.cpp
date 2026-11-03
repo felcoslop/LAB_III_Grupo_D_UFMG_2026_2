@@ -208,6 +208,8 @@ bool antitrava_passo(bool podeAgir) {
   }
   tFora = 0;
   if (P.t_ms - tRef < (cinematica_limite_termico() ? ANTI_TRAVA_T_QUENTE_MS : ANTI_TRAVA_T_MS)) return false;
+  // trava da largada (LARGADA_SEM_RE_MS): a janela fica cheia e a manobra sai na primeira volta depois da trava
+  if (estados_largada_sem_re()) return false;
 #if ANTI_TRAVA_RECUA_CONFERE
   if (manobra == MT_RECUA && seguidor) {          // oponente que segue na ré: só o aviso, como a manobra 0
     disparos++;

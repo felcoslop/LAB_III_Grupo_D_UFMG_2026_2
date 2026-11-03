@@ -208,7 +208,7 @@ Na prática, as três diferem só na chegada: o Rush mira e vai reto, com a fren
 | Fan out (zigue-zague) | 148 | 0 | 152 |
 | Flank | 89 | 52 | 159 |
 
-Algumas regras valem nas três. Um oponente que vem de frente a mais de 300 mm/s (investida) é recebido de frente, com o torque todo, porque oferecer a lateral numa curva a um robô rápido é o pior caso. Com o oponente colado na frente, o ToF pode perder a leitura por estar perto demais, e o ataque continua por 400 ms sem confirmação. Com o oponente colado atrás (7 sensores ou 5t), o robô empurra de ré em vez de girar 180° na frente dele. Um ToF de trás lendo até 10 cm (`RE_DIRETO_MM`), com o mapa pondo o oponente na metade de trás, já basta para o ataque de ré, sem esperar a confirmação do rastreador, e a leitura curta vale por 150 ms quando o sensor colado perde leituras. Com o TE e o TD virados 20° para fora, o mapa põe o oponente colado em uns 140°, além dos 35° do ataque de ré (`ANG_RE_DEG`), e até 03/11 o robô girava antes de bater de ré; no simulador, com o ToF perdendo metade das leituras do oponente a 5 ou 8 cm atrás, o robô girava primeiro em 5 de 6 largadas e agora bate de ré nas 6. Uma leitura abaixo de 15 mm, o mínimo do VL53L0X, conta como oponente encostado naquele lado. E a busca sem pista começa voltando para o meio do dojô quando a localização mostra o robô a mais de 15 cm do centro.
+Algumas regras valem nas três. Nos primeiros 2 s da luta (`LARGADA_SEM_RE_MS`), o robô só anda para a frente ou gira parado para alinhar com o oponente, nunca de ré: o robô sempre larga de frente para o adversário, e o oponente "atrás" nesse começo é leitura falsa do chão ou da faixa nos ToF de trás. Nesse tempo não há ataque de ré, a DESTRAVA avança em vez de recuar e a manobra do empurrão travado espera (a janela continua contando, e a recua sai quando a trava acaba). Só a fuga da borda continua com ré, porque cair do dojô é pior. No simulador com o chão nos cones, a versão anterior dava um pulso de ré nos primeiros 2 s em 36 a 47 de 72 largadas de frente; com a trava, em nenhuma, e as 288 lutas com 5t ficaram iguais (169 vitórias, 107 derrotas e 12 empates, contra 169, 108 e 11). Um oponente que vem de frente a mais de 300 mm/s (investida) é recebido de frente, com o torque todo, porque oferecer a lateral numa curva a um robô rápido é o pior caso. Com o oponente colado na frente, o ToF pode perder a leitura por estar perto demais, e o ataque continua por 400 ms sem confirmação. Com o oponente colado atrás (7 sensores ou 5t), o robô empurra de ré em vez de girar 180° na frente dele. Um ToF de trás lendo até 10 cm (`RE_DIRETO_MM`), com o mapa pondo o oponente na metade de trás, já basta para o ataque de ré, sem esperar a confirmação do rastreador, e a leitura curta vale por 150 ms quando o sensor colado perde leituras. Com o TE e o TD virados 20° para fora, o mapa põe o oponente colado em uns 140°, além dos 35° do ataque de ré (`ANG_RE_DEG`), e até 03/11 o robô girava antes de bater de ré; no simulador, com o ToF perdendo metade das leituras do oponente a 5 ou 8 cm atrás, o robô girava primeiro em 5 de 6 largadas e agora bate de ré nas 6. Uma leitura abaixo de 15 mm, o mínimo do VL53L0X, conta como oponente encostado naquele lado. E a busca sem pista começa voltando para o meio do dojô quando a localização mostra o robô a mais de 15 cm do centro.
 
 **Dojô vazio.** O robô nunca para sozinho: depois de tirar o oponente do dojô, ele continua procurando até o botão de início ou o `stop`. A vigia (parar no lugar e varrer só com o cone da frente depois de 4 s sem ver ninguém) vem desligada desde 30/10; `VIGIA_DOJO_VAZIO 1` no `config.h` liga de novo.
 
@@ -537,6 +537,7 @@ Os ajustes ficam no `config.h`, comentados um por um. Os principais:
 | `RECUO_MIN_MM`, `GIRO_BORDA_DPS` e `T_GIRO_BORDA_MAX_MS` | 60, 370 e 900 | ré depois da borda, giro de recuperação e limite dele |
 | `BORDA_MEM_*` | | memória da borda da frente |
 | `FIM_LUTA_NA_BORDA` e `FIM_DOIS_SENSORES` | 0 e 0 | valor de fábrica do fim de luta pela borda |
+| `LARGADA_SEM_RE_MS` | 2000 | trava da largada: nos primeiros 2 s da luta, sem ré fora da fuga da borda (0 desliga) |
 | `ANTI_TRAVA` e `ANTI_TRAVA_MANOBRA` | 1 e 6 | reconhecimento do empurrão travado e manobra de saída (0 só avisa; 6 recua: ré com 100% até a linha de trás e saída na diagonal; `ANTI_TRAVA_RECUA_CONFERE 1` liga as conferências do simulador) |
 | `MOTOR_QUENTE_K` e `MOTOR_PWM_QUENTE` | 60 e 0,7 | limite térmico dos motores |
 | `T_CONTAGEM_MS` e `AUTO_START_ESPERA_MS` | 5000 e 1000 | contagem obrigatória e espera do modo autônomo |
@@ -580,7 +581,7 @@ Q = {ESPERA, CONTAGEM, BUSCA, MIRA, ATAQUE, FLANCO, ATAQUE_RE, DESTRAVA, RECUO, 
 | ATAQUE | empurrão na velocidade máxima, com uma correção pequena de giro; a manobra recua roda dentro deste estado quando a caixa do oponente fica parada por 1 s |
 | FLANCO | arco mirando 25° ao lado do oponente |
 | ATAQUE_RE | empurrão de ré na velocidade máxima |
-| DESTRAVA | ré ou avanço reto de 250 ms para soltar a quina presa |
+| DESTRAVA | ré ou avanço reto de 250 ms para soltar a quina presa (só avanço com `largada`) |
 | RECUO | ré com 100% enquanto a frente vê branco (curva de ré depois de 0,3 s no branco) |
 | GIRO_BORDA | giro no eixo para o centro do dojô |
 | AVANCO_BORDA | avanço com 100% enquanto a traseira vê branco |
@@ -589,7 +590,7 @@ Q = {ESPERA, CONTAGEM, BUSCA, MIRA, ATAQUE, FLANCO, ATAQUE_RE, DESTRAVA, RECUO, 
 
 ### Σ: alfabeto de símbolos de entrada
 
-Cada símbolo σ ∈ Σ é o vetor das condições abaixo, avaliadas uma vez por volta: 19 condições verdadeiras ou falsas e a classe da borda, com 5 valores. O alfabeto é finito, com |Σ| = 5 · 2¹⁹ símbolos (parte deles nunca acontece, como `centro` sem `visto`). Os ângulos são medidos a partir da frente do robô e as distâncias, da lente do sensor até a face do oponente, a não ser quando a linha diz outra coisa.
+Cada símbolo σ ∈ Σ é o vetor das condições abaixo, avaliadas uma vez por volta: 20 condições verdadeiras ou falsas e a classe da borda, com 5 valores. O alfabeto é finito, com |Σ| = 5 · 2²⁰ símbolos (parte deles nunca acontece, como `centro` sem `visto`). Os ângulos são medidos a partir da frente do robô e as distâncias, da lente do sensor até a face do oponente, a não ser quando a linha diz outra coisa.
 
 | Condição | Verdadeira quando |
 |---|---|
@@ -601,7 +602,7 @@ Cada símbolo σ ∈ Σ é o vetor das condições abaixo, avaliadas uma vez por
 | `fim` | a fuga acabou: no RECUO, frente fora do branco há 10 ms e ré mínima feita (60 mm ou 0,4 s); no AVANCO_BORDA e na SAIDA_LATERAL, traseira ou lado fora do branco há 10 ms; no GIRO_BORDA, giro até o ângulo alvo |
 | `visto` | o rastreador confirma o oponente |
 | `centro` | o sensor central vê o oponente a até 7° da frente |
-| `atras` | o oponente está colado atrás: no mapa a até 35° da traseira, com o centro dele a até 26 cm do eixo, ou um ToF de trás lendo até 10 cm com o mapa pondo o oponente na metade de trás e a traseira fora do branco |
+| `atras` | fora da trava da largada, o oponente está colado atrás: no mapa a até 35° da traseira, com o centro dele a até 26 cm do eixo, ou um ToF de trás lendo até 10 cm com o mapa pondo o oponente na metade de trás e a traseira fora do branco |
 | `caixa` | o oponente sumiu dos sensores há até 0,5 s e a caixa dele continua no mapa |
 | `contato` | o oponente está encostado na frente (leitura até 6 cm, a até 30° da frente), agora ou há até 0,4 s |
 | `empurra` | houve contato há até 1,5 s (empurrão até a borda) |
@@ -612,6 +613,7 @@ Cada símbolo σ ∈ Σ é o vetor das condições abaixo, avaliadas uma vez por
 | `preso` | na MIRA, o giro estimado passou de 90° em 0,6 s e o ângulo do oponente melhorou menos de 15° (quina presa) |
 | `manobra` | a manobra do empurrão travado acabou nesta volta |
 | `fimluta` | o fim de luta pela borda foi marcado (opção do painel, desligada de fábrica) |
+| `largada` | trava da largada: a luta começou há menos de 2 s (`LARGADA_SEM_RE_MS`). Nesse tempo `atras` fica falso, a DESTRAVA avança em vez de dar ré e a manobra do empurrão travado espera |
 | `saiu` | no ATAQUE_RE, o oponente aparece a mais de 50° da traseira ou com o centro a mais de 34 cm do eixo, sem ToF de trás lendo até 10 cm |
 
 Investida é o oponente vindo de frente a mais de 300 mm/s, a até 45° da frente.
@@ -630,7 +632,7 @@ Nos estados de luta, cinco regras vêm antes das regras de cada estado, nesta or
 2. `go` → CONTAGEM (só com o modo autônomo ligado)
 3. `borda` ≠ β₀ → B(σ), fora da fuga: a regra não vale no RECUO, no AVANCO_BORDA e na SAIDA_LATERAL, no GIRO_BORDA com β_X e na borda de trás durante a manobra recua, porque esses estados (e essa manobra) já tratam a borda
 4. `preso`, só na MIRA → DESTRAVA
-5. `manobra`, só no ATAQUE → D(σ) com `visto`; BUSCA sem. Enquanto a manobra roda, as regras do ATAQUE ficam suspensas
+5. `manobra`, só no ATAQUE → D(σ) com `visto`; BUSCA sem. Enquanto a manobra roda, as regras do ATAQUE ficam suspensas, e com `largada` ela não começa
 
 | Estado q | Regras de q, em ordem |
 |---|---|

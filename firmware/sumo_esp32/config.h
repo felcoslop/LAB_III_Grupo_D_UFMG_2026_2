@@ -833,6 +833,13 @@ inline Ajustes& ajustes() {
 // oponente a 5 a 8 cm atrás, o robô girava antes de bater de ré). Fica abaixo de onde o cone de 25 graus do TE e do TD,
 // com a lente a 25 mm do chão, toca o chão (uns 113 mm). 0 desliga.
 #define RE_DIRETO_MM         100
+// Trava da largada (pedido do Felipe, 03/11): o robô sempre larga de frente para o adversário, então nos primeiros
+// LARGADA_SEM_RE_MS da luta, nas três estratégias, ele só anda para a frente ou gira. Sem ataque de ré (o oponente
+// "atrás" na largada é leitura falsa do chão ou da faixa nos ToF de trás: no simulador com o chão nos cones, o robô
+// dava esse pulso de ré em metade das largadas de frente), sem a ré da DESTRAVA (vira avanço) e sem as manobras do
+// empurrão travado (a janela continua contando, e a manobra sai quando a trava acaba). A fuga da borda continua com
+// ré: na largada o robô está longe da faixa, e cair do dojô é pior. 0 desliga.
+#define LARGADA_SEM_RE_MS    2000
 #define TRAS_SEGURA_MS       150    // a última leitura curta de trás vale por esse tempo (o ToF colado perde leituras)
 #define RE_DIRETO_ANG_DEG    110    // e o mapa precisa pôr o oponente a pelo menos isso da frente (metade de trás)
 #define ANG_RE_DEG           35
