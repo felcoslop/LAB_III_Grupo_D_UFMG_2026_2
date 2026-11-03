@@ -123,6 +123,15 @@ Com 3 estratégias, 6 oponentes, claro e escuro e 15 largadas cada (540 lutas), 
 
 Na versão final do firmware (31/10, à noite: alcances de 650, 200 e 220 mm, recua de fábrica, empurrão reto até a borda, volta inteira na busca e escala do giro), as mesmas 288 lutas deram, com 7 ToF, 169 vitórias, 116 derrotas e 3 empates; com o 5t, 168, 109 e 11; nenhuma queda própria. As derrotas a mais em relação ao robô que só avisa vêm da recua: o adversário do simulador continua empurrando e vem colado na ré.
 
+Na v2.0.1 (03/11), com a correção das marcas de tempo das esperas, as mesmas 288 lutas deram, com 7 ToF, 173 vitórias, 111 derrotas e 4 empates; com 5 e as laterais (o robô), 168, 115 e 5 (antes 170, 114 e 4); com o 5t, 167, 110 e 11; nenhuma queda própria. A marca antiga, `t | 1`, ficava 1 ms no futuro em todo ms par, e `agora - marca` dava 4294967295 no mesmo ms: no empurrão travado, qualquer salto curto da caixa do rastreador zerava a janela de 1 s. O adversário destas baterias quase não some do ToF, então o placar quase não muda; o efeito aparece com a opção `-D` do simulador, que tira o oponente de uma parte das medidas (face inclinada ou preta colada na frente). Com 5 ToF, oponente pesado e escuro, modelo medido (`-R`) e 20% das medidas perdidas (`-D 0.2`), em 16 lutas de 20 s:
+
+| Firmware | Perfil claro (DIP 4 desligada) | Perfil escuro (DIP 4 ligada) |
+|---|---|---|
+| v2.0.0 | recua em 1 das 16 lutas | recua em 14 das 16 |
+| v2.0.1 | recua nas 16 | recua nas 16 |
+
+No robô, em 03/11, a recua só saía com a DIP 4 ligada, pelo mesmo motivo: o perfil escuro aceita retorno mais fraco e perde menos leituras do oponente preto colado.
+
 Com os alcances de 400 e 450 mm, o zigue-zague novo do Fan out e a plateia a 60 a 120 cm da borda (30/10, as mesmas 288 lutas): 7 ToF 190 vitórias, 53 derrotas e 45 empates; 5t 190, 51 e 47; nenhuma queda própria e nenhum instante mirando a plateia. Com a plateia a 12 a 80 cm (`-P 0.12:0.8`), os alcances novos fazem o 5t mirar gente por mais de 3 s em 3 lutas e, num round de dojô vazio com o Flank, a vigia não começa: com gente tão perto, os alcances voltam para 140 e 200 mm.
 
 Com o par de trás atrás das rodas, como no editor 3D v11, o 5t teve 5 lutas mirando gente fora do dojô por mais de 3 s (máximo 5,2 s), todas com a localização ainda sem confiança; com o par junto no meio da traseira, nenhuma passou de 0,8 s.
@@ -238,21 +247,21 @@ A carga em cada apoio sai do equilíbrio de momentos com o peso, a aceleração 
 
 ### Resultado
 
-Na bateria de 180 lutas (3 estratégias, adversário preto e branco, 1000, 600 e 319 rpm, 10 largadas sorteadas cada, estratégia do adversário sorteada), o Grupo D venceu 23, perdeu 147 e empatou 10, sem nenhuma queda própria, com a versão final do firmware (31/10, à noite), a recua de fábrica no Grupo D e o adversário só avisando. Com o Grupo D também só avisando (até 31/10), as mesmas lutas deram 45, 66 e 69. Com 400 e 450 mm nos lados e atrás (bateria anterior do mesmo dia), as 180 lutas deram 51, 33 e 96.
+Na bateria de 180 lutas (3 estratégias, adversário preto e branco, 1000, 600 e 319 rpm, 10 largadas sorteadas cada, estratégia do adversário sorteada), o Grupo D venceu 18, perdeu 152 e empatou 10, sem nenhuma queda própria, com a v2.0.1 do firmware (03/11), a recua de fábrica no Grupo D e o adversário só avisando. Com a v2.0.0 (31/10, à noite), em que a recua saía menos vezes, as mesmas lutas deram 23, 147 e 10. Com o Grupo D também só avisando (até 31/10), as mesmas lutas deram 45, 66 e 69. Com 400 e 450 mm nos lados e atrás (bateria anterior do mesmo dia), as 180 lutas deram 51, 33 e 96.
 
 | Adversário | Vitórias | Derrotas | Empates |
 |---|---|---|---|
-| 1000 rpm | 18 | 32 | 10 |
+| 1000 rpm | 13 | 37 | 10 |
 | 600 rpm | 5 | 55 | 0 |
 | 319 rpm, igual | 0 | 60 | 0 |
 
 | Largada do Grupo D | Vitórias | Derrotas | Empates |
 |---|---|---|---|
-| de frente para o adversário | 5 | 47 | 2 |
+| de frente para o adversário | 2 | 50 | 2 |
 | de lado | 4 | 29 | 3 |
-| de costas | 14 | 71 | 5 |
+| de costas | 12 | 73 | 5 |
 
-O motor de 1000 rpm tem um terço do torque: travado, ele empurra com uns 7,4 N, abaixo dos 8,5 a 9,6 N que os pneus do Grupo D aguentam. O de 600 rpm empurra com 13,5 N, acima do limite de tração do pneu, então esbarra no mesmo limite do de 319 rpm: contra os dois, o empurrão trava. Só avisando, os robôs ficavam empurrando de frente até o fim (empate); com a recua, o adversário do simulador, que continua empurrando, vem colado na ré e tira o Grupo D na curva, e 115 das 147 derrotas são contra esses dois motores. Sem contar a recua, as derrotas vêm da largada de costas e de lado: com 200 e 220 mm nos lados e atrás, o robô só vê quem chega pela lateral ou pela traseira quando ele já está perto. Com o atrito do pneu 20% menor (pó no dojô), na bateria de 27/10, as 180 lutas deram 65 vitórias, 53 derrotas e 62 empates, e o empurrão contra o de 1000 rpm levou uns 13 s; a restituição de 0,2 ou 0,6 quase não muda nada.
+O motor de 1000 rpm tem um terço do torque: travado, ele empurra com uns 7,4 N, abaixo dos 8,5 a 9,6 N que os pneus do Grupo D aguentam. O de 600 rpm empurra com 13,5 N, acima do limite de tração do pneu, então esbarra no mesmo limite do de 319 rpm: contra os dois, o empurrão trava. Só avisando, os robôs ficavam empurrando de frente até o fim (empate); com a recua, o adversário do simulador, que continua empurrando, vem colado na ré e tira o Grupo D na curva, e 115 das 152 derrotas são contra esses dois motores. Sem contar a recua, as derrotas vêm da largada de costas e de lado: com 200 e 220 mm nos lados e atrás, o robô só vê quem chega pela lateral ou pela traseira quando ele já está perto. Com o atrito do pneu 20% menor (pó no dojô), na bateria de 27/10, as 180 lutas deram 65 vitórias, 53 derrotas e 62 empates, e o empurrão contra o de 1000 rpm levou uns 13 s; a restituição de 0,2 ou 0,6 quase não muda nada.
 
 ### Otimização do ataque com os motores de 319 rpm
 
@@ -327,7 +336,10 @@ No robô, em 30/10, a conferência cortava a ré logo no começo, e o robô fica
 |---|---|
 | só avisa (padrão) | 182, 17, 101 |
 | recua de fábrica: ré inteira até a linha de trás | 158, 141, 1 |
+| recua de fábrica na v2.0.1 (03/11), com a correção das marcas de tempo | 137, 161, 2 |
 | recua com `ANTI_TRAVA_RECUA_CONFERE 1` | 183, 19, 98 |
+
+Na v2.0.1 a recua sai em mais empurrões travados (a janela de 1 s não zera mais a cada salto curto da caixa), e o adversário que vem colado na ré ganha mais vezes na curva; só avisando, as 300 lutas ficaram iguais (182, 17, 101).
 
 A recua serve contra quem para de empurrar quando perde o contato, o que o simulador não tem. Mesmo assim, desde 31/10 ela é a manobra de fábrica (`ANTI_TRAVA_MANOBRA 6`), a pedido do Felipe depois do teste no robô; `trava 0` volta a só avisar.
 

@@ -47,7 +47,7 @@
    "vitorias_adversario_saiu": 0,
    "empates": 0,
    "tempo_medio_vitoria": null,
-   "aquec_max_a": 1.5,
+   "aquec_max_a": 1.0,
    "estrategia": "fanout",
    "cor": "preto",
    "motor": 319
@@ -60,19 +60,19 @@
    "vitorias_adversario_saiu": 0,
    "empates": 0,
    "tempo_medio_vitoria": 2.57,
-   "aquec_max_a": 1.0,
+   "aquec_max_a": 0.8,
    "estrategia": "fanout",
    "cor": "preto",
    "motor": 600
   },
   {
    "lutas": 10,
-   "vitorias": 4,
-   "derrotas_empurrado": 4,
+   "vitorias": 3,
+   "derrotas_empurrado": 5,
    "derrotas_saiu_sozinho": 0,
    "vitorias_adversario_saiu": 0,
    "empates": 2,
-   "tempo_medio_vitoria": 2.58,
+   "tempo_medio_vitoria": 2.74,
    "aquec_max_a": 9.3,
    "estrategia": "fanout",
    "cor": "preto",
@@ -86,7 +86,7 @@
    "vitorias_adversario_saiu": 0,
    "empates": 0,
    "tempo_medio_vitoria": null,
-   "aquec_max_a": 1.2,
+   "aquec_max_a": 0.6,
    "estrategia": "flank",
    "cor": "branco",
    "motor": 319
@@ -99,7 +99,7 @@
    "vitorias_adversario_saiu": 0,
    "empates": 0,
    "tempo_medio_vitoria": 1.44,
-   "aquec_max_a": 1.2,
+   "aquec_max_a": 0.7,
    "estrategia": "flank",
    "cor": "branco",
    "motor": 600
@@ -138,19 +138,19 @@
    "vitorias_adversario_saiu": 0,
    "empates": 0,
    "tempo_medio_vitoria": null,
-   "aquec_max_a": 0.8,
+   "aquec_max_a": 0.5,
    "estrategia": "flank",
    "cor": "preto",
    "motor": 600
   },
   {
    "lutas": 10,
-   "vitorias": 4,
-   "derrotas_empurrado": 5,
+   "vitorias": 2,
+   "derrotas_empurrado": 7,
    "derrotas_saiu_sozinho": 0,
    "vitorias_adversario_saiu": 0,
    "empates": 1,
-   "tempo_medio_vitoria": 3.07,
+   "tempo_medio_vitoria": 2.77,
    "aquec_max_a": 9.4,
    "estrategia": "flank",
    "cor": "preto",
@@ -164,7 +164,7 @@
    "vitorias_adversario_saiu": 0,
    "empates": 0,
    "tempo_medio_vitoria": null,
-   "aquec_max_a": 1.2,
+   "aquec_max_a": 0.6,
    "estrategia": "rush",
    "cor": "branco",
    "motor": 319
@@ -177,7 +177,7 @@
    "vitorias_adversario_saiu": 0,
    "empates": 0,
    "tempo_medio_vitoria": null,
-   "aquec_max_a": 1.2,
+   "aquec_max_a": 0.7,
    "estrategia": "rush",
    "cor": "branco",
    "motor": 600
@@ -203,7 +203,7 @@
    "vitorias_adversario_saiu": 0,
    "empates": 0,
    "tempo_medio_vitoria": null,
-   "aquec_max_a": 0.7,
+   "aquec_max_a": 0.5,
    "estrategia": "rush",
    "cor": "preto",
    "motor": 319
@@ -216,19 +216,19 @@
    "vitorias_adversario_saiu": 0,
    "empates": 0,
    "tempo_medio_vitoria": null,
-   "aquec_max_a": 0.7,
+   "aquec_max_a": 0.4,
    "estrategia": "rush",
    "cor": "preto",
    "motor": 600
   },
   {
    "lutas": 10,
-   "vitorias": 4,
-   "derrotas_empurrado": 6,
+   "vitorias": 2,
+   "derrotas_empurrado": 8,
    "derrotas_saiu_sozinho": 0,
    "vitorias_adversario_saiu": 0,
    "empates": 0,
-   "tempo_medio_vitoria": 2.62,
+   "tempo_medio_vitoria": 2.77,
    "aquec_max_a": 0.5,
    "estrategia": "rush",
    "cor": "preto",
@@ -237,12 +237,12 @@
  ],
  "total": {
   "lutas": 180,
-  "vitorias": 23,
-  "derrotas_empurrado": 147,
+  "vitorias": 18,
+  "derrotas_empurrado": 152,
   "derrotas_saiu_sozinho": 0,
   "vitorias_adversario_saiu": 0,
   "empates": 10,
-  "tempo_medio_vitoria": 2.8,
+  "tempo_medio_vitoria": 2.81,
   "aquec_max_a": 9.4
  },
  "sementes": 10,
@@ -250,8 +250,8 @@
  "restit": null,
  "agregados": {
   "lutas": 180,
-  "vitorias": 23,
-  "derrotas": 147,
+  "vitorias": 18,
+  "derrotas": 152,
   "empates": 10,
   "quedas": 0,
   "por_motor": {
@@ -270,30 +270,30 @@
     "tv": 2.3
    },
    "1000": {
-    "v": 18,
-    "d": 32,
+    "v": 13,
+    "d": 37,
     "e": 10,
     "n": 60,
-    "tv": 2.9
+    "tv": 3.0
    }
   },
   "prim_contato_mediana": 0.54,
-  "decidida_mediana": 2.18,
+  "decidida_mediana": 2.13,
   "decidida_max": 21.6,
   "empate_contato_medio": 88.3,
   "aquec_max": 9.4,
-  "estrategia_mudou": 16,
+  "estrategia_mudou": 15,
   "grupos": 60,
   "por_largada": {
    "frente": {
-    "v": 5,
-    "d": 47,
+    "v": 2,
+    "d": 50,
     "e": 2,
     "n": 54
    },
    "costas": {
-    "v": 14,
-    "d": 71,
+    "v": 12,
+    "d": 73,
     "e": 5,
     "n": 90
    },
@@ -306,20 +306,20 @@
   },
   "por_estrategia": {
    "fanout": {
-    "v": 9,
-    "d": 47,
-    "e": 4,
-    "n": 60
-   },
-   "flank": {
     "v": 8,
     "d": 48,
     "e": 4,
     "n": 60
    },
-   "rush": {
+   "flank": {
     "v": 6,
-    "d": 52,
+    "d": 50,
+    "e": 4,
+    "n": 60
+   },
+   "rush": {
+    "v": 4,
+    "d": 54,
     "e": 2,
     "n": 60
    }

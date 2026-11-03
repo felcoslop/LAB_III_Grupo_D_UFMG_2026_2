@@ -862,7 +862,7 @@ static void leSensores() {
         // ele está mesmo sem distância medida.
         if (manutencaoLiberada) obstruido[i] = true;
         if (obstruido[i]) ultZ[i] = -2;
-        else { ultZ[i] = TOF_MIN_MM; tColado[i] = agora | 1; c = TOF_MIN_MM; }
+        else { ultZ[i] = TOF_MIN_MM; tColado[i] = marca_ms(agora); c = TOF_MIN_MM; }
       } else obstruido[i] = false;
     }
     else { bruto[i] = -1; ultZ[i] = r == 0 ? -2 : -1; if (r != 0) obstruido[i] = false; }

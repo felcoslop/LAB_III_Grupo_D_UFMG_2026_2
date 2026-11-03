@@ -285,7 +285,7 @@ static void alinhaPasso() {
   }
   const float e = P.op.angulo;
   const bool ve = P.op.visto && (!alinhaSoFrente() || ((P.op.mascara & mascaraFrente()) && fabsf(e) <= ALINHA_FRENTE_MAX_DEG));
-  if (ve) { alinhaErro = e; alinhaTVe = P.t_ms | 1; }
+  if (ve) { alinhaErro = e; alinhaTVe = marca_ms(P.t_ms); }
   // tempo sem ver o oponente: na demonstração só pela frente, senão o que o rastreador diz
   const uint32_t semVer = alinhaSoFrente() ? (alinhaTVe ? P.t_ms - alinhaTVe : 99999u) : P.op.ms_sem_ver;
   if (alinhaPulso) {
@@ -305,7 +305,7 @@ static void alinhaPasso() {
     Log.println(F("# alinha: o oponente saiu do alinhamento, voltando a girar"));
   }
   if (ve && fabsf(e) <= ALINHA_TOL_DEG) {              // dentro da tolerância: confirma por ALINHA_SEGURA_MS
-    if (!alinhaDentro) alinhaDentro = P.t_ms | 1;
+    if (!alinhaDentro) alinhaDentro = marca_ms(P.t_ms);
     if (P.t_ms - alinhaDentro >= ALINHA_SEGURA_MS) {
       alinhaOk = true; alinhaFase = 3;
       Log.printf("# alinha: ALINHADO (erro %.1f graus, oponente a %d mm, %u pulsos)\n", e, (int)P.op.dist_mm, (unsigned)alinhaPulsos);
@@ -406,7 +406,7 @@ static void confereArena(bool frente, bool tras, int8_t lado) {
   if (!qual) return;
   if (!(tArenaDuvida && P.t_ms - tArenaDuvida < ARENA_DUVIDA_MS))
     Log.printf("# localizacao errada (%s, a %+.0f graus): giro e busca sem ela por %u ms\n", qual, a, (unsigned)ARENA_DUVIDA_MS);
-  tArenaDuvida = P.t_ms | 1;
+  tArenaDuvida = marca_ms(P.t_ms);
 }
 
 // O flanco só vale na estratégia Flank, com o oponente visto longe o bastante e à frente, sem
@@ -929,7 +929,7 @@ void estados_passo() {
 
   // dojô vazio: tempo e giro desde a última vez que o oponente foi visto (a vigia da BUSCA usa os dois)
   if (emLuta()) {
-    if (P.op.contato || colados(true)) tUltContato = P.t_ms | 1;
+    if (P.op.contato || colados(true)) tUltContato = marca_ms(P.t_ms);
     if (P.op.visto) { tUltVistoLuta = P.t_ms; giroSemVer = 0; saiVigia("oponente visto"); }
     else giroSemVer += fabsf(cinematica_w_dps()) * dt;
   }
@@ -969,7 +969,7 @@ void estados_passo() {
   if (antitrava_cuida_borda()) emFuga = true;
 #endif
   if (emLuta() && !emFuga && P.borda.detectada) {
-    if (est == DESTRAVA && destravaComRe && P.borda.tras) tReBateu = P.t_ms | 1;
+    if (est == DESTRAVA && destravaComRe && P.borda.tras) tReBateu = marca_ms(P.t_ms);
 #if ANTI_TRAVA
     antitrava_aborta();
 #endif
