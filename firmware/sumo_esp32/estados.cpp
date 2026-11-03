@@ -435,6 +435,11 @@ static bool podeFlanquear() {
 // O zigue-zague do Fan out no meio da luta (ZIG_NA_LUTA) vale com o oponente à vista, longe e na
 // frente, sem investida e depois de um tempo do último.
 static float distOponente() { return P.op.dist_mm > 0 ? P.op.dist_mm : P.rumo.dist_mm - OPONENTE_LADO_MM / 2; }
+// Oponente sumido há pouco, com a caixa do rastreador ainda no mapa: o Flank e o Fan out seguem para a caixa
+// (P.op.angulo continua sendo a melhor estimativa) por até MANOBRA_PERDE_MS, em vez de voltar para a busca.
+static bool segueCaixa() {
+  return !P.op.visto && P.rumo.modo == RUMO_PROVAVEL && P.op.ms_sem_ver <= MANOBRA_PERDE_MS;
+}
 static bool podeLeque() {
 #if ZIG_NA_LUTA
   if (estrategia != FAN_OUT || !P.op.visto || investida()) return false;
@@ -734,9 +739,10 @@ static void busca() {
 // ou com ele aberto demais, o robô ataca direto.
 static void flanco(uint32_t t) {
   float d = distOponente();
-  // na abertura o arco segue até passar do lado do oponente, mesmo com ele vindo rápido
+  // na abertura o arco segue mesmo com o oponente vindo rápido; perto dele (FLANCO_FECHA_MM), a mira vira o robô para a
+  // lateral dele e o ataque entra
   bool fim = aberturaFlanco
-      ? (P.op.contato || d <= CONTATO_MM || fabsf(P.op.angulo) >= FLANCO_ABRE_DEG || t >= T_ABERTURA_FLANCO_MS)
+      ? (P.op.contato || d <= FLANCO_FECHA_MM || fabsf(P.op.angulo) >= FLANCO_ABRE_DEG || t >= T_ABERTURA_FLANCO_MS)
       : (d <= FLANCO_FECHA_MM || fabsf(P.op.angulo) >= FLANCO_ABRE_DEG || t >= T_FLANCO_MAX_MS || investida());
   if (fim) {
     if (P.op.centrado) entra(ATAQUE); else entra(MIRA);
@@ -885,7 +891,7 @@ static void leque(float dt) {
   // cada volta, e a perna acaba pela distância andada (a primeira tem meia perna, para o caminho ficar simétrico em
   // volta da linha até o oponente); a frente nunca passa de ZIG_DESVIO_DEG do oponente
   (void)dt;
-  if (!P.op.visto) { entra(BUSCA); return; }
+  if (!P.op.visto && !segueCaixa()) { entra(BUSCA); return; }
   if (distOponente() <= ZIG_ATAQUE_MM || fabsf(P.op.angulo) > ZIG_ANG_MAX_DEG || P.t_ms - tEntrada >= T_ZIG_MAX_MS) {
     zigFase = ZIG_FIM;
     if (P.op.centrado) entra(ATAQUE); else entra(MIRA);
@@ -1093,7 +1099,7 @@ void estados_passo() {
       break;
 
     case FLANCO:
-      if (!P.op.visto) { entra(BUSCA); break; }
+      if (!P.op.visto && !segueCaixa()) { entra(BUSCA); break; }
       flanco(t);
       break;
 

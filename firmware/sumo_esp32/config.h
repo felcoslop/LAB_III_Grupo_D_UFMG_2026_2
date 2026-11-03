@@ -840,12 +840,18 @@ inline Ajustes& ajustes() {
 // Flank: em vez de ir reto, o robô mira ao lado do oponente e chega pela lateral dele, numa curva
 // que fecha conforme a distância cai (espiral). O lado escolhido é o que tem mais espaço até a
 // borda; perto o bastante, aberto demais ou depois do tempo máximo, o robô ataca direto.
-#define FLANCO_DESVIO_DEG    35
+// Desvio de 25 graus (antes 35): os ToF da frente enxergam até uns 32 graus para cada lado, então o oponente continua
+// visto durante a curva (pedido do Felipe, 03/11: com 35 graus o robô perdia o oponente e voltava a procurar).
+#define FLANCO_DESVIO_DEG    25
 #define FLANCO_FECHA_MM      180    // distância do sensor até a face do oponente para fechar o ataque
 #define FLANCO_ABRE_DEG      75     // oponente além deste ângulo: o robô já passou do lado dele
 #define T_FLANCO_MAX_MS      1500
 #define FLANCO_LIVRE_MIN_MM  220    // espaço mínimo até a borda na direção da curva
 #define FLANCO_POS_CONTATO_MS 4000  // depois de encostar no oponente, o Flank só flanqueia de novo após 4 s sem contato
+// Oponente que some por pouco tempo no Flank ou no zigue-zague do Fan out (pivô rápido, face inclinada): com o mapa
+// ainda sabendo onde ele está (caixa do rastreador), o robô segue para a caixa por até MANOBRA_PERDE_MS, em vez de
+// voltar para a busca e girar procurando com o oponente na frente (pedido do Felipe, 03/11).
+#define MANOBRA_PERDE_MS     500
 // Fan out: a busca oscila o rumo de um lado para o outro e avança devagar, varrendo com os
 // sensores da frente uma faixa larga; a chegada no oponente é em zigue-zague (abaixo).
 #define FAN_AMPL_DEG         45
@@ -853,15 +859,15 @@ inline Ajustes& ajustes() {
 #define FAN_VEL_MMS          140
 #define FAN_LIVRE_MIN_MM     200    // com menos espaço que isso à frente, o leque não avança
 // Aberturas: quando os 5 s acabam com o oponente à vista, cada estratégia chega nele de um jeito.
-// O Rush vai direto. O Flank sai num arco largo, mirando ABERTURA_FLANCO_DEG ao lado do oponente,
-// mesmo com ele vindo rápido (o arco tira o robô da linha da investida), e entra pela lateral
-// dele. Com 60 graus e 1 s, o Flank largando de frente perdeu 30 de 40 lutas simuladas, porque o
-// oponente que vem reto pega a lateral do arco; com 75 graus e 0,7 s, perdeu 12. Com 80 graus
-// perdeu 5, mas numa luta do teste/sim o arco deixou o robô na borda de frente para uma pessoa,
-// e ele passou 4,7 s mirando nela. O Fan out abre em zigue-zague (estado LEQUE, abaixo). No dojô de 77 cm os
-// dois robôs se veem logo na largada, então sem as aberturas as três estratégias faziam a mesma coisa.
+// O Rush vai direto. O Flank sai num arco em velocidade alta, mirando ABERTURA_FLANCO_DEG ao lado do oponente,
+// mesmo com ele vindo rápido, e fecha pela lateral dele a FLANCO_FECHA_MM. Até 03/11 o arco mirava 75 graus ao
+// lado: com o rumo tão aberto, a velocidade caía para 35% e o giro ia no máximo, o robô praticamente girava no lugar,
+// o oponente saía dos ToF da frente em uns 0,2 s e o robô voltava a procurar (no simulador, partindo a 59 cm, ele
+// chegou só 5 cm mais perto em 0,6 s). Com 25 graus o oponente fica na beira do cone do FE ou do FD e o robô anda.
+// O Fan out abre em zigue-zague (estado LEQUE, abaixo). No dojô de 77 cm os dois robôs se veem logo na largada,
+// então sem as aberturas as três estratégias faziam a mesma coisa.
 #define ABERTURA_ANG_MAX_DEG  60    // oponente além deste ângulo na largada: a mira vem antes
-#define ABERTURA_FLANCO_DEG   75
+#define ABERTURA_FLANCO_DEG   25
 #define T_ABERTURA_FLANCO_MS  700
 // Zigue-zague do Fan out (estado LEQUE): a abertura preferida do autor do Sumo Robot Blackbook (capítulo 11), feita de
 // primitivas medidas, com os sensores lidos o tempo todo (capítulo 10). O lado da primeira perna é sorteado na largada,
