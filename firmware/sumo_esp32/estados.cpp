@@ -453,8 +453,16 @@ static bool podeLeque() {
 // Oponente colado atrás (com 7 sensores ou com o 5t, que veem atrás): girar 180 graus na frente dele
 // leva quase meio segundo e mostra a lateral, então o robô empurra de ré, com o mesmo torque.
 static float erroRe() { float e = P.op.angulo - 180.0f; if (e < -180) e += 360; return e; }
+// Oponente colado na traseira pela leitura direta de um ToF de trás (RE_DIRETO_MM), com o mapa pondo o oponente na metade
+// de trás (RE_DIRETO_ANG_DEG), sem exigir a confirmação nem o ângulo estreito do ataque de ré. Com o TE e o TD virados
+// 20 graus para fora, o mapa põe o oponente colado em uns 140 graus, além dos 35 graus de ANG_RE_DEG, e o robô girava
+// antes de bater de ré. Com a traseira no branco a leitura curta pode ser a faixa, e não vale.
+static bool atrasPerto() {
+  return RE_DIRETO_MM > 0 && P.op.tras_mm > 0 && P.op.tras_mm <= RE_DIRETO_MM && fabsf(P.op.angulo) >= RE_DIRETO_ANG_DEG &&
+         !P.borda.tras && !oponente_borda_tras_recente();
+}
 static bool atrasColado() {
-  return P.op.visto && fabsf(erroRe()) <= ANG_RE_DEG && P.rumo.dist_mm > 0 && P.rumo.dist_mm <= DIST_RE_MM;
+  return atrasPerto() || (P.op.visto && fabsf(erroRe()) <= ANG_RE_DEG && P.rumo.dist_mm > 0 && P.rumo.dist_mm <= DIST_RE_MM);
 }
 
 // ToF colados (leitura abaixo do mínimo) na frente ou atrás: oponente encostado naquele lado
@@ -1085,7 +1093,7 @@ void estados_passo() {
 
     case BUSCA:
       led(false);                                    // em luta o LED fica apagado
-      if (P.op.visto) { decideComOponente(); break; }
+      if (P.op.visto || atrasPerto()) { decideComOponente(); break; }
       busca();
       break;
 
@@ -1114,7 +1122,7 @@ void estados_passo() {
       if (atrasColado()) tReVisto = P.t_ms;
       bool segura = P.t_ms - tReVisto <= T_SEGURA_CONTATO_MS;
       if (!P.op.visto && !segura) { entra(BUSCA); break; }
-      if (P.op.visto && (fabsf(e) > ANG_RE_DEG + 15 || P.rumo.dist_mm > DIST_RE_MM + 80)) { entra(MIRA); break; }
+      if (P.op.visto && !atrasPerto() && (fabsf(e) > ANG_RE_DEG + 15 || P.rumo.dist_mm > DIST_RE_MM + 80)) { entra(MIRA); break; }
       cinematica_comanda(-VEL_MAX_MMS, P.op.visto ? K_MIRA * e : 0);
       break;
     }

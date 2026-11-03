@@ -220,6 +220,22 @@ int main() {
   confere(pwmE < -200 && pwmD < -200, "ATAQUE_RE: as duas rodas para tras", pwmE);
   oponente(true, 120, 300); passo(10);
   confere(estado_atual() == MIRA, "oponente saiu de tras: volta a MIRA", estado_atual());
+#if RE_DIRETO_MM > 0
+  // oponente colado atrás só pela leitura direta do ToF de trás, sem o rastreador confirmar: ré na hora, sem girar
+  luta(); oponente(false, 0); P.op.angulo = 140; P.op.tras_mm = 60; passo(20);
+  confere(estado_atual() == ATAQUE_RE, "ToF de tras lendo 60 mm, mapa a 140 graus sem confirmar: ATAQUE_RE", estado_atual());
+  confere(pwmE < -200 && pwmD < -200, "ATAQUE_RE pela leitura direta: as duas rodas para tras", pwmE);
+  oponente(true, 140, 300); passo(10);
+  confere(estado_atual() == ATAQUE_RE, "mapa a 140 graus (fora dos 35 do ataque de re) e o ToF de tras colado: continua de re", estado_atual());
+  oponente(true, 120, 300); passo(10);
+  P.op.tras_mm = -1; passo(10);
+  confere(estado_atual() == MIRA, "ToF de tras sem nada e o oponente de lado: MIRA", estado_atual());
+  luta(); oponente(false, 0); P.op.angulo = 140; P.op.tras_mm = RE_DIRETO_MM + 40; passo(20);
+  confere(estado_atual() == BUSCA, "ToF de tras lendo acima de RE_DIRETO_MM, sem o rastreador: continua a BUSCA", estado_atual());
+  luta(); oponente(false, 0); P.op.angulo = 60; P.op.tras_mm = 70; passo(20);
+  confere(estado_atual() == BUSCA, "ToF de tras lendo 70 mm com o mapa na frente (chao ou faixa): continua a BUSCA", estado_atual());
+  P.op.tras_mm = -1;
+#endif
 
   // giro preso: oponente encostado na lateral a +60 graus, a mira gira e o ângulo não muda
   luta(); oponente(true, 60, 10); passo(T_GIRO_TRAVA_MS + 100);

@@ -31,6 +31,7 @@ struct Oponente {
   float    aproximacao;    // velocidade com que o oponente vem na direção do robô (mm/s, positivo chegando)
   bool     contato;        // oponente colado na frente (ou visto colado há menos de T_SEGURA_CONTATO_MS)
   uint16_t colados;        // ToF com algo encostado (leitura abaixo do mínimo) nos últimos 150 ms, bit i = TOF[i]
+  int16_t  tras_mm;        // menor leitura filtrada dos ToF de trás, direto do sensor, sem o rastreador (-1 sem nada)
 };
 
 // Rumo é a direção que o robô deve seguir agora, e corresponde à seta do painel.
