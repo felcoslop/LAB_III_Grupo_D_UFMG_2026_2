@@ -23,6 +23,7 @@ Este branch (`main`) tem o que serve para montar, gravar e operar o robô: firmw
 - [Instalação](#instalação)
 - [Uso](#uso)
 - [Configuração](#configuração)
+- [Máquina de estados](#máquina-de-estados)
 - [Arquitetura e código](#arquitetura-e-código)
 - [Branches e pastas](#branches-e-pastas)
 - [Equipe](#equipe)
@@ -558,6 +559,160 @@ Para nenhum ToF ler uma pessoa, a plateia precisa ficar longe o bastante da bord
 
 Os números são do desenho do cone, sem medida no dojô; uma pessoa, mais estreita que um plano, é lida de menos longe. Com a localização válida, o firmware ainda ignora a leitura que cai mais de 30 mm além do raio do dojô, então esses números valem de verdade na largada, antes de a localização convergir.
 
+## Máquina de estados
+
+A estratégia do robô é um autômato finito determinístico (AFD), definido pela quíntupla [MENEZES, 2011]
+
+$$M = (\Sigma, Q, \delta, q_0, F)$$
+
+em que Σ é o alfabeto de símbolos de entrada, Q é o conjunto finito de estados possíveis, δ: Q × Σ → Q é a função de transição (ou função programa), q₀ ∈ Q é o estado inicial e F ⊆ Q é o conjunto de estados finais. A cada volta do loop (cerca de 1 ms), `estados_passo()` (`estados.cpp`) lê um símbolo, montado com a foto `P` da percepção e com os tempos da máquina, e aplica δ uma vez. Cada estado tem um comportamento fixo nos motores, e o quanto o robô gira ou avança sai da foto `P`, como numa máquina de Moore, em que o estado atual escolhe a saída.
+
+### Q: estados
+
+Q = {ESPERA, CONTAGEM, BUSCA, MIRA, ATAQUE, FLANCO, ATAQUE_RE, DESTRAVA, RECUO, GIRO_BORDA, AVANCO_BORDA, SAIDA_LATERAL, LEQUE}, com 13 estados (`enum Estado` no `estados.h`). Os estados depois da CONTAGEM são os estados de luta.
+
+| Estado | Ação nos motores |
+|---|---|
+| ESPERA | parado (só os testes `mov` e `pwm` e o alinhamento da demonstração andam) |
+| CONTAGEM | parado por 5 s, como manda a regra (com `ajuste alinha 1`, giro no lugar até alinhar) |
+| BUSCA | ida até a caixa do mapa; sem caixa, volta para o meio do dojô ou varredura de 100° para cada lado da frente, com volta inteira depois de 3 pontas para cada lado (no Fan out, leque avançando devagar) |
+| MIRA | curva até 40° de erro e giro no eixo acima disso |
+| ATAQUE | empurrão na velocidade máxima, com uma correção pequena de giro; a manobra recua roda dentro deste estado quando a caixa do oponente fica parada por 1 s |
+| FLANCO | arco mirando 25° ao lado do oponente |
+| ATAQUE_RE | empurrão de ré na velocidade máxima |
+| DESTRAVA | ré ou avanço reto de 250 ms para soltar a quina presa |
+| RECUO | ré com 100% enquanto a frente vê branco (curva de ré depois de 0,3 s no branco) |
+| GIRO_BORDA | giro no eixo para o centro do dojô |
+| AVANCO_BORDA | avanço com 100% enquanto a traseira vê branco |
+| SAIDA_LATERAL | curva para dentro com a roda de dentro parada |
+| LEQUE | zigue-zague com pernas de 7 cm a 15° do oponente (Fan out) |
+
+### Σ: alfabeto de símbolos de entrada
+
+Cada símbolo σ ∈ Σ é o vetor das condições abaixo, avaliadas uma vez por volta: 19 condições verdadeiras ou falsas e a classe da borda, com 5 valores. O alfabeto é finito, com |Σ| = 5 · 2¹⁹ símbolos (parte deles nunca acontece, como `centro` sem `visto`). Os ângulos são medidos a partir da frente do robô e as distâncias, da lente do sensor até a face do oponente, a não ser quando a linha diz outra coisa.
+
+| Condição | Verdadeira quando |
+|---|---|
+| `bot` | o botão de início foi apertado nesta volta (aperto filtrado em 20 ms) |
+| `stop` | chegou o comando `stop` |
+| `go` | chegou o comando `go` ou a partida automática; na luta, só com o modo autônomo ligado |
+| `tempo` | o tempo do estado acabou: 5 s na CONTAGEM, 250 ms na DESTRAVA, 0,7 s no arco de largada do Flank e 1,5 s no arco do meio da luta, 1,5 s no LEQUE e 0,9 s no GIRO_BORDA |
+| `borda` | classe da borda confirmada: β₀ nenhuma, β_F só sensores da frente no branco, β_T só os de trás, β_L frente e trás do mesmo lado, β_X frente e trás de lados opostos. "Frente no branco" vale para β_F, β_L e β_X; "trás no branco", para β_T, β_L e β_X |
+| `fim` | a fuga acabou: no RECUO, frente fora do branco há 10 ms e ré mínima feita (60 mm ou 0,4 s); no AVANCO_BORDA e na SAIDA_LATERAL, traseira ou lado fora do branco há 10 ms; no GIRO_BORDA, giro até o ângulo alvo |
+| `visto` | o rastreador confirma o oponente |
+| `centro` | o sensor central vê o oponente a até 7° da frente |
+| `atras` | o oponente está colado atrás: no mapa a até 35° da traseira, com o centro dele a até 26 cm do eixo, ou um ToF de trás lendo até 10 cm com o mapa pondo o oponente na metade de trás e a traseira fora do branco |
+| `caixa` | o oponente sumiu dos sensores há até 0,5 s e a caixa dele continua no mapa |
+| `contato` | o oponente está encostado na frente (leitura até 6 cm, a até 30° da frente), agora ou há até 0,4 s |
+| `empurra` | houve contato há até 1,5 s (empurrão até a borda) |
+| `aberto` | no ataque, o oponente aparece a mais de 13° do centro, sem contato, e sem `empurra` ou a mais de 60° |
+| `flanco` | Flank e oponente pronto para o arco: na largada, a até 60° e com espaço para o arco; na luta, visto a mais de 24 cm, a até 60°, sem investida, 4 s depois do último contato e 2 s depois do último arco |
+| `leque` | Fan out e oponente pronto para o zigue-zague: na largada, a até 60°; na luta, visto a mais de 26 cm, a até 60°, sem investida e 2 s depois do último zigue-zague |
+| `fecha` | hora de fechar a chegada: no FLANCO, contato, oponente a até 18 cm, aberto mais de 75° ou investida (esta só no arco do meio da luta); no LEQUE, oponente a até 20 cm ou aberto mais de 70° |
+| `preso` | na MIRA, o giro estimado passou de 90° em 0,6 s e o ângulo do oponente melhorou menos de 15° (quina presa) |
+| `manobra` | a manobra do empurrão travado acabou nesta volta |
+| `fimluta` | o fim de luta pela borda foi marcado (opção do painel, desligada de fábrica) |
+| `saiu` | no ATAQUE_RE, o oponente aparece a mais de 50° da traseira ou com o centro a mais de 34 cm do eixo, sem ToF de trás lendo até 10 cm |
+
+Investida é o oponente vindo de frente a mais de 300 mm/s, a até 45° da frente.
+
+### δ: função de transição
+
+δ(q, σ) sai de uma lista de regras em ordem: a primeira regra verdadeira decide o próximo estado, e sem nenhuma regra verdadeira o estado continua o mesmo, δ(q, σ) = q. Como toda lista tem ordem fixa e termina nessa regra, cada par (q, σ) tem exatamente um próximo estado, e δ é uma função total. Três funções auxiliares aparecem nas regras:
+
+- D(σ), decisão com o oponente: ATAQUE_RE com `atras`; FLANCO com `flanco`; LEQUE com `leque`; ATAQUE com `centro`; MIRA nos outros casos.
+- B(σ), fuga da borda: SAIDA_LATERAL com β_L; GIRO_BORDA com β_X; RECUO com β_F; AVANCO_BORDA com β_T.
+- E(σ), fim da fuga: ESPERA com `fimluta`; BUSCA sem.
+
+Nos estados de luta, cinco regras vêm antes das regras de cada estado, nesta ordem:
+
+1. `bot` ∨ `stop` → ESPERA
+2. `go` → CONTAGEM (só com o modo autônomo ligado)
+3. `borda` ≠ β₀ → B(σ), fora da fuga: a regra não vale no RECUO, no AVANCO_BORDA e na SAIDA_LATERAL, no GIRO_BORDA com β_X e na borda de trás durante a manobra recua, porque esses estados (e essa manobra) já tratam a borda
+4. `preso`, só na MIRA → DESTRAVA
+5. `manobra`, só no ATAQUE → D(σ) com `visto`; BUSCA sem. Enquanto a manobra roda, as regras do ATAQUE ficam suspensas
+
+| Estado q | Regras de q, em ordem |
+|---|---|
+| ESPERA | `bot` ∨ `go` → CONTAGEM |
+| CONTAGEM | `bot` ∨ `stop` → ESPERA; `go` → CONTAGEM, com os 5 s recomeçando; `tempo` ∧ `visto` → D(σ), a abertura da estratégia; `tempo` → BUSCA |
+| BUSCA | `visto` ∨ `atras` → D(σ) |
+| MIRA | ¬`visto` ∧ `contato` → ATAQUE; ¬`visto` → BUSCA; `atras` → ATAQUE_RE; `flanco` → FLANCO; `leque` → LEQUE; `centro` → ATAQUE |
+| ATAQUE | ¬`visto` ∧ ¬`contato` ∧ ¬`empurra` → BUSCA; `aberto` → MIRA |
+| FLANCO | ¬`visto` ∧ ¬`caixa` → BUSCA; (`fecha` ∨ `tempo`) ∧ `centro` → ATAQUE; `fecha` ∨ `tempo` → MIRA |
+| LEQUE | `atras` → ATAQUE_RE; `contato` ∨ (`centro` ∧ `fecha`) → ATAQUE; ¬`visto` ∧ ¬`caixa` → BUSCA; (`fecha` ∨ `tempo`) ∧ `centro` → ATAQUE; `fecha` ∨ `tempo` → MIRA |
+| ATAQUE_RE | ¬`visto` ∧ `atras` falso há mais de 0,4 s → BUSCA; `visto` ∧ `saiu` → MIRA |
+| DESTRAVA | `tempo` ∧ `visto` → D(σ); `tempo` → BUSCA |
+| RECUO | trás no branco → GIRO_BORDA; `atras` ∧ frente fora do branco há 10 ms ∧ ¬`fimluta` → ATAQUE_RE; `fim` → GIRO_BORDA |
+| AVANCO_BORDA | frente no branco → GIRO_BORDA; `fim` → E(σ) |
+| SAIDA_LATERAL | `fim` → GIRO_BORDA; frente no branco com o lado limpo → RECUO |
+| GIRO_BORDA | `visto` ∧ ¬`fimluta` → D(σ); `fim` ∨ `tempo` → E(σ) |
+
+Na CONTAGEM, na DESTRAVA e no fim da manobra, o firmware passa pela BUSCA na mesma volta, sem comando nos motores, e o terminal mostra as duas linhas (`CONTAGEM -> BUSCA` e `BUSCA -> MIRA`, por exemplo).
+
+### q₀ e F
+
+q₀ = ESPERA: o robô liga parado, com os motores desligados antes de qualquer outro módulo. F = {ESPERA}: a luta termina em ESPERA, pelo botão de início, pelo `stop` ou pelo fim de luta pela borda, e uma sequência de símbolos (uma luta, um símbolo por volta) é aceita quando leva M de volta à ESPERA.
+
+### O que fica dentro dos estados
+
+As fases internas (os pulsos da varredura na BUSCA, as pernas do zigue-zague no LEQUE, a ré, a curva e a saída da manobra recua no ATAQUE e a curva de ré do RECUO) fazem parte da ação do estado e não mudam q. Os tempos entram em Σ pelas condições `tempo`, `fim`, `contato`, `empurra` e `caixa`, e a estratégia, travada no start pela chave DIP, entra pelas condições `flanco` e `leque`. Com isso a escolha do próximo estado depende só de q e de σ, como pede um AFD.
+
+### Diagrama
+
+```mermaid
+stateDiagram-v2
+    [*] --> ESPERA
+    ESPERA --> CONTAGEM: bot ou go
+    CONTAGEM --> ESPERA: bot ou stop
+    CONTAGEM --> BUSCA: tempo (5 s)
+    CONTAGEM --> D: tempo e visto (abertura)
+    state "D(σ): ATAQUE_RE, FLANCO, LEQUE, ATAQUE ou MIRA" as D
+    BUSCA --> D: visto ou atras
+    MIRA --> ATAQUE: centro, ou contato sem visto
+    MIRA --> ATAQUE_RE: atras
+    MIRA --> FLANCO: flanco
+    MIRA --> LEQUE: leque
+    MIRA --> BUSCA: sem visto
+    MIRA --> DESTRAVA: preso
+    ATAQUE --> MIRA: aberto
+    ATAQUE --> BUSCA: sem visto, contato e empurra
+    ATAQUE --> D: manobra
+    FLANCO --> ATAQUE: fecha ou tempo, com centro
+    FLANCO --> MIRA: fecha ou tempo
+    FLANCO --> BUSCA: sem visto e sem caixa
+    LEQUE --> ATAQUE_RE: atras
+    LEQUE --> ATAQUE: contato, ou centro e fecha
+    LEQUE --> MIRA: fecha ou tempo
+    LEQUE --> BUSCA: sem visto e sem caixa
+    ATAQUE_RE --> MIRA: saiu
+    ATAQUE_RE --> BUSCA: sem visto e sem atras por 0,4 s
+    DESTRAVA --> D: tempo e visto
+    DESTRAVA --> BUSCA: tempo
+    BUSCA --> RECUO: β_F
+    BUSCA --> AVANCO_BORDA: β_T
+    BUSCA --> SAIDA_LATERAL: β_L
+    BUSCA --> GIRO_BORDA: β_X
+    RECUO --> GIRO_BORDA: trás no branco ou fim
+    RECUO --> ATAQUE_RE: atras com a frente limpa
+    AVANCO_BORDA --> GIRO_BORDA: frente no branco
+    AVANCO_BORDA --> BUSCA: fim
+    SAIDA_LATERAL --> GIRO_BORDA: fim
+    SAIDA_LATERAL --> RECUO: frente no branco
+    GIRO_BORDA --> D: visto
+    GIRO_BORDA --> BUSCA: fim ou tempo
+    GIRO_BORDA --> ESPERA: fim com fimluta
+    AVANCO_BORDA --> ESPERA: fim com fimluta
+```
+
+A caixa D(σ) não é um estado de Q: ela representa a função de decisão e leva a um dos cinco estados da lista. O diagrama mostra a borda saindo só da BUSCA, para não poluir: a regra 3 vale igual na MIRA, no ATAQUE, no FLANCO, no ATAQUE_RE, na DESTRAVA, no LEQUE e no GIRO_BORDA (este, sem β_X), e as regras 1 e 2 (`bot`, `stop` e `go`) valem em todos os estados de luta.
+
+No simulador (576 lutas, com 7 ToF e com o 5t, as três estratégias, os seis oponentes, claro e escuro), todas as 9577 transições do terminal, em 49 pares diferentes de estados, estão na tabela de δ. Os testes de unidade (`teste/unidade/teste_estados.cpp`, no `dev`) conferem as regras estado por estado, com `P` montada à mão.
+
+### Busca, ataque e caixa do rastreador
+
+Na BUSCA, com a caixa do rastreador ainda no mapa (oponente que sumiu dos sensores há pouco), o robô vai até ela em curva, com o giro proporcional ao ângulo, como na mira; antes o giro era cheio, e o atraso do rastreador fazia o robô passar da caixa para um lado e para o outro. Sem caixa e longe do centro do dojô (com a localização confiável), o robô volta para o meio procurando no caminho. Sem pista nenhuma, ele varre com os sensores da frente, que enxergam mais longe, 100° para cada lado da frente de quando a busca começou, primeiro para o lado em que o mapa acha o oponente mais provável, e avança uns 12 cm depois de cada ida e volta; depois de 3 pontas para cada lado sem achar nada, dá uma volta inteira no eixo, para os sensores da frente passarem pelas costas, onde o par de trás só vê até 22 cm (`BUSCA_PONTAS_VOLTA`). Os ângulos da varredura saem do modelo das rodas: se o robô gira menos que o modelo (o pneu arrasta de lado no giro), a varredura fica curta, e o comando `giro` corrige (abaixo). Durante um dia (30/10, PR #114) essa varredura ficou centrada no centro do dojô pela localização, e o robô virava para longe do oponente que tinha acabado de sumir dos sensores. Depois de encostar no oponente, o ataque continua empurrando reto até a borda, mesmo sem ver o oponente por até 1,5 s; o Flank só volta a flanquear depois de 4 s sem contato. Entre 30 e 31/10 o empurrão às cegas seguia a caixa do rastreador e acabava com ela a mais de 30°, e no robô isso virou toquinho, porque a caixa pula com o oponente colado. O ataque só acontece com o sensor central vendo o oponente centrado (até 7°), como recomenda o Blackbook [DEDE, s.d.].
+
 ## Arquitetura e código
 
 A máquina de estados só conhece a struct `P` (percepção). Os módulos de sensores escrevem em `P`, a estratégia lê `P` e manda nos motores, e o debug e a telemetria mostram tudo. Com essa separação, um sensor novo entra sem mexer na estratégia, e a estratégia pode ser testada com `P` preenchida à mão.
@@ -607,7 +762,7 @@ Todos ficam em `firmware/sumo_esp32/`, sem subpastas, porque a Arduino IDE só m
 | `arena.h` / `.cpp` | localização no dojô por filtro de partículas |
 | `chave.h` / `.cpp` | chave DIP com filtro de 30 ms |
 | `borda.h` / `.cpp` | TCRT5000 pela saída analógica, limiar e confirmação por tempo [DEDE, s.d.] |
-| `estados.h` / `.cpp` | máquina de estados, testes `mov` e `pwm`, alinhamento e contagem de 5 s |
+| `estados.h` / `.cpp` | máquina de estados (o autômato da seção [Máquina de estados](#máquina-de-estados)), testes `mov` e `pwm`, alinhamento e contagem de 5 s |
 | `antitrava.h` / `.cpp` | empurrão travado pela caixa do rastreador e manobras (experimental) |
 | `motores.h` / `.cpp` | ponte H HW-956, PWM do LEDC a 1 kHz no próprio pino IN, configurado uma vez só (o `analogWrite` do core 2.x zera o contador a cada chamada) |
 | `cinematica.h` / `.cpp` | cinemática das rodas, modelo do motor, velocidade estimada e modelo térmico |
@@ -615,47 +770,6 @@ Todos ficam em `firmware/sumo_esp32/`, sem subpastas, porque a Arduino IDE só m
 | `telemetria.h` / `.cpp` | objeto `Log` (linhas inteiras, dados descartados quando o buffer enche) e, com `USAR_WIFI 1`, a rede, o servidor HTTP (`/stream`, `/cmd`, `/ping` e `/` com o painel) e a gravação pelo Wi-Fi |
 | `debug.h` / `.cpp` | comandos, calibrações e stream para o painel |
 | `src/painel_gz.h` | painel comprimido que o robô entrega em `http://192.168.4.1` |
-
-```mermaid
-stateDiagram-v2
-    [*] --> ESPERA
-    ESPERA --> CONTAGEM: start com sensores OK
-    CONTAGEM --> LUTA: 5 s
-    CONTAGEM --> ESPERA: botão de início de novo ou stop
-    state LUTA {
-        [*] --> BUSCA
-        BUSCA --> MIRA: oponente visto
-        BUSCA --> ATAQUE: oponente centrado
-        BUSCA --> FLANCO: Flank, oponente longe ou largada
-        BUSCA --> LEQUE: Fan out, na largada ou com o oponente longe e na frente
-        BUSCA --> ATAQUE_RE: oponente colado atrás
-        MIRA --> ATAQUE: centrado
-        MIRA --> BUSCA: perdido
-        FLANCO --> ATAQUE: perto, aberto ou investida
-        LEQUE --> ATAQUE: a 20 cm, centrado
-        LEQUE --> MIRA: aberto mais de 70° ou zigue-zague no fim
-        ATAQUE --> MIRA: fora do centro
-        ATAQUE --> BUSCA: perdido
-        ATAQUE_RE --> MIRA: saiu de trás
-        MIRA --> DESTRAVA: giro preso
-        DESTRAVA --> MIRA: quina solta
-    }
-    LUTA --> RECUO: borda na frente
-    LUTA --> AVANCO_BORDA: borda atrás
-    LUTA --> SAIDA_LATERAL: borda num lado
-    LUTA --> GIRO_BORDA: borda na frente e atrás
-    RECUO --> GIRO_BORDA: branco sumiu ou traseira na borda
-    RECUO --> ATAQUE_RE: recuo empurrando o oponente
-    SAIDA_LATERAL --> GIRO_BORDA: lado limpo
-    AVANCO_BORDA --> GIRO_BORDA: frente na borda
-    AVANCO_BORDA --> LUTA: branco sumiu
-    GIRO_BORDA --> LUTA: oponente visto ou de frente para o centro
-    GIRO_BORDA --> RECUO: borda de novo na frente
-    GIRO_BORDA --> AVANCO_BORDA: borda de novo atrás
-    LUTA --> ESPERA: botão de início de novo ou stop
-```
-
-Na BUSCA, com a caixa do rastreador ainda no mapa (oponente que sumiu dos sensores há pouco), o robô vai até ela em curva, com o giro proporcional ao ângulo, como na mira; antes o giro era cheio, e o atraso do rastreador fazia o robô passar da caixa para um lado e para o outro. Sem caixa e longe do centro do dojô (com a localização confiável), o robô volta para o meio procurando no caminho. Sem pista nenhuma, ele varre com os sensores da frente, que enxergam mais longe, 100° para cada lado da frente de quando a busca começou, primeiro para o lado em que o mapa acha o oponente mais provável, e avança uns 12 cm depois de cada ida e volta; depois de 3 pontas para cada lado sem achar nada, dá uma volta inteira no eixo, para os sensores da frente passarem pelas costas, onde o par de trás só vê até 22 cm (`BUSCA_PONTAS_VOLTA`). Os ângulos da varredura saem do modelo das rodas: se o robô gira menos que o modelo (o pneu arrasta de lado no giro), a varredura fica curta, e o comando `giro` corrige (abaixo). Durante um dia (30/10, PR #114) essa varredura ficou centrada no centro do dojô pela localização, e o robô virava para longe do oponente que tinha acabado de sumir dos sensores. Depois de encostar no oponente, o ataque continua empurrando reto até a borda, mesmo sem ver o oponente por até 1,5 s; o Flank só volta a flanquear depois de 4 s sem contato. Entre 30 e 31/10 o empurrão às cegas seguia a caixa do rastreador e acabava com ela a mais de 30°, e no robô isso virou toquinho, porque a caixa pula com o oponente colado. O ataque só acontece com o sensor central vendo o oponente centrado (até 7°), como recomenda o Blackbook [DEDE, s.d.].
 
 ### Protocolo do painel
 
@@ -722,6 +836,8 @@ ESPRESSIF SYSTEMS. **Arduino core for the ESP32**. [S.l.]: Espressif Systems, [s
 ESPRESSIF SYSTEMS. **Set Flash Voltage**: espefuse, esptool documentation (ESP32). [S.l.]: Espressif Systems, [s.d.b]. Disponível em: https://docs.espressif.com/projects/esptool/en/latest/esp32/espefuse/set-flash-voltage-cmd.html. Acesso em: 14 out. 2026.
 
 GRUPO D. **Slides sobre máquinas de estados**: estratégias Rush, Flank e Fan out. Belo Horizonte: UFMG, ELE635 Laboratório de Sistemas III, 2026a. Apresentação.
+
+MENEZES, Paulo Blauth. **Linguagens formais e autômatos**. 6. ed. Porto Alegre: Bookman, 2011.
 
 JIMENO, Juan Miguel. **linorobot2_hardware**: firmware for linorobot2 compatible robots. [S.l.]: Linorobot, 2021. Disponível em: https://github.com/linorobot/linorobot2_hardware. Acesso em: 13 out. 2026.
 
