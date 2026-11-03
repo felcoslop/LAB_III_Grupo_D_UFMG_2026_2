@@ -711,6 +711,118 @@ A caixa D(σ) não é um estado de Q: ela representa a função de decisão e le
 
 No simulador (576 lutas, com 7 ToF e com o 5t, as três estratégias, os seis oponentes, claro e escuro), todas as 9577 transições do terminal, em 49 pares diferentes de estados, estão na tabela de δ. Os testes de unidade (`teste/unidade/teste_estados.cpp`, no `dev`) conferem as regras estado por estado, com `P` montada à mão.
 
+### As três estratégias como autômatos
+
+A chave DIP escolhe a estratégia antes da contagem, e ela fica travada até o fim da luta. Cada estratégia é, então, um autômato finito determinístico próprio, tirado de M: o mesmo alfabeto Σ, a mesma função de transição δ restrita aos estados que a estratégia alcança, o mesmo estado inicial e os mesmos estados finais. Na Rush, as condições `flanco` e `leque` são sempre falsas; na Flank, só `leque`; na Fan out, só `flanco`. Os estados da borda (RECUO, GIRO_BORDA, AVANCO_BORDA e SAIDA_LATERAL), a DESTRAVA e a trava da largada são iguais nas três.
+
+| Estratégia | Chave DIP | Quíntupla | Q da estratégia | Diferença na chegada ao oponente |
+|---|---|---|---|---|
+| Rush | nenhuma ou DIP 1 | M_R = (Σ, Q_R, δ_R, ESPERA, {ESPERA}) | Q_R = Q − {FLANCO, LEQUE}, 11 estados | mira e ataque reto, com a frente sempre no oponente |
+| Flank | DIP 2 | M_F = (Σ, Q_F, δ_F, ESPERA, {ESPERA}) | Q_F = Q − {LEQUE}, 12 estados | arco mirando 25° ao lado do oponente (FLANCO), que fecha na lateral dele |
+| Fan out | DIP 3 | M_Z = (Σ, Q_Z, δ_Z, ESPERA, {ESPERA}) | Q_Z = Q − {FLANCO}, 12 estados | zigue-zague com a frente a no máximo 15° do oponente (LEQUE) |
+
+Em cada uma, δ é a tabela da seção anterior com as condições falsas da estratégia: na Rush, D(σ) só leva a ATAQUE_RE, ATAQUE ou MIRA; na Flank, também a FLANCO; na Fan out, também a LEQUE. Os diagramas abaixo mostram o núcleo de luta de cada estratégia. A caixa "Fuga da borda" junta os quatro estados da borda, que entram por B(σ) de qualquer estado de luta fora da fuga e terminam em BUSCA (ou em ESPERA com `fimluta`); `bot` e `stop` levam qualquer estado à ESPERA.
+
+**Rush (M_R)**
+
+```mermaid
+stateDiagram-v2
+    [*] --> ESPERA
+    ESPERA --> CONTAGEM: bot ou go
+    CONTAGEM --> ESPERA: bot ou stop
+    CONTAGEM --> BUSCA: tempo, sem visto
+    CONTAGEM --> ATAQUE: tempo e centro
+    CONTAGEM --> MIRA: tempo e visto
+    BUSCA --> ATAQUE: centro
+    BUSCA --> MIRA: visto
+    BUSCA --> ATAQUE_RE: atras
+    MIRA --> ATAQUE: centro, ou contato sem visto
+    MIRA --> ATAQUE_RE: atras
+    MIRA --> DESTRAVA: preso
+    MIRA --> BUSCA: sem visto
+    ATAQUE --> MIRA: aberto
+    ATAQUE --> BUSCA: sem visto, contato e empurra
+    ATAQUE_RE --> MIRA: saiu
+    ATAQUE_RE --> BUSCA: sem visto e sem atras por 0,4 s
+    DESTRAVA --> BUSCA: tempo
+    state "Fuga da borda" as BORDA
+    BUSCA --> BORDA: borda
+    ATAQUE --> BORDA: borda
+    BORDA --> BUSCA: fim
+    BORDA --> ESPERA: fim com fimluta
+```
+
+**Flank (M_F)**
+
+```mermaid
+stateDiagram-v2
+    [*] --> ESPERA
+    ESPERA --> CONTAGEM: bot ou go
+    CONTAGEM --> ESPERA: bot ou stop
+    CONTAGEM --> BUSCA: tempo, sem visto
+    CONTAGEM --> FLANCO: tempo e flanco (arco de largada)
+    CONTAGEM --> MIRA: tempo e visto, sem espaço para o arco
+    BUSCA --> FLANCO: flanco
+    BUSCA --> MIRA: visto
+    BUSCA --> ATAQUE_RE: atras
+    MIRA --> FLANCO: flanco
+    MIRA --> ATAQUE: centro, ou contato sem visto
+    MIRA --> ATAQUE_RE: atras
+    MIRA --> DESTRAVA: preso
+    MIRA --> BUSCA: sem visto
+    FLANCO --> ATAQUE: fecha ou tempo, com centro
+    FLANCO --> MIRA: fecha ou tempo
+    FLANCO --> BUSCA: sem visto e sem caixa
+    ATAQUE --> MIRA: aberto
+    ATAQUE --> BUSCA: sem visto, contato e empurra
+    ATAQUE_RE --> MIRA: saiu
+    ATAQUE_RE --> BUSCA: sem visto e sem atras por 0,4 s
+    DESTRAVA --> BUSCA: tempo
+    state "Fuga da borda" as BORDA
+    BUSCA --> BORDA: borda
+    FLANCO --> BORDA: borda
+    ATAQUE --> BORDA: borda
+    BORDA --> BUSCA: fim
+    BORDA --> ESPERA: fim com fimluta
+```
+
+**Fan out (M_Z)**
+
+```mermaid
+stateDiagram-v2
+    [*] --> ESPERA
+    ESPERA --> CONTAGEM: bot ou go
+    CONTAGEM --> ESPERA: bot ou stop
+    CONTAGEM --> BUSCA: tempo, sem visto
+    CONTAGEM --> LEQUE: tempo e leque (zigue-zague de largada)
+    CONTAGEM --> MIRA: tempo e visto a mais de 60°
+    BUSCA --> LEQUE: leque
+    BUSCA --> MIRA: visto
+    BUSCA --> ATAQUE_RE: atras
+    MIRA --> LEQUE: leque
+    MIRA --> ATAQUE: centro, ou contato sem visto
+    MIRA --> ATAQUE_RE: atras
+    MIRA --> DESTRAVA: preso
+    MIRA --> BUSCA: sem visto
+    LEQUE --> ATAQUE: contato, ou centro e fecha
+    LEQUE --> MIRA: fecha ou tempo
+    LEQUE --> ATAQUE_RE: atras
+    LEQUE --> BUSCA: sem visto e sem caixa
+    ATAQUE --> MIRA: aberto
+    ATAQUE --> BUSCA: sem visto, contato e empurra
+    ATAQUE_RE --> MIRA: saiu
+    ATAQUE_RE --> BUSCA: sem visto e sem atras por 0,4 s
+    DESTRAVA --> BUSCA: tempo
+    state "Fuga da borda" as BORDA
+    BUSCA --> BORDA: borda
+    LEQUE --> BORDA: borda
+    ATAQUE --> BORDA: borda
+    BORDA --> BUSCA: fim
+    BORDA --> ESPERA: fim com fimluta
+```
+
+Na Fan out sem o oponente à vista, a BUSCA também é diferente: em vez de girar no eixo, o robô oscila o rumo de um lado para o outro e avança devagar (leque de 45°), mas isso é ação do estado BUSCA e não muda as transições.
+
 ### Busca, ataque e caixa do rastreador
 
 Na BUSCA, com a caixa do rastreador ainda no mapa (oponente que sumiu dos sensores há pouco), o robô vai até ela em curva, com o giro proporcional ao ângulo, como na mira; antes o giro era cheio, e o atraso do rastreador fazia o robô passar da caixa para um lado e para o outro. Sem caixa e longe do centro do dojô (com a localização confiável), o robô volta para o meio procurando no caminho. Sem pista nenhuma, ele varre com os sensores da frente, que enxergam mais longe, 100° para cada lado da frente de quando a busca começou, primeiro para o lado em que o mapa acha o oponente mais provável, e avança uns 12 cm depois de cada ida e volta; depois de 3 pontas para cada lado sem achar nada, dá uma volta inteira no eixo, para os sensores da frente passarem pelas costas, onde o par de trás só vê até 22 cm (`BUSCA_PONTAS_VOLTA`). Os ângulos da varredura saem do modelo das rodas: se o robô gira menos que o modelo (o pneu arrasta de lado no giro), a varredura fica curta, e o comando `giro` corrige (abaixo). Durante um dia (30/10, PR #114) essa varredura ficou centrada no centro do dojô pela localização, e o robô virava para longe do oponente que tinha acabado de sumir dos sensores. Depois de encostar no oponente, o ataque continua empurrando reto até a borda, mesmo sem ver o oponente por até 1,5 s; o Flank só volta a flanquear depois de 4 s sem contato. Entre 30 e 31/10 o empurrão às cegas seguia a caixa do rastreador e acabava com ela a mais de 30°, e no robô isso virou toquinho, porque a caixa pula com o oponente colado. O ataque só acontece com o sensor central vendo o oponente centrado (até 7°), como recomenda o Blackbook [DEDE, s.d.].
