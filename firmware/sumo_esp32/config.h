@@ -12,6 +12,12 @@
 #pragma once
 #include <Arduino.h>
 
+// Marca de tempo das esperas: 0 quer dizer "sem marca", então a marca nunca é 0. A forma antiga, "t | 1", ficava 1 ms
+// no futuro em todo ms par, e "agora - marca" dava 4294967295 no mesmo ms: a espera acabava na hora. No empurrão
+// travado, qualquer salto curto da caixa do rastreador zerava a janela, e a recua quase nunca saía com o ToF perdendo
+// leituras do oponente colado (perfil claro com oponente escuro, 03/11).
+inline uint32_t marca_ms(uint32_t t) { return t ? t : 1; }
+
 // ============================================================================
 // Barramento I2C, compartilhado por todos os ToF
 // ============================================================================

@@ -247,7 +247,7 @@ static void correcao(uint16_t cru, uint16_t confirmado) {
   // caso a predição usa o modelo incerto por ARENA_T_SURPRESA_MS, e a nuvem abre para o branco
   // reposicionar as hipóteses (ruído de processo adaptativo, pela inovação da medida).
   if ((confirmado & ultBranco) && saida.sigma <= ARENA_SIGMA_OK && somaPeso > 0 && somaBranco < ARENA_SURPRESA * somaPeso)
-    tSurpresa = millis() | 1;
+    tSurpresa = marca_ms(millis());
   if (!(tot > 1e-20f)) {                // nada explica a borda: o filtro recomeça largo
     for (int k = 0; k < ARENA_N; k++) {
       float d = aleat() * (R_DOJO - 60), a = (aleat() * 2 - 1) * (float)PI;
