@@ -323,7 +323,8 @@ int main() {
   confere(estados_estrategia() == FLANK, "DIP 2 ligada: estrategia FLANK travada no start", estados_estrategia());
   oponente(true, 10, 400); passo(60);
   confere(estado_atual() == FLANCO, "FLANK com oponente a 400 mm: FLANCO", estado_atual());
-  confere(pwmE > pwmD, "FLANCO com oponente a +10 graus: curva para a direita (passa pelo lado dele)", pwmE - pwmD);
+  // com o desvio de 25 graus a curva é suave e, na aceleração, as duas rodas saturam: o giro estimado diz o sentido
+  confere(cinematica_w_dps() < 0 && pwmE >= pwmD, "FLANCO com oponente a +10 graus: curva para a direita (passa pelo lado dele)", cinematica_w_dps());
   oponente(true, 10, 150); passo(10);
   confere(estado_atual() == MIRA || estado_atual() == ATAQUE, "FLANCO perto do oponente: fecha o ataque", estado_atual());
   // investida: oponente vindo rápido de frente não recebe flanco, recebe o torque de frente
@@ -360,6 +361,20 @@ int main() {
   confere(abs(pwmE - pwmD) > 100, "arco do Flank: uma roda bem mais rapida que a outra", abs(pwmE - pwmD));
   oponente(true, 80, 200); P.op.aproximacao = 0; passo(4);
   confere(estado_atual() == MIRA, "Flank passou do lado do oponente: vira para ele", estado_atual());
+  // oponente sumido por pouco no arco, com a caixa ainda no mapa: o Flank segue para a caixa, andando; sumido por mais
+  // de MANOBRA_PERDE_MS, a busca
+  auto sumido = [&](uint32_t ms) {
+    P.op.visto = false; P.op.centrado = false; P.op.dist_mm = -1; P.op.angulo = 3;
+    P.rumo.modo = RUMO_PROVAVEL; P.rumo.angulo = 3; P.rumo.dist_mm = 376; P.op.ms_sem_ver = ms;
+  };
+  largadaComOponente(0x02, 0); passo(40);
+  confere(estado_atual() == FLANCO, "abertura do Flank com o oponente parado: arco", estado_atual());
+  confere(pwmE > 0 && pwmD > 0, "arco do Flank: as duas rodas para a frente (anda, nao gira no lugar)", pwmE < pwmD ? pwmE : pwmD);
+  sumido(100); passo(4);
+  confere(estado_atual() == FLANCO && pwmE + pwmD > 200, "Flank com o oponente sumido ha 100 ms: segue a caixa, andando", pwmE + pwmD);
+  sumido(MANOBRA_PERDE_MS + 100); passo(4);
+  confere(estado_atual() == BUSCA, "Flank com o oponente sumido ha mais de MANOBRA_PERDE_MS: busca", estado_atual());
+  P.op.ms_sem_ver = 0;
   // Fan out: zigue-zague (LEQUE). O oponente fica parado no mundo a +3 graus do rumo inicial; o rumo do robô é o giro
   // estimado pela cinemática (o ângulo visto sai dele).
   largadaComOponente(0x04, 0);
@@ -438,6 +453,15 @@ int main() {
   confere(estado_atual() == LEQUE, "LEQUE: oponente de lado e longe, o zigue-zague continua", estado_atual());
   oponente(true, 2, 100); passo(4);
   confere(estado_atual() == ATAQUE, "LEQUE perto do oponente: ataque direto", estado_atual());
+#if ZIG_MODO == 2
+  // oponente sumido por pouco no zigue-zague, com a caixa ainda no mapa: segue para a caixa; sumido demais, busca
+  largadaComOponente(0x04, 0); passo(40);
+  sumido(100); passo(4);
+  confere(estado_atual() == LEQUE && pwmE + pwmD > 150, "LEQUE com o oponente sumido ha 100 ms: segue a caixa, andando", pwmE + pwmD);
+  sumido(MANOBRA_PERDE_MS + 100); passo(4);
+  confere(estado_atual() == BUSCA, "LEQUE com o oponente sumido ha mais de MANOBRA_PERDE_MS: busca", estado_atual());
+  P.op.ms_sem_ver = 0;
+#endif
   // borda no meio do zigue-zague: fuga na hora, como em qualquer estado
   largadaComOponente(0x04, 0);
   passo(60); bordaFrente(0); passo(4);
