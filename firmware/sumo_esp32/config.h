@@ -828,6 +828,13 @@ inline Ajustes& ajustes() {
 // Ataque de ré: com o oponente colado atrás (centro dele a até DIST_RE_MM do centro do robô e a até
 // ANG_RE_DEG da traseira), o robô empurra de ré em vez de girar 180 graus na frente dele.
 #define DIST_RE_MM           260
+// Oponente colado na traseira pela leitura direta de um ToF de trás, até RE_DIRETO_MM da lente (uns 9,6 cm da traseira):
+// ataque de ré na hora, mesmo antes de o rastreador confirmar o oponente e o ângulo dele (pedido do Felipe, 03/11: com o
+// oponente a 5 a 8 cm atrás, o robô girava antes de bater de ré). Fica abaixo de onde o cone de 25 graus do TE e do TD,
+// com a lente a 25 mm do chão, toca o chão (uns 113 mm). 0 desliga.
+#define RE_DIRETO_MM         100
+#define TRAS_SEGURA_MS       150    // a última leitura curta de trás vale por esse tempo (o ToF colado perde leituras)
+#define RE_DIRETO_ANG_DEG    110    // e o mapa precisa pôr o oponente a pelo menos isso da frente (metade de trás)
 #define ANG_RE_DEG           35
 // Volta ao centro: depois da fuga da borda (ou sempre que a localização mostra o robô longe do
 // meio), a busca leva o robô de volta para o centro do dojô, girando e procurando no caminho.

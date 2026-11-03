@@ -98,6 +98,22 @@ void percepcao_atualiza() {
   if (!P.borda.detectada) tBordaSem = P.t_ms;
   bool perto = P.op.existe >= 0.5f && P.rumo.dist_mm > 0 && P.rumo.dist_mm < 240;
   P.op.colados = tof_colados(150);
+  // ToF de trás (TE e TD, com 7 ou 5t): a leitura direta mais curta (com e sem a mediana, depois dos filtros de status,
+  // sinal, fundo e confirmação), que vale antes de o rastreador confirmar o oponente. Colado, o ToF perde leituras (ou
+  // lê o chão no lugar da rampa preta do oponente): a última leitura até RE_DIRETO_MM vale por TRAS_SEGURA_MS.
+  {
+    static int16_t curto = -1;
+    static uint32_t tCurto = 0;
+    int16_t menor = -1;
+    for (uint8_t i = 0; i < N_TOF; i++) {
+      if (abs(TOF[i].ang) < 140) continue;
+      int16_t m = tof_mm(i), c = tof_cru(i);
+      if (c > 0 && (m <= 0 || c < m)) m = c;
+      if (m > 0 && (menor < 0 || m < menor)) menor = m;
+    }
+    if (menor > 0 && menor <= RE_DIRETO_MM) { curto = menor; tCurto = P.t_ms; }
+    P.op.tras_mm = (curto > 0 && P.t_ms - tCurto <= TRAS_SEGURA_MS) ? curto : menor;
+  }
   bool incerto = P.op.contato || perto || P.op.colados || P.t_ms - tBordaSem > 150;
   arena_atualiza(cinematica_v_mms(), cinematica_w_dps(), P.borda.cru, P.borda.mascara, incerto);
   arena_le(P.arena);
