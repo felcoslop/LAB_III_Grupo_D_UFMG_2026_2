@@ -86,6 +86,12 @@ static void luta() {
   P.saude.pronto = true; P.start = true; passo(); passo(T_CONTAGEM_MS + 10);
   P.arena = Arena{};                             // sem localização confiável, a não ser que o teste diga
 }
+// a luta já passou da trava da largada (LARGADA_SEM_RE_MS): ataque de ré, ré da DESTRAVA e manobras liberados
+static void lutaSemTrava() {
+  luta();
+  passo(LARGADA_SEM_RE_MS + 10);
+  P.arena = Arena{};
+}
 
 int main() {
   memset(&P, 0, sizeof(P));
@@ -215,14 +221,14 @@ int main() {
   confere(estado_atual() == BUSCA, "depois de EMPURRA_SEGURA_MS sem contato e nada visto: BUSCA", estado_atual());
 
   // ataque de ré com o oponente colado atrás (7 sensores)
-  luta(); oponente(true, 176, 100); passo(100);
+  lutaSemTrava(); oponente(true, 176, 100); passo(100);
   confere(estado_atual() == ATAQUE_RE, "oponente colado atras: ATAQUE_RE", estado_atual());
   confere(pwmE < -200 && pwmD < -200, "ATAQUE_RE: as duas rodas para tras", pwmE);
   oponente(true, 120, 300); passo(10);
   confere(estado_atual() == MIRA, "oponente saiu de tras: volta a MIRA", estado_atual());
 #if RE_DIRETO_MM > 0
   // oponente colado atrás só pela leitura direta do ToF de trás, sem o rastreador confirmar: ré na hora, sem girar
-  luta(); oponente(false, 0); P.op.angulo = 140; P.op.tras_mm = 60; passo(20);
+  lutaSemTrava(); oponente(false, 0); P.op.angulo = 140; P.op.tras_mm = 60; passo(80);
   confere(estado_atual() == ATAQUE_RE, "ToF de tras lendo 60 mm, mapa a 140 graus sem confirmar: ATAQUE_RE", estado_atual());
   confere(pwmE < -200 && pwmD < -200, "ATAQUE_RE pela leitura direta: as duas rodas para tras", pwmE);
   oponente(true, 140, 300); passo(10);
@@ -230,15 +236,37 @@ int main() {
   oponente(true, 120, 300); passo(10);
   P.op.tras_mm = -1; passo(10);
   confere(estado_atual() == MIRA, "ToF de tras sem nada e o oponente de lado: MIRA", estado_atual());
-  luta(); oponente(false, 0); P.op.angulo = 140; P.op.tras_mm = RE_DIRETO_MM + 40; passo(20);
+  lutaSemTrava(); oponente(false, 0); P.op.angulo = 140; P.op.tras_mm = RE_DIRETO_MM + 40; passo(20);
   confere(estado_atual() == BUSCA, "ToF de tras lendo acima de RE_DIRETO_MM, sem o rastreador: continua a BUSCA", estado_atual());
-  luta(); oponente(false, 0); P.op.angulo = 60; P.op.tras_mm = 70; passo(20);
+  lutaSemTrava(); oponente(false, 0); P.op.angulo = 60; P.op.tras_mm = 70; passo(20);
   confere(estado_atual() == BUSCA, "ToF de tras lendo 70 mm com o mapa na frente (chao ou faixa): continua a BUSCA", estado_atual());
   P.op.tras_mm = -1;
 #endif
 
-  // giro preso: oponente encostado na lateral a +60 graus, a mira gira e o ângulo não muda
+#if LARGADA_SEM_RE_MS > 0
+  // trava da largada: nos primeiros LARGADA_SEM_RE_MS o robô só vai para a frente ou gira parado, nunca de ré
+  luta(); oponente(true, 176, 100); P.op.tras_mm = 60; passo(100);
+  confere(estado_atual() != ATAQUE_RE && !(pwmE < 0 && pwmD < 0), "trava da largada: oponente colado atras nao vira ATAQUE_RE", estado_atual());
+  oponente(true, 70, 300); P.op.tras_mm = -1; passo(60);
+  confere(estado_atual() == MIRA && ((pwmE > 0 && pwmD < 0) || (pwmE < 0 && pwmD > 0)), "trava da largada: giro parado para alinhar com o oponente a 70 graus", pwmD - pwmE);
+  oponente(true, 176, 100); P.op.tras_mm = 60; passo(LARGADA_SEM_RE_MS);
+  confere(estado_atual() == ATAQUE_RE, "fim da trava da largada: oponente colado atras vira ATAQUE_RE", estado_atual());
+  P.op.tras_mm = -1;
   luta(); oponente(true, 60, 10); passo(T_GIRO_TRAVA_MS + 100);
+  confere(estado_atual() == DESTRAVA && pwmE > 0 && pwmD > 0, "trava da largada: DESTRAVA com avanco reto, sem re", pwmE);
+#if ANTI_TRAVA
+  antitrava_define(MT_RECUA);
+  luta(); oponente(true, 2, 20); P.op.contato = true; P.op.x = 96; P.op.y = 3; passo(LARGADA_SEM_RE_MS - 200);
+  confere(!antitrava_ativa() && pwmE > 0 && pwmD > 0, "trava da largada: empurrao travado continua empurrando", pwmE);
+  passo(300);
+  confere(antitrava_ativa() && pwmE < 0 && pwmD < 0, "fim da trava da largada: a recua sai na hora", pwmE);
+  oponente(false, 0); P.op.contato = false; P.op.x = P.op.y = 0; passo(3000);
+  antitrava_define(MT_NENHUMA);
+#endif
+#endif
+
+  // giro preso: oponente encostado na lateral a +60 graus, a mira gira e o ângulo não muda
+  lutaSemTrava(); oponente(true, 60, 10); passo(T_GIRO_TRAVA_MS + 100);
   confere(estado_atual() == DESTRAVA, "giro preso pelo oponente na lateral: DESTRAVA", estado_atual());
   confere(estados_travado() == 2 && estados_destravas() == 1, "giro preso: travamento 2 e uma manobra contada", estados_destravas());
   passo(20);
@@ -248,13 +276,13 @@ int main() {
   oponente(true, 20, 300); passo(200);
   confere(estado_atual() != DESTRAVA, "oponente mudando de angulo: nada de DESTRAVA", estado_atual());
   // sem espaço atrás (borda de trás vista há pouco): avanço reto
-  luta(); oponente(true, 60, 10); trasRecente = true; passo(T_GIRO_TRAVA_MS + 100);
+  lutaSemTrava(); oponente(true, 60, 10); trasRecente = true; passo(T_GIRO_TRAVA_MS + 100);
   confere(estado_atual() == DESTRAVA, "giro preso perto da borda de tras: DESTRAVA", estado_atual());
   passo(20);
   confere(pwmE > 200 && pwmD > 200, "DESTRAVA sem espaco atras: avanco reto", pwmE);
   trasRecente = false;
   // empurrão em contato longo: o robô continua empurrando, só o travamento 1 aparece
-  luta(); oponente(true, 0, 30); passo(100);
+  lutaSemTrava(); oponente(true, 0, 30); passo(100);
   oponente(false, 0); P.op.contato = true; passo(T_TRAVA_MS + 100);
   confere(estado_atual() == ATAQUE && pwmE > 200 && estados_travado() == 1, "empurrao em contato longo: continua no ATAQUE (travamento 1)", pwmE);
   P.op.contato = false; passo(4);
@@ -264,11 +292,11 @@ int main() {
   // a manobra (sem AVANCO_BORDA), que faz a curva para a diagonal com a roda de dentro parada e sai reta com tudo
   antitrava_define(MT_RECUA);
   auto recuaTrava = [&]() {
-    luta(); oponente(true, 2, 20); P.op.contato = true; P.op.x = 96; P.op.y = 3; passo(400);
+    lutaSemTrava(); oponente(true, 2, 20); P.op.contato = true; P.op.x = 96; P.op.y = 3; passo(400);
     uint32_t t0 = millis();
     while (!antitrava_ativa() && millis() - t0 < ANTI_TRAVA_T_MS + 400) passo();
   };
-  luta(); oponente(true, 2, 20); P.op.contato = true; P.op.x = 96; P.op.y = 3; passo(400);
+  lutaSemTrava(); oponente(true, 2, 20); P.op.contato = true; P.op.x = 96; P.op.y = 3; passo(400);
   confere(estado_atual() == ATAQUE && !antitrava_ativa(), "recua: ataque em contato, ainda sem manobra", estado_atual());
   recuaTrava(); passo(20);
   confere(antitrava_ativa() && pwmE == -255 && pwmD == -255, "recua: empurrao travado vira re com PWM -255 nas duas rodas", pwmE);

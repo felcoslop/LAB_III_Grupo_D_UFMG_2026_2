@@ -457,11 +457,17 @@ static float erroRe() { float e = P.op.angulo - 180.0f; if (e < -180) e += 360; 
 // de trás (RE_DIRETO_ANG_DEG), sem exigir a confirmação nem o ângulo estreito do ataque de ré. Com o TE e o TD virados
 // 20 graus para fora, o mapa põe o oponente colado em uns 140 graus, além dos 35 graus de ANG_RE_DEG, e o robô girava
 // antes de bater de ré. Com a traseira no branco a leitura curta pode ser a faixa, e não vale.
+// Trava da largada: nos primeiros LARGADA_SEM_RE_MS da luta, nada de ré fora da fuga da borda (config.h)
+static uint32_t tLargada = 0;
+static bool largadaSemRe() { return LARGADA_SEM_RE_MS > 0 && tLargada && P.t_ms - tLargada < LARGADA_SEM_RE_MS; }
+bool estados_largada_sem_re() { return largadaSemRe(); }
 static bool atrasPerto() {
+  if (largadaSemRe()) return false;
   return RE_DIRETO_MM > 0 && P.op.tras_mm > 0 && P.op.tras_mm <= RE_DIRETO_MM && fabsf(P.op.angulo) >= RE_DIRETO_ANG_DEG &&
          !P.borda.tras && !oponente_borda_tras_recente();
 }
 static bool atrasColado() {
+  if (largadaSemRe()) return false;
   return atrasPerto() || (P.op.visto && fabsf(erroRe()) <= ANG_RE_DEG && P.rumo.dist_mm > 0 && P.rumo.dist_mm <= DIST_RE_MM);
 }
 
@@ -501,7 +507,7 @@ static bool giroPreso() {
 static void iniciaDestrava() {
   destravas++;
   ladoDestrava = P.op.angulo >= 0 ? 1 : -1;
-  destravaComRe = !P.borda.tras && !oponente_borda_tras_recente() && !(tReBateu && P.t_ms - tReBateu < 5000) &&
+  destravaComRe = !largadaSemRe() && !P.borda.tras && !oponente_borda_tras_recente() && !(tReBateu && P.t_ms - tReBateu < 5000) &&
                   (!arenaOk() || arena_livre(180) > DESTRAVA_LIVRE_MM);
   Log.printf("# giro preso pelo oponente a %+.0f graus: %s\n", P.op.angulo, destravaComRe ? "re curta" : "avanco curto");
   entra(DESTRAVA);
@@ -925,6 +931,7 @@ static void leque(float dt) {
 // durante a contagem (ele está parado na outra metade do dojô).
 static void comecaLuta() {
   destravas = 0; tEmpurra = 0; tGiroRef = 0; avisouEmpurrao = false; tUltContato = 0; tArenaDuvida = 0;
+  tLargada = marca_ms(P.t_ms);
 #if ANTI_TRAVA
   antitrava_inicia_luta();
 #endif
