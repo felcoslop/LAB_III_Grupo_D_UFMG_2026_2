@@ -58,6 +58,12 @@ static bool     escuro = false;        // perfil do oponente, travado no start
 static int8_t   ladoFlanco = 1;        // +1 passa pela esquerda do oponente, -1 pela direita
 static uint32_t tFimFlanco = 0;        // fim do último flanco (o flanco só volta depois de um tempo)
 static bool     aberturaFlanco = false; // FLANCO da abertura do Flank: arco largo, sem esperar a investida acabar
+// fases da abertura do Flank até a linha (FLANCO_LARGADA_LINHA): curva de saída, reta até a linha e giro parado
+enum : uint8_t { FL_ABRE, FL_RETA, FL_MIRA };
+static uint8_t  flFase = FL_ABRE;
+static uint32_t tFl = 0;                // começo da fase
+static float    flMarco = 0;            // giro no começo da curva de saída
+static uint32_t tGracaFrente = 0;       // ataque saindo da linha: faixa da frente ignorada por FLANCO_GRACA_MS
 static uint32_t tFimLeque = 0;         // fim do último zigue-zague do Fan out
 // zigue-zague do Fan out (estado LEQUE): fase da sequência, lado do primeiro pivô (+1 esquerda), direção da linha até o
 // oponente no referencial da odometria (giro acumulado + ângulo do oponente) e alvo da fase atual (graus ou mm)
@@ -137,6 +143,7 @@ static void entra(Estado novo) {
   if (novo == est) return;
   Log.printf("# estado: %s -> %s\n", NOMES[est], NOMES[novo]);
   if (est == FLANCO) { tFimFlanco = P.t_ms; aberturaFlanco = false; }
+  if (est == ATAQUE) tGracaFrente = 0;
   if (est == LEQUE) { tFimLeque = P.t_ms; zigResumo(); }
   if (est == BUSCA) { vigiaLigada = false; vigiaPulso = false; }   // fora da BUSCA não há vigia; ao voltar, ela recomeça parada
   est = novo;
@@ -453,22 +460,24 @@ static bool podeLeque() {
 // Oponente colado atrás (com 7 sensores ou com o 5t, que veem atrás): girar 180 graus na frente dele
 // leva quase meio segundo e mostra a lateral, então o robô empurra de ré, com o mesmo torque.
 static float erroRe() { float e = P.op.angulo - 180.0f; if (e < -180) e += 360; return e; }
-// Oponente colado na traseira pela leitura direta de um ToF de trás (RE_DIRETO_MM), com o mapa pondo o oponente na metade
-// de trás (RE_DIRETO_ANG_DEG), sem exigir a confirmação nem o ângulo estreito do ataque de ré. Com o TE e o TD virados
-// 20 graus para fora, o mapa põe o oponente colado em uns 140 graus, além dos 35 graus de ANG_RE_DEG, e o robô girava
-// antes de bater de ré. Com a traseira no branco a leitura curta pode ser a faixa, e não vale.
 // Trava da largada: nos primeiros LARGADA_SEM_RE_MS da luta, nada de ré fora da fuga da borda (config.h)
 static uint32_t tLargada = 0;
 static bool largadaSemRe() { return LARGADA_SEM_RE_MS > 0 && tLargada && P.t_ms - tLargada < LARGADA_SEM_RE_MS; }
 bool estados_largada_sem_re() { return largadaSemRe(); }
-static bool atrasPerto() {
-  if (largadaSemRe()) return false;
-  return RE_DIRETO_MM > 0 && P.op.tras_mm > 0 && P.op.tras_mm <= RE_DIRETO_MM && fabsf(P.op.angulo) >= RE_DIRETO_ANG_DEG &&
-         !P.borda.tras && !oponente_borda_tras_recente();
+// Tolerância do ângulo do ataque de ré: maior com o oponente colado (DIST_RE_PERTO_MM), porque o mapa põe o oponente
+// colado em uns 140 graus (TE e TD virados 20 graus para fora)
+static bool doisDeTras() {
+  uint8_t n = 0, v = 0;
+  for (uint8_t i = 0; i < N_TOF; i++)
+    if (abs(TOF[i].ang) >= 140) { n++; if (P.op.mascara & (1u << i)) v++; }
+  return n >= 2 && v >= 2;
+}
+static float angRe() {
+  return P.rumo.dist_mm > 0 && P.rumo.dist_mm <= DIST_RE_PERTO_MM && doisDeTras() ? ANG_RE_PERTO_DEG : ANG_RE_DEG;
 }
 static bool atrasColado() {
   if (largadaSemRe()) return false;
-  return atrasPerto() || (P.op.visto && fabsf(erroRe()) <= ANG_RE_DEG && P.rumo.dist_mm > 0 && P.rumo.dist_mm <= DIST_RE_MM);
+  return P.op.visto && fabsf(erroRe()) <= angRe() && P.rumo.dist_mm > 0 && P.rumo.dist_mm <= DIST_RE_MM;
 }
 
 // ToF colados (leitura abaixo do mínimo) na frente ou atrás: oponente encostado naquele lado
@@ -525,7 +534,13 @@ static void decideComOponente() {
 // Abertura: o que cada estratégia faz quando os 5 s acabam com o oponente à vista (config.h).
 static void abertura() {
   bool naFrente = fabsf(P.op.angulo) <= ABERTURA_ANG_MAX_DEG && !atrasColado();
-  if (estrategia == FLANK && naFrente && escolheLadoFlanco()) { entra(FLANCO); aberturaFlanco = true; }
+  if (estrategia == FLANK && naFrente && escolheLadoFlanco()) {
+    entra(FLANCO); aberturaFlanco = true;
+    flFase = FL_ABRE; tFl = P.t_ms; flMarco = cinematica_giro();
+#if FLANCO_LARGADA_LINHA
+    Log.printf("# flanco: arco ate a linha pela %s, oponente a %+.0f graus\n", ladoFlanco > 0 ? "esquerda" : "direita", P.op.angulo);
+#endif
+  }
   else if (estrategia == FAN_OUT && naFrente)                entra(LEQUE);
   else                                                       decideComOponente();
 }
@@ -751,7 +766,50 @@ static void busca() {
 // Flanco: o rumo pedido é o ângulo do oponente mais FLANCO_DESVIO_DEG para o lado escolhido. Com
 // o desvio constante, o caminho vira uma espiral que fecha na lateral do oponente; perto dele,
 // ou com ele aberto demais, o robô ataca direto.
+#if FLANCO_LARGADA_LINHA
+// Abertura do Flank até a linha (FLANCO_LARGADA_LINHA, config.h): curva de saída, reta até a faixa e giro parado para a
+// posição estimada do oponente; o ataque na lateral dele sai do fim do giro.
+static void flancoLinha() {
+  uint32_t tf = P.t_ms - tFl;
+  if (P.op.contato) { entra(ATAQUE); return; }   // o oponente encostou na frente no caminho: empurrão
+  if (flFase == FL_ABRE) {
+    if (fabsf(cinematica_giro() - flMarco) < FLANCO_LARGADA_ABRE_DEG && tf < 400) {
+      cinematica_comanda(VEL_MAX_MMS / 2, ladoFlanco * VEL_MAX_MMS / BITOLA_MM * (float)RAD_TO_DEG);
+      return;
+    }
+    flFase = FL_RETA; tFl = P.t_ms; tf = 0;
+  }
+  if (flFase == FL_RETA) {
+    if (tf < FLANCO_LARGADA_RETA_MS) { cinematica_comanda(VEL_MAX_MMS, 0); return; }
+    Log.println(F("# flanco: reta sem achar a linha no tempo maximo: mira final"));
+    flFase = FL_MIRA; tFl = P.t_ms; tf = 0;
+  }
+  // giro parado para onde o mapa põe o oponente; alinhado, ataque
+  float a = P.op.angulo;
+  if (fabsf(a) <= FLANCO_MIRA_TOL_DEG || P.op.centrado) {
+    if (P.op.visto) {
+      // oponente confirmado na frente (dentro do dojô): ataque na lateral, saindo da linha para dentro
+      if (P.borda.frente) tGracaFrente = marca_ms(P.t_ms);
+      Log.printf("# flanco: mira final pronta em %u ms (oponente visto a %+.0f graus): ataque na lateral\n", (unsigned)tf, a);
+      entra(ATAQUE);
+    } else {
+      // só o mapa: a busca vai até a caixa, com a borda valendo (a faixa da frente ainda no branco leva ao recuo)
+      Log.printf("# flanco: mira final pelo mapa em %u ms (oponente a %+.0f graus, sem sensor vendo): busca na caixa\n", (unsigned)tf, a);
+      entra(BUSCA);
+    }
+    return;
+  }
+  if (tf >= FLANCO_MIRA_MAX_MS) { if (P.op.visto) entra(MIRA); else entra(BUSCA); return; }
+  // giro com um avanço pequeno: o oponente fica do lado de dentro do dojô, então a frente sai da faixa enquanto o robô
+  // vira, e a quina de trás não passa pela faixa (no giro parado no eixo, no simulador, a traseira chegava ao branco)
+  cinematica_comanda(VEL_MAX_MMS * FLANCO_MIRA_AVANCO, constrain(K_MIRA * a, -(float)GIRO_MIRA_MAX_DPS, (float)GIRO_MIRA_MAX_DPS));
+}
+#endif
+
 static void flanco(uint32_t t) {
+#if FLANCO_LARGADA_LINHA
+  if (aberturaFlanco) { flancoLinha(); return; }
+#endif
   float d = distOponente();
   // na abertura o arco segue mesmo com o oponente vindo rápido; perto dele (FLANCO_FECHA_MM), a mira vira o robô para a
   // lateral dele e o ataque entra
@@ -932,6 +990,7 @@ static void leque(float dt) {
 static void comecaLuta() {
   destravas = 0; tEmpurra = 0; tGiroRef = 0; avisouEmpurrao = false; tUltContato = 0; tArenaDuvida = 0;
   tLargada = marca_ms(P.t_ms);
+  tGracaFrente = 0;
 #if ANTI_TRAVA
   antitrava_inicia_luta();
 #endif
@@ -989,7 +1048,17 @@ void estados_passo() {
   // a manobra recua (ré até a borda de trás) cuida dessa borda: a saída dela já é para a frente
   if (antitrava_cuida_borda()) emFuga = true;
 #endif
-  if (emLuta() && !emFuga && P.borda.detectada) {
+  // Flank até a linha: a borda da frente é o fim da reta (giro parado para o oponente), e no ataque que sai da linha com o
+  // oponente visto a faixa da frente fica ignorada por FLANCO_GRACA_MS; a borda de trás continua levando à fuga
+  bool soFrente = P.borda.detectada && P.borda.frente && !P.borda.tras;
+  bool linhaFlanco = FLANCO_LARGADA_LINHA && est == FLANCO && aberturaFlanco && soFrente;
+  if (linhaFlanco && flFase != FL_MIRA) {
+    Log.printf("# flanco: linha da frente em %u ms: giro parado para o oponente a %+.0f graus\n", (unsigned)(P.t_ms - tEntrada), P.op.angulo);
+    memoriaBorda(frenteNoBranco(), -1, true);      // a faixa fica guardada: o que estiver além dela é de fora
+    flFase = FL_MIRA; tFl = P.t_ms;
+  }
+  bool graca = est == ATAQUE && tGracaFrente && P.t_ms - tGracaFrente < FLANCO_GRACA_MS && soFrente;
+  if (emLuta() && !emFuga && P.borda.detectada && !linhaFlanco && !graca) {
     if (est == DESTRAVA && destravaComRe && P.borda.tras) tReBateu = marca_ms(P.t_ms);
 #if ANTI_TRAVA
     antitrava_aborta();
@@ -1100,7 +1169,7 @@ void estados_passo() {
 
     case BUSCA:
       led(false);                                    // em luta o LED fica apagado
-      if (P.op.visto || atrasPerto()) { decideComOponente(); break; }
+      if (P.op.visto) { decideComOponente(); break; }
       busca();
       break;
 
@@ -1114,7 +1183,8 @@ void estados_passo() {
       break;
 
     case FLANCO:
-      if (!P.op.visto && !segueCaixa()) { entra(BUSCA); break; }
+      // na abertura até a linha o robô não reage ao oponente perdido: a posição estimada mira o fim
+      if (!(FLANCO_LARGADA_LINHA && aberturaFlanco) && !P.op.visto && !segueCaixa()) { entra(BUSCA); break; }
       flanco(t);
       break;
 
@@ -1129,7 +1199,7 @@ void estados_passo() {
       if (atrasColado()) tReVisto = P.t_ms;
       bool segura = P.t_ms - tReVisto <= T_SEGURA_CONTATO_MS;
       if (!P.op.visto && !segura) { entra(BUSCA); break; }
-      if (P.op.visto && !atrasPerto() && (fabsf(e) > ANG_RE_DEG + 15 || P.rumo.dist_mm > DIST_RE_MM + 80)) { entra(MIRA); break; }
+      if (P.op.visto && (fabsf(e) > angRe() + 15 || P.rumo.dist_mm > DIST_RE_MM + 80)) { entra(MIRA); break; }
       cinematica_comanda(-VEL_MAX_MMS, P.op.visto ? K_MIRA * e : 0);
       break;
     }

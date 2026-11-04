@@ -226,32 +226,29 @@ int main() {
   confere(pwmE < -200 && pwmD < -200, "ATAQUE_RE: as duas rodas para tras", pwmE);
   oponente(true, 120, 300); passo(10);
   confere(estado_atual() == MIRA, "oponente saiu de tras: volta a MIRA", estado_atual());
-#if RE_DIRETO_MM > 0
-  // oponente colado atrás só pela leitura direta do ToF de trás, sem o rastreador confirmar: ré na hora, sem girar
-  lutaSemTrava(); oponente(false, 0); P.op.angulo = 140; P.op.tras_mm = 60; passo(80);
-  confere(estado_atual() == ATAQUE_RE, "ToF de tras lendo 60 mm, mapa a 140 graus sem confirmar: ATAQUE_RE", estado_atual());
-  confere(pwmE < -200 && pwmD < -200, "ATAQUE_RE pela leitura direta: as duas rodas para tras", pwmE);
-  oponente(true, 140, 300); passo(10);
-  confere(estado_atual() == ATAQUE_RE, "mapa a 140 graus (fora dos 35 do ataque de re) e o ToF de tras colado: continua de re", estado_atual());
-  oponente(true, 120, 300); passo(10);
-  P.op.tras_mm = -1; passo(10);
-  confere(estado_atual() == MIRA, "ToF de tras sem nada e o oponente de lado: MIRA", estado_atual());
-  lutaSemTrava(); oponente(false, 0); P.op.angulo = 140; P.op.tras_mm = RE_DIRETO_MM + 40; passo(20);
-  confere(estado_atual() == BUSCA, "ToF de tras lendo acima de RE_DIRETO_MM, sem o rastreador: continua a BUSCA", estado_atual());
-  lutaSemTrava(); oponente(false, 0); P.op.angulo = 60; P.op.tras_mm = 70; passo(20);
-  confere(estado_atual() == BUSCA, "ToF de tras lendo 70 mm com o mapa na frente (chao ou faixa): continua a BUSCA", estado_atual());
-  P.op.tras_mm = -1;
-#endif
+  // oponente colado atrás a 140 graus (TE e TD virados 20 graus para fora): com o centro dele a até DIST_RE_PERTO_MM, a
+  // tolerância sobe para ANG_RE_PERTO_DEG e o robô bate de ré sem girar; mais longe, a 140 graus, ele gira (MIRA)
+  uint16_t mTras = 0;
+  for (uint8_t i = 0; i < N_TOF; i++) if (abs(TOF[i].ang) >= 140) mTras |= (1u << i);
+  if (__builtin_popcount(mTras) >= 2) {           // com 7 ToF ou com o 5t (os dois de trás)
+    lutaSemTrava(); oponente(true, 140, 100); P.op.mascara = mTras; passo(80);
+    confere(estado_atual() == ATAQUE_RE, "oponente colado a 140 graus nos dois de tras: ATAQUE_RE (tolerancia maior)", estado_atual());
+    confere(pwmE + pwmD < -150, "ATAQUE_RE colado a 140 graus: re, corrigindo o giro para a traseira", pwmE + pwmD);
+  }
+  lutaSemTrava(); oponente(true, 140, 300); passo(40);
+  confere(estado_atual() == MIRA, "oponente a 140 graus e longe: MIRA (gira para ele)", estado_atual());
+  lutaSemTrava(); oponente(true, 140, 100); P.op.mascara = mTras & (mTras - 1); passo(40);  // um só (ou nenhum)
+  confere(estado_atual() == MIRA, "oponente a 140 graus visto so por um ToF de tras: MIRA", estado_atual());
+  P.op.mascara = 0;
 
 #if LARGADA_SEM_RE_MS > 0
   // trava da largada: nos primeiros LARGADA_SEM_RE_MS o robô só vai para a frente ou gira parado, nunca de ré
-  luta(); oponente(true, 176, 100); P.op.tras_mm = 60; passo(100);
+  luta(); oponente(true, 176, 100); passo(100);
   confere(estado_atual() != ATAQUE_RE && !(pwmE < 0 && pwmD < 0), "trava da largada: oponente colado atras nao vira ATAQUE_RE", estado_atual());
-  oponente(true, 70, 300); P.op.tras_mm = -1; passo(60);
+  oponente(true, 70, 300); passo(60);
   confere(estado_atual() == MIRA && ((pwmE > 0 && pwmD < 0) || (pwmE < 0 && pwmD > 0)), "trava da largada: giro parado para alinhar com o oponente a 70 graus", pwmD - pwmE);
-  oponente(true, 176, 100); P.op.tras_mm = 60; passo(LARGADA_SEM_RE_MS);
+  oponente(true, 176, 100); passo(LARGADA_SEM_RE_MS);
   confere(estado_atual() == ATAQUE_RE, "fim da trava da largada: oponente colado atras vira ATAQUE_RE", estado_atual());
-  P.op.tras_mm = -1;
   luta(); oponente(true, 60, 10); passo(T_GIRO_TRAVA_MS + 100);
   confere(estado_atual() == DESTRAVA && pwmE > 0 && pwmD > 0, "trava da largada: DESTRAVA com avanco reto, sem re", pwmE);
 #if ANTI_TRAVA
@@ -399,22 +396,51 @@ int main() {
   };
   largadaComOponente(0x01); passo(20);
   confere(estado_atual() == ATAQUE || estado_atual() == MIRA, "abertura do Rush: vai direto no oponente", estado_atual());
-  largadaComOponente(0x02); passo(20);
-  confere(estado_atual() == FLANCO, "abertura do Flank: arco mesmo com o oponente vindo rapido", estado_atual());
-  passo(150);
-  confere(abs(pwmE - pwmD) > 100, "arco do Flank: uma roda bem mais rapida que a outra", abs(pwmE - pwmD));
-  oponente(true, 80, 200); P.op.aproximacao = 0; passo(4);
-  confere(estado_atual() == MIRA, "Flank passou do lado do oponente: vira para ele", estado_atual());
-  // oponente sumido por pouco no arco, com a caixa ainda no mapa: o Flank segue para a caixa, andando; sumido por mais
-  // de MANOBRA_PERDE_MS, a busca
+  // oponente sumido por pouco, com a caixa ainda no mapa
   auto sumido = [&](uint32_t ms) {
     P.op.visto = false; P.op.centrado = false; P.op.dist_mm = -1; P.op.angulo = 3;
     P.rumo.modo = RUMO_PROVAVEL; P.rumo.angulo = 3; P.rumo.dist_mm = 376; P.op.ms_sem_ver = ms;
   };
-  largadaComOponente(0x02, 0); passo(40);
-  confere(estado_atual() == FLANCO, "abertura do Flank com o oponente parado: arco", estado_atual());
-  confere(pwmE > 0 && pwmD > 0, "arco do Flank: as duas rodas para a frente (anda, nao gira no lugar)", pwmE < pwmD ? pwmE : pwmD);
-  sumido(100); passo(4);
+  largadaComOponente(0x02); passo(20);
+  confere(estado_atual() == FLANCO, "abertura do Flank: arco mesmo com o oponente vindo rapido", estado_atual());
+#if FLANCO_LARGADA_LINHA
+  // abertura até a linha: curva de saída com a roda de dentro parada, reta com tudo até a faixa, giro parado para o
+  // oponente e ataque; no caminho o oponente visto, perdido ou aberto não interrompe
+  passo(100);
+  confere(abs(pwmE - pwmD) > 100 && (pwmE < pwmD ? pwmE : pwmD) > -20, "Flank ate a linha: curva de saida com a roda de dentro parada", abs(pwmE - pwmD));
+  oponente(true, 80, 200); P.op.aproximacao = 0; passo(4);
+  confere(estado_atual() == FLANCO, "Flank ate a linha: oponente aberto no caminho nao interrompe", estado_atual());
+  sumido(MANOBRA_PERDE_MS + 100); passo(300);
+  confere(estado_atual() == FLANCO && pwmE > 200 && pwmD > 200, "Flank ate a linha: oponente sumido, reta com tudo", pwmE < pwmD ? pwmE : pwmD);
+  P.op.angulo = -120; bordaFrente(0); passo(4);
+  confere(estado_atual() == FLANCO, "Flank ate a linha: a faixa da frente nao vira RECUO", estado_atual());
+  passo(60);
+  confere(estado_atual() == FLANCO && pwmE > 0 && pwmD < 0, "Flank na linha: giro parado para o oponente pelo mapa (-120 graus)", pwmE - pwmD);
+  oponente(true, 3, 200); P.op.ms_sem_ver = 0; passo(4);
+  confere(estado_atual() == ATAQUE, "Flank na linha: oponente visto a 3 graus, ataque na lateral", estado_atual());
+  passo(FLANCO_GRACA_MS / 2);
+  confere(estado_atual() == ATAQUE && pwmE > 0 && pwmD > 0, "ataque saindo da linha: faixa da frente ignorada por FLANCO_GRACA_MS", pwmE);
+  passo(FLANCO_GRACA_MS);
+  confere(estado_atual() == RECUO, "depois de FLANCO_GRACA_MS ainda no branco: RECUO", estado_atual());
+  semBorda();
+  // mira final só pelo mapa (nenhum sensor vendo): busca na caixa, com a borda valendo
+  largadaComOponente(0x02, 0); passo(300);
+  bordaFrente(0); passo(4); semBorda(); sumido(MANOBRA_PERDE_MS + 100); P.op.angulo = 4; passo(4);
+  confere(estado_atual() == BUSCA, "Flank na linha alinhado so pelo mapa: BUSCA na caixa", estado_atual());
+  // borda de trás no caminho (empurrado): fuga normal
+  largadaComOponente(0x02, 0); passo(300); bordaTras(0); passo(4);
+  confere(estado_atual() == AVANCO_BORDA, "Flank ate a linha empurrado para a borda de tras: AVANCO_BORDA", estado_atual());
+  semBorda();
+#else
+  passo(150);
+  confere(abs(pwmE - pwmD) > 100, "arco do Flank: uma roda bem mais rapida que a outra", abs(pwmE - pwmD));
+  oponente(true, 80, 200); P.op.aproximacao = 0; passo(4);
+  confere(estado_atual() == MIRA, "Flank passou do lado do oponente: vira para ele", estado_atual());
+#endif
+  // arco do meio da luta: oponente sumido por pouco segue para a caixa; sumido por mais de MANOBRA_PERDE_MS, a busca
+  dip = 0x02; luta(); oponente(true, 10, 400); passo(200);
+  confere(estado_atual() == FLANCO, "Flank no meio da luta: arco", estado_atual());
+  sumido(100); passo(40);
   confere(estado_atual() == FLANCO && pwmE + pwmD > 200, "Flank com o oponente sumido ha 100 ms: segue a caixa, andando", pwmE + pwmD);
   sumido(MANOBRA_PERDE_MS + 100); passo(4);
   confere(estado_atual() == BUSCA, "Flank com o oponente sumido ha mais de MANOBRA_PERDE_MS: busca", estado_atual());

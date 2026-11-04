@@ -298,6 +298,10 @@ inline const CfgToF* tof_em_uso() {
 #define TOF_TIMEOUT_MS    150     // sem medida nova por esse tempo, a leitura é descartada
 #define TOF_PERDIDO_MS    500     // sem responder por esse tempo, o sensor fica marcado como FALHOU
 #define TOF_RETRY_MS      2000    // com o robô parado, nova tentativa de religar a cada 2 s
+// Na luta, um sensor que cai (ruído dos motores travados no I2C, queda de tensão) volta sem esperar a ESPERA: uma
+// tentativa a cada TOF_RETRY_LUTA_MS, um sensor por vez, com o barramento parado uns 20 ms (no núcleo dos sensores; a
+// borda e os motores seguem no outro). Até 04/11, o sensor caído ficava cego até o fim da luta. 0 desliga.
+#define TOF_RETRY_LUTA_MS 250
 #define TOF_MINIMO_PARA_LUTAR 3   // com menos ToF funcionando o robô não inicia (segurança)
 
 // Calibração de 2 pontos (comando "cal NOME"): distâncias padrão do alvo em mm, medidas
@@ -828,20 +832,25 @@ inline Ajustes& ajustes() {
 // Ataque de ré: com o oponente colado atrás (centro dele a até DIST_RE_MM do centro do robô e a até
 // ANG_RE_DEG da traseira), o robô empurra de ré em vez de girar 180 graus na frente dele.
 #define DIST_RE_MM           260
-// Oponente colado na traseira pela leitura direta de um ToF de trás, até RE_DIRETO_MM da lente (uns 9,6 cm da traseira):
-// ataque de ré na hora, mesmo antes de o rastreador confirmar o oponente e o ângulo dele (pedido do Felipe, 03/11: com o
-// oponente a 5 a 8 cm atrás, o robô girava antes de bater de ré). Fica abaixo de onde o cone de 25 graus do TE e do TD,
-// com a lente a 25 mm do chão, toca o chão (uns 113 mm). 0 desliga.
-#define RE_DIRETO_MM         100
+// Oponente colado na traseira (centro dele a até DIST_RE_PERTO_MM do centro do robô): a tolerância do ângulo sobe para
+// ANG_RE_PERTO_DEG. Com o TE e o TD virados 20 graus para fora, o mapa põe o oponente colado em uns 140 graus, além dos
+// 35 graus de ANG_RE_DEG, e o robô girava antes de bater de ré (Felipe, 03/11, oponente a 5 a 8 cm atrás). Entre 03/11
+// e 04/11 a ré também saía pela leitura direta de um ToF de trás até 10 cm, sem o rastreador; no simulador com o chão
+// nos cones, isso dobrou as rés falsas (268 para 535 em 144 largadas de frente), e a regra saiu.
+// A tolerância maior só vale com os dois ToF de trás vendo o oponente: um adversário de 15,2 cm colado atrás aparece nos
+// dois, e a leitura falsa do chão costuma aparecer num só (no simulador com o chão nos cones, a tolerância maior sem essa
+// condição aumentou as rés falsas em 20%).
+#define DIST_RE_PERTO_MM     200
+#define ANG_RE_PERTO_DEG     50
 // Trava da largada (pedido do Felipe, 03/11): o robô sempre larga de frente para o adversário, então nos primeiros
 // LARGADA_SEM_RE_MS da luta, nas três estratégias, ele só anda para a frente ou gira. Sem ataque de ré (o oponente
 // "atrás" na largada é leitura falsa do chão ou da faixa nos ToF de trás: no simulador com o chão nos cones, o robô
 // dava esse pulso de ré em metade das largadas de frente), sem a ré da DESTRAVA (vira avanço) e sem as manobras do
 // empurrão travado (a janela continua contando, e a manobra sai quando a trava acaba). A fuga da borda continua com
 // ré: na largada o robô está longe da faixa, e cair do dojô é pior. 0 desliga.
-#define LARGADA_SEM_RE_MS    2000
-#define TRAS_SEGURA_MS       150    // a última leitura curta de trás vale por esse tempo (o ToF colado perde leituras)
-#define RE_DIRETO_ANG_DEG    110    // e o mapa precisa pôr o oponente a pelo menos isso da frente (metade de trás)
+// 1 s cobre as rés falsas da largada (no simulador, entre 0,16 e 0,25 s depois dos 5 s) e deixa menos tempo para um
+// adversário que contorna chegar atrás com o robô impedido de empurrar de ré (com 2 s, até 04/11, sobrava 1 s).
+#define LARGADA_SEM_RE_MS    1000
 #define ANG_RE_DEG           35
 // Volta ao centro: depois da fuga da borda (ou sempre que a localização mostra o robô longe do
 // meio), a busca leva o robô de volta para o centro do dojô, girando e procurando no caminho.
@@ -883,6 +892,25 @@ inline Ajustes& ajustes() {
 #define ABERTURA_ANG_MAX_DEG  60    // oponente além deste ângulo na largada: a mira vem antes
 #define ABERTURA_FLANCO_DEG   25
 #define T_ABERTURA_FLANCO_MS  700
+// Abertura do Flank até a linha (pedido do Felipe, 04/11): curva de FLANCO_LARGADA_ABRE_DEG para o lado com mais espaço
+// (roda de dentro parada), reta com tudo até um sensor de linha da frente ver a faixa, giro parado para onde o mapa põe
+// o oponente e ataque na lateral dele. No caminho o robô não reage ao oponente visto nem perdido (só ao contato na
+// frente e à borda de trás): a posição dele, que o rastreador continua estimando com o giro e o avanço das rodas, serve
+// só para mirar o último movimento, já na linha. Na linha, a borda da frente é o fim da reta e não leva à fuga; no
+// ataque que sai da linha, com o oponente visto a até 15 graus, a faixa da frente fica ignorada por FLANCO_GRACA_MS
+// (o robô sai da linha para dentro, na direção do oponente, que está no dojô). 0 (padrão) mantém o arco de 25 graus
+// acima. Desligada de fábrica: no simulador (04/11) ela empatou contra o oponente parado (24 de 24 vitórias nos dois),
+// perdeu 12 de 24 contra o rápido (0 com o arco de 25 graus), que pega a lateral no caminho, e nas 288 lutas com 5t
+// fez o robô cair sozinho 10 vezes, todas no Flank (o giro na linha passa a quina pela faixa).
+#ifndef FLANCO_LARGADA_LINHA
+#define FLANCO_LARGADA_LINHA     0
+#endif
+#define FLANCO_LARGADA_ABRE_DEG  50
+#define FLANCO_LARGADA_RETA_MS   1200   // segurança: a reta acaba nesse tempo mesmo sem ver a linha
+#define FLANCO_MIRA_TOL_DEG      8      // giro parado na linha até o oponente ficar a isso da frente
+#define FLANCO_MIRA_MAX_MS       700    // segurança do giro parado
+#define FLANCO_MIRA_AVANCO       0.35f  // avanço no giro da linha (fração da velocidade máxima)
+#define FLANCO_GRACA_MS          300
 // Zigue-zague do Fan out (estado LEQUE): a abertura preferida do autor do Sumo Robot Blackbook (capítulo 11), feita de
 // primitivas medidas, com os sensores lidos o tempo todo (capítulo 10). O lado da primeira perna é sorteado na largada,
 // para o caminho não ser previsível. Dois jeitos (ZIG_MODO), comparados no simulador de combate contra o firmware

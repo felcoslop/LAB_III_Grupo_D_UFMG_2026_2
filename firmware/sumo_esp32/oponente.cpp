@@ -699,6 +699,18 @@ uint8_t tof_init() {
   return nOk;
 }
 
+// nova tentativa em um sensor que falhou, o próximo da fila (na luta, para o barramento parar só uns 20 ms)
+static void reiniciaUmFalho() {
+  static uint8_t prox = 0;
+  for (uint8_t k = 0; k < N_TOF; k++) {
+    uint8_t i = (prox + k) % N_TOF;
+    if (ok[i]) continue;
+    prox = (i + 1) % N_TOF;
+    if (iniciaUm(i)) { zeraLeitura(i); ok[i] = true; avisaVoltou(i); }
+    return;
+  }
+}
+
 // nova tentativa nos sensores que falharam (com o I2C já reservado)
 static uint8_t reiniciaFalhos() {
   uint8_t recuperados = 0;
@@ -978,6 +990,10 @@ static void tofCiclo() {
     bool falta = false;
     for (uint8_t i = 0; i < N_TOF; i++) if (!ok[i]) falta = true;
     if (falta) reiniciaFalhos();
+  } else if (!manutencaoLiberada && TOF_RETRY_LUTA_MS > 0 && millis() - tRetry >= TOF_RETRY_LUTA_MS) {
+    // na luta: um sensor por vez (config.h, TOF_RETRY_LUTA_MS)
+    tRetry = millis();
+    reiniciaUmFalho();
   }
 }
 
