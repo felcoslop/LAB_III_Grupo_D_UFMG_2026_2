@@ -95,6 +95,7 @@ int main() {
   memset(&P, 0, sizeof(P));
   cinematica_init(); estados_init(); chave_init(); arena_init();
   P.saude.pronto = true;
+  estados_arrancada(false);   // a arrancada do Rush (RUSH_ARRANCADA) tem os testes dela no teste_estados.cpp
   passo(50);
 
   // 1. dojô vazio: nos primeiros segundos, a BUSCA de sempre (gira e dá avanços curtos)

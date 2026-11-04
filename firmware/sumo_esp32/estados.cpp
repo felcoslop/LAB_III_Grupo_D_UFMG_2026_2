@@ -64,6 +64,13 @@ static uint8_t  flFase = FL_ABRE;
 static uint32_t tFl = 0;                // começo da fase
 static float    flMarco = 0;            // giro no começo da curva de saída
 static uint32_t tGracaFrente = 0;       // ataque saindo da linha: faixa da frente ignorada por FLANCO_GRACA_MS
+// Arrancada do Rush (RUSH_ARRANCADA): reto com tudo na largada até o contato, a borda ou o oponente confirmado
+static bool     arrancadaLigada = RUSH_ARRANCADA;
+static bool     arrancada = false;      // a arrancada está em curso (dentro do ATAQUE)
+static uint32_t tArrancada = 0;         // começo da arrancada
+static uint32_t tVistoSeguido = 0;      // começo do oponente visto sem interrupção (0 sem ver)
+void estados_arrancada(bool liga) { arrancadaLigada = liga; if (!liga) arrancada = false; }
+bool estados_em_arrancada() { return arrancada; }
 static uint32_t tFimLeque = 0;         // fim do último zigue-zague do Fan out
 // zigue-zague do Fan out (estado LEQUE): fase da sequência, lado do primeiro pivô (+1 esquerda), direção da linha até o
 // oponente no referencial da odometria (giro acumulado + ângulo do oponente) e alvo da fase atual (graus ou mm)
@@ -143,7 +150,7 @@ static void entra(Estado novo) {
   if (novo == est) return;
   Log.printf("# estado: %s -> %s\n", NOMES[est], NOMES[novo]);
   if (est == FLANCO) { tFimFlanco = P.t_ms; aberturaFlanco = false; }
-  if (est == ATAQUE) tGracaFrente = 0;
+  if (est == ATAQUE) { tGracaFrente = 0; arrancada = false; }
   if (est == LEQUE) { tFimLeque = P.t_ms; zigResumo(); }
   if (est == BUSCA) { vigiaLigada = false; vigiaPulso = false; }   // fora da BUSCA não há vigia; ao voltar, ela recomeça parada
   est = novo;
@@ -1163,7 +1170,12 @@ void estados_passo() {
         contagemFim();
         comecaLuta();
         entra(BUSCA);
-        if (P.op.visto) abertura();                   // quem já está à vista recebe a abertura da estratégia
+        if (estrategia == RUSH && arrancadaLigada) {
+          // Rush: arrancada reta, sem olhar a busca nem a mira (RUSH_ARRANCADA, config.h)
+          entra(ATAQUE);
+          arrancada = true; tArrancada = P.t_ms; tVistoSeguido = 0;
+          Log.printf("# rush: arrancada reta%s\n", P.op.visto ? "" : " (oponente nao visto na contagem)");
+        } else if (P.op.visto) abertura();            // quem já está à vista recebe a abertura da estratégia
       }
       break;
 
@@ -1205,6 +1217,22 @@ void estados_passo() {
     }
 
     case ATAQUE:
+      if (arrancada) {
+        // arrancada do Rush: reto com tudo; só o contato, o oponente confirmado sem interrupção, o tempo máximo e a borda
+        // (acima, antes do switch) acabam com ela
+        if (P.op.visto) { if (!tVistoSeguido) tVistoSeguido = marca_ms(P.t_ms); } else tVistoSeguido = 0;
+        const char* motivo = P.op.contato ? "contato"
+                           : (tVistoSeguido && P.t_ms - tVistoSeguido >= RUSH_CONFIRMA_MS) ? "oponente confirmado"
+                           : (P.t_ms - tArrancada >= RUSH_ARRANCADA_MAX_MS) ? "tempo maximo" : nullptr;
+        if (!motivo) {
+          cinematica_comanda(VEL_MAX_MMS, P.op.centrado ? K_ATAQUE * P.op.angulo : 0);
+          break;
+        }
+        arrancada = false;
+        Log.printf("# rush: fim da arrancada em %u ms (%s, oponente a %+.0f graus)\n", (unsigned)(P.t_ms - tArrancada), motivo,
+                   P.op.angulo);
+        if (P.op.contato) tUltContato = marca_ms(P.t_ms);
+      }
       // Com o oponente colado na frente, o ToF pode perder a leitura por um instante: o empurrão
       // continua (P.op.contato) e o robô só volta a mirar quando o alvo sai do centro com folga.
     {

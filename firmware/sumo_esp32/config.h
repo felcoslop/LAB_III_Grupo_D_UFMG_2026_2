@@ -890,6 +890,17 @@ inline Ajustes& ajustes() {
 // O Fan out abre em zigue-zague (estado LEQUE, abaixo). No dojô de 77 cm os dois robôs se veem logo na largada,
 // então sem as aberturas as três estratégias faziam a mesma coisa.
 #define ABERTURA_ANG_MAX_DEG  60    // oponente além deste ângulo na largada: a mira vem antes
+// Arrancada do Rush (pedido do Felipe, 04/11): o robô sempre larga de frente para o adversário, então no Rush, quando
+// os 5 s acabam, ele vai reto com tudo, sem girar e sem parar, até encostar no oponente, até a borda (a fuga normal) ou
+// até um oponente ficar confirmado sem interrupção por RUSH_CONFIRMA_MS (qualquer sensor; leitura solta de lado ou de
+// trás não vira giro). A correção de giro só vale com o sensor central vendo o oponente centrado (até 7 graus). Depois de
+// qualquer uma dessas, a luta segue normal. Antes, um oponente não visto nos 5 s levava à busca (giro no eixo) e uma
+// leitura falsa de lado levava à mira (giro), e o ataque que perdia o oponente parava para procurar. 0 desliga.
+#ifndef RUSH_ARRANCADA
+#define RUSH_ARRANCADA        1
+#endif
+#define RUSH_CONFIRMA_MS      250
+#define RUSH_ARRANCADA_MAX_MS 2000   // segurança: a arrancada acaba nesse tempo (o dojô de 77 cm cruza em uns 1,6 s)
 #define ABERTURA_FLANCO_DEG   25
 #define T_ABERTURA_FLANCO_MS  700
 // Abertura do Flank até a linha (pedido do Felipe, 04/11): curva de FLANCO_LARGADA_ABRE_DEG para o lado com mais espaço

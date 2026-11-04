@@ -51,6 +51,7 @@ int main() {
   memset(&P, 0, sizeof(P));
   cinematica_init(); estados_init(); chave_init(); arena_init();
   P.arena = Arena{};
+  estados_arrancada(false);   // a arrancada do Rush (RUSH_ARRANCADA) tem os testes dela no teste_estados.cpp
 
   // sem sensores prontos o robô fica parado, mesmo depois de muito tempo ligado
   P.saude.pronto = false;

@@ -84,6 +84,7 @@ int main() {
   memset(&P, 0, sizeof(P));
   cinematica_init(); chave_init(); arena_init();
   P.saude.pronto = true;
+  estados_arrancada(false);   // a arrancada do Rush (RUSH_ARRANCADA) tem os testes dela no teste_estados.cpp
 
   // 0. modo autônomo ligado pelo painel com o robô já ligado: só larga no próximo boot
   ajustes().autonomo = false; estados_init();

@@ -99,6 +99,7 @@ int main() {
 #if ANTI_TRAVA
   confere(ANTI_TRAVA_MANOBRA == MT_RECUA, "de fabrica, o empurrao travado sai com a recua (manobra 6)", ANTI_TRAVA_MANOBRA);
   antitrava_define(MT_NENHUMA);                  // os testes de cada manobra escolhem a deles
+  estados_arrancada(false);                      // a arrancada do Rush tem o bloco dela, mais abaixo
 #endif
 
   luta();
@@ -240,6 +241,33 @@ int main() {
   lutaSemTrava(); oponente(true, 140, 100); P.op.mascara = mTras & (mTras - 1); passo(40);  // um só (ou nenhum)
   confere(estado_atual() == MIRA, "oponente a 140 graus visto so por um ToF de tras: MIRA", estado_atual());
   P.op.mascara = 0;
+
+#if RUSH_ARRANCADA
+  // arrancada do Rush: reto com tudo na largada, sem girar com leitura solta de lado e sem parar para procurar
+  estados_arrancada(true);
+  dip = 0; luta();
+  confere(estado_atual() == ATAQUE && estados_em_arrancada(), "Rush: arrancada na largada, mesmo sem ver o oponente", estado_atual());
+  passo(100);
+  confere(pwmE > 200 && pwmD > 200 && abs(pwmE - pwmD) < 10, "arrancada: reto com tudo, sem giro", pwmE - pwmD);
+  oponente(true, 70, 300); passo(RUSH_CONFIRMA_MS / 2);
+  confere(estado_atual() == ATAQUE && estados_em_arrancada() && abs(pwmE - pwmD) < 10, "arrancada: oponente de lado por pouco tempo nao vira giro", pwmE - pwmD);
+  oponente(false, 0); passo(40);
+  confere(estados_em_arrancada() && pwmE > 200 && pwmD > 200, "arrancada: oponente sumido, continua reto (nao para para procurar)", pwmE);
+  oponente(true, 70, 300); passo(RUSH_CONFIRMA_MS + 40);
+  confere(estado_atual() == MIRA && !estados_em_arrancada(), "arrancada: oponente confirmado de lado por RUSH_CONFIRMA_MS: MIRA", estado_atual());
+  luta(); passo(100); oponente(true, 2, 20); P.op.contato = true; passo(10);
+  confere(estado_atual() == ATAQUE && !estados_em_arrancada() && pwmE > 200, "arrancada: contato vira o empurrao normal", pwmE);
+  P.op.contato = false;
+  luta(); passo(200); bordaFrente(0); passo(4);
+  confere(estado_atual() == RECUO && !estados_em_arrancada(), "arrancada: borda na frente, fuga normal (RECUO)", estado_atual());
+  semBorda(); passo(600);
+  confere(!estados_em_arrancada(), "depois da fuga da borda, a luta segue normal (sem arrancada)", estados_em_arrancada());
+  luta(); passo(RUSH_ARRANCADA_MAX_MS + 20);
+  confere(estado_atual() == BUSCA && !estados_em_arrancada(), "arrancada: tempo maximo sem achar nada, BUSCA", estado_atual());
+  dip = 0x02; luta();
+  confere(!estados_em_arrancada(), "Flank: sem arrancada", estados_em_arrancada());
+  dip = 0; estados_arrancada(false);
+#endif
 
 #if LARGADA_SEM_RE_MS > 0
   // trava da largada: nos primeiros LARGADA_SEM_RE_MS o robô só vai para a frente ou gira parado, nunca de ré
