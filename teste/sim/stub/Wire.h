@@ -6,6 +6,7 @@
 class TwoWire {
 public:
   bool    begin(int, int) { return true; }
+  bool    end() { return true; }
   void    setClock(uint32_t) {}
   void    setTimeOut(uint16_t) {}
   void    beginTransmission(uint8_t a) { alvo = a; }

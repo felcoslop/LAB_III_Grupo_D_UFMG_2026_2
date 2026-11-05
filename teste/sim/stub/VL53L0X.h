@@ -20,6 +20,10 @@ public:
   };
   enum vcselPeriodType { VcselPeriodPreRange, VcselPeriodFinalRange };
   uint8_t last_status = 0;
+  bool    caido = false;        // TOF_CAI: o chip reiniciou no 0x29 e só volta com init
+  double  tIni = -1;            // instante do init (TOF_MUDO: o chip trava depois de T0 até um init novo)
+  uint8_t congBytes[12] = {0};  // TOF_CONGELA: o resultado preso desde T0
+  bool    congTem = false;
 
   void     setBus(TwoWire*) {}
   void     setAddress(uint8_t a) { endereco = a; }

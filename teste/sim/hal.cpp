@@ -1,3 +1,4 @@
+#include <cstdlib>
 // hal.cpp
 // Implementação do Arduino.h, Wire.h e VL53L0X.h de mentira em cima do mundo simulado.
 #include <cstring>
@@ -39,7 +40,14 @@ int digitalRead(uint8_t pino) {
 void analogReadResolution(uint8_t) {}
 uint32_t analogReadMilliVolts(uint8_t pino) {
   for (uint8_t i = 0; i < N_BORDA; i++)
-    if (BORDA[i].pino == pino) return (uint32_t)H.mundo->bordaMv(BORDA[i].x, BORDA[i].y);
+    if (BORDA[i].pino == pino) {
+      // CEGO_FRENTE=MS: frente levantada pela rampa do oponente, os sensores de linha da frente leem preto enquanto os
+      // robôs se encostam e por MS ms depois (teste do empurrão que sai do dojô sem ver a faixa)
+      static double tCont = -1;
+      if (H.mundo->contato) tCont = H.mundo->t;
+      if (BORDA[i].frente && getenv("CEGO_FRENTE") && tCont >= 0 && H.mundo->t - tCont <= atof(getenv("CEGO_FRENTE")) / 1000.0) return 1300;
+      return (uint32_t)H.mundo->bordaMv(BORDA[i].x, BORDA[i].y);
+    }
   return 0;
 }
 uint16_t analogRead(uint8_t pino) { return (uint16_t)(analogReadMilliVolts(pino) * 4095 / 3300); }
@@ -107,7 +115,28 @@ static bool naLista(const char* lista, const char* nome) {
   return false;
 }
 
+// Falhas de teste: TOF_CAI=MASCARA,T0,T1 (hex, segundos): os ToF da máscara param de responder de T0 a T1 e voltam
+// no 0x29, só com init de novo. TOF_MUDO=MASCARA,T0: respondem no I2C mas param de medir a partir de T0, até um init.
+static bool falhaCai(int i, double t) {
+  const char* v = getenv("TOF_CAI"); if (!v || i < 0) return false;
+  unsigned m = 0; double t0 = 1e9, t1 = 1e9; sscanf(v, "%x,%lf,%lf", &m, &t0, &t1);
+  return ((m >> i) & 1) && t >= t0 && t < t1;
+}
+static bool falhaMudo(int i, double t, double tIni) {
+  const char* v = getenv("TOF_MUDO"); if (!v || i < 0) return false;
+  unsigned m = 0; double t0 = 1e9; sscanf(v, "%x,%lf", &m, &t0);
+  return ((m >> i) & 1) && t >= t0 && tIni < t0;
+}
+static bool falhaCongela(int i, double t, double tIni) {
+  const char* v = getenv("TOF_CONGELA"); if (!v || i < 0) return false;
+  unsigned m = 0; double t0 = 1e9; sscanf(v, "%x,%lf", &m, &t0);
+  return ((m >> i) & 1) && t >= t0 && tIni < t0;
+}
+static double agoraS() { return H.mundo ? H.mundo->t : 0; }
+
 bool VL53L0X::init(bool) {
+  if (falhaCai(xshutLigado, agoraS())) return false;
+  tIni = agoraS(); caido = false;
   // o sensor recém-ligado responde no 0x29; o firmware liga um de cada vez pelo XSHUT, então o
   // último XSHUT que virou entrada diz qual sensor está respondendo. Sensor falho não liga.
   if (xshutLigado >= 0 && (H.tofFalho >> xshutLigado) & 1) return false;
@@ -205,10 +234,11 @@ void VL53L0X::writeReg(uint8_t reg, uint8_t) { if (reg == SYSTEM_INTERRUPT_CLEAR
 
 uint8_t VL53L0X::readReg(uint8_t reg) {
   int i = indiceToF(endereco);
-  last_status = (i >= 0 && (H.tofFalho >> i) & 1) ? 2 : 0;    // 2: endereço sem resposta
+  if (falhaCai(i, agoraS())) caido = true;
+  last_status = ((i >= 0 && (H.tofFalho >> i) & 1) || caido) ? 2 : 0;    // 2: endereço sem resposta
   if (last_status) return 0;
   atualiza();
-  if (reg == RESULT_INTERRUPT_STATUS) return pronta ? 0x07 : 0x00;
+  if (reg == RESULT_INTERRUPT_STATUS) return (pronta && !falhaMudo(i, agoraS(), tIni)) ? 0x07 : 0x00;
   return 0;
 }
 
@@ -221,7 +251,8 @@ uint16_t VL53L0X::readReg16Bit(uint8_t reg) {
 
 void VL53L0X::readMulti(uint8_t reg, uint8_t* dst, uint8_t count) {
   int i = indiceToF(endereco);
-  last_status = (i >= 0 && (H.tofFalho >> i) & 1) ? 2 : 0;
+  if (falhaCai(i, agoraS())) caido = true;
+  last_status = ((i >= 0 && (H.tofFalho >> i) & 1) || caido) ? 2 : 0;
   for (uint8_t k = 0; k < count; k++) dst[k] = 0;
   if (last_status) return;
   atualiza();
@@ -231,6 +262,10 @@ void VL53L0X::readMulti(uint8_t reg, uint8_t* dst, uint8_t count) {
   dst[6] = s >> 8; dst[7] = s & 0xFF;
   dst[8] = a >> 8; dst[9] = a & 0xFF;
   dst[10] = valor >> 8; dst[11] = valor & 0xFF;
+  if (falhaCongela(i, agoraS(), tIni)) {
+    if (!congTem) { for (int k = 0; k < 12; k++) congBytes[k] = dst[k]; congTem = true; }
+    else for (int k = 0; k < 12; k++) dst[k] = congBytes[k];
+  }
 }
 
 uint16_t VL53L0X::readRangeContinuousMillimeters() {

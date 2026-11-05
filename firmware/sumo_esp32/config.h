@@ -299,9 +299,19 @@ inline const CfgToF* tof_em_uso() {
 #define TOF_PERDIDO_MS    500     // sem responder por esse tempo, o sensor fica marcado como FALHOU
 #define TOF_RETRY_MS      2000    // com o robô parado, nova tentativa de religar a cada 2 s
 // Na luta, um sensor que cai (ruído dos motores travados no I2C, queda de tensão) volta sem esperar a ESPERA: uma
-// tentativa a cada TOF_RETRY_LUTA_MS, um sensor por vez, com o barramento parado uns 20 ms (no núcleo dos sensores; a
-// borda e os motores seguem no outro). Até 04/11, o sensor caído ficava cego até o fim da luta. 0 desliga.
+// tentativa a cada TOF_RETRY_LUTA_MS, um sensor por vez, com o barramento parado só durante o religamento (no núcleo dos
+// sensores; a borda e os motores seguem no outro; o log "recuperado ... em N ms" mostra quanto). Até 04/11, o sensor
+// caído ficava cego até o fim da luta. 0 desliga.
 #define TOF_RETRY_LUTA_MS 250
+// Quem não volta espera o dobro a cada tentativa, até TOF_RETRY_MAX_MS, para um fio solto não ocupar o barramento. Com
+// TOF_RETRY_TODOS_ATE sensores ou menos funcionando, a tentativa pega todos os caídos de uma vez (com quase nada para
+// ler, o barramento parado não custa nada); com todos fora por TOF_BARRAMENTO_TENTATIVAS rodadas, o I2C recomeça do zero.
+// Sensor que responde no I2C mas para de medir por TOF_PERDIDO_MS, ou congela no mesmo resultado (byte a byte) por
+// TOF_CONGELADO_N medidas seguidas com distância, também é desligado e religado (até 05/11 ficava cego até o fim da luta).
+#define TOF_RETRY_MAX_MS  2000
+#define TOF_RETRY_TODOS_ATE 2
+#define TOF_BARRAMENTO_TENTATIVAS 3
+#define TOF_CONGELADO_N   40
 #define TOF_MINIMO_PARA_LUTAR 3   // com menos ToF funcionando o robô não inicia (segurança)
 
 // Calibração de 2 pontos (comando "cal NOME"): distâncias padrão do alvo em mm, medidas
