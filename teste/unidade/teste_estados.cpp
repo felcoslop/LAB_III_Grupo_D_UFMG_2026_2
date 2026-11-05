@@ -222,6 +222,21 @@ int main() {
   passo(EMPURRA_SEGURA_MS);
   confere(estado_atual() == BUSCA, "depois de EMPURRA_SEGURA_MS sem contato e nada visto: BUSCA", estado_atual());
 
+#if FRENTE_LIVRE_MS > 0
+  // empurrão às cegas com a frente livre (o oponente caiu do dojô): recuo da borda, em vez de seguir empurrando
+  lutaSemTrava(); oponente(true, 2, 20); P.op.contato = true; passo(100);
+  oponente(false, 0); P.op.contato = false; P.op.frente_livre = false; passo(60);
+  confere(estado_atual() == ATAQUE && pwmE > 200, "empurrao as cegas sem a frente livre: continua empurrando", pwmE);
+  P.op.contato = true; P.op.frente_livre = true; passo(4);   // o contato ainda segurado não segura o empurrão
+  confere(estado_atual() == RECUO, "empurrao as cegas com a frente livre (oponente caiu), contato segurado: RECUO", estado_atual());
+  P.op.contato = false;
+  P.op.frente_livre = false; passo(600);
+  luta(); oponente(true, 2, 20); P.op.contato = true; passo(100);
+  oponente(false, 0); P.op.contato = false; P.op.frente_livre = true; passo(4);
+  confere(estado_atual() == BUSCA && !(pwmE < 0 && pwmD < 0), "frente livre na trava da largada: para, sem re", estado_atual());
+  P.op.frente_livre = false;
+#endif
+
   // ataque de ré com o oponente colado atrás (7 sensores)
   lutaSemTrava(); oponente(true, 176, 100); passo(100);
   confere(estado_atual() == ATAQUE_RE, "oponente colado atras: ATAQUE_RE", estado_atual());
@@ -456,10 +471,22 @@ int main() {
   dip = 0x02; estados_parar(); semBorda(); oponente(false, 0); P.arena = Arena{}; passo(40);
   P.saude.pronto = true; P.start = true; passo(); passo(T_CONTAGEM_MS + 10); passo(100);
   confere(estado_atual() == FLANCO && pwmD - pwmE > 100, "Flank sem ver o oponente na largada: arco para a esquerda do mesmo jeito", pwmD - pwmE);
-  // mira final só pelo mapa (nenhum sensor vendo): busca na caixa
+  // depois da ré, mapa velho (nenhum sensor vendo há mais de FLANCO_MAPA_RECENTE_MS): giro para dentro do dojô (direita,
+  // o contrário da curva) varrendo com os ToF da frente, e não para onde o mapa diz; sem achar, busca no lugar, sem a caixa
   largadaComOponente(0x02, 0); passo(300);
   bordaFrente(0); passo(4); semBorda(); sumido(MANOBRA_PERDE_MS + 100); P.op.angulo = 4; passo(400);
-  confere(estado_atual() == BUSCA, "Flank alinhado so pelo mapa depois da re: BUSCA na caixa", estado_atual());
+  confere(estado_atual() == FLANCO && pwmE > 0 && pwmD < 0, "Flank depois da re com o mapa velho: giro para dentro, varrendo", pwmE - pwmD);
+  passo(FLANCO_MIRA_MAX_MS);
+  confere(estado_atual() == BUSCA, "Flank: oponente nao achado no giro da linha, BUSCA", estado_atual());
+  passo(60);
+  confere(estado_atual() == BUSCA && pwmE * pwmD < 0, "busca depois do Flank: no lugar, sem ir ate a caixa velha", pwmE * pwmD);
+  // achou no giro com os ToF da frente: ataque
+  largadaComOponente(0x02, 0); passo(300);
+  bordaFrente(0); passo(4); semBorda(); sumido(MANOBRA_PERDE_MS + 100); passo(400);
+  oponente(true, -20, 250); P.op.ms_sem_ver = 0; passo(150);
+  confere(estado_atual() == FLANCO && cinematica_w_dps() < 0 && cinematica_w_dps() > -200, "Flank no giro da linha: oponente visto a -20 graus, mira nele (giro proporcional)", cinematica_w_dps());
+  oponente(true, -4, 250); P.op.ms_sem_ver = 0; passo(4);
+  confere(estado_atual() == ATAQUE, "Flank no giro da linha: alinhado com o oponente visto, ataque", estado_atual());
   // borda de trás no caminho (empurrado): fuga normal
   largadaComOponente(0x02, 0); passo(300); bordaTras(0); passo(4);
   confere(estado_atual() == AVANCO_BORDA, "Flank ate a linha empurrado para a borda de tras: AVANCO_BORDA", estado_atual());

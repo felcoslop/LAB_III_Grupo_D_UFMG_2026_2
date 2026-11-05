@@ -62,6 +62,7 @@ static bool     aberturaFlanco = false; // FLANCO da abertura do Flank: arco lar
 enum : uint8_t { FL_ABRE, FL_RETA, FL_RECUA, FL_MIRA };
 static uint8_t  flFase = FL_ABRE;
 static uint32_t tFl = 0;                // começo da fase
+static uint32_t tBuscaSemCaixa = 0;     // busca depois do giro da linha do Flank: sem ir até a caixa do mapa
 static float    flMarco = 0;            // giro no começo da curva de saída
 // Arrancada do Rush (RUSH_ARRANCADA): reto com tudo na largada até o contato, a borda ou o oponente confirmado
 static bool     arrancadaLigada = RUSH_ARRANCADA;
@@ -714,7 +715,8 @@ static void busca() {
   cinematica_comanda(0, (P.rumo.angulo >= 0 ? 1 : -1) * GIRO_BUSCA_DPS);   // +1 gira para a esquerda, -1 para a direita
   return;
 #endif
-  if (P.rumo.modo == RUMO_PROVAVEL) {
+  bool semCaixa = tBuscaSemCaixa && P.t_ms - tBuscaSemCaixa < FLANCO_SEM_CAIXA_MS;
+  if (P.rumo.modo == RUMO_PROVAVEL && !semCaixa) {
     // O mapa ainda sabe onde o oponente deve estar (a caixa do painel), sem sensor confirmando agora: o robô vai até
     // a caixa com a curva da mira (giro proporcional ao ângulo). Antes o giro era cheio até 12 graus, e no robô o vai e
     // vem do giro, com o atraso do rastreador, fazia o robô passar da caixa para um lado e para o outro.
@@ -784,7 +786,7 @@ static void flancoLinha() {
   if (flFase == FL_RETA) {
     if (tf < FLANCO_LARGADA_RETA_MS) { cinematica_comanda(VEL_MAX_MMS, 0); return; }
     Log.println(F("# flanco: reta sem achar a linha no tempo maximo: mira final"));
-    flFase = FL_MIRA; tFl = P.t_ms; tf = 0;
+    flFase = FL_MIRA; tFl = P.t_ms; tf = 0; flMarco = cinematica_giro();
   }
   if (flFase == FL_RECUA) {
     // ré com tudo até a frente sair do branco e mais FLANCO_LINHA_RE_MM, para o giro não levar a traseira à faixa
@@ -793,23 +795,26 @@ static void flancoLinha() {
       cinematica_comanda(-VEL_MAX_MMS, 0, PERFIL_BORDA);
       return;
     }
-    flFase = FL_MIRA; tFl = P.t_ms; tf = 0;
+    flFase = FL_MIRA; tFl = P.t_ms; tf = 0; flMarco = cinematica_giro();
   }
-  // giro parado para onde o mapa põe o oponente; alinhado, ataque
+  // giro na linha: com o oponente visto agora ou há pouco, para ele; sem isso, para dentro do dojô, varrendo com os ToF da
+  // frente (o mapa velho já levou o robô a procurar atrás, longe do oponente)
+  bool recente = P.op.visto || P.op.ms_sem_ver <= FLANCO_MAPA_RECENTE_MS;
   float a = P.op.angulo;
-  if (fabsf(a) <= FLANCO_MIRA_TOL_DEG || P.op.centrado) {
-    if (P.op.visto) {
-      Log.printf("# flanco: mira final pronta em %u ms (oponente visto a %+.0f graus): ataque na lateral\n", (unsigned)tf, a);
-      entra(ATAQUE);
-    } else {
-      // só o mapa: a busca vai até a caixa
-      Log.printf("# flanco: mira final pelo mapa em %u ms (oponente a %+.0f graus, sem sensor vendo): busca na caixa\n", (unsigned)tf, a);
-      entra(BUSCA);
-    }
+  if (P.op.visto && (fabsf(a) <= FLANCO_MIRA_TOL_DEG || P.op.centrado)) {
+    Log.printf("# flanco: mira final pronta em %u ms (oponente visto a %+.0f graus): ataque\n", (unsigned)tf, a);
+    entra(ATAQUE);
     return;
   }
-  if (tf >= FLANCO_MIRA_MAX_MS) { if (P.op.visto) entra(MIRA); else entra(BUSCA); return; }
-  cinematica_comanda(0, constrain(K_MIRA * a, -(float)GIRO_MIRA_MAX_DPS, (float)GIRO_MIRA_MAX_DPS));
+  if (tf >= FLANCO_MIRA_MAX_MS || (!recente && fabsf(cinematica_giro() - flMarco) >= FLANCO_VARRE_MAX_DEG)) {
+    if (P.op.visto) { entra(MIRA); return; }
+    Log.printf("# flanco: oponente nao achado no giro da linha (%.0f graus): busca no lugar\n", fabsf(cinematica_giro() - flMarco));
+    tBuscaSemCaixa = marca_ms(P.t_ms);
+    entra(BUSCA);
+    return;
+  }
+  if (recente) cinematica_comanda(0, constrain(K_MIRA * a, -(float)GIRO_MIRA_MAX_DPS, (float)GIRO_MIRA_MAX_DPS));
+  else         cinematica_comanda(0, -ladoFlanco * (float)GIRO_MIRA_MAX_DPS);
 }
 #endif
 
@@ -1054,8 +1059,6 @@ void estados_passo() {
   // a manobra recua (ré até a borda de trás) cuida dessa borda: a saída dela já é para a frente
   if (antitrava_cuida_borda()) emFuga = true;
 #endif
-  // Flank até a linha: a borda da frente é o fim da reta (giro parado para o oponente), e no ataque que sai da linha com o
-  // oponente visto a faixa da frente fica ignorada por FLANCO_GRACA_MS; a borda de trás continua levando à fuga
   // Flank até a linha: a borda só da frente na curva ou na reta é o fim da reta (ré curta, giro para o oponente e ataque), e
   // na ré curta ela é esperada; a borda de trás, e qualquer borda no giro, levam à fuga normal
   bool soFrente = P.borda.detectada && P.borda.frente && !P.borda.tras;
@@ -1252,6 +1255,15 @@ void estados_passo() {
       // um pouco fora do centro; só larga se o oponente aparecer claramente em outro lado. A borda (decideFuga) encerra.
       bool empurra = tUltContato && P.t_ms - tUltContato <= EMPURRA_SEGURA_MS;
       bool outroLado = P.op.visto && fabsf(P.op.angulo) > 60 && P.op.dist_mm > CONTATO_MM * 2;
+      if (empurra && !P.op.visto && P.op.frente_livre) {
+        // o oponente saiu da frente no empurrão (caiu do dojô): recuo da borda, que o robô provavelmente está nela
+        Log.printf("# empurrao: frente livre %u ms depois do contato (oponente caiu?): recuo\n", (unsigned)(P.t_ms - tUltContato));
+        tUltContato = 0;
+        if (largadaSemRe()) { cinematica_para(); entra(BUSCA); break; }
+        toqueFrente = 0; frenteLimpa = false; opNaBatida = false; ladoBorda = 0;
+        entra(RECUO);
+        break;
+      }
       if (!P.op.visto && !P.op.contato && !empurra) { entra(BUSCA); break; }
       if (P.op.visto && !P.op.centrado && fabsf(P.op.angulo) > CENTRO_DEG + 6 && !P.op.contato && (!empurra || outroLado)) { entra(MIRA); break; }
     }

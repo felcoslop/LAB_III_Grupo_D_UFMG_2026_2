@@ -829,6 +829,15 @@ inline Ajustes& ajustes() {
 #define CONTATO_MM           60
 #define T_SEGURA_CONTATO_MS  400
 #define EMPURRA_SEGURA_MS    1500   // depois do último contato, o ataque continua empurrando por até 1,5 s sem ver o oponente
+// Frente livre no empurrão às cegas (Felipe, 05/11: o robô empurrou o oponente para fora na borda oposta e saiu junto):
+// os três ToF da frente medindo "nada no alcance" por FRENTE_LIVRE_MS, sem contato, indicam que o oponente saiu da frente
+// (caiu do dojô). O empurrão às cegas acaba ali, e o robô faz o recuo da borda (ré curta e giro para o centro), porque
+// provavelmente está nela; com a frente levantada pela rampa do oponente, os sensores de linha podem não ter visto a
+// faixa. Vale mesmo com o contato ainda segurado (T_SEGURA_CONTATO_MS): nesses 400 ms o robô andaria uns 19 cm além da
+// borda. Colado, o ToF lê distância curta ou fica sem medida, e não "nada no alcance". 0 desliga.
+#ifndef FRENTE_LIVRE_MS
+#define FRENTE_LIVRE_MS      90
+#endif
 // Ataque de ré: com o oponente colado atrás (centro dele a até DIST_RE_MM do centro do robô e a até
 // ANG_RE_DEG da traseira), o robô empurra de ré em vez de girar 180 graus na frente dele.
 #define DIST_RE_MM           260
@@ -920,7 +929,14 @@ inline Ajustes& ajustes() {
 #define FLANCO_LINHA_RE_MM       50     // ré depois de a frente sair da faixa, antes do giro
 #define FLANCO_LINHA_RE_MAX_MS   400    // segurança da ré curta
 #define FLANCO_MIRA_TOL_DEG      8      // giro parado até o oponente ficar a isso da frente
-#define FLANCO_MIRA_MAX_MS       700    // segurança do giro parado
+// Giro na linha (Felipe, 05/11: com o oponente parado no centro, o robô mirou para trás pelo mapa e foi procurar lá). O
+// mapa só decide o rumo do giro se algum sensor viu o oponente há até FLANCO_MAPA_RECENTE_MS; sem isso, o robô gira para
+// dentro do dojô (o lado contrário ao da curva), varrendo com os ToF da frente, até achar o oponente ou girar
+// FLANCO_VARRE_MAX_DEG. Sem achar, a busca começa no lugar, sem ir até a caixa do mapa por FLANCO_SEM_CAIXA_MS.
+#define FLANCO_MAPA_RECENTE_MS   300
+#define FLANCO_VARRE_MAX_DEG     220
+#define FLANCO_MIRA_MAX_MS       1300   // segurança do giro (a varredura de 220 graus leva uns 0,9 s)
+#define FLANCO_SEM_CAIXA_MS      1500
 // Zigue-zague do Fan out (estado LEQUE): a abertura preferida do autor do Sumo Robot Blackbook (capítulo 11), feita de
 // primitivas medidas, com os sensores lidos o tempo todo (capítulo 10). O lado da primeira perna é sorteado na largada,
 // para o caminho não ser previsível. Dois jeitos (ZIG_MODO), comparados no simulador de combate contra o firmware
