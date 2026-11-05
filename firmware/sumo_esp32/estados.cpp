@@ -65,6 +65,8 @@ static uint32_t tFl = 0;                // começo da fase
 static uint32_t tBuscaSemCaixa = 0;     // busca depois do giro da linha do Flank: sem ir até a caixa do mapa
 static float    flMarco = 0;            // giro no começo da curva de saída
 static int8_t   flLadoLinha = 0;        // lado da faixa na batida da frente (-1 esquerda, +1 direita, 0 os dois)
+static uint32_t tAtqFrente = 0;        // ataque: última vez com o oponente visto na frente (ATAQUE_SEGURA_MS)
+static uint32_t tAtqAberto = 0;        // ataque: começo do oponente visto fora do centro (ATAQUE_ABERTO_MS)
 static uint32_t tFlLinha = 0;           // batida da frente na linha (Log)
 // Arrancada do Rush (RUSH_ARRANCADA): reto com tudo na largada até o contato, a borda ou o oponente confirmado
 static bool     arrancadaLigada = RUSH_ARRANCADA;
@@ -162,6 +164,7 @@ static void entra(Estado novo) {
   if (novo == BUSCA) { buscaAvanca = false; tBusca = P.t_ms; buscaNova = true; }
   if (novo == GIRO_BORDA) cinematica_zera_odometria();   // o giro de recuperação é medido a partir daqui
   if (novo == ATAQUE_RE) tReVisto = P.t_ms;
+  if (novo == ATAQUE) { tAtqFrente = P.op.visto ? marca_ms(P.t_ms) : 0; tAtqAberto = 0; }
   if (novo == LEQUE) zigInicia();
   tBordaLimpa = P.t_ms;
   if (novo == ESPERA || novo == CONTAGEM) { fimLuta = false; oponente_borda_frente_apaga(); }
@@ -1302,6 +1305,16 @@ void estados_passo() {
       // um pouco fora do centro; só larga se o oponente aparecer claramente em outro lado. A borda (decideFuga) encerra.
       bool empurra = tUltContato && P.t_ms - tUltContato <= EMPURRA_SEGURA_MS;
       bool outroLado = P.op.visto && fabsf(P.op.angulo) > 60 && P.op.dist_mm > CONTATO_MM * 2;
+      // Antes do contato, uma falha curta dos ToF não vira giro: com o oponente visto na frente há até ATAQUE_SEGURA_MS,
+      // o ataque segue reto (um robô de 1 kg e 15 cm de lado não sai da frente nesse tempo), e o oponente fora do centro
+      // só vira mira depois de ATAQUE_ABERTO_MS seguidos, ou na hora se estiver aberto demais (ATAQUE_ABERTO_DEG)
+      bool naFrente = P.op.visto && fabsf(P.op.angulo) <= CENTRO_DEG + 6;
+      if (naFrente || P.op.contato) tAtqFrente = marca_ms(P.t_ms);
+      bool segura = tAtqFrente && P.t_ms - tAtqFrente <= ATAQUE_SEGURA_MS;
+      bool aberto = P.op.visto && !P.op.centrado && fabsf(P.op.angulo) > CENTRO_DEG + 6;
+      if (!aberto) tAtqAberto = 0;
+      else if (!tAtqAberto) tAtqAberto = marca_ms(P.t_ms);
+      bool abertoFirme = aberto && (fabsf(P.op.angulo) > ATAQUE_ABERTO_DEG || P.t_ms - tAtqAberto >= ATAQUE_ABERTO_MS);
       if (empurra && !P.op.visto && P.op.frente_livre) {
         // o oponente saiu da frente no empurrão (caiu do dojô): recuo da borda, que o robô provavelmente está nela
         Log.printf("# empurrao: frente livre %u ms depois do contato (oponente caiu?): recuo\n", (unsigned)(P.t_ms - tUltContato));
@@ -1311,8 +1324,8 @@ void estados_passo() {
         entra(RECUO);
         break;
       }
-      if (!P.op.visto && !P.op.contato && !empurra) { entra(BUSCA); break; }
-      if (P.op.visto && !P.op.centrado && fabsf(P.op.angulo) > CENTRO_DEG + 6 && !P.op.contato && (!empurra || outroLado)) { entra(MIRA); break; }
+      if (!P.op.visto && !P.op.contato && !empurra && !segura) { entra(BUSCA); break; }
+      if (abertoFirme && !P.op.contato && (!empurra || outroLado)) { entra(MIRA); break; }
     }
 #if MODO_DEFENSIVO
       cinematica_para();                             // no modo defensivo a lâmina fica parada no chão

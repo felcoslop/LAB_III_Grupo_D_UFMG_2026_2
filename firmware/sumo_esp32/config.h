@@ -839,6 +839,17 @@ inline Ajustes& ajustes() {
 #define CONTATO_MM           60
 #define T_SEGURA_CONTATO_MS  400
 #define EMPURRA_SEGURA_MS    1500   // depois do último contato, o ataque continua empurrando por até 1,5 s sem ver o oponente
+// Antes do contato (Felipe, 05/11: o ataque andava um pouco, perdia o oponente e virava para o lado). Com o oponente
+// visto na frente há até ATAQUE_SEGURA_MS, o ataque segue reto sem ver nada: nesse tempo o robô anda uns 12 cm, e um
+// adversário de 1 kg com 15 cm de lado, saindo do repouso, desvia menos que a largura da frente. O oponente fora do
+// centro só leva à mira depois de ATAQUE_ABERTO_MS seguidos (umas 3 medidas dos ToF), ou na hora acima de ATAQUE_ABERTO_DEG.
+#ifndef ATAQUE_SEGURA_MS
+#define ATAQUE_SEGURA_MS     250
+#endif
+#ifndef ATAQUE_ABERTO_MS
+#define ATAQUE_ABERTO_MS     80
+#endif
+#define ATAQUE_ABERTO_DEG    35
 // Frente livre no empurrão às cegas (Felipe, 05/11: o robô empurrou o oponente para fora na borda oposta e saiu junto):
 // os três ToF da frente medindo "nada no alcance" por FRENTE_LIVRE_MS, sem contato, indicam que o oponente saiu da frente
 // (caiu do dojô). O empurrão às cegas acaba ali, e o robô faz o recuo da borda (ré curta e giro para o centro), porque

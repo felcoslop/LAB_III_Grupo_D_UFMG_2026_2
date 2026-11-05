@@ -546,6 +546,7 @@ Os ajustes ficam no `config.h`, comentados um por um. Os principais:
 | `TOF_RETRY_LUTA_MS` | 250 | na luta, nova tentativa de religar um ToF que caiu, um sensor por vez (0 desliga) |
 | `TOF_RETRY_MAX_MS`, `TOF_RETRY_TODOS_ATE` e `TOF_BARRAMENTO_TENTATIVAS` | 2000, 2 e 3 | espera dobrada de quem não volta, tentativa em todos com até 2 sensores funcionando e I2C do zero depois de 3 rodadas com todos fora |
 | `TOF_CONGELADO_N` | 40 | medidas seguidas iguais, byte a byte, que marcam o chip como travado e religam o sensor (0 desliga) |
+| `ATAQUE_SEGURA_MS`, `ATAQUE_ABERTO_MS` e `ATAQUE_ABERTO_DEG` | 250, 80 e 35 | ataque antes do contato: reto sem ver o oponente que estava na frente; mira só com ele fora do centro por 80 ms ou a mais de 35° |
 | `FRENTE_LIVRE_MS` | 90 | fim do empurrão às cegas com os ToF da frente sem nada no alcance (oponente caído): recuo da borda (0 desliga) |
 | `FLANCO_ALINHA_TOL_DEG`, `FLANCO_VARRE_LADO_DEG`, `FLANCO_MIRA_MAX_MS` e `FLANCO_SEM_CAIXA_MS` | 10, 60, 2000 e 1500 | giro na linha do Flank: de frente para o centro (até 10°), varredura de 60° para cada lado, segurança de 2 s e busca no lugar, sem a caixa, por 1,5 s |
 | `FLANCO_LARGADA_LINHA` e `FLANCO_LARGADA_LADO` | 1 e 1 | abertura do Flank até a linha (curva, reta até a faixa, ré curta, giro para o oponente e ataque na lateral), para a esquerda (-1 direita, 0 o lado com mais espaço); `FLANCO_LARGADA_LINHA 0` volta ao arco de 25° |
@@ -601,7 +602,7 @@ Q = {ESPERA, CONTAGEM, BUSCA, MIRA, ATAQUE, FLANCO, ATAQUE_RE, DESTRAVA, RECUO, 
 
 ### Σ: alfabeto de símbolos de entrada
 
-Cada símbolo σ ∈ Σ é o vetor das condições abaixo, avaliadas uma vez por volta: 25 condições verdadeiras ou falsas e a classe da borda, com 5 valores. O alfabeto é finito, com |Σ| = 5 · 2²⁵ símbolos (parte deles nunca acontece, como `centro` sem `visto`). Os ângulos são medidos a partir da frente do robô e as distâncias, da lente do sensor até a face do oponente, a não ser quando a linha diz outra coisa.
+Cada símbolo σ ∈ Σ é o vetor das condições abaixo, avaliadas uma vez por volta: 26 condições verdadeiras ou falsas e a classe da borda, com 5 valores. O alfabeto é finito, com |Σ| = 5 · 2²⁶ símbolos (parte deles nunca acontece, como `centro` sem `visto`). Os ângulos são medidos a partir da frente do robô e as distâncias, da lente do sensor até a face do oponente, a não ser quando a linha diz outra coisa.
 
 | Condição | Verdadeira quando |
 |---|---|
@@ -617,7 +618,8 @@ Cada símbolo σ ∈ Σ é o vetor das condições abaixo, avaliadas uma vez por
 | `caixa` | o oponente sumiu dos sensores há até 0,5 s e a caixa dele continua no mapa |
 | `contato` | o oponente está encostado na frente (leitura até 6 cm, a até 30° da frente), agora ou há até 0,4 s |
 | `empurra` | houve contato há até 1,5 s (empurrão até a borda) |
-| `aberto` | no ataque, o oponente aparece a mais de 13° do centro, sem contato, e sem `empurra` ou a mais de 60° |
+| `aberto` | no ataque, o oponente aparece a mais de 13° do centro por 80 ms seguidos (`ATAQUE_ABERTO_MS`), ou a mais de 35° (`ATAQUE_ABERTO_DEG`), sem contato, e sem `empurra` ou a mais de 60° |
+| `segura` | no ataque, o oponente foi visto a até 13° da frente, ou em contato, há até 250 ms (`ATAQUE_SEGURA_MS`) |
 | `flanco` | Flank e oponente pronto para o arco: na largada, a até 60° e com espaço para o arco; na luta, visto a mais de 24 cm, a até 60°, sem investida, 4 s depois do último contato e 2 s depois do último arco |
 | `leque` | Fan out e oponente pronto para o zigue-zague: na largada, a até 60°; na luta, visto a mais de 26 cm, a até 60°, sem investida e 2 s depois do último zigue-zague |
 | `fecha` | hora de fechar a chegada: no FLANCO, contato, oponente a até 18 cm, aberto mais de 75° ou investida (esta só no arco do meio da luta); no LEQUE, oponente a até 20 cm ou aberto mais de 70° |
@@ -656,7 +658,7 @@ Nos estados de luta, cinco regras vêm antes das regras de cada estado, nesta or
 | CONTAGEM | `bot` ∨ `stop` → ESPERA; `go` → CONTAGEM, com os 5 s recomeçando; `tempo` na Rush → ATAQUE, com `arrancada`; `tempo` no Flank → FLANCO, a abertura até a linha; `tempo` ∧ `visto` → D(σ), a abertura do Fan out; `tempo` → BUSCA |
 | BUSCA | `visto` ∨ `atras` → D(σ) |
 | MIRA | ¬`visto` ∧ `contato` → ATAQUE; ¬`visto` → BUSCA; `atras` → ATAQUE_RE; `flanco` → FLANCO; `leque` → LEQUE; `centro` → ATAQUE |
-| ATAQUE | com `arrancada`, nenhuma regra de saída: o robô segue reto até `contato`, `confirmado`, 2 s ou a borda (regra 3), e só então valem as regras abaixo; `empurra` ∧ ¬`visto` ∧ `livre` → RECUO (com `largada`, BUSCA, parado); ¬`visto` ∧ ¬`contato` ∧ ¬`empurra` → BUSCA; `aberto` → MIRA |
+| ATAQUE | com `arrancada`, nenhuma regra de saída: o robô segue reto até `contato`, `confirmado`, 2 s ou a borda (regra 3), e só então valem as regras abaixo; `empurra` ∧ ¬`visto` ∧ `livre` → RECUO (com `largada`, BUSCA, parado); ¬`visto` ∧ ¬`contato` ∧ ¬`empurra` ∧ ¬`segura` → BUSCA; `aberto` → MIRA |
 | FLANCO | na abertura até a linha (curva, reta, ré curta e giro, fases internas): `contato` → ATAQUE; `alinhado` → ATAQUE, reto e com tudo; `tempo` do giro e da varredura (2 s) → MIRA com `visto`; `varrido`, ou `tempo` sem `visto` → BUSCA, que fica 1,5 s sem ir até a caixa do mapa (`FLANCO_SEM_CAIXA_MS`); no arco do meio da luta: ¬`visto` ∧ ¬`caixa` → BUSCA; (`fecha` ∨ `tempo`) ∧ `centro` → ATAQUE; `fecha` ∨ `tempo` → MIRA |
 | LEQUE | `atras` → ATAQUE_RE; `contato` ∨ (`centro` ∧ `fecha`) → ATAQUE; ¬`visto` ∧ ¬`caixa` → BUSCA; (`fecha` ∨ `tempo`) ∧ `centro` → ATAQUE; `fecha` ∨ `tempo` → MIRA |
 | ATAQUE_RE | ¬`visto` ∧ `atras` falso há mais de 0,4 s → BUSCA; `visto` ∧ `saiu` → MIRA |
@@ -674,7 +676,7 @@ q₀ = ESPERA: o robô liga parado, com os motores desligados antes de qualquer 
 
 ### O que fica dentro dos estados
 
-As fases internas (os pulsos da varredura na BUSCA, as pernas do zigue-zague no LEQUE, a ré, a curva e a saída da manobra recua no ATAQUE e a curva de ré do RECUO) fazem parte da ação do estado e não mudam q. Os tempos entram em Σ pelas condições `tempo`, `fim`, `contato`, `empurra`, `caixa` e `livre`, e a estratégia, travada no start pela chave DIP, entra pelas condições `flanco` e `leque`. Com isso a escolha do próximo estado depende só de q e de σ, como pede um AFD.
+As fases internas (os pulsos da varredura na BUSCA, as pernas do zigue-zague no LEQUE, a ré, a curva e a saída da manobra recua no ATAQUE e a curva de ré do RECUO) fazem parte da ação do estado e não mudam q. Os tempos entram em Σ pelas condições `tempo`, `fim`, `contato`, `empurra`, `caixa`, `livre`, `segura` e `aberto`, e a estratégia, travada no start pela chave DIP, entra pelas condições `flanco` e `leque`. Com isso a escolha do próximo estado depende só de q e de σ, como pede um AFD.
 
 ### Diagrama
 
@@ -694,7 +696,7 @@ stateDiagram-v2
     MIRA --> BUSCA: sem visto
     MIRA --> DESTRAVA: preso
     ATAQUE --> MIRA: aberto
-    ATAQUE --> BUSCA: sem visto, contato e empurra
+    ATAQUE --> BUSCA: sem visto, contato, empurra e segura
     ATAQUE --> D: manobra
     ATAQUE --> RECUO: empurra, sem visto e livre
     FLANCO --> ATAQUE: fecha ou tempo, com centro
@@ -757,7 +759,7 @@ stateDiagram-v2
     MIRA --> DESTRAVA: preso
     MIRA --> BUSCA: sem visto
     ATAQUE --> MIRA: aberto
-    ATAQUE --> BUSCA: sem visto, contato e empurra
+    ATAQUE --> BUSCA: sem visto, contato, empurra e segura
     ATAQUE_RE --> MIRA: saiu
     ATAQUE_RE --> BUSCA: sem visto e sem atras por 0,4 s
     DESTRAVA --> BUSCA: tempo
@@ -791,7 +793,7 @@ stateDiagram-v2
     FLANCO --> MIRA: fecha ou tempo
     FLANCO --> BUSCA: sem visto e sem caixa
     ATAQUE --> MIRA: aberto
-    ATAQUE --> BUSCA: sem visto, contato e empurra
+    ATAQUE --> BUSCA: sem visto, contato, empurra e segura
     ATAQUE_RE --> MIRA: saiu
     ATAQUE_RE --> BUSCA: sem visto e sem atras por 0,4 s
     DESTRAVA --> BUSCA: tempo
@@ -826,7 +828,7 @@ stateDiagram-v2
     LEQUE --> ATAQUE_RE: atras
     LEQUE --> BUSCA: sem visto e sem caixa
     ATAQUE --> MIRA: aberto
-    ATAQUE --> BUSCA: sem visto, contato e empurra
+    ATAQUE --> BUSCA: sem visto, contato, empurra e segura
     ATAQUE_RE --> MIRA: saiu
     ATAQUE_RE --> BUSCA: sem visto e sem atras por 0,4 s
     DESTRAVA --> BUSCA: tempo
@@ -842,7 +844,7 @@ Na Fan out sem o oponente à vista, a BUSCA também é diferente: em vez de gira
 
 ### Busca, ataque e caixa do rastreador
 
-Na BUSCA, com a caixa do rastreador ainda no mapa (oponente que sumiu dos sensores há pouco), o robô vai até ela em curva, com o giro proporcional ao ângulo, como na mira; antes o giro era cheio, e o atraso do rastreador fazia o robô passar da caixa para um lado e para o outro. Sem caixa e longe do centro do dojô (com a localização confiável), o robô volta para o meio procurando no caminho. Sem pista nenhuma, ele varre com os sensores da frente, que enxergam mais longe, 100° para cada lado da frente de quando a busca começou, primeiro para o lado em que o mapa acha o oponente mais provável, e avança uns 12 cm depois de cada ida e volta; depois de 3 pontas para cada lado sem achar nada, dá uma volta inteira no eixo, para os sensores da frente passarem pelas costas, onde o par de trás só vê até 22 cm (`BUSCA_PONTAS_VOLTA`). Os ângulos da varredura saem do modelo das rodas: se o robô gira menos que o modelo (o pneu arrasta de lado no giro), a varredura fica curta, e o comando `giro` corrige (abaixo). Durante um dia (30/10, PR #114) essa varredura ficou centrada no centro do dojô pela localização, e o robô virava para longe do oponente que tinha acabado de sumir dos sensores. Depois de encostar no oponente, o ataque continua empurrando reto até a borda, mesmo sem ver o oponente por até 1,5 s; o Flank só volta a flanquear depois de 4 s sem contato. Entre 30 e 31/10 o empurrão às cegas seguia a caixa do rastreador e acabava com ela a mais de 30°, e no robô isso virou toquinho, porque a caixa pula com o oponente colado. O empurrão às cegas acaba quando os ToF da frente medem "nada no alcance" por 90 ms (`FRENTE_LIVRE_MS`, 05/11), mesmo com o contato ainda segurado: o oponente saiu da frente, quase sempre porque caiu do dojô, e o robô faz o recuo da borda (na trava da largada, só para). No robô, em 05/11, com o oponente na borda oposta, o robô empurrou, o oponente caiu e o robô saiu junto. O código nunca ignora a borda, nem no empurrão; com a frente levantada pela rampa do oponente, os sensores de linha, a 35 mm da ponta da rampa, podem passar pela faixa sem ler o branco, e depois dela só existe o vazio. No simulador, com os sensores de linha da frente lendo preto durante o contato e por 0,3 s depois dele, o robô caiu em 27 de 54 empurrões até a borda oposta; com a frente livre, em nenhum, quando o oponente caído some dos ToF. Quando ele continua à vista, a regra não age, e o robô caiu em 18 de 54. Nas 288 lutas sorteadas, nenhum resultado do Rush e do Fan out mudou. O ataque só acontece com o sensor central vendo o oponente centrado (até 7°), como recomenda o Blackbook [DEDE, s.d.].
+Na BUSCA, com a caixa do rastreador ainda no mapa (oponente que sumiu dos sensores há pouco), o robô vai até ela em curva, com o giro proporcional ao ângulo, como na mira; antes o giro era cheio, e o atraso do rastreador fazia o robô passar da caixa para um lado e para o outro. Sem caixa e longe do centro do dojô (com a localização confiável), o robô volta para o meio procurando no caminho. Sem pista nenhuma, ele varre com os sensores da frente, que enxergam mais longe, 100° para cada lado da frente de quando a busca começou, primeiro para o lado em que o mapa acha o oponente mais provável, e avança uns 12 cm depois de cada ida e volta; depois de 3 pontas para cada lado sem achar nada, dá uma volta inteira no eixo, para os sensores da frente passarem pelas costas, onde o par de trás só vê até 22 cm (`BUSCA_PONTAS_VOLTA`). Os ângulos da varredura saem do modelo das rodas: se o robô gira menos que o modelo (o pneu arrasta de lado no giro), a varredura fica curta, e o comando `giro` corrige (abaixo). Durante um dia (30/10, PR #114) essa varredura ficou centrada no centro do dojô pela localização, e o robô virava para longe do oponente que tinha acabado de sumir dos sensores. Depois de encostar no oponente, o ataque continua empurrando reto até a borda, mesmo sem ver o oponente por até 1,5 s; o Flank só volta a flanquear depois de 4 s sem contato. Antes do contato, desde 05/11, uma falha curta dos ToF também não vira giro: com o oponente visto na frente há até 250 ms (`ATAQUE_SEGURA_MS`), o ataque segue reto, e o oponente fora do centro só leva à mira depois de 80 ms seguidos (`ATAQUE_ABERTO_MS`), ou na hora acima de 35°. Nesses 250 ms o robô anda uns 12 cm, e um adversário de 1 kg com 15 cm de lado, saindo do repouso, desvia menos que a largura da frente. No simulador, largando de frente na Rush e na Fan out contra os oponentes parado, pesado e rápido, com 30% e 50% das leituras perdidas (324 lutas), as saídas do ataque para a busca ou a mira nos 2 s iniciais caíram de 93 para 33, e as vitórias subiram de 278 para 290; nas 288 lutas sorteadas, 167 vitórias contra 165. Com 400 ms e 120 ms, nada melhorou. Entre 30 e 31/10 o empurrão às cegas seguia a caixa do rastreador e acabava com ela a mais de 30°, e no robô isso virou toquinho, porque a caixa pula com o oponente colado. O empurrão às cegas acaba quando os ToF da frente medem "nada no alcance" por 90 ms (`FRENTE_LIVRE_MS`, 05/11), mesmo com o contato ainda segurado: o oponente saiu da frente, quase sempre porque caiu do dojô, e o robô faz o recuo da borda (na trava da largada, só para). No robô, em 05/11, com o oponente na borda oposta, o robô empurrou, o oponente caiu e o robô saiu junto. O código nunca ignora a borda, nem no empurrão; com a frente levantada pela rampa do oponente, os sensores de linha, a 35 mm da ponta da rampa, podem passar pela faixa sem ler o branco, e depois dela só existe o vazio. No simulador, com os sensores de linha da frente lendo preto durante o contato e por 0,3 s depois dele, o robô caiu em 27 de 54 empurrões até a borda oposta; com a frente livre, em nenhum, quando o oponente caído some dos ToF. Quando ele continua à vista, a regra não age, e o robô caiu em 18 de 54. Nas 288 lutas sorteadas, nenhum resultado do Rush e do Fan out mudou. O ataque só acontece com o sensor central vendo o oponente centrado (até 7°), como recomenda o Blackbook [DEDE, s.d.].
 
 ## Arquitetura e código
 

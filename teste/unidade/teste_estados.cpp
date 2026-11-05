@@ -212,6 +212,25 @@ int main() {
   passo(300);
   confere(estado_atual() == BUSCA && pwmE > 50 && pwmD > 50, "BUSCA longe do centro: anda para o centro", pwmE);
 
+  // antes do contato: o oponente some por um instante e o ataque segue reto por ATAQUE_SEGURA_MS, sem virar
+  luta(); oponente(true, 2, 300); passo(100);
+  confere(estado_atual() == ATAQUE, "oponente centrado a 30 cm: ATAQUE", estado_atual());
+  oponente(false, 0); P.rumo.modo = RUMO_PROVAVEL; P.rumo.angulo = 40; passo(ATAQUE_SEGURA_MS - 60);
+  confere(estado_atual() == ATAQUE && pwmE > 200 && abs(pwmE - pwmD) < 20, "oponente sumiu antes do contato: ataque reto por ATAQUE_SEGURA_MS", pwmE - pwmD);
+  oponente(true, 1, 260); passo(20);
+  confere(estado_atual() == ATAQUE, "oponente de volta na frente: o ataque continua", estado_atual());
+  oponente(false, 0); passo(ATAQUE_SEGURA_MS + 40);
+  confere(estado_atual() == BUSCA, "oponente sumido mais que ATAQUE_SEGURA_MS: BUSCA", estado_atual());
+  // oponente fora do centro: mira só depois de ATAQUE_ABERTO_MS seguidos, ou na hora se estiver aberto demais
+  luta(); oponente(true, 2, 300); passo(100);
+  oponente(true, 20, 280); passo(ATAQUE_ABERTO_MS / 2);
+  confere(estado_atual() == ATAQUE, "leitura solta a 20 graus no ataque: segue o ataque", estado_atual());
+  oponente(true, 2, 270); passo(20); oponente(true, 20, 260); passo(ATAQUE_ABERTO_MS + 20);
+  confere(estado_atual() == MIRA, "oponente a 20 graus por mais de ATAQUE_ABERTO_MS: MIRA", estado_atual());
+  luta(); oponente(true, 2, 300); passo(100);
+  oponente(true, ATAQUE_ABERTO_DEG + 15, 250); passo(4);
+  confere(estado_atual() == MIRA, "oponente aberto demais no ataque: MIRA na hora", estado_atual());
+
   // contato segurado: o ToF perde o alvo colado na frente, e o empurrão continua
   luta(); oponente(true, 0, 30); passo(100);
   confere(estado_atual() == ATAQUE, "oponente colado e centrado: ATAQUE", estado_atual());
