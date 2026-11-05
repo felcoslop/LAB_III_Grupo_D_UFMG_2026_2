@@ -464,29 +464,63 @@ int main() {
   semBorda(); passo(40);
   confere(estado_atual() == FLANCO && pwmE < 0 && pwmD < 0, "Flank na linha: a re continua FLANCO_LINHA_RE_MM depois de sair do branco", pwmE);
   passo(300);
-  confere(estado_atual() == FLANCO && pwmE > 0 && pwmD < 0, "Flank depois da re: giro parado para o oponente pelo mapa (-120 graus)", pwmE - pwmD);
+  confere(estado_atual() == FLANCO && pwmE > 0 && pwmD < 0, "Flank depois da re: giro parado para dentro (os dois sensores na faixa, meia volta para a direita)", pwmE - pwmD);
   oponente(true, 3, 200); P.op.ms_sem_ver = 0; passo(4);
   confere(estado_atual() == ATAQUE, "Flank: oponente visto a 3 graus, ataque na lateral", estado_atual());
   // sem ver o oponente na contagem: o arco sai do mesmo jeito
   dip = 0x02; estados_parar(); semBorda(); oponente(false, 0); P.arena = Arena{}; passo(40);
   P.saude.pronto = true; P.start = true; passo(); passo(T_CONTAGEM_MS + 10); passo(100);
   confere(estado_atual() == FLANCO && pwmD - pwmE > 100, "Flank sem ver o oponente na largada: arco para a esquerda do mesmo jeito", pwmD - pwmE);
-  // depois da ré, mapa velho (nenhum sensor vendo há mais de FLANCO_MAPA_RECENTE_MS): giro para dentro do dojô (direita,
+  // depois da ré, mapa velho (nenhum sensor vendo o oponente): giro para dentro do dojô (direita,
   // o contrário da curva) varrendo com os ToF da frente, e não para onde o mapa diz; sem achar, busca no lugar, sem a caixa
   largadaComOponente(0x02, 0); passo(300);
   bordaFrente(0); passo(4); semBorda(); sumido(MANOBRA_PERDE_MS + 100); P.op.angulo = 4; passo(400);
-  confere(estado_atual() == FLANCO && pwmE > 0 && pwmD < 0, "Flank depois da re com o mapa velho: giro para dentro, varrendo", pwmE - pwmD);
+  confere(estado_atual() == FLANCO && pwmE > 0 && pwmD < 0, "Flank depois da re com o mapa velho: giro para dentro, e nao para o mapa", pwmE - pwmD);
   passo(FLANCO_MIRA_MAX_MS);
   confere(estado_atual() == BUSCA, "Flank: oponente nao achado no giro da linha, BUSCA", estado_atual());
   passo(60);
   confere(estado_atual() == BUSCA && pwmE * pwmD < 0, "busca depois do Flank: no lugar, sem ir ate a caixa velha", pwmE * pwmD);
+  // com a localização: giro até o centro do dojô (90 graus à esquerda, perpendicular à borda), depois a varredura de
+  // FLANCO_VARRE_LADO_DEG para cada lado e, sem achar, a busca antes da segurança de tempo
+  {
+    largadaComOponente(0x02, 0); passo(300);
+    bordaFrente(0); passo(4); semBorda(); sumido(MANOBRA_PERDE_MS + 100); P.op.lado_ultimo = 0;
+    P.arena = Arena{}; P.arena.valida = P.arena.confiavel = true; P.arena.ang = 90; P.arena.dist = 300; P.arena.sigma = 20;
+    P.op.existe = 0;
+    float g0 = cinematica_giro();
+    for (int k = 0; k < 250 && !(pwmE * pwmD < 0); k++) passo(2);   // fim da ré curta
+    confere(estado_atual() == FLANCO && pwmD > 0 && pwmE < 0, "Flank depois da re com a localizacao: giro para o centro (esquerda)", pwmD - pwmE);
+    float gMax = -999, gMin = 999; int ms = 0;
+    while (estado_atual() == FLANCO && ms < FLANCO_MIRA_MAX_MS + 200) {
+      passo(10); ms += 10;
+      float g = cinematica_giro() - g0; if (g > gMax) gMax = g; if (g < gMin) gMin = g;
+    }
+    confere(estado_atual() == BUSCA && ms < FLANCO_MIRA_MAX_MS - 100, "Flank de frente para o centro sem achar: busca no fim da varredura", ms);
+    // sem mapa, a varredura começa pelo lado de dentro da curva (direita) e termina do outro lado do centro (90 graus)
+    confere(gMin > 90 - FLANCO_VARRE_LADO_DEG - 40 && gMin < 90 - FLANCO_VARRE_LADO_DEG + 25,
+            "Flank: varredura vai FLANCO_VARRE_LADO_DEG para a direita do centro", gMin);
+    confere(gMax > 90 + FLANCO_VARRE_LADO_DEG - 25 && gMax < 90 + FLANCO_VARRE_LADO_DEG + 40,
+            "Flank: e depois FLANCO_VARRE_LADO_DEG para a esquerda do centro", gMax);
+  }
+  // sem a localização, só o sensor da esquerda na faixa: 135 graus para a direita (longe da borda)
+  {
+    largadaComOponente(0x02, 0); passo(300);
+    bordaFrente(-1); passo(4); semBorda(); sumido(MANOBRA_PERDE_MS + 100); P.op.lado_ultimo = 0;
+    for (int k = 0; k < 250 && !(pwmE * pwmD < 0); k++) passo(2);   // fim da ré curta
+    float g0 = cinematica_giro();
+    confere(estado_atual() == FLANCO && pwmE > 0 && pwmD < 0, "Flank com o sensor da esquerda na faixa: giro para a direita", pwmE - pwmD);
+    float g = 0;
+    for (int k = 0; k < 70; k++) { passo(10); float x = cinematica_giro() - g0; if (x < g) g = x; }
+    confere(g < -(ANG_GIRO_BORDA - 25) && g > -(ANG_GIRO_BORDA + 40), "Flank sem localizacao: giro de uns 135 graus para longe da borda", g);
+  }
   // achou no giro com os ToF da frente: ataque
   largadaComOponente(0x02, 0); passo(300);
   bordaFrente(0); passo(4); semBorda(); sumido(MANOBRA_PERDE_MS + 100); passo(400);
   oponente(true, -20, 250); P.op.ms_sem_ver = 0; passo(150);
-  confere(estado_atual() == FLANCO && cinematica_w_dps() < 0 && cinematica_w_dps() > -200, "Flank no giro da linha: oponente visto a -20 graus, mira nele (giro proporcional)", cinematica_w_dps());
+  confere(estado_atual() == FLANCO && cinematica_w_dps() < 0 && cinematica_w_dps() > -200 && pwmE * pwmD < 0,
+          "Flank no giro da linha: oponente visto a -20 graus, giro parado para ele (sem arco)", cinematica_w_dps());
   oponente(true, -4, 250); P.op.ms_sem_ver = 0; passo(4);
-  confere(estado_atual() == ATAQUE, "Flank no giro da linha: alinhado com o oponente visto, ataque", estado_atual());
+  confere(estado_atual() == ATAQUE, "Flank no giro da linha: alinhado com o oponente visto, ataque reto", estado_atual());
   // borda de trás no caminho (empurrado): fuga normal
   largadaComOponente(0x02, 0); passo(300); bordaTras(0); passo(4);
   confere(estado_atual() == AVANCO_BORDA, "Flank ate a linha empurrado para a borda de tras: AVANCO_BORDA", estado_atual());
