@@ -59,11 +59,13 @@ static int8_t   ladoFlanco = 1;        // +1 passa pela esquerda do oponente, -1
 static uint32_t tFimFlanco = 0;        // fim do último flanco (o flanco só volta depois de um tempo)
 static bool     aberturaFlanco = false; // FLANCO da abertura do Flank: arco largo, sem esperar a investida acabar
 // fases da abertura do Flank até a linha (FLANCO_LARGADA_LINHA): curva de saída, reta até a linha e giro parado
-enum : uint8_t { FL_ABRE, FL_RETA, FL_RECUA, FL_MIRA };
+enum : uint8_t { FL_ABRE, FL_RETA, FL_RECUA, FL_ALINHA, FL_MIRA };
 static uint8_t  flFase = FL_ABRE;
 static uint32_t tFl = 0;                // começo da fase
 static uint32_t tBuscaSemCaixa = 0;     // busca depois do giro da linha do Flank: sem ir até a caixa do mapa
 static float    flMarco = 0;            // giro no começo da curva de saída
+static int8_t   flLadoLinha = 0;        // lado da faixa na batida da frente (-1 esquerda, +1 direita, 0 os dois)
+static uint32_t tFlLinha = 0;           // batida da frente na linha (Log)
 // Arrancada do Rush (RUSH_ARRANCADA): reto com tudo na largada até o contato, a borda ou o oponente confirmado
 static bool     arrancadaLigada = RUSH_ARRANCADA;
 static bool     arrancada = false;      // a arrancada está em curso (dentro do ATAQUE)
@@ -772,7 +774,23 @@ static void busca() {
 // ou com ele aberto demais, o robô ataca direto.
 #if FLANCO_LARGADA_LINHA
 // Abertura do Flank até a linha (FLANCO_LARGADA_LINHA, config.h): curva de saída, reta até a faixa, ré curta para sair
-// dela, giro parado para a posição estimada do oponente e ataque na lateral dele.
+// dela, giro parado até ficar perpendicular à borda com a frente para dentro (de frente para o centro do dojô), varredura
+// com os ToF da frente e ataque com tudo no oponente achado.
+static float    flAlvo = 0;             // giro que põe a frente para o centro do dojô (perpendicular à borda, para dentro)
+static int8_t   flVarreSentido = 1;     // primeiro lado da varredura, de frente para o centro
+static uint8_t  flVarreEtapa = 0;       // 0: indo para o primeiro lado; 1: voltando para o outro
+static bool     flViu = false;          // oponente já visto no giro da linha (Log)
+static void flancoNaoAchou(const char* motivo) {
+  Log.printf("# flanco: oponente nao achado (%s): busca no lugar\n", motivo);
+  tBuscaSemCaixa = marca_ms(P.t_ms);
+  entra(BUSCA);
+}
+// Primeiro lado da varredura: o do mapa, com o oponente na metade da frente (os dois lados são varridos de qualquer
+// jeito, e o mapa só muda a ordem); sem isso, o lado de dentro da curva de saída.
+static int8_t primeiroLado() {
+  if (P.op.existe > 0 && fabsf(P.op.angulo) < 90 && fabsf(P.op.angulo) > 1) return P.op.angulo > 0 ? 1 : -1;
+  return -ladoFlanco;
+}
 static void flancoLinha() {
   uint32_t tf = P.t_ms - tFl;
   if (P.op.contato && flFase != FL_RECUA) { entra(ATAQUE); return; }   // o oponente encostou na frente: empurrão
@@ -785,8 +803,9 @@ static void flancoLinha() {
   }
   if (flFase == FL_RETA) {
     if (tf < FLANCO_LARGADA_RETA_MS) { cinematica_comanda(VEL_MAX_MMS, 0); return; }
-    Log.println(F("# flanco: reta sem achar a linha no tempo maximo: mira final"));
-    flFase = FL_MIRA; tFl = P.t_ms; tf = 0; flMarco = cinematica_giro();
+    Log.println(F("# flanco: reta sem achar a linha no tempo maximo: varredura daqui"));
+    flFase = FL_MIRA; tFl = P.t_ms; tf = 0; flMarco = cinematica_giro(); flViu = false;
+    flVarreEtapa = 0; flVarreSentido = primeiroLado();
   }
   if (flFase == FL_RECUA) {
     // ré com tudo até a frente sair do branco e mais FLANCO_LINHA_RE_MM, para o giro não levar a traseira à faixa
@@ -795,26 +814,53 @@ static void flancoLinha() {
       cinematica_comanda(-VEL_MAX_MMS, 0, PERFIL_BORDA);
       return;
     }
-    flFase = FL_MIRA; tFl = P.t_ms; tf = 0; flMarco = cinematica_giro();
+    // Giro até a frente ficar para o centro do dojô, que na borda de um círculo é a perpendicular à faixa, para dentro:
+    // pela localização; sem ela, 135 graus para longe do sensor que tocou primeiro ou, com os dois juntos, meia volta
+    // para dentro (o lado contrário ao da curva de saída)
+    bool loc = arenaOk();
+    flAlvo = loc ? P.arena.ang : (flLadoLinha != 0 ? flLadoLinha * (float)ANG_GIRO_BORDA : -ladoFlanco * (float)ANG_GIRO_FRENTE);
+    Log.printf("# flanco: re feita; giro de %+.0f graus para ficar de frente para o centro (%s)\n", flAlvo,
+               loc ? "localizacao" : "sensor da linha");
+    flFase = FL_ALINHA; tFl = P.t_ms; tf = 0; flMarco = cinematica_giro(); flViu = false;
   }
-  // giro na linha: com o oponente visto agora ou há pouco, para ele; sem isso, para dentro do dojô, varrendo com os ToF da
-  // frente (o mapa velho já levou o robô a procurar atrás, longe do oponente)
-  bool recente = P.op.visto || P.op.ms_sem_ver <= FLANCO_MAPA_RECENTE_MS;
-  float a = P.op.angulo;
-  if (P.op.visto && (fabsf(a) <= FLANCO_MIRA_TOL_DEG || P.op.centrado)) {
-    Log.printf("# flanco: mira final pronta em %u ms (oponente visto a %+.0f graus): ataque\n", (unsigned)tf, a);
-    entra(ATAQUE);
+  // Oponente confirmado por algum sensor, no giro ou na varredura: giro parado até ele ficar na frente e ataque reto
+  // com tudo (a mira normal do Flank abriria um arco). O mapa sem o oponente à vista fica de fora: o mapa velho já levou
+  // o robô a procurar atrás, longe do oponente.
+  if (P.op.visto) {
+    if (!flViu) {
+      flViu = true;
+      Log.printf("# flanco: oponente visto a %+.0f graus no %s, %u ms depois da linha\n", P.op.angulo,
+                 flFase == FL_ALINHA ? "giro para dentro" : "varredura", (unsigned)(P.t_ms - tFlLinha));
+    }
+    if (fabsf(P.op.angulo) <= FLANCO_MIRA_TOL_DEG || P.op.centrado) {
+      Log.printf("# flanco: oponente na frente (%+.0f graus): ataque\n", P.op.angulo);
+      entra(ATAQUE);
+      return;
+    }
+    if (tf >= FLANCO_MIRA_MAX_MS) { entra(MIRA); return; }
+    cinematica_comanda(0, constrain(K_MIRA * P.op.angulo, -(float)GIRO_MIRA_MAX_DPS, (float)GIRO_MIRA_MAX_DPS));
     return;
   }
-  if (tf >= FLANCO_MIRA_MAX_MS || (!recente && fabsf(cinematica_giro() - flMarco) >= FLANCO_VARRE_MAX_DEG)) {
-    if (P.op.visto) { entra(MIRA); return; }
-    Log.printf("# flanco: oponente nao achado no giro da linha (%.0f graus): busca no lugar\n", fabsf(cinematica_giro() - flMarco));
-    tBuscaSemCaixa = marca_ms(P.t_ms);
-    entra(BUSCA);
-    return;
+  if (tf >= FLANCO_MIRA_MAX_MS) { flancoNaoAchou("tempo maximo do giro na linha"); return; }
+  if (flFase == FL_ALINHA) {
+    float falta = flAlvo - (cinematica_giro() - flMarco);
+    if (fabsf(falta) > FLANCO_ALINHA_TOL_DEG) {
+      cinematica_comanda(0, constrain(K_MIRA * falta, -(float)GIRO_MIRA_MAX_DPS, (float)GIRO_MIRA_MAX_DPS));
+      return;
+    }
+    // de frente para o centro: o dojô inteiro fica a até 90 graus da frente, e a varredura cobre os vãos entre os ToF
+    Log.printf("# flanco: de frente para o centro em %u ms: varredura de %d graus para cada lado\n", (unsigned)tf, FLANCO_VARRE_LADO_DEG);
+    flFase = FL_MIRA; flMarco = cinematica_giro(); flVarreEtapa = 0;
+    flVarreSentido = primeiroLado();
   }
-  if (recente) cinematica_comanda(0, constrain(K_MIRA * a, -(float)GIRO_MIRA_MAX_DPS, (float)GIRO_MIRA_MAX_DPS));
-  else         cinematica_comanda(0, -ladoFlanco * (float)GIRO_MIRA_MAX_DPS);
+  // varredura em volta da direção do centro: primeiro para o lado do mapa, depois para o outro
+  float rel = cinematica_giro() - flMarco;
+  int8_t sentido = flVarreEtapa == 0 ? flVarreSentido : -flVarreSentido;
+  if (sentido * rel >= FLANCO_VARRE_LADO_DEG) {
+    if (++flVarreEtapa >= 2) { flancoNaoAchou("varredura de frente para o centro"); return; }
+    sentido = -sentido;
+  }
+  cinematica_comanda(0, sentido * (float)GIRO_MIRA_MAX_DPS);
 }
 #endif
 
@@ -1062,9 +1108,10 @@ void estados_passo() {
   // Flank até a linha: a borda só da frente na curva ou na reta é o fim da reta (ré curta, giro para o oponente e ataque), e
   // na ré curta ela é esperada; a borda de trás, e qualquer borda no giro, levam à fuga normal
   bool soFrente = P.borda.detectada && P.borda.frente && !P.borda.tras;
-  bool linhaFlanco = FLANCO_LARGADA_LINHA && est == FLANCO && aberturaFlanco && soFrente && flFase != FL_MIRA;
+  bool linhaFlanco = FLANCO_LARGADA_LINHA && est == FLANCO && aberturaFlanco && soFrente && flFase <= FL_RECUA;
   if (linhaFlanco && flFase != FL_RECUA) {
-    Log.printf("# flanco: linha da frente em %u ms: re curta e giro para o oponente a %+.0f graus\n", (unsigned)(P.t_ms - tEntrada), P.op.angulo);
+    Log.printf("# flanco: linha da frente em %u ms: re curta e giro para dentro\n", (unsigned)(P.t_ms - tEntrada));
+    flLadoLinha = P.borda.lado; tFlLinha = P.t_ms;
     memoriaBorda(frenteNoBranco(), -1, true);      // a faixa fica guardada: o que estiver além dela é de fora
     flFase = FL_RECUA; tFl = P.t_ms; flMarco = cinematica_dist();
   }
