@@ -100,6 +100,7 @@ int main() {
   confere(ANTI_TRAVA_MANOBRA == MT_RECUA, "de fabrica, o empurrao travado sai com a recua (manobra 6)", ANTI_TRAVA_MANOBRA);
   antitrava_define(MT_NENHUMA);                  // os testes de cada manobra escolhem a deles
   estados_arrancada(false);                      // a arrancada do Rush tem o bloco dela, mais abaixo
+  estados_flanco_linha(false);                   // a abertura do Flank até a linha também
 #endif
 
   luta();
@@ -432,33 +433,38 @@ int main() {
   largadaComOponente(0x02); passo(20);
   confere(estado_atual() == FLANCO, "abertura do Flank: arco mesmo com o oponente vindo rapido", estado_atual());
 #if FLANCO_LARGADA_LINHA
-  // abertura até a linha: curva de saída com a roda de dentro parada, reta com tudo até a faixa, giro parado para o
-  // oponente e ataque; no caminho o oponente visto, perdido ou aberto não interrompe
+  estados_flanco_linha(true);
+  largadaComOponente(0x02); passo(20);
+  confere(estado_atual() == FLANCO, "abertura do Flank ate a linha: FLANCO na largada", estado_atual());
+  // abertura até a linha: curva de saída para a esquerda com a roda de dentro parada, reta com tudo até a faixa, ré curta,
+  // giro parado para o oponente e ataque; no caminho o oponente visto, perdido ou aberto não interrompe
   passo(100);
-  confere(abs(pwmE - pwmD) > 100 && (pwmE < pwmD ? pwmE : pwmD) > -20, "Flank ate a linha: curva de saida com a roda de dentro parada", abs(pwmE - pwmD));
+  confere(pwmD - pwmE > 100 && (pwmE < pwmD ? pwmE : pwmD) > -20, "Flank ate a linha: curva para a esquerda com a roda de dentro parada", pwmD - pwmE);
   oponente(true, 80, 200); P.op.aproximacao = 0; passo(4);
   confere(estado_atual() == FLANCO, "Flank ate a linha: oponente aberto no caminho nao interrompe", estado_atual());
   sumido(MANOBRA_PERDE_MS + 100); passo(300);
   confere(estado_atual() == FLANCO && pwmE > 200 && pwmD > 200, "Flank ate a linha: oponente sumido, reta com tudo", pwmE < pwmD ? pwmE : pwmD);
   P.op.angulo = -120; bordaFrente(0); passo(4);
-  confere(estado_atual() == FLANCO, "Flank ate a linha: a faixa da frente nao vira RECUO", estado_atual());
-  passo(60);
-  confere(estado_atual() == FLANCO && pwmE > 0 && pwmD < 0, "Flank na linha: giro parado para o oponente pelo mapa (-120 graus)", pwmE - pwmD);
+  confere(estado_atual() == FLANCO && pwmE < 0 && pwmD < 0, "Flank na linha: re curta, sem virar RECUO", pwmE);
+  semBorda(); passo(40);
+  confere(estado_atual() == FLANCO && pwmE < 0 && pwmD < 0, "Flank na linha: a re continua FLANCO_LINHA_RE_MM depois de sair do branco", pwmE);
+  passo(300);
+  confere(estado_atual() == FLANCO && pwmE > 0 && pwmD < 0, "Flank depois da re: giro parado para o oponente pelo mapa (-120 graus)", pwmE - pwmD);
   oponente(true, 3, 200); P.op.ms_sem_ver = 0; passo(4);
-  confere(estado_atual() == ATAQUE, "Flank na linha: oponente visto a 3 graus, ataque na lateral", estado_atual());
-  passo(FLANCO_GRACA_MS / 2);
-  confere(estado_atual() == ATAQUE && pwmE > 0 && pwmD > 0, "ataque saindo da linha: faixa da frente ignorada por FLANCO_GRACA_MS", pwmE);
-  passo(FLANCO_GRACA_MS);
-  confere(estado_atual() == RECUO, "depois de FLANCO_GRACA_MS ainda no branco: RECUO", estado_atual());
-  semBorda();
-  // mira final só pelo mapa (nenhum sensor vendo): busca na caixa, com a borda valendo
+  confere(estado_atual() == ATAQUE, "Flank: oponente visto a 3 graus, ataque na lateral", estado_atual());
+  // sem ver o oponente na contagem: o arco sai do mesmo jeito
+  dip = 0x02; estados_parar(); semBorda(); oponente(false, 0); P.arena = Arena{}; passo(40);
+  P.saude.pronto = true; P.start = true; passo(); passo(T_CONTAGEM_MS + 10); passo(100);
+  confere(estado_atual() == FLANCO && pwmD - pwmE > 100, "Flank sem ver o oponente na largada: arco para a esquerda do mesmo jeito", pwmD - pwmE);
+  // mira final só pelo mapa (nenhum sensor vendo): busca na caixa
   largadaComOponente(0x02, 0); passo(300);
-  bordaFrente(0); passo(4); semBorda(); sumido(MANOBRA_PERDE_MS + 100); P.op.angulo = 4; passo(4);
-  confere(estado_atual() == BUSCA, "Flank na linha alinhado so pelo mapa: BUSCA na caixa", estado_atual());
+  bordaFrente(0); passo(4); semBorda(); sumido(MANOBRA_PERDE_MS + 100); P.op.angulo = 4; passo(400);
+  confere(estado_atual() == BUSCA, "Flank alinhado so pelo mapa depois da re: BUSCA na caixa", estado_atual());
   // borda de trás no caminho (empurrado): fuga normal
   largadaComOponente(0x02, 0); passo(300); bordaTras(0); passo(4);
   confere(estado_atual() == AVANCO_BORDA, "Flank ate a linha empurrado para a borda de tras: AVANCO_BORDA", estado_atual());
   semBorda();
+  estados_flanco_linha(false);
 #else
   passo(150);
   confere(abs(pwmE - pwmD) > 100, "arco do Flank: uma roda bem mais rapida que a outra", abs(pwmE - pwmD));

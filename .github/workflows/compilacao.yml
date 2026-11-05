@@ -133,10 +133,10 @@ jobs:
           g++ -std=c++11 -Wall -Wextra -Werror -DANTI_TRAVA_RECUA_CONFERE=1 $INC teste/unidade/teste_estados.cpp \
             $FW/estados.cpp $FW/cinematica.cpp $FW/arena.cpp $FW/chave.cpp $FW/antitrava.cpp -o teste_estados_confere
           ./teste_estados_confere
-      # 7 ToF (o par de trás no ataque de ré) e a abertura do Flank até a linha, desligada de fábrica
-      - name: Máquina de estados com 7 ToF e o Flank até a linha (QTD_TOF 7, FLANCO_LARGADA_LINHA 1)
+      # 7 ToF (o par de trás no ataque de ré) e o arco de 25 graus do Flank no lugar da abertura até a linha
+      - name: Máquina de estados com 7 ToF e o Flank sem a abertura até a linha (QTD_TOF 7, FLANCO_LARGADA_LINHA 0)
         run: |
-          g++ -std=c++11 -Wall -Wextra -Werror -DQTD_TOF=7 -DFLANCO_LARGADA_LINHA=1 $INC teste/unidade/teste_estados.cpp \
+          g++ -std=c++11 -Wall -Wextra -Werror -DQTD_TOF=7 -DFLANCO_LARGADA_LINHA=0 $INC teste/unidade/teste_estados.cpp \
             $FW/estados.cpp $FW/cinematica.cpp $FW/arena.cpp $FW/chave.cpp $FW/antitrava.cpp -o teste_estados_7l
           ./teste_estados_7l
       # robô sem botão de início: parte sozinho só com os sensores prontos, uma vez por ligada
