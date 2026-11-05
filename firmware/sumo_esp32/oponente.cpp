@@ -54,6 +54,11 @@ static volatile uint32_t tColado[TOF_MAX];   // última medida abaixo de TOF_MIN
 static bool     obstruido[TOF_MAX];      // leitura colada já parado antes da luta: fio, lâmina ou poeira na lente
 static volatile uint16_t seq[TOF_MAX];  // contador de medidas novas
 static uint8_t  errI2C[TOF_MAX];        // erros de I2C seguidos (sensor que sumiu do barramento)
+static uint32_t hashUlt[TOF_MAX];       // resultado anterior do chip (12 bytes), para achar o chip congelado
+static uint8_t  nIgual[TOF_MAX];        // resultados seguidos iguais byte a byte
+static uint8_t  nFalhaRetry[TOF_MAX];   // tentativas seguidas sem religar (espera dobrada na luta)
+static uint32_t tProxRetry[TOF_MAX];    // próxima tentativa na luta deste sensor
+static uint8_t  ordemRetry[TOF_MAX];    // sensores na ordem das tentativas: os da frente primeiro
 static int8_t   idxCentro = -1;       // índice do sensor central
 
 // calibração: leitura corrigida = ganho * bruto + offset
@@ -153,7 +158,10 @@ static volatile bool     manutencaoLiberada = false;
 static uint32_t          tRetry = 0;
 static volatile uint32_t tTrasBranco = 0;          // última vez em que a borda de trás estava no branco
 static volatile bool     trasBrancoJa = false;
-static uint16_t          evCaiu = 0, evVoltou = 0;  // sensores que caíram ou voltaram (para o Log)
+static uint16_t          evCaiu = 0, evVoltou = 0, evTravou = 0;  // sensores que caíram, voltaram ou travaram (Log)
+static volatile uint16_t msVolta[TOF_MAX];          // duração do último religamento, para o Log
+static volatile bool     evBarramento = false;      // barramento I2C reiniciado (Log)
+static bool              barramentoAvisado = false; // aviso só no primeiro reinício, até algum sensor voltar
 static volatile uint16_t descartes = 0;             // leituras descartadas por cair fora do dojô
 // memória da borda da frente (BORDA_MEM_*): reta da faixa no referencial da batida e pose do robô nele (núcleo 0)
 static volatile bool     memPedido = false, memAtiva = false;
@@ -174,6 +182,7 @@ static void zeraLeitura(uint8_t i) {
   ultZ[i] = -2;
   hist[i][0] = hist[i][1] = hist[i][2] = -1;
   cAnt[i] = cAnt2[i] = -1; nSeg[i] = 0;
+  hashUlt[i] = 0; nIgual[i] = 0;
   tUlt[i] = millis();
 }
 
@@ -633,7 +642,54 @@ void tof_i2c_solta() {
 }
 
 static void avisaCaiu(uint8_t i)   { TRAVA_EV(); evCaiu |= (1u << i); evVoltou &= ~(1u << i); DESTRAVA_EV(); }
-static void avisaVoltou(uint8_t i) { TRAVA_EV(); evVoltou |= (1u << i); evCaiu &= ~(1u << i); DESTRAVA_EV(); }
+static void avisaTravou(uint8_t i) { TRAVA_EV(); evTravou |= (1u << i); evVoltou &= ~(1u << i); DESTRAVA_EV(); }
+static void avisaVoltou(uint8_t i) { TRAVA_EV(); evVoltou |= (1u << i); evCaiu &= ~(1u << i); evTravou &= ~(1u << i); DESTRAVA_EV(); }
+
+// Sensor fora: XSHUT em LOW (ele volta para o 0x29 e larga o barramento) e marcado como FALHOU, para a nova tentativa
+// religar. travou: respondia no I2C, mas parou de medir ou congelou no mesmo resultado.
+static void derruba(uint8_t i, bool travou) {
+  ok[i] = false;
+  xshutDesliga(i);
+  zeraLeitura(i);
+  nFalhaRetry[i] = 0; tProxRetry[i] = 0;
+  if (travou) avisaTravou(i); else avisaCaiu(i);
+}
+
+// Religamento de um sensor com a duração anotada; na luta, quem não volta espera o dobro na próxima (até TOF_RETRY_MAX_MS)
+static bool religa(uint8_t i) {
+  uint32_t t0 = millis();
+  if (iniciaUm(i)) {
+    zeraLeitura(i); ok[i] = true; nFalhaRetry[i] = 0; tProxRetry[i] = 0; barramentoAvisado = false;
+    uint32_t d = millis() - t0; msVolta[i] = (uint16_t)(d > 65535 ? 65535 : d);
+    avisaVoltou(i);
+    return true;
+  }
+  if (nFalhaRetry[i] < 8) nFalhaRetry[i]++;
+  uint32_t espera = (uint32_t)TOF_RETRY_LUTA_MS << (nFalhaRetry[i] - 1);
+  tProxRetry[i] = millis() + (espera > TOF_RETRY_MAX_MS ? TOF_RETRY_MAX_MS : espera);
+  return false;
+}
+
+// Barramento I2C do zero, para quando nenhum sensor volta: nove pulsos no SCL soltam um escravo preso no meio de um
+// byte, a condição de parada fecha a transação e o periférico do ESP32 recomeça. Os pinos só vão a LOW ou ficam soltos
+// (dreno aberto), como o XSHUT, porque os módulos têm pull-up para a própria tensão.
+static void reiniciaBarramento() {
+  Wire.end();
+  pinMode(PINO_SDA, INPUT_PULLUP);
+  pinMode(PINO_SCL, OUTPUT_OPEN_DRAIN);
+  digitalWrite(PINO_SCL, HIGH);
+  for (uint8_t k = 0; k < 9 && digitalRead(PINO_SDA) == LOW; k++) {
+    digitalWrite(PINO_SCL, LOW);  delayMicroseconds(5);
+    digitalWrite(PINO_SCL, HIGH); delayMicroseconds(5);
+  }
+  pinMode(PINO_SDA, OUTPUT_OPEN_DRAIN);
+  digitalWrite(PINO_SDA, LOW);  delayMicroseconds(5);
+  digitalWrite(PINO_SDA, HIGH); delayMicroseconds(5);
+  Wire.begin(PINO_SDA, PINO_SCL);
+  Wire.setClock(I2C_CLOCK_HZ);
+  Wire.setTimeOut(20);
+  if (!barramentoAvisado) { evBarramento = true; barramentoAvisado = true; }
+}
 
 // ==================== tarefa dos sensores ====================
 static void tofCiclo();
@@ -668,6 +724,13 @@ uint8_t tof_init() {
                   ok[i] ? "OK" : MOTIVO);
   }
 
+  // ordem das tentativas na luta: do ângulo mais perto de 0 (frente) para o maior (trás)
+  for (uint8_t i = 0; i < N_TOF; i++) ordemRetry[i] = i;
+  for (uint8_t a = 1; a < N_TOF; a++)
+    for (uint8_t b = a; b > 0 && abs(TOF[ordemRetry[b]].ang) < abs(TOF[ordemRetry[b - 1]].ang); b--) {
+      uint8_t t = ordemRetry[b]; ordemRetry[b] = ordemRetry[b - 1]; ordemRetry[b - 1] = t;
+    }
+
   // o sensor central é o de ângulo mais perto de 0 (Blackbook, capítulo 2: ele decide o ataque)
   int16_t menor = 999;
   for (uint8_t i = 0; i < N_TOF; i++)
@@ -699,26 +762,37 @@ uint8_t tof_init() {
   return nOk;
 }
 
-// nova tentativa em um sensor que falhou, o próximo da fila (na luta, para o barramento parar só uns 20 ms)
+// Na luta, nova tentativa em um sensor que falhou e já pode tentar, o próximo da fila (os da frente primeiro), para o
+// barramento parar só por um religamento
 static void reiniciaUmFalho() {
   static uint8_t prox = 0;
+  uint32_t agora = millis();
   for (uint8_t k = 0; k < N_TOF; k++) {
-    uint8_t i = (prox + k) % N_TOF;
-    if (ok[i]) continue;
-    prox = (i + 1) % N_TOF;
-    if (iniciaUm(i)) { zeraLeitura(i); ok[i] = true; avisaVoltou(i); }
+    uint8_t j = (prox + k) % N_TOF, i = ordemRetry[j];
+    if (ok[i] || (int32_t)(agora - tProxRetry[i]) < 0) continue;
+    prox = (j + 1) % N_TOF;
+    religa(i);
     return;
   }
 }
 
-// nova tentativa nos sensores que falharam (com o I2C já reservado)
+// nova tentativa em todos os sensores que falharam (com o I2C já reservado)
 static uint8_t reiniciaFalhos() {
   uint8_t recuperados = 0;
-  for (uint8_t i = 0; i < N_TOF; i++) {
+  for (uint8_t j = 0; j < N_TOF; j++) {
+    uint8_t i = ordemRetry[j];
     if (ok[i]) continue;
-    if (iniciaUm(i)) { zeraLeitura(i); ok[i] = true; recuperados++; avisaVoltou(i); }
+    if (religa(i)) recuperados++;
   }
   return recuperados;
+}
+
+// Todos fora: tentativa em todos de uma vez (sem leitura nenhuma, o barramento parado não custa nada) e, depois de
+// TOF_BARRAMENTO_TENTATIVAS rodadas sem nenhum voltar, o barramento I2C do zero
+static void reiniciaTodosFora() {
+  static uint8_t rodadas = 0;
+  if (reiniciaFalhos()) { rodadas = 0; return; }
+  if (++rodadas >= TOF_BARRAMENTO_TENTATIVAS) { rodadas = 0; reiniciaBarramento(); }
 }
 
 // comando "init" do terminal: tentativa imediata, com o I2C reservado
@@ -770,17 +844,15 @@ static void leSensores() {
       if (desde > TOF_TIMEOUT_MS) { bruto[i] = -1; filtrado[i] = -1; ultZ[i] = -2; }
       // O sensor só vira FALHOU com erro repetido de verdade. Uma pausa longa (por exemplo,
       // religando outro sensor com o comando init) não derruba um sensor bom.
-      if (errI2C[i] >= 10 && desde > TOF_PERDIDO_MS) {
-        ok[i] = false;
-        xshutDesliga(i);                            // o sensor volta desligado para o 0x29 e pode ser religado depois
-        zeraLeitura(i);
-        avisaCaiu(i);
-      }
+      if (errI2C[i] >= 10 && desde > TOF_PERDIDO_MS) derruba(i, false);   // volta desligado para o 0x29
       continue;
     }
     errI2C[i] = 0;
     if ((st & 0x07) == 0) {                         // o sensor respondeu, mas a medida nova ainda não saiu
       if (desde > TOF_TIMEOUT_MS) { bruto[i] = -1; filtrado[i] = -1; ultZ[i] = -2; }
+      // responde no I2C e não mede há TOF_PERDIDO_MS: chip travado, que só volta religado (até 05/11 ficava cego
+      // até o fim da luta, porque a nova tentativa só pegava quem parava de responder)
+      if (desde > TOF_PERDIDO_MS) derruba(i, true);
       continue;
     }
     // O resultado sai em 12 bytes a partir de RESULT_RANGE_STATUS, numa leitura só: status do chip (bits 3 a 6 do
@@ -791,6 +863,17 @@ static void leSensores() {
     if (sensor[i].last_status != 0) { if (errI2C[i] < 255) errI2C[i]++; continue; }
     sensor[i].writeReg(VL53L0X::SYSTEM_INTERRUPT_CLEAR, 0x01);
     tUlt[i] = agora;
+    // Chip congelado: o mesmo resultado, byte a byte, em TOF_CONGELADO_N medidas seguidas com distância. Um sensor bom
+    // sempre muda o sinal e a luz ambiente de uma medida para a outra.
+    {
+      uint32_t h = 2166136261u;
+      for (uint8_t k = 0; k < 12; k++) { h ^= b[k]; h *= 16777619u; }
+      uint16_t rr = (uint16_t)((b[10] << 8) | b[11]);
+      if (TOF_CONGELADO_N > 0 && rr > 0 && rr < 8000 && h == hashUlt[i]) {
+        if (++nIgual[i] >= TOF_CONGELADO_N) { derruba(i, true); continue; }
+      } else nIgual[i] = 0;
+      hashUlt[i] = h;
+    }
     uint8_t  stChip = (b[0] & 0x78) >> 3;
     float    sinal  = (uint16_t)((b[6] << 8) | b[7]) / 128.0f;
     float    amb    = (uint16_t)((b[8] << 8) | b[9]) / 128.0f;
@@ -989,11 +1072,20 @@ static void tofCiclo() {
     tRetry = millis();
     bool falta = false;
     for (uint8_t i = 0; i < N_TOF; i++) if (!ok[i]) falta = true;
-    if (falta) reiniciaFalhos();
+    if (falta) {
+      bool algum = false;
+      for (uint8_t i = 0; i < N_TOF; i++) if (ok[i]) algum = true;
+      if (algum) reiniciaFalhos(); else reiniciaTodosFora();
+    }
   } else if (!manutencaoLiberada && TOF_RETRY_LUTA_MS > 0 && millis() - tRetry >= TOF_RETRY_LUTA_MS) {
-    // na luta: um sensor por vez (config.h, TOF_RETRY_LUTA_MS)
+    // na luta: um sensor por vez (config.h, TOF_RETRY_LUTA_MS); com TOF_RETRY_TODOS_ATE ou menos funcionando, todos
     tRetry = millis();
-    reiniciaUmFalho();
+    uint8_t nOk = 0;
+    for (uint8_t i = 0; i < N_TOF; i++) if (ok[i]) nOk++;
+    if (nOk == N_TOF) {}
+    else if (nOk == 0) reiniciaTodosFora();
+    else if (nOk <= TOF_RETRY_TODOS_ATE) reiniciaFalhos();
+    else reiniciaUmFalho();
   }
 }
 
@@ -1043,12 +1135,15 @@ int8_t tof_indice(const char* nome) {
 // Mensagens da tarefa, impressas pelo loop (núcleo 1).
 static void imprimeAvisos() {
   TRAVA_EV();
-  uint16_t c = evCaiu, v = evVoltou;
-  evCaiu = evVoltou = 0;
+  uint16_t c = evCaiu, v = evVoltou, tr = evTravou;
+  bool bar = evBarramento;
+  evCaiu = evVoltou = evTravou = 0; evBarramento = false;
   DESTRAVA_EV();
+  if (bar) Log.println(F("! nenhum ToF voltou: barramento I2C reiniciado"));
   for (uint8_t i = 0; i < N_TOF; i++) {
-    if (c & (1u << i)) Log.printf("! %s parou de responder\n", TOF[i].nome);
-    if (v & (1u << i)) Log.printf("# %s recuperado (0x%02X)\n", TOF[i].nome, TOF[i].endereco);
+    if (c & (1u << i))  Log.printf("! %s parou de responder\n", TOF[i].nome);
+    if (tr & (1u << i)) Log.printf("! %s travou (responde no I2C, mas parou de medir ou congelou): religando\n", TOF[i].nome);
+    if (v & (1u << i))  Log.printf("# %s recuperado (0x%02X) em %u ms\n", TOF[i].nome, TOF[i].endereco, (unsigned)msVolta[i]);
   }
 }
 
