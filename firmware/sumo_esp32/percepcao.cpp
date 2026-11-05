@@ -98,6 +98,24 @@ void percepcao_atualiza() {
   if (!P.borda.detectada) tBordaSem = P.t_ms;
   bool perto = P.op.existe >= 0.5f && P.rumo.dist_mm > 0 && P.rumo.dist_mm < 240;
   P.op.colados = tof_colados(150);
+  // frente livre: todos os ToF da frente (até 30 graus) com medida válida e nada no alcance, há FRENTE_LIVRE_MS
+#if FRENTE_LIVRE_MS > 0
+  {
+    static uint32_t tLivre = 0;
+    bool livre = false, algum = false;
+    for (uint8_t i = 0; i < N_TOF; i++) {
+      if (abs(TOF[i].ang) > 30 || !tof_ok(i)) continue;
+      algum = true;
+      if (tof_cru(i) != -1) { algum = false; break; }   // -1 = medida válida sem nada no alcance
+    }
+    livre = algum;
+    if (!livre) tLivre = 0;
+    else if (!tLivre) tLivre = marca_ms(P.t_ms);
+    P.op.frente_livre = tLivre && P.t_ms - tLivre >= FRENTE_LIVRE_MS;
+  }
+#else
+  P.op.frente_livre = false;
+#endif
   bool incerto = P.op.contato || perto || P.op.colados || P.t_ms - tBordaSem > 150;
   arena_atualiza(cinematica_v_mms(), cinematica_w_dps(), P.borda.cru, P.borda.mascara, incerto);
   arena_le(P.arena);
