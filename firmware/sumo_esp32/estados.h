@@ -29,6 +29,7 @@ void        estados_parar();          // retorno para ESPERA (comando "stop")
 bool        estados_largada_sem_re(); // trava da largada: primeiros LARGADA_SEM_RE_MS da luta, só para a frente ou girando
 void        estados_arrancada(bool liga);  // liga ou desliga a arrancada do Rush (RUSH_ARRANCADA), sem gravar (testes)
 bool        estados_em_arrancada();   // true durante a arrancada do Rush
+void        estados_flanco_linha(bool liga);  // liga ou desliga a abertura do Flank até a linha (FLANCO_LARGADA_LINHA), sem gravar
 // flags dos testes mov e pwm (4º número do comando): TESTE_IGNORA_BORDA 1 não encerra o teste ao ver a linha branca
 // (controle remoto do painel, que vale com a linha marcando ou não); TESTE_QUIETO 2 não escreve as linhas "# mov" e
 // "# pwm" (o controle por teclado manda um teste a cada 120 ms)

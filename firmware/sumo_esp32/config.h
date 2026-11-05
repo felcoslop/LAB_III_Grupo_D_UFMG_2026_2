@@ -903,25 +903,24 @@ inline Ajustes& ajustes() {
 #define RUSH_ARRANCADA_MAX_MS 2000   // segurança: a arrancada acaba nesse tempo (o dojô de 77 cm cruza em uns 1,6 s)
 #define ABERTURA_FLANCO_DEG   25
 #define T_ABERTURA_FLANCO_MS  700
-// Abertura do Flank até a linha (pedido do Felipe, 04/11): curva de FLANCO_LARGADA_ABRE_DEG para o lado com mais espaço
-// (roda de dentro parada), reta com tudo até um sensor de linha da frente ver a faixa, giro parado para onde o mapa põe
-// o oponente e ataque na lateral dele. No caminho o robô não reage ao oponente visto nem perdido (só ao contato na
-// frente e à borda de trás): a posição dele, que o rastreador continua estimando com o giro e o avanço das rodas, serve
-// só para mirar o último movimento, já na linha. Na linha, a borda da frente é o fim da reta e não leva à fuga; no
-// ataque que sai da linha, com o oponente visto a até 15 graus, a faixa da frente fica ignorada por FLANCO_GRACA_MS
-// (o robô sai da linha para dentro, na direção do oponente, que está no dojô). 0 (padrão) mantém o arco de 25 graus
-// acima. Desligada de fábrica: no simulador (04/11) ela empatou contra o oponente parado (24 de 24 vitórias nos dois),
-// perdeu 12 de 24 contra o rápido (0 com o arco de 25 graus), que pega a lateral no caminho, e nas 288 lutas com 5t
-// fez o robô cair sozinho 10 vezes, todas no Flank (o giro na linha passa a quina pela faixa).
+// Abertura do Flank até a linha (pedido do Felipe, 04/11 e 05/11): na largada, esteja o oponente onde estiver, curva de
+// FLANCO_LARGADA_ABRE_DEG para FLANCO_LARGADA_LADO (1 esquerda, -1 direita, 0 o lado com mais espaço), com a roda de
+// dentro parada, e reta com tudo até um sensor de linha da frente ver a faixa. No caminho o robô não reage ao oponente
+// visto nem perdido (só ao contato na frente e à borda de trás): a posição dele, que o rastreador continua estimando com
+// o giro e o avanço das rodas, serve só para mirar o último movimento. Na linha, ré curta até a frente sair do branco e
+// mais FLANCO_LINHA_RE_MM, giro parado para onde o mapa põe o oponente e ataque na lateral dele. A ré curta tira a quina
+// de trás da faixa no giro: na primeira versão (04/11), sem ela, o giro em cima da linha levava a traseira ao branco e o
+// robô caiu sozinho 10 vezes em 288 lutas simuladas. 0 volta ao arco de 25 graus acima.
 #ifndef FLANCO_LARGADA_LINHA
-#define FLANCO_LARGADA_LINHA     0
+#define FLANCO_LARGADA_LINHA     1
 #endif
+#define FLANCO_LARGADA_LADO      1      // 1 esquerda (pedido do Felipe), -1 direita, 0 o lado com mais espaço
 #define FLANCO_LARGADA_ABRE_DEG  50
 #define FLANCO_LARGADA_RETA_MS   1200   // segurança: a reta acaba nesse tempo mesmo sem ver a linha
-#define FLANCO_MIRA_TOL_DEG      8      // giro parado na linha até o oponente ficar a isso da frente
+#define FLANCO_LINHA_RE_MM       50     // ré depois de a frente sair da faixa, antes do giro
+#define FLANCO_LINHA_RE_MAX_MS   400    // segurança da ré curta
+#define FLANCO_MIRA_TOL_DEG      8      // giro parado até o oponente ficar a isso da frente
 #define FLANCO_MIRA_MAX_MS       700    // segurança do giro parado
-#define FLANCO_MIRA_AVANCO       0.35f  // avanço no giro da linha (fração da velocidade máxima)
-#define FLANCO_GRACA_MS          300
 // Zigue-zague do Fan out (estado LEQUE): a abertura preferida do autor do Sumo Robot Blackbook (capítulo 11), feita de
 // primitivas medidas, com os sensores lidos o tempo todo (capítulo 10). O lado da primeira perna é sorteado na largada,
 // para o caminho não ser previsível. Dois jeitos (ZIG_MODO), comparados no simulador de combate contra o firmware
