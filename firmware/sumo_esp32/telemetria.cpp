@@ -420,6 +420,7 @@ void telemetria_init() {
   }
   esp_wifi_set_bandwidth(sta ? WIFI_IF_STA : WIFI_IF_AP, WIFI_BW_HT20);   // canal de 20 MHz: mais estável que o de 40 MHz em 2,4 GHz
   WiFi.setSleep(false);                       // sem economia de energia = menor atraso
+  if (!sta) WiFi.setTxPower(WIFI_TX_POTENCIA); // menos corrente nos picos do rádio (config.h)
   if (MDNS.begin(WIFI_NOME_MDNS)) MDNS.addService("http", "tcp", 80);
   srv.begin();
   srv.setNoDelay(true);
@@ -516,6 +517,16 @@ void telemetria_passo() {
   otaPasso();
 #endif
   uint32_t agora = millis();
+  // aparelhos na rede do robô: diz no terminal se o celular ou o computador conseguiu entrar (senha e sinal certos)
+  static uint32_t tEst = 0; static int nEstAnt = 0;
+  if (!modoSta && agora - tEst >= 500) {
+    tEst = agora;
+    int n = WiFi.softAPgetStationNum();
+    if (n != nEstAnt) {
+      Log.printf("# WiFi: %d aparelho(s) na rede %s%s\n", n, WIFI_AP_SSID, n > nEstAnt ? " (entrou um)" : " (saiu um)");
+      nEstAnt = n;
+    }
+  }
   descarrega();
 #if WIFI_SERVE_PAINEL
   enviaPainel();

@@ -622,6 +622,9 @@ inline float tof_alvo_longe_mm(const CfgToF& s) {
 #define WIFI_STA_SSID     ""             // nome do roteador (vazio usa só a rede própria)
 #define WIFI_STA_SENHA    ""
 #define WIFI_NOME_MDNS    "sumo"         // endereço http://sumo.local quando o sistema suporta
+// Potência do rádio: o robô fica a 1 ou 2 m do computador, e a potência baixa corta os picos de corrente do rádio, que
+// com o USB e os ToF ligados derrubam a tensão e fazem a rede aparecer sem aceitar conexão (WIFI_POWER_19_5dBm é o máximo)
+#define WIFI_TX_POTENCIA  WIFI_POWER_8_5dBm
 #define WIFI_DESLIGA_SEM_PAINEL 1        // 1: a luta desliga o rádio (com WIFI_NA_LUTA 1, só sem painel conectado)
 // Na luta o rádio sai sempre (Felipe, 05/11: nada de perder processamento nem precisão por causa do Wi-Fi): no fim da
 // contagem ele desliga com painel conectado ou não e com qualquer opção gravada, e o núcleo 0 fica só com os ToF e o
@@ -951,17 +954,16 @@ inline Ajustes& ajustes() {
 // FLANCO_LARGADA_ABRE_DEG para FLANCO_LARGADA_LADO (1 esquerda, -1 direita, 0 o lado com mais espaço), com a roda de
 // dentro parada, e reta com tudo até um sensor de linha da frente ver a faixa. No caminho o robô não reage ao oponente
 // visto nem perdido (só ao contato na frente e à borda de trás): a posição dele, que o rastreador continua estimando com
-// o giro e o avanço das rodas, serve só para mirar o último movimento. Na linha, ré curta até a frente sair do branco e
-// mais FLANCO_LINHA_RE_MM, giro parado para onde o mapa põe o oponente e ataque na lateral dele. A ré curta tira a quina
-// de trás da faixa no giro: na primeira versão (04/11), sem ela, o giro em cima da linha levava a traseira ao branco e o
-// robô caiu sozinho 10 vezes em 288 lutas simuladas. 0 volta ao arco de 25 graus acima.
+// o giro e o avanço das rodas, serve só para mirar o último movimento. Na linha, freio com ré só até a frente sair do
+// branco (FLANCO_LINHA_RE_MM a mais, 0 de fábrica), giro para dentro, sempre para o lado contrário ao da curva, e ataque
+// no oponente achado. 0 volta ao arco de 25 graus acima.
 #ifndef FLANCO_LARGADA_LINHA
 #define FLANCO_LARGADA_LINHA     1
 #endif
 #define FLANCO_LARGADA_LADO      1      // 1 esquerda (pedido do Felipe), -1 direita, 0 o lado com mais espaço
 #define FLANCO_LARGADA_ABRE_DEG  50
 #define FLANCO_LARGADA_RETA_MS   1200   // segurança: a reta acaba nesse tempo mesmo sem ver a linha
-#define FLANCO_LINHA_RE_MM       50     // ré depois de a frente sair da faixa, antes do giro
+#define FLANCO_LINHA_RE_MM       0      // ré a mais depois de a frente sair da faixa (até 05/11, 50: atrapalhava o giro)
 #define FLANCO_LINHA_RE_MAX_MS   400    // segurança da ré curta
 #define FLANCO_MIRA_TOL_DEG      8      // oponente visto a até isso da frente no giro da linha: ataque direto
 // Giro na linha (Felipe, 05/11): depois da ré curta, o robô gira parado até ficar perpendicular à borda com a frente para
