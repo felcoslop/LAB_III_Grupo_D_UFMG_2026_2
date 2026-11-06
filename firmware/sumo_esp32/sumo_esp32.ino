@@ -7,13 +7,14 @@
 //
 // Configuração usada na Arduino IDE: placa "ESP32 Dev Module", biblioteca "VL53L0X" da
 // Pololu (versão 1.3.1) e monitor serial em 115200 com "Nova linha". O Partition Scheme
-// padrão já comporta o firmware.
+// padrão comporta o firmware sem o Wi-Fi; com USAR_WIFI 1 no core 3.x, use "Minimal SPIFFS (1.9MB APP with OTA)".
 //
 // Fluxo de dados: sensores (percepcao) geram a struct P, a máquina de estados (estados)
 // lê P e pede avanço e giro para a cinemática (cinematica), que comanda os motores, e o debug
 // mostra tudo pela USB no terminal e no painel.
 
 #include <esp_system.h>
+#include <esp_heap_caps.h>
 #include "config.h"
 #include "telemetria.h"
 #include "percepcao.h"
@@ -39,10 +40,16 @@ void setup() {
   if (esp_reset_reason() == ESP_RST_BROWNOUT)
     Log.println(F("! o ESP32 reiniciou por QUEDA DE TENSAO (brownout): bateria da logica fraca ou regulador no limite; meca e recarregue"));
   else Log.printf("# motivo do reinicio: %d (1 ligou, 3 software, 4 erro, 9 brownout)\n", (int)esp_reset_reason());
-  telemetria_init();       // com USAR_WIFI 1 a rede (SUMO-ROBO) e o servidor do painel começam aqui; com 0 não faz nada
+  // A percepção vem antes do Wi-Fi: o mapa do rastreador (uns 78 KB com 7 ToF) e a reamostragem da localização (19 KB)
+  // pegam a memória primeiro, e o rádio nunca tira deles a memória da luta (até 05/11 o Wi-Fi começava antes)
   percepcao_init();        // inicialização do I2C, dos ToF, da borda e do botão (percepcao.cpp)
+  telemetria_init();       // com USAR_WIFI 1 a rede (SUMO-ROBO) e o servidor do painel começam aqui; com 0 só avisa
   estados_init();          // máquina de estados começa em ESPERA (estados.cpp)
   debug_init();            // a lista de comandos aparece no terminal (debug.cpp)
+#ifdef ARDUINO_ARCH_ESP32
+  Log.printf("# memoria livre depois do boot: %u bytes (maior bloco %u)\n", (unsigned)ESP.getFreeHeap(),
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+#endif
 }
 
 void loop() {

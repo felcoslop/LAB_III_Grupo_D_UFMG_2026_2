@@ -438,6 +438,7 @@ void telemetria_init() {
 void telemetria_wifi_desliga(const char* motivo) {
   if (!ligado) return;
   Log.printf("# WiFi desligado: %s\n", motivo);   // a linha sai antes de cortar a conexão dos painéis
+  uint32_t t0 = millis();
   ligado = false;
 #if OTA_WIFI
   if (otaPronto) { ArduinoOTA.end(); otaPronto = false; }
@@ -452,6 +453,7 @@ void telemetria_wifi_desliga(const char* motivo) {
   if (!modoSta) WiFi.softAPdisconnect(true);
   WiFi.disconnect(true);
   WiFi.mode(WIFI_OFF);
+  Log.printf("# radio parado em %lu ms\n", (unsigned long)(millis() - t0));
 }
 
 void telemetria_wifi_info() {
@@ -488,7 +490,14 @@ void telemetria_passo() {
   // A luta começou (fim da contagem): o rádio sai, para não dividir o núcleo 0 com os ToF e o rastreador. Só depois da
   // contagem: no modo autônomo ela começa sozinha logo depois de ligar, e até 05/11 a rede sumia antes de dar tempo de
   // conectar. Com WIFI_NA_LUTA 1 (demonstração), o painel conectado ou o "ajuste wifi 1" mantêm o rádio na luta.
-  bool luta = estado_atual() != ESPERA && estado_atual() != CONTAGEM;
+  // na contagem, o rádio sai WIFI_DESLIGA_ANTES_MS antes do fim, com o robô parado: o desligamento segura o loop por
+  // alguns milissegundos, e na largada esse atraso iria para a arrancada
+  static Estado estAnt = ESPERA;
+  static uint32_t tContagem = 0;
+  Estado e = estado_atual();
+  if (e == CONTAGEM && estAnt != CONTAGEM) tContagem = millis();
+  estAnt = e;
+  bool luta = e != ESPERA && (e != CONTAGEM || millis() - tContagem >= (uint32_t)(T_CONTAGEM_MS - WIFI_DESLIGA_ANTES_MS));
 #if WIFI_NA_LUTA
   if (luta && telemetria_paineis() == 0 && !ajustes().wifi_luta) {
     telemetria_wifi_desliga("luta iniciada sem painel conectado");
@@ -497,7 +506,7 @@ void telemetria_passo() {
   }
 #else
   if (luta) {
-    telemetria_wifi_desliga("luta iniciada (o radio volta quando o robo voltar para a ESPERA)");
+    telemetria_wifi_desliga("fim da contagem, a luta vai comecar (o radio volta quando o robo voltar para a ESPERA)");
     desligouNaLuta = true;
     return;
   }
