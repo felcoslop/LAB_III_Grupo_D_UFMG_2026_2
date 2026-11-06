@@ -186,7 +186,7 @@ As três estratégias da proposta do Grupo D [GRUPO D, 2026a] ficam nas vias 1 a
 | DIP 1 | DIP 2 | DIP 3 | Estratégia | Busca sem pista | Chegada no oponente |
 |---|---|---|---|---|---|
 | ligada | desligada | desligada | Rush | giro no eixo para o lado do rumo, com avanços curtos | na largada, arrancada reta com tudo; depois, mira em curva e ataque com o torque todo |
-| desligada | ligada | desligada | Flank | igual ao Rush | na largada, curva para a esquerda e reta até a linha, ré curta, giro para o oponente e ataque na lateral; no meio da luta, arco mirando 25° ao lado do oponente |
+| desligada | ligada | desligada | Flank | igual ao Rush | na largada, curva de 50° para a esquerda e reta até a linha, freio, giro para dentro até ficar de frente para o centro, varredura de 60° para cada lado e ataque reto no oponente achado; no meio da luta, arco mirando 25° ao lado do oponente |
 | desligada | desligada | ligada | Fan out | leque: o rumo oscila 45° para cada lado e o robô avança devagar | zigue-zague (estado LEQUE): o rumo vai 30° para cada lado do oponente, em pernas de 10 cm na velocidade máxima (a primeira, para o lado sorteado, com a metade), e a 20 cm o ataque é direto |
 
 | DIP 4 | Perfil | Sensores | Rastreador |
@@ -202,7 +202,7 @@ O zigue-zague é a abertura preferida do autor do Sumo Robot Blackbook [DEDE, s.
 
 Na prática, as três diferem só na chegada: o Rush mira e vai reto, com a frente sempre no oponente; o Fan out chega trocando de lado em pernas de 10 cm, com a frente a no máximo 30° dele, o que tira o robô da linha em que o adversário mirou sem mostrar a lateral; e o Flank sai num arco para pegar a lateral do adversário, mas mostra a própria lateral durante o arco. Largando de frente para o adversário, no simulador de combate (300 lutas por estratégia contra o firmware anterior, 30/10, com o arco de 75° da época), o Rush fez 156 vitórias e nenhuma derrota, o Fan out 148 e nenhuma e o Flank 89 e 52: contra quem vem reto, o arco do Flank é pego de lado. O Flank fica para o adversário que espera parado ou demora a achar o robô.
 
-O Flank abre até a linha (`FLANCO_LARGADA_LINHA`, pedido da equipe em 04 e 05/11): quando os 5 s acabam, esteja o oponente onde estiver, o robô faz uma curva de 50° para a esquerda (`FLANCO_LARGADA_LADO`), com a roda de dentro parada, e uma reta com tudo até um sensor de linha da frente ver a faixa, sem reagir ao oponente visto ou perdido no caminho (só ao contato na frente e à borda de trás); o rastreador continua estimando a posição do oponente com o giro e o avanço das rodas. Na linha, um freio com ré só até a frente sair do branco, sem recuo a mais (`FLANCO_LINHA_RE_MM 0`; até 05/11, 5 cm, que atrapalhavam o giro), e o robô gira parado sempre para dentro, o lado contrário ao da curva, até ficar perpendicular à borda, de frente para o centro do dojô: o tamanho do giro vem da localização quando ela concorda com o lado e, sem isso, é de 135° (largando a 30 cm do centro, a curva e a reta chegam na faixa com o centro a uns 127° para dentro). No simulador, sem o recuo, o robô não caiu nenhuma vez em 96 lutas sorteadas do Flank, e com o oponente parado perto do centro (144 largadas) fez 90 vitórias em 15 s, contra 80 com o recuo de 5 cm. Da borda de um círculo, o dojô inteiro fica a até 90° da frente, e uma varredura de 60° para cada lado (`FLANCO_VARRE_LADO_DEG`) cobre os vãos entre os ToF. Com o oponente visto por algum sensor, no giro ou na varredura, o robô gira parado até ele ficar a até 8° da frente e ataca reto, com tudo. Sem achar, a busca começa no lugar e fica 1,5 s sem ir até a caixa do mapa (`FLANCO_SEM_CAIXA_MS`). O mapa sem o oponente à vista não decide nada: até 05/11 o giro seguia o mapa, e no robô, com o oponente parado no centro, o mapa apontou para trás e o robô foi procurar lá. No simulador o modelo das rodas é exato e o mapa quase nunca erra, então o giro para o centro empatou com a mira pelo mapa: nas 288 lutas sorteadas, o Flank fez 51 vitórias contra 50; com o robô numa ponta e o oponente parado perto do centro (216 largadas, oponente escuro ou furtivo, com e sem metade das leituras perdidas), 184 vitórias em 30 s contra 190, no mesmo tempo médio. Entregar o oponente visto à mira normal, em vez do giro parado, dava 47 vitórias nas 288 lutas, porque a mira do Flank abre um arco em vez de ir reto. Na primeira versão (04/11), sem a ré curta, o giro em cima da linha levava a quina de trás ao branco, e o robô caiu sozinho 10 vezes em 288 lutas simuladas; com a ré curta, nenhuma. No simulador (05/11), com o robô numa ponta e o oponente a 25, 33 ou 40 cm, alinhado ou 6 cm para um lado (54 largadas por oponente), a abertura até a linha deu 43 vitórias e 7 derrotas contra o oponente rápido (o arco de 25° deu 10 e 40) e 53 vitórias contra o parado (52); nas 288 lutas com largadas sorteadas, o Flank fez 48 vitórias, 38 derrotas e 10 empates (o arco de 25°, 57, 34 e 5). A ré curta acontece em menos de 1 s de luta, mas é fuga da borda, que a trava da largada sempre deixou passar.
+O Flank abre até a linha (`FLANCO_LARGADA_LINHA`, pedido da equipe em 04 e 05/11): quando os 5 s acabam, esteja o oponente onde estiver, o robô faz uma curva de 50° para a esquerda (`FLANCO_LARGADA_LADO`), com a roda de dentro parada, e uma reta com tudo até um sensor de linha da frente ver a faixa, sem reagir ao oponente visto ou perdido no caminho (só ao contato na frente e à borda de trás); o rastreador continua estimando a posição do oponente com o giro e o avanço das rodas. Na linha, um freio com ré só até a frente sair do branco, sem recuo a mais (`FLANCO_LINHA_RE_MM 0`; até 05/11, 5 cm, que atrapalhavam o giro), e o robô gira parado sempre para dentro, o lado contrário ao da curva, até ficar perpendicular à borda, de frente para o centro do dojô: o tamanho do giro vem da localização quando ela concorda com o lado e, sem isso, é de 135° (largando a 30 cm do centro, a curva e a reta chegam na faixa com o centro a uns 127° para dentro). No simulador, sem o recuo, o robô não caiu nenhuma vez em 96 lutas sorteadas do Flank, e com o oponente parado perto do centro (144 largadas) fez 90 vitórias em 15 s, contra 80 com o recuo de 5 cm. Da borda de um círculo, o dojô inteiro fica a até 90° da frente, e uma varredura de 60° para cada lado (`FLANCO_VARRE_LADO_DEG`) cobre os vãos entre os ToF. Com o oponente visto por algum sensor, no giro ou na varredura, o robô gira parado até ele ficar a até 8° da frente e ataca reto, com tudo. Sem achar, a busca começa no lugar e fica 1,5 s sem ir até a caixa do mapa (`FLANCO_SEM_CAIXA_MS`). O mapa sem o oponente à vista não decide nada: até 05/11 o giro seguia o mapa, e no robô, com o oponente parado no centro, o mapa apontou para trás e o robô foi procurar lá. No simulador o modelo das rodas é exato e o mapa quase nunca erra, então o giro para o centro empatou com a mira pelo mapa: nas 288 lutas sorteadas, o Flank fez 51 vitórias contra 50; com o robô numa ponta e o oponente parado perto do centro (216 largadas, oponente escuro ou furtivo, com e sem metade das leituras perdidas), 184 vitórias em 30 s contra 190, no mesmo tempo médio. Entregar o oponente visto à mira normal, em vez do giro parado, dava 47 vitórias nas 288 lutas, porque a mira do Flank abre um arco em vez de ir reto. Na primeira versão (04/11), sem a ré curta, o giro em cima da linha levava a quina de trás ao branco, e o robô caiu sozinho 10 vezes em 288 lutas simuladas; com a ré curta, nenhuma. No simulador (05/11), com o robô numa ponta e o oponente a 25, 33 ou 40 cm, alinhado ou 6 cm para um lado (54 largadas por oponente), a abertura até a linha deu 43 vitórias e 7 derrotas contra o oponente rápido (o arco de 25° deu 10 e 40) e 53 vitórias contra o parado (52); nas 288 lutas com largadas sorteadas, o Flank fez 48 vitórias, 38 derrotas e 10 empates (o arco de 25°, 57, 34 e 5). O freio com ré na faixa acontece em menos de 1 s de luta, mas é fuga da borda, que a trava da largada sempre deixou passar.
 
 Um ToF que cai do I2C durante a luta (ruído dos motores travados ou queda de tensão) volta sozinho: a cada 250 ms (`TOF_RETRY_LUTA_MS`), o firmware tenta religar um sensor caído, os da frente primeiro, com o barramento parado só durante o religamento, no núcleo dos sensores, enquanto a borda e os motores seguem no outro núcleo. Quem não volta espera o dobro na tentativa seguinte, até 2 s (`TOF_RETRY_MAX_MS`), e com dois sensores ou menos funcionando a tentativa pega todos os caídos de uma vez. O religamento do sensor que continua respondendo no I2C mas para de medir por 0,5 s (`TOF_TRAVADO_RELIGA`), ou congela no mesmo resultado, byte a byte, por 40 medidas seguidas (`TOF_CONGELADO_N`), existe no código mas vem desligado (`TOF_TRAVADO_RELIGA 0` e `TOF_CONGELADO_N 0`): ligado em 05/11, no robô os ToF da frente pararam de ver o oponente colado, e na mesma noite ele saiu de fábrica. Com todos fora por três rodadas sem nenhum voltar, o barramento I2C recomeça do zero (nove pulsos no SCL e o periférico reiniciado). No terminal, cada caso aparece como `! FC parou de responder`, `! FC travou (...)` e `# FC recuperado (0x32) em N ms`. No simulador, com os sete ToF parando de medir no meio da luta, o robô girava até o fim (empate em 30 s) e agora volta a enxergar 0,75 s depois de os sensores travarem; com os sete fora do I2C por 1 s, todos voltam juntos 0,25 s depois do fim da falha (antes, um a cada 250 ms, o último 1,6 s depois). Até 04/11, o sensor caído só voltava com o robô parado em ESPERA.
 
@@ -549,7 +549,7 @@ Os ajustes ficam no `config.h`, comentados um por um. Os principais:
 | `ATAQUE_SEGURA_MS`, `ATAQUE_ABERTO_MS` e `ATAQUE_ABERTO_DEG` | 250, 80 e 35 | ataque antes do contato: reto sem ver o oponente que estava na frente; mira só com ele fora do centro por 80 ms ou a mais de 35° |
 | `FRENTE_LIVRE_MS` | 90 | fim do empurrão às cegas com os ToF da frente sem nada no alcance (oponente caído): recuo da borda (0 desliga) |
 | `FLANCO_ALINHA_TOL_DEG`, `FLANCO_VARRE_LADO_DEG`, `FLANCO_MIRA_MAX_MS` e `FLANCO_SEM_CAIXA_MS` | 10, 60, 2000 e 1500 | giro na linha do Flank: de frente para o centro (até 10°), varredura de 60° para cada lado, segurança de 2 s e busca no lugar, sem a caixa, por 1,5 s |
-| `FLANCO_LARGADA_LINHA` e `FLANCO_LARGADA_LADO` | 1 e 1 | abertura do Flank até a linha (curva, reta até a faixa, ré curta, giro para o oponente e ataque na lateral), para a esquerda (-1 direita, 0 o lado com mais espaço); `FLANCO_LARGADA_LINHA 0` volta ao arco de 25° |
+| `FLANCO_LARGADA_LINHA` e `FLANCO_LARGADA_LADO` | 1 e 1 | abertura do Flank até a linha (curva, reta até a faixa, freio, giro para o centro, varredura e ataque reto), para a esquerda (-1 direita, 0 o lado com mais espaço); `FLANCO_LARGADA_LINHA 0` volta ao arco de 25° |
 | `ANTI_TRAVA` e `ANTI_TRAVA_MANOBRA` | 1 e 6 | reconhecimento do empurrão travado e manobra de saída (0 só avisa; 6 recua: ré com 100% até a linha de trás e saída na diagonal; `ANTI_TRAVA_RECUA_CONFERE 1` liga as conferências do simulador) |
 | `MOTOR_QUENTE_K` e `MOTOR_PWM_QUENTE` | 60 e 0,7 | limite térmico dos motores |
 | `T_CONTAGEM_MS` e `AUTO_START_ESPERA_MS` | 5000 e 1000 | contagem obrigatória e espera do modo autônomo |
@@ -593,7 +593,7 @@ Q = {ESPERA, CONTAGEM, BUSCA, MIRA, ATAQUE, FLANCO, ATAQUE_RE, DESTRAVA, RECUO, 
 | BUSCA | ida até a caixa do mapa (menos nos 1,5 s depois do giro da linha do Flank sem achar o oponente); sem caixa, volta para o meio do dojô ou varredura de 100° para cada lado da frente, com volta inteira depois de 3 pontas para cada lado (no Fan out, leque avançando devagar) |
 | MIRA | curva até 40° de erro e giro no eixo acima disso |
 | ATAQUE | empurrão na velocidade máxima, com uma correção pequena de giro (na arrancada do Rush, reto, com a correção só com o oponente centrado no sensor central); a manobra recua roda dentro deste estado quando a caixa do oponente fica parada por 1 s |
-| FLANCO | arco mirando 25° ao lado do oponente |
+| FLANCO | na largada (Flank até a linha), curva de 50° para a esquerda, reta com tudo até a faixa, freio com ré até a frente sair do branco, giro para dentro até ficar de frente para o centro e varredura de 60° para cada lado; no meio da luta, arco mirando 25° ao lado do oponente |
 | ATAQUE_RE | empurrão de ré na velocidade máxima |
 | DESTRAVA | ré ou avanço reto de 250 ms para soltar a quina presa (só avanço com `largada`) |
 | RECUO | ré com 100% enquanto a frente vê branco (curva de ré depois de 0,3 s no branco) |
@@ -632,7 +632,7 @@ Cada símbolo σ ∈ Σ é o vetor das condições abaixo, avaliadas uma vez por
 | `saiu` | no ATAQUE_RE, o oponente aparece a mais de 15° além da tolerância de `atras` (50° ou 65° da traseira) ou com o centro a mais de 34 cm do eixo |
 | `arrancada` | a arrancada do Rush está em curso: começa no fim da CONTAGEM, na Rush, e acaba com `contato`, `confirmado`, 2 s de arrancada ou a borda |
 | `confirmado` | o rastreador confirma o oponente sem interrupção há pelo menos 250 ms (`RUSH_CONFIRMA_MS`), em qualquer sensor |
-| `alinhado` | na abertura do Flank até a linha, depois da ré curta, o oponente visto está a até 8° da frente (`FLANCO_MIRA_TOL_DEG`), ou o sensor central o vê centrado |
+| `alinhado` | na abertura do Flank até a linha, depois do freio na faixa (no giro para o centro ou na varredura), o oponente visto está a até 8° da frente (`FLANCO_MIRA_TOL_DEG`), ou o sensor central o vê centrado |
 | `varrido` | na abertura do Flank até a linha, com o robô de frente para o centro do dojô, a varredura de 60° para cada lado (`FLANCO_VARRE_LADO_DEG`) acabou sem o oponente visto |
 | `livre` | os ToF da frente (até 30° da frente) medem "nada no alcance" há pelo menos 90 ms (`FRENTE_LIVRE_MS`) |
 
@@ -650,7 +650,7 @@ Nos estados de luta, cinco regras vêm antes das regras de cada estado, nesta or
 
 1. `bot` ∨ `stop` → ESPERA
 2. `go` → CONTAGEM (só com o modo autônomo ligado)
-3. `borda` ≠ β₀ → B(σ), fora da fuga: a regra não vale no RECUO, no AVANCO_BORDA e na SAIDA_LATERAL, no GIRO_BORDA com β_X e na borda de trás durante a manobra recua, nem na borda só da frente durante a curva, a reta e a ré curta da abertura do Flank até a linha (ali a faixa da frente é o fim da reta e começa a ré curta), porque esses estados (e essa manobra) já tratam a borda
+3. `borda` ≠ β₀ → B(σ), fora da fuga: a regra não vale no RECUO, no AVANCO_BORDA e na SAIDA_LATERAL, no GIRO_BORDA com β_X e na borda de trás durante a manobra recua, nem na borda só da frente durante a curva, a reta e o freio da abertura do Flank até a linha (ali a faixa da frente é o fim da reta e começa o freio), porque esses estados (e essa manobra) já tratam a borda
 4. `preso`, só na MIRA → DESTRAVA
 5. `manobra`, só no ATAQUE → D(σ) com `visto`; BUSCA sem. Enquanto a manobra roda, as regras do ATAQUE ficam suspensas, e com `largada` ela não começa
 
@@ -661,7 +661,7 @@ Nos estados de luta, cinco regras vêm antes das regras de cada estado, nesta or
 | BUSCA | `visto` ∨ `atras` → D(σ) |
 | MIRA | ¬`visto` ∧ `contato` → ATAQUE; ¬`visto` → BUSCA; `atras` → ATAQUE_RE; `flanco` → FLANCO; `leque` → LEQUE; `centro` → ATAQUE |
 | ATAQUE | com `arrancada`, nenhuma regra de saída: o robô segue reto até `contato`, `confirmado`, 2 s ou a borda (regra 3), e só então valem as regras abaixo; `empurra` ∧ ¬`visto` ∧ `livre` → RECUO (com `largada`, BUSCA, parado); ¬`visto` ∧ ¬`contato` ∧ ¬`empurra` ∧ ¬`segura` → BUSCA; `aberto` → MIRA |
-| FLANCO | na abertura até a linha (curva, reta, ré curta e giro, fases internas): `contato` → ATAQUE; `alinhado` → ATAQUE, reto e com tudo; `tempo` do giro e da varredura (2 s) → MIRA com `visto`; `varrido`, ou `tempo` sem `visto` → BUSCA, que fica 1,5 s sem ir até a caixa do mapa (`FLANCO_SEM_CAIXA_MS`); no arco do meio da luta: ¬`visto` ∧ ¬`caixa` → BUSCA; (`fecha` ∨ `tempo`) ∧ `centro` → ATAQUE; `fecha` ∨ `tempo` → MIRA |
+| FLANCO | na abertura até a linha (curva, reta, freio, giro para o centro e varredura, fases internas): `contato` → ATAQUE; `alinhado` → ATAQUE, reto e com tudo; `tempo` do giro e da varredura (2 s) → MIRA com `visto`; `varrido`, ou `tempo` sem `visto` → BUSCA, que fica 1,5 s sem ir até a caixa do mapa (`FLANCO_SEM_CAIXA_MS`); no arco do meio da luta: ¬`visto` ∧ ¬`caixa` → BUSCA; (`fecha` ∨ `tempo`) ∧ `centro` → ATAQUE; `fecha` ∨ `tempo` → MIRA |
 | LEQUE | `atras` → ATAQUE_RE; `contato` ∨ (`centro` ∧ `fecha`) → ATAQUE; ¬`visto` ∧ ¬`caixa` → BUSCA; (`fecha` ∨ `tempo`) ∧ `centro` → ATAQUE; `fecha` ∨ `tempo` → MIRA |
 | ATAQUE_RE | ¬`visto` ∧ `atras` falso há mais de 0,4 s → BUSCA; `visto` ∧ `saiu` → MIRA |
 | DESTRAVA | `tempo` ∧ `visto` → D(σ); `tempo` → BUSCA |
@@ -688,7 +688,9 @@ stateDiagram-v2
     ESPERA --> CONTAGEM: bot ou go
     CONTAGEM --> ESPERA: bot ou stop
     CONTAGEM --> BUSCA: tempo (5 s)
-    CONTAGEM --> D: tempo e visto (abertura)
+    CONTAGEM --> ATAQUE: tempo na Rush (arrancada)
+    CONTAGEM --> FLANCO: tempo no Flank (até a linha)
+    CONTAGEM --> D: tempo e visto (abertura do Fan out)
     state "D(σ): ATAQUE_RE, FLANCO, LEQUE, ATAQUE ou MIRA" as D
     BUSCA --> D: visto ou atras
     MIRA --> ATAQUE: centro, ou contato sem visto
@@ -701,9 +703,9 @@ stateDiagram-v2
     ATAQUE --> BUSCA: sem visto, contato, empurra e segura
     ATAQUE --> D: manobra
     ATAQUE --> RECUO: empurra, sem visto e livre
-    FLANCO --> ATAQUE: fecha ou tempo, com centro
+    FLANCO --> ATAQUE: alinhado, ou fecha ou tempo com centro
     FLANCO --> MIRA: fecha ou tempo
-    FLANCO --> BUSCA: sem visto e sem caixa
+    FLANCO --> BUSCA: sem visto e sem caixa, ou varrido
     LEQUE --> ATAQUE_RE: atras
     LEQUE --> ATAQUE: contato, ou centro e fecha
     LEQUE --> MIRA: fecha ou tempo
@@ -739,7 +741,7 @@ A chave DIP escolhe a estratégia antes da contagem, e ela fica travada até o f
 | Estratégia | Chave DIP | Quíntupla | Q da estratégia | Diferença na chegada ao oponente |
 |---|---|---|---|---|
 | Rush | nenhuma ou DIP 1 | M_R = (Σ, Q_R, δ_R, ESPERA, {ESPERA}) | Q_R = Q − {FLANCO, LEQUE}, 11 estados | arrancada reta na largada (ATAQUE com `arrancada`) e, depois, mira e ataque reto, com a frente sempre no oponente |
-| Flank | DIP 2 | M_F = (Σ, Q_F, δ_F, ESPERA, {ESPERA}) | Q_F = Q − {LEQUE}, 12 estados | na largada, curva para a esquerda e reta até a linha, ré curta, giro para o oponente e ataque na lateral dele; no meio da luta, arco mirando 25° ao lado do oponente |
+| Flank | DIP 2 | M_F = (Σ, Q_F, δ_F, ESPERA, {ESPERA}) | Q_F = Q − {LEQUE}, 12 estados | na largada, curva de 50° para a esquerda e reta até a linha, freio, giro para dentro até ficar de frente para o centro, varredura de 60° para cada lado e ataque reto no oponente achado; no meio da luta, arco mirando 25° ao lado do oponente |
 | Fan out | DIP 3 | M_Z = (Σ, Q_Z, δ_Z, ESPERA, {ESPERA}) | Q_Z = Q − {FLANCO}, 12 estados | zigue-zague com a frente a no máximo 30° do oponente (LEQUE) |
 
 Em cada uma, δ é a tabela da seção anterior com as condições falsas da estratégia: na Rush, D(σ) só leva a ATAQUE_RE, ATAQUE ou MIRA; na Flank, também a FLANCO; na Fan out, também a LEQUE. Os diagramas abaixo mostram o núcleo de luta de cada estratégia. A caixa "Fuga da borda" junta os quatro estados da borda, que entram por B(σ) de qualquer estado de luta fora da fuga e terminam em BUSCA (ou em ESPERA com `fimluta`); `bot` e `stop` levam qualquer estado à ESPERA.
@@ -780,8 +782,8 @@ stateDiagram-v2
     ESPERA --> CONTAGEM: bot ou go
     CONTAGEM --> ESPERA: bot ou stop
     CONTAGEM --> FLANCO: tempo (curva à esquerda e reta até a linha)
-    FLANCO --> FLANCO: linha da frente, ré curta e giro para o oponente
-    FLANCO --> ATAQUE: alinhado e visto (lateral do oponente)
+    FLANCO --> FLANCO: linha da frente, freio, giro para o centro e varredura de 60°
+    FLANCO --> ATAQUE: alinhado (ataque reto com tudo)
     FLANCO --> BUSCA: giro da linha sem achar (tempo ou varrido)
     BUSCA --> FLANCO: flanco
     BUSCA --> MIRA: visto
