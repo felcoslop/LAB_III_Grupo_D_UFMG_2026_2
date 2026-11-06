@@ -329,6 +329,8 @@ int main() {
   bombeia(10);
   confere(telemetria_wifi_ligado(), "na ESPERA o radio fica ligado mesmo sem painel");
   estadoFalso = CONTAGEM; bombeia(5);
+  confere(telemetria_wifi_ligado(), "na contagem de 5 s o radio continua ligado (o modo autonomo conta logo depois de ligar)");
+  estadoFalso = BUSCA; bombeia(5);
   confere(!telemetria_wifi_ligado(), "luta iniciada sem painel: radio desligado sozinho");
   confere(usb.find("luta iniciada sem painel conectado") != std::string::npos, "o desligamento automatico explica o motivo");
 
@@ -337,7 +339,7 @@ int main() {
   telemetria_init();
   p = Cliente(); p.abre(); p.manda("GET /stream HTTP/1.1\r\n\r\n"); drena(p, 40);
   confere(telemetria_paineis() == 1, "painel reconectado depois de religar o radio", telemetria_paineis());
-  estadoFalso = CONTAGEM; bombeia(20);
+  estadoFalso = BUSCA; bombeia(20);
   confere(telemetria_wifi_ligado(), "luta com painel conectado: radio continua ligado");
   p.fecha(); bombeia(20);
   confere(!telemetria_wifi_ligado(), "o painel saiu durante a luta: radio desligado");

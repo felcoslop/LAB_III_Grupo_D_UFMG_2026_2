@@ -472,7 +472,12 @@ void telemetria_passo() {
 #if WIFI_DESLIGA_SEM_PAINEL
   // a luta começou (saiu da ESPERA) e ninguém está olhando: o rádio não precisa continuar. O ajuste "wifi" do painel
   // (ajuste wifi 1) mantém o rádio ligado na luta, para acompanhar pelo painel mesmo conectando depois do start.
-  if (estado_atual() != ESPERA && telemetria_paineis() == 0 && !ajustes().wifi_luta) { telemetria_wifi_desliga("luta iniciada sem painel conectado"); return; }
+  // Só depois da contagem: no modo autônomo a contagem começa sozinha logo depois de ligar, e até 05/11 a rede sumia antes
+  // de dar tempo de conectar.
+  if (estado_atual() != ESPERA && estado_atual() != CONTAGEM && telemetria_paineis() == 0 && !ajustes().wifi_luta) {
+    telemetria_wifi_desliga("luta iniciada sem painel conectado");
+    return;
+  }
 #endif
 #if OTA_WIFI
   otaPasso();
@@ -513,7 +518,9 @@ void telemetria_passo() {
 #else
 // Versão sem WiFi: as mesmas funções existem, mas não fazem nada e nada do rádio entra no binário.
 static void enviaPaineis(const char*, uint16_t, bool) {}
-void     telemetria_init() {}
+void     telemetria_init() {
+  Log.println(F("# WiFi desligado no firmware (USAR_WIFI 0 em config.h): a rede SUMO-ROBO nao existe neste firmware"));
+}
 void     telemetria_passo() {}
 uint8_t  telemetria_paineis() { return 0; }
 bool     telemetria_wifi_ligado() { return false; }

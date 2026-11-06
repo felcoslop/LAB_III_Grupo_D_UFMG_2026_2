@@ -608,7 +608,7 @@ inline float tof_alvo_longe_mm(const CfgToF& s) {
 // O custo do rádio é a pilha do WiFi disputando o núcleo 0 com o rastreador (foi o motivo da
 // remoção em 78d843d): para medir no seu robô, rode o comando "tempo" com USAR_WIFI 0 e com 1 e
 // compare o pior ciclo e o passo do rastreador. WIFI_DESLIGA_SEM_PAINEL 1 desliga o rádio sozinho
-// na hora em que a luta começa (saída da ESPERA) sem nenhum painel conectado, então o robô de
+// na hora em que a luta começa (fim da contagem de 5 s) sem nenhum painel conectado, então o robô de
 // competição pode até sair com USAR_WIFI 1 sem pagar o rádio durante a luta. O comando "wifi off"
 // desliga na hora e "wifi" mostra a rede, o endereço e quantos painéis estão conectados.
 #ifndef USAR_WIFI
@@ -969,7 +969,11 @@ inline Ajustes& ajustes() {
 //     simétrico em volta da linha até o oponente). A frente nunca abre mais que o desvio, e perto dele o ataque é
 //     direto. Com 15 graus e ataque a 200 mm: 148 vitórias e nenhuma derrota (o Fan out anterior, de 30 graus trocando
 //     a cada 200 ms: 125 e 1; o Rush: 156 e 0). Quanto menor o desvio, mais perto do Rush: 30 graus, 123 vitórias;
-//     20, 134; 10, 149.
+//     20, 134; 10, 149. Desde 05/11 (Felipe: rápido e sem perna curta, senão não atrapalha o adversário e só ajuda),
+//     30 graus, pernas de 100 mm e velocidade máxima: cada perna tira a frente uns 5 cm da linha do adversário (com 15
+//     graus e 70 mm, menos de 2 cm). No simulador de combate, contra o firmware congelado e largando de frente (200
+//     lutas de 90 s), 131 vitórias e 68 derrotas, contra 134 e 64 dos valores antigos, dentro do erro; o adversário
+//     do simulador acompanha o robô sem se confundir, então o ganho contra um adversário de sensores simples não aparece.
 //   1 primitivas do JSumo Genesis 2 (a placa do autor): pivô de ZIG_GIRO1_DEG para um lado da linha até o oponente,
 //     contrapulso, reta de ZIG_RETA1_MM, contrapulso, pivô para o outro lado até ZIG_GIRO2_DEG além do oponente (medido
 //     de novo), contrapulso e reta de ZIG_RETA2_MM, com as rodas em 100%. Cada primitiva acaba pelo ângulo ou pela
@@ -980,9 +984,9 @@ inline Ajustes& ajustes() {
 #ifndef ZIG_MODO
 #define ZIG_MODO              2
 #endif
-#define ZIG_DESVIO_DEG        15    // modo 2: rumo de cada perna, para um lado do oponente
-#define ZIG_PERNA_MM          70    // modo 2: comprimento de cada perna (a primeira tem a metade)
-#define ZIG_VEL               0.8f  // modo 2: fração da velocidade máxima
+#define ZIG_DESVIO_DEG        30    // modo 2: rumo de cada perna, para um lado do oponente
+#define ZIG_PERNA_MM          100   // modo 2: comprimento de cada perna (a primeira tem a metade)
+#define ZIG_VEL               1.0f  // modo 2: fração da velocidade máxima
 #define ZIG_ANG_MAX_DEG       70    // modo 2: oponente aberto além disso, mira
 #define ZIG_ATAQUE_MM         200   // os dois: oponente a menos disso (no modo 1, centrado), ataque direto
 #define ZIG_LADO              0     // lado da primeira perna: 0 sorteado na largada, 1 esquerda, -1 direita,
