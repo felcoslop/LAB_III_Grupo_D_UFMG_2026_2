@@ -119,6 +119,8 @@ static bool algumaReq() { for (uint8_t k = 0; k < MAX_REQ; k++) if (reqs[k].c) r
 static uint32_t   descartes = 0;         // linhas de dados descartadas no WiFi por causa da rede cheia
 static uint32_t   tPasso = 0;
 static bool       ligado = false;        // rádio ligado
+static bool       desligouNaLuta = false; // rádio desligado pela luta (volta na ESPERA)
+static uint32_t   tVoltaEspera = 0;      // começo da ESPERA depois da luta
 static bool       modoSta = false;       // true quando entrou no roteador, false na rede própria
 #if WIFI_SERVE_PAINEL
 static WiFiClient pag;                   // navegador recebendo o painel (um de cada vez)
@@ -468,16 +470,38 @@ void telemetria_wifi_info() {
 // O loop do sumo_esp32.ino chama esta função em toda volta. O servidor aceita no máximo uma
 // requisição por vez e lê só o que já chegou, guardando a primeira linha e pulando os cabeçalhos.
 void telemetria_passo() {
-  if (!ligado) return;
-#if WIFI_DESLIGA_SEM_PAINEL
-  // a luta começou (saiu da ESPERA) e ninguém está olhando: o rádio não precisa continuar. O ajuste "wifi" do painel
-  // (ajuste wifi 1) mantém o rádio ligado na luta, para acompanhar pelo painel mesmo conectando depois do start.
-  // Só depois da contagem: no modo autônomo a contagem começa sozinha logo depois de ligar, e até 05/11 a rede sumia antes
-  // de dar tempo de conectar.
-  if (estado_atual() != ESPERA && estado_atual() != CONTAGEM && telemetria_paineis() == 0 && !ajustes().wifi_luta) {
-    telemetria_wifi_desliga("luta iniciada sem painel conectado");
+  if (!ligado) {
+#if WIFI_VOLTA_NA_ESPERA
+    // o rádio que a luta desligou volta 1 s depois de o robô voltar para a ESPERA (o "wifi off" do terminal não volta)
+    if (desligouNaLuta && estado_atual() == ESPERA) {
+      if (!tVoltaEspera) tVoltaEspera = marca_ms(millis());
+      else if (millis() - tVoltaEspera >= 1000) {
+        desligouNaLuta = false; tVoltaEspera = 0;
+        Log.println(F("# WiFi religado: robo de volta na ESPERA"));
+        telemetria_init();
+      }
+    } else tVoltaEspera = 0;
+#endif
     return;
   }
+#if WIFI_DESLIGA_SEM_PAINEL
+  // A luta começou (fim da contagem): o rádio sai, para não dividir o núcleo 0 com os ToF e o rastreador. Só depois da
+  // contagem: no modo autônomo ela começa sozinha logo depois de ligar, e até 05/11 a rede sumia antes de dar tempo de
+  // conectar. Com WIFI_NA_LUTA 1 (demonstração), o painel conectado ou o "ajuste wifi 1" mantêm o rádio na luta.
+  bool luta = estado_atual() != ESPERA && estado_atual() != CONTAGEM;
+#if WIFI_NA_LUTA
+  if (luta && telemetria_paineis() == 0 && !ajustes().wifi_luta) {
+    telemetria_wifi_desliga("luta iniciada sem painel conectado");
+    desligouNaLuta = true;
+    return;
+  }
+#else
+  if (luta) {
+    telemetria_wifi_desliga("luta iniciada (o radio volta quando o robo voltar para a ESPERA)");
+    desligouNaLuta = true;
+    return;
+  }
+#endif
 #endif
 #if OTA_WIFI
   otaPasso();

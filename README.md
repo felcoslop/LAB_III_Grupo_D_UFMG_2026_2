@@ -412,7 +412,7 @@ O jeito mais simples, no computador ou no celular: entre na rede `SUMO-ROBO` (se
 - **Wi-Fi leve** (opção do painel, de fábrica ligada): pelo rádio, a linha `D` sai a 10 Hz, a `Q` e a `A` a 4 Hz e o mapa a 2 Hz, uns 3,6 KB/s contra 13 KB/s da telemetria completa, para o controle remoto e os ajustes responderem rápido. A USB continua completa.
 - Um comando fora de ordem (um `go` que chega depois do `stop`) é ignorado, e um de movimento ou largada (`go`, `mov`, `pwm`, `alinha on`) que chega mais de 1 s atrasado também; o `stop` atrasado vale. Toda largada aparece no terminal com a origem (botão de início, `go` ou modo autônomo).
 - O ponto de acesso usa canal de 20 MHz. Se o rádio engasgar, troque `WIFI_AP_CANAL` (1, 6 ou 11) e afaste a antena do ESP32 de metal e de baterias.
-- Com `USAR_WIFI 0` o código do rádio nem é compilado. Com `WIFI_DESLIGA_SEM_PAINEL 1` (padrão), o rádio desliga sozinho quando a luta começa (no fim da contagem de 5 s) sem painel conectado, e só volta reiniciando o robô. Até 05/11 ele desligava já no começo da contagem, e no modo autônomo, em que a contagem começa sozinha logo depois de ligar, a rede sumia antes de dar tempo de conectar.
+- Com `USAR_WIFI 0` o código do rádio nem é compilado. Com `USAR_WIFI 1`, o rádio fica ligado na ESPERA e na contagem, para o painel (calibração, ajustes, controle) e a gravação pelo Wi-Fi, e desliga sempre no fim da contagem, quando a luta começa, com o painel conectado ou não e com qualquer opção gravada (`WIFI_NA_LUTA 0`, pedido da equipe em 05/11): na luta, o núcleo 0 fica só com os ToF e o rastreador, e o loop dos motores e da borda não passa pelo rádio. Ele volta sozinho 1 s depois de o robô voltar para a ESPERA (`WIFI_VOLTA_NA_ESPERA`), sem reiniciar; o `wifi off` do terminal desliga até o robô reiniciar. Até 05/11 o rádio desligava já no começo da contagem (no modo autônomo, em que a contagem começa sozinha logo depois de ligar, a rede sumia antes de dar tempo de conectar), ficava ligado na luta com o painel conectado e só voltava reiniciando o robô. `WIFI_NA_LUTA 1` volta a manter o rádio na luta com o painel conectado ou com `ajuste wifi 1`, só para demonstração.
 
 #### Painel pelo celular
 
@@ -492,7 +492,7 @@ Para mostrar o robô sem botão, sem chave e sem modo autônomo, tudo sai do pai
 | Chave | Demonstração | Competição autônoma | Observação |
 |---|---|---|---|
 | `USAR_MOTORES` | 1 | 1 | com 0 o robô não move as rodas |
-| `USAR_WIFI` | 1 para usar sem cabo (0 se for pela USB) | 0 | o rádio desliga sozinho ao começar a luta sem painel |
+| `USAR_WIFI` | 1 para usar sem cabo (0 se for pela USB) | 0 | o rádio desliga sempre no fim da contagem e volta na ESPERA |
 | `AUTO_START` | **0** | **1** | valor de fábrica do modo autônomo, que o painel muda sem regravar |
 | `USAR_BORDA` | 1 | 1 | sensores de linha ligados |
 
@@ -556,7 +556,8 @@ Os ajustes ficam no `config.h`, comentados um por um. Os principais:
 | `ALINHA_*` | | tolerância, pulsos, pausas e giro máximo do alinhamento |
 | `VIGIA_*` | | vigia com o dojô vazio (`VIGIA_DOJO_VAZIO 0` desliga) |
 | `WIFI_AP_SSID`, `WIFI_AP_SENHA`, `WIFI_AP_CANAL`, `WIFI_STA_SSID` e `WIFI_NOME_MDNS` | "SUMO-ROBO", "sumo1234", 6, vazio e "sumo" | rede própria do robô ou roteador a procurar primeiro (vazio usa só a rede própria) |
-| `WIFI_DESLIGA_SEM_PAINEL`, `WIFI_SERVE_PAINEL` e `WIFI_LEVE` | 1, 1 e 1 | rádio desligado na luta sem painel, painel entregue pelo robô e Wi-Fi leve de fábrica |
+| `WIFI_DESLIGA_SEM_PAINEL`, `WIFI_SERVE_PAINEL` e `WIFI_LEVE` | 1, 1 e 1 | rádio desligado na luta, painel entregue pelo robô e Wi-Fi leve de fábrica |
+| `WIFI_NA_LUTA` e `WIFI_VOLTA_NA_ESPERA` | 0 e 1 | rádio fora da luta mesmo com o painel conectado (1 só para demonstração) e de volta 1 s depois de o robô voltar para a ESPERA |
 | `OTA_WIFI`, `OTA_SENHA` e `OTA_PORTA` | 1, "sumo-ota" e 3232 | gravação pelo Wi-Fi |
 | `MODO_DEFENSIVO` | 0 | 1 faz o robô só mirar, sem avançar |
 

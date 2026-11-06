@@ -8,7 +8,7 @@
 //   tof      5, 5t, 7  sensores de oponente em uso: 5 = frente e laterais (LE, FE, FC, FD, LD), 5t = frente e par de
 //                      trás (FE, FC, FD, TE, TD), 7 = todos; o robô reinicia, porque os sensores são configurados no boot
 //   alinha   0 ou 1    na contagem de 5 s só gira até ficar de frente para o oponente; o botão de início reinicia a contagem
-//   wifi     0 ou 1    o rádio continua ligado na luta, mesmo sem painel conectado
+//   wifi     0 ou 1    o rádio continua ligado na luta, mesmo sem painel conectado (só com WIFI_NA_LUTA 1 no config.h)
 //   leve     0 ou 1    Wi-Fi leve: pelo rádio só o essencial (D e Q em taxa baixa, sem mapa); vale na hora, a USB não muda
 //   fim      0, 1 ou 2 fim de luta pela borda: desligado, um sensor da frente no branco ou os dois; vale na hora
 // O comando do terminal e do painel é "ajuste NOME VALOR" (debug.cpp); "ajuste padrao" apaga tudo e volta ao valor de fábrica.
