@@ -339,9 +339,21 @@ int main() {
   confere(telemetria_wifi_ligado(), "na ESPERA o radio fica ligado mesmo sem painel");
   estadoFalso = CONTAGEM; bombeia(5);
   confere(telemetria_wifi_ligado(), "na contagem de 5 s o radio continua ligado (o modo autonomo conta logo depois de ligar)");
+#if WIFI_NA_LUTA
   estadoFalso = BUSCA; bombeia(5);
   confere(!telemetria_wifi_ligado(), "luta iniciada sem painel: radio desligado sozinho");
   confere(usb.find("luta iniciada") != std::string::npos, "o desligamento automatico explica o motivo");
+#else
+  // o rádio sai WIFI_DESLIGA_ANTES_MS antes do fim da contagem, com o robô parado, e não na largada
+  bombeia(T_CONTAGEM_MS - WIFI_DESLIGA_ANTES_MS - 100);
+  confere(telemetria_wifi_ligado(), "contagem antes de WIFI_DESLIGA_ANTES_MS do fim: radio ligado");
+  bombeia(150);
+  confere(!telemetria_wifi_ligado(), "WIFI_DESLIGA_ANTES_MS antes do fim da contagem: radio desligado, com o robo parado");
+  confere(usb.find("fim da contagem") != std::string::npos && usb.find("radio parado em") != std::string::npos,
+          "o desligamento explica o motivo e mostra quanto segurou o loop");
+  estadoFalso = BUSCA; bombeia(5);
+  confere(!telemetria_wifi_ligado(), "na luta o radio continua desligado");
+#endif
 #if WIFI_VOLTA_NA_ESPERA
   // de volta na ESPERA, o rádio volta sozinho depois de 1 s (para calibrar e gravar pelo Wi-Fi sem reiniciar)
   estadoFalso = ESPERA; bombeia(500);

@@ -629,6 +629,9 @@ inline float tof_alvo_longe_mm(const CfgToF& s) {
 #ifndef WIFI_NA_LUTA
 #define WIFI_NA_LUTA      0
 #endif
+// O desligamento do rádio segura o loop por alguns milissegundos (o driver para a rede): ele acontece
+// WIFI_DESLIGA_ANTES_MS antes do fim da contagem, com o robô parado, e não na largada (até 05/11, na largada).
+#define WIFI_DESLIGA_ANTES_MS 1000
 #define WIFI_VOLTA_NA_ESPERA 1
 // O próprio robô entrega o painel: com o computador ou o celular na rede SUMO-ROBO, é só abrir http://192.168.4.1 no
 // navegador, sem copiar o painel_sumo.html e sem servidor no computador. A página já escolhe o Wi-Fi e conecta sozinha.
