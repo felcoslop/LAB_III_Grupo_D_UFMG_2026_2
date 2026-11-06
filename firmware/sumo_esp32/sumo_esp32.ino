@@ -31,6 +31,10 @@ void setup() {
   delay(300);
   ajustes_carrega();       // opções do painel gravadas na NVS (quantidade de ToF, modo autônomo...), antes de qualquer módulo
   Log.println(F("\n# ===== ROBO SUMO | ESP32 ====="));
+  // data da compilação: se ela não muda depois de gravar, a gravação não aconteceu (por exemplo, programa grande demais
+  // para o Partition Scheme escolhido) e o robô continua com o firmware antigo
+  Log.printf("# firmware compilado em %s %s | USAR_WIFI %d | USAR_MOTORES %d | modo autonomo %s\n", __DATE__, __TIME__,
+             (int)USAR_WIFI, (int)USAR_MOTORES, ajustes().autonomo ? "LIGADO" : "desligado");
   // motivo do reinício: queda de tensão (brownout) indica bateria da lógica fraca ou regulador no limite
   if (esp_reset_reason() == ESP_RST_BROWNOUT)
     Log.println(F("! o ESP32 reiniciou por QUEDA DE TENSAO (brownout): bateria da logica fraca ou regulador no limite; meca e recarregue"));
