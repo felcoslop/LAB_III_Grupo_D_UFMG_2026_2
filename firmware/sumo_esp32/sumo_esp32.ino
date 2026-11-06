@@ -40,10 +40,9 @@ void setup() {
   if (esp_reset_reason() == ESP_RST_BROWNOUT)
     Log.println(F("! o ESP32 reiniciou por QUEDA DE TENSAO (brownout): bateria da logica fraca ou regulador no limite; meca e recarregue"));
   else Log.printf("# motivo do reinicio: %d (1 ligou, 3 software, 4 erro, 9 brownout)\n", (int)esp_reset_reason());
-  // A percepção vem antes do Wi-Fi: o mapa do rastreador (uns 78 KB com 7 ToF) e a reamostragem da localização (19 KB)
-  // pegam a memória primeiro, e o rádio nunca tira deles a memória da luta (até 05/11 o Wi-Fi começava antes)
-  percepcao_init();        // inicialização do I2C, dos ToF, da borda e do botão (percepcao.cpp)
+  // ordem de antes (Wi-Fi e depois a percepção), a que funcionava no robô; o boot mostra se o rastreador ficou pronto
   telemetria_init();       // com USAR_WIFI 1 a rede (SUMO-ROBO) e o servidor do painel começam aqui; com 0 só avisa
+  percepcao_init();        // inicialização do I2C, dos ToF, da borda e do botão (percepcao.cpp)
   estados_init();          // máquina de estados começa em ESPERA (estados.cpp)
   debug_init();            // a lista de comandos aparece no terminal (debug.cpp)
 #ifdef ARDUINO_ARCH_ESP32

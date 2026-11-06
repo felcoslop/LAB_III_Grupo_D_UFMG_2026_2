@@ -852,7 +852,7 @@ static void leSensores() {
       if (desde > TOF_TIMEOUT_MS) { bruto[i] = -1; filtrado[i] = -1; ultZ[i] = -2; }
       // responde no I2C e não mede há TOF_PERDIDO_MS: chip travado, que só volta religado (até 05/11 ficava cego
       // até o fim da luta, porque a nova tentativa só pegava quem parava de responder)
-      if (desde > TOF_PERDIDO_MS) derruba(i, true);
+      if (TOF_TRAVADO_RELIGA && desde > TOF_PERDIDO_MS) derruba(i, true);
       continue;
     }
     // O resultado sai em 12 bytes a partir de RESULT_RANGE_STATUS, numa leitura só: status do chip (bits 3 a 6 do
@@ -869,9 +869,13 @@ static void leSensores() {
       uint32_t h = 2166136261u;
       for (uint8_t k = 0; k < 12; k++) { h ^= b[k]; h *= 16777619u; }
       uint16_t rr = (uint16_t)((b[10] << 8) | b[11]);
-      if (TOF_CONGELADO_N > 0 && rr > 0 && rr < 8000 && h == hashUlt[i]) {
+#if TOF_CONGELADO_N > 0
+      if (rr > 0 && rr < 8000 && h == hashUlt[i]) {
         if (++nIgual[i] >= TOF_CONGELADO_N) { derruba(i, true); continue; }
       } else nIgual[i] = 0;
+#else
+      (void)rr;
+#endif
       hashUlt[i] = h;
     }
     uint8_t  stChip = (b[0] & 0x78) >> 3;
