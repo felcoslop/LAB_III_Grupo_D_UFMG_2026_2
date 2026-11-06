@@ -811,17 +811,21 @@ static void flancoLinha() {
     flVarreEtapa = 0; flVarreSentido = primeiroLado();
   }
   if (flFase == FL_RECUA) {
-    // ré com tudo até a frente sair do branco e mais FLANCO_LINHA_RE_MM, para o giro não levar a traseira à faixa
+    // freio com ré só até a frente sair do branco (mais FLANCO_LINHA_RE_MM, 0 de fábrica desde 05/11: o recuo de 5 cm
+    // atrapalhava o giro), para o giro não começar com a frente na faixa
     if (P.borda.frente) flMarco = cinematica_dist();
-    if (flMarco - cinematica_dist() < FLANCO_LINHA_RE_MM && tf < FLANCO_LINHA_RE_MAX_MS) {
+    if ((P.borda.frente || flMarco - cinematica_dist() < FLANCO_LINHA_RE_MM) && tf < FLANCO_LINHA_RE_MAX_MS) {
       cinematica_comanda(-VEL_MAX_MMS, 0, PERFIL_BORDA);
       return;
     }
-    // Giro até a frente ficar para o centro do dojô, que na borda de um círculo é a perpendicular à faixa, para dentro:
-    // pela localização; sem ela, 135 graus para longe do sensor que tocou primeiro ou, com os dois juntos, meia volta
-    // para dentro (o lado contrário ao da curva de saída)
-    bool loc = arenaOk();
-    flAlvo = loc ? P.arena.ang : (flLadoLinha != 0 ? flLadoLinha * (float)ANG_GIRO_BORDA : -ladoFlanco * (float)ANG_GIRO_FRENTE);
+    // Giro sempre para dentro, o lado contrário ao da curva de saída (Felipe, 05/11), até a frente ficar para o centro do
+    // dojô: o tamanho vem da localização quando ela concorda com o lado; sem isso, ANG_GIRO_BORDA (135 graus). Largando
+    // a 30 cm do centro, de frente para o oponente, a curva de 50 graus e a reta chegam na faixa com o centro a uns 127
+    // graus para o lado de dentro.
+    bool loc = arenaOk() && P.arena.ang * -ladoFlanco > 45;
+    float tam = loc ? constrain(fabsf(P.arena.ang), 45.0f, 180.0f) : (float)ANG_GIRO_BORDA;
+    flAlvo = -ladoFlanco * tam;
+    (void)flLadoLinha;
     Log.printf("# flanco: re feita; giro de %+.0f graus para ficar de frente para o centro (%s)\n", flAlvo,
                loc ? "localizacao" : "sensor da linha");
     flFase = FL_ALINHA; tFl = P.t_ms; tf = 0; flMarco = cinematica_giro(); flViu = false;

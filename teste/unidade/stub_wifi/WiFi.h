@@ -93,5 +93,9 @@ struct WiFiFalso {
   IPAddress localIP() { return IPAddress("192.168.0.50"); }
   bool softAPdisconnect(bool) { return true; }
   bool disconnect(bool) { return true; }
+  bool setTxPower(int p) { txPower = p; return true; }
+  int  softAPgetStationNum() { return estacoes; }
+  int  txPower = 0, estacoes = 0;
 };
+enum { WIFI_POWER_19_5dBm = 78, WIFI_POWER_11dBm = 44, WIFI_POWER_8_5dBm = 34 };
 extern WiFiFalso WiFi;

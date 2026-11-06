@@ -479,9 +479,15 @@ int main() {
   sumido(MANOBRA_PERDE_MS + 100); passo(300);
   confere(estado_atual() == FLANCO && pwmE > 200 && pwmD > 200, "Flank ate a linha: oponente sumido, reta com tudo", pwmE < pwmD ? pwmE : pwmD);
   P.op.angulo = -120; bordaFrente(0); passo(4);
-  confere(estado_atual() == FLANCO && pwmE < 0 && pwmD < 0, "Flank na linha: re curta, sem virar RECUO", pwmE);
-  semBorda(); passo(40);
-  confere(estado_atual() == FLANCO && pwmE < 0 && pwmD < 0, "Flank na linha: a re continua FLANCO_LINHA_RE_MM depois de sair do branco", pwmE);
+  confere(estado_atual() == FLANCO && pwmE < 0 && pwmD < 0, "Flank na linha: freio com re enquanto a frente ve o branco, sem virar RECUO", pwmE);
+  semBorda();
+#if FLANCO_LINHA_RE_MM == 0
+  {
+    float d0 = cinematica_dist(), dMin = d0; int k = 0;
+    while (pwmE < 0 && pwmD < 0 && k < 150) { passo(2); k++; if (cinematica_dist() < dMin) dMin = cinematica_dist(); }
+    confere(estado_atual() == FLANCO && k < 150 && d0 - dMin < 15, "Flank na linha: so o freio, sem o recuo de 5 cm (mm de re depois do branco)", d0 - dMin);
+  }
+#endif
   passo(300);
   confere(estado_atual() == FLANCO && pwmE > 0 && pwmD < 0, "Flank depois da re: giro parado para dentro (os dois sensores na faixa, meia volta para a direita)", pwmE - pwmD);
   oponente(true, 3, 200); P.op.ms_sem_ver = 0; passo(4);
@@ -499,27 +505,32 @@ int main() {
   confere(estado_atual() == BUSCA, "Flank: oponente nao achado no giro da linha, BUSCA", estado_atual());
   passo(60);
   confere(estado_atual() == BUSCA && pwmE * pwmD < 0, "busca depois do Flank: no lugar, sem ir ate a caixa velha", pwmE * pwmD);
-  // com a localização: giro até o centro do dojô (90 graus à esquerda, perpendicular à borda), depois a varredura de
-  // FLANCO_VARRE_LADO_DEG para cada lado e, sem achar, a busca antes da segurança de tempo
-  {
+  // com a localização: giro para dentro (direita) até o centro do dojô, 100 graus pela localização, depois a varredura de
+  // FLANCO_VARRE_LADO_DEG para cada lado e, sem achar, a busca antes da segurança de tempo; a localização que põe o
+  // centro do lado de fora da curva não vale, e o giro fica nos 135 graus para dentro
+  for (int caso = 0; caso < 2; caso++) {
     largadaComOponente(0x02, 0); passo(300);
     bordaFrente(0); passo(4); semBorda(); sumido(MANOBRA_PERDE_MS + 100); P.op.lado_ultimo = 0;
-    P.arena = Arena{}; P.arena.valida = P.arena.confiavel = true; P.arena.ang = 90; P.arena.dist = 300; P.arena.sigma = 20;
+    P.arena = Arena{}; P.arena.valida = P.arena.confiavel = true; P.arena.ang = caso == 0 ? -100 : 90; P.arena.dist = 300; P.arena.sigma = 20;
     P.op.existe = 0;
+    float alvo = caso == 0 ? -100 : -ANG_GIRO_BORDA;
     float g0 = cinematica_giro();
-    for (int k = 0; k < 250 && !(pwmE * pwmD < 0); k++) passo(2);   // fim da ré curta
-    confere(estado_atual() == FLANCO && pwmD > 0 && pwmE < 0, "Flank depois da re com a localizacao: giro para o centro (esquerda)", pwmD - pwmE);
+    for (int k = 0; k < 250 && !(pwmE * pwmD < 0); k++) passo(2);   // fim do freio
+    confere(estado_atual() == FLANCO && pwmE > 0 && pwmD < 0,
+            caso == 0 ? "Flank na linha com a localizacao: giro para dentro (direita)" : "Flank com a localizacao do lado de fora: giro para dentro mesmo assim", pwmE - pwmD);
     float gMax = -999, gMin = 999; int ms = 0;
     while (estado_atual() == FLANCO && ms < FLANCO_MIRA_MAX_MS + 200) {
       passo(10); ms += 10;
       float g = cinematica_giro() - g0; if (g > gMax) gMax = g; if (g < gMin) gMin = g;
     }
     confere(estado_atual() == BUSCA && ms < FLANCO_MIRA_MAX_MS - 100, "Flank de frente para o centro sem achar: busca no fim da varredura", ms);
-    // sem mapa, a varredura começa pelo lado de dentro da curva (direita) e termina do outro lado do centro (90 graus)
-    confere(gMin > 90 - FLANCO_VARRE_LADO_DEG - 40 && gMin < 90 - FLANCO_VARRE_LADO_DEG + 25,
+    // sem mapa, a varredura começa pelo lado de dentro (direita) e termina do outro lado do centro
+    confere(gMin > alvo - FLANCO_VARRE_LADO_DEG - 40 && gMin < alvo - FLANCO_VARRE_LADO_DEG + 25,
             "Flank: varredura vai FLANCO_VARRE_LADO_DEG para a direita do centro", gMin);
-    confere(gMax > 90 + FLANCO_VARRE_LADO_DEG - 25 && gMax < 90 + FLANCO_VARRE_LADO_DEG + 40,
-            "Flank: e depois FLANCO_VARRE_LADO_DEG para a esquerda do centro", gMax);
+    float fim = cinematica_giro() - g0;
+    confere(fim > alvo + FLANCO_VARRE_LADO_DEG - 25 && fim < alvo + FLANCO_VARRE_LADO_DEG + 40,
+            "Flank: e depois FLANCO_VARRE_LADO_DEG para a esquerda do centro", fim);
+    (void)gMax;
   }
   // sem a localização, só o sensor da esquerda na faixa: 135 graus para a direita (longe da borda)
   {
