@@ -435,17 +435,17 @@ inline int16_t borda_y(uint8_t i) {
 // do módulo. Por isso a fuga da borda inverte na hora, sem pausa.
 // O PWM vai no próprio pino IN: para a frente o IN1 recebe o PWM e o IN2 fica em LOW, e para
 // trás o contrário. O módulo aceita PWM de até 2 kHz. Com os dois IN em LOW o motor para.
-// Na bancada USAR_MOTORES fica em 0.
+// Na bancada, sem rodas, USAR_MOTORES 0. Desde a v2.1.0 o valor de fábrica é 1, o do robô da equipe.
 // O valor também pode vir da compilação (-DUSAR_MOTORES=1), como o CI faz.
 // ============================================================================
 #ifndef USAR_MOTORES
-#define USAR_MOTORES      0
+#define USAR_MOTORES      1
 #endif
 #define PINO_IN1          25     // motor esquerdo (saída do motor A do módulo)
 #define PINO_IN2          26
 #define PINO_IN3          27     // motor direito (saída do motor B)
 #define PINO_IN4          13
-#define INVERTE_ESQ       0      // 1 quando o motor esquerdo gira ao contrário
+#define INVERTE_ESQ       1      // 1 quando o motor esquerdo gira ao contrário
 #define INVERTE_DIR       0
 #define TROCA_MOTORES     0      // 1 quando o motor da esquerda está ligado na saída do motor B
 #define PWM_MOTOR_HZ      1000   // frequência do PWM nos pinos IN (o módulo aceita até 2000)
@@ -602,7 +602,7 @@ inline float tof_alvo_longe_mm(const CfgToF& s) {
 #define STREAM_MS         20     // dados para o painel a 50 Hz, o mesmo ritmo dos sensores
 
 // WiFi opcional, para o painel funcionar sem cabo (demonstração, calibração da linha e controle
-// remoto com o robô solto no dojô). USAR_WIFI 0 (padrão) NÃO compila nenhuma linha do rádio: o
+// remoto com o robô solto no dojô). Desde a v2.1.0 o valor de fábrica é 1, o do robô da equipe. USAR_WIFI 0 NÃO compila nenhuma linha do rádio: o
 // firmware fica idêntico ao de antes, com a RAM, a flash e o núcleo 0 inteiros para o robô. Com
 // USAR_WIFI 1 o ESP32 cria a rede WIFI_AP_SSID (ou entra no roteador, se WIFI_STA_SSID estiver
 // preenchido) e atende, na porta 80, /stream (dados em tempo real), /cmd?c=comando e /ping. O
@@ -614,7 +614,7 @@ inline float tof_alvo_longe_mm(const CfgToF& s) {
 // competição pode até sair com USAR_WIFI 1 sem pagar o rádio durante a luta. O comando "wifi off"
 // desliga na hora e "wifi" mostra a rede, o endereço e quantos painéis estão conectados.
 #ifndef USAR_WIFI
-#define USAR_WIFI         0
+#define USAR_WIFI         1
 #endif
 #define WIFI_AP_SSID      "SUMO-ROBO"
 #define WIFI_AP_SENHA     "sumo1234"     // no mínimo 8 caracteres
