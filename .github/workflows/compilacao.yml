@@ -151,6 +151,9 @@ jobs:
         run: |
           g++ -std=c++11 -Wall -Wextra -Werror -DUSAR_WIFI=1 -I teste/unidade/stub_wifi $INC teste/unidade/teste_wifi.cpp $FW/telemetria.cpp -o teste_wifi
           ./teste_wifi
+          # WIFI_NA_LUTA 1 (demonstração): o painel conectado ou o "ajuste wifi 1" mantêm o rádio na luta
+          g++ -std=c++11 -Wall -Wextra -Werror -DUSAR_WIFI=1 -DWIFI_NA_LUTA=1 -I teste/unidade/stub_wifi $INC teste/unidade/teste_wifi.cpp $FW/telemetria.cpp -o teste_wifi_luta
+          ./teste_wifi_luta
       # demonstração: o robô só gira em pulsos até alinhar com o oponente, sem andar e sem olhar a linha
       - name: Alinhamento com o oponente (comando alinha)
         run: |

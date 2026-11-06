@@ -552,7 +552,7 @@ static void streamCabecalho() {
   const Ajustes& aj = ajustes();
   Log.printf("F,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u,%d\n", USAR_MOTORES, USAR_WIFI, aj.autonomo ? 1 : 0, USAR_BORDA, (int)aj.tof,
              GEOMETRIA_BANCADA, telemetria_wifi_ligado() ? 1 : 0, aj.borda_lateral ? 1 : 0, aj.alinha_contagem ? 1 : 0,
-             aj.wifi_luta ? 1 : 0, aj.wifi_leve ? 1 : 0, (unsigned)aj.fim_luta, aj.tof == 5 && aj.tof_tras ? 1 : 0);
+             aj.wifi_luta && WIFI_NA_LUTA ? 1 : 0, aj.wifi_leve ? 1 : 0, (unsigned)aj.fim_luta, aj.tof == 5 && aj.tof_tras ? 1 : 0);
 }
 
 // Linha M com o mapa de probabilidade comprimido pelo rastreador.cpp.

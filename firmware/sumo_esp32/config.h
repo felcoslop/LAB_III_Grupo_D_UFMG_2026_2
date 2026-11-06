@@ -620,7 +620,16 @@ inline float tof_alvo_longe_mm(const CfgToF& s) {
 #define WIFI_STA_SSID     ""             // nome do roteador (vazio usa só a rede própria)
 #define WIFI_STA_SENHA    ""
 #define WIFI_NOME_MDNS    "sumo"         // endereço http://sumo.local quando o sistema suporta
-#define WIFI_DESLIGA_SEM_PAINEL 1        // 1: a luta sem painel conectado desliga o rádio
+#define WIFI_DESLIGA_SEM_PAINEL 1        // 1: a luta desliga o rádio (com WIFI_NA_LUTA 1, só sem painel conectado)
+// Na luta o rádio sai sempre (Felipe, 05/11: nada de perder processamento nem precisão por causa do Wi-Fi): no fim da
+// contagem ele desliga com painel conectado ou não e com qualquer opção gravada, e o núcleo 0 fica só com os ToF e o
+// rastreador. Ele volta sozinho 1 s depois de o robô voltar para a ESPERA (WIFI_VOLTA_NA_ESPERA), para calibrar e gravar
+// pelo Wi-Fi entre as lutas sem reiniciar. WIFI_NA_LUTA 1 (só para demonstração) volta ao jeito antigo: com painel
+// conectado ou com "ajuste wifi 1", o rádio fica ligado na luta.
+#ifndef WIFI_NA_LUTA
+#define WIFI_NA_LUTA      0
+#endif
+#define WIFI_VOLTA_NA_ESPERA 1
 // O próprio robô entrega o painel: com o computador ou o celular na rede SUMO-ROBO, é só abrir http://192.168.4.1 no
 // navegador, sem copiar o painel_sumo.html e sem servidor no computador. A página já escolhe o Wi-Fi e conecta sozinha.
 // Como a página e o robô ficam no mesmo endereço, o navegador não pede a permissão de acesso à rede local nem bloqueia a

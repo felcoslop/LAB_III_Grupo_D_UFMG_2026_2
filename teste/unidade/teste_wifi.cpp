@@ -247,6 +247,7 @@ int main() {
     Cliente h; h.abre(); h.manda("GET /index.html HTTP/1.1\r\n\r\n"); drena(h, 60);
     confere(h.tem("200 OK") && h.tem("Content-Encoding: gzip"), "/index.html também entrega o painel");
     h.fecha(); bombeia(5);
+#if WIFI_NA_LUTA
     ajustes().wifi_luta = true;                       // na luta, com o rádio mantido de propósito
     estadoFalso = BUSCA;
     Cliente l; l.abre(); l.manda("GET / HTTP/1.1\r\n\r\n"); drena(l, 60);
@@ -254,6 +255,14 @@ int main() {
     l.fecha();
     estadoFalso = ESPERA; ajustes().wifi_luta = false; bombeia(5);
     confere(telemetria_wifi_ligado(), "e o rádio continua ligado");
+#else
+    estadoFalso = CONTAGEM;
+    Cliente l; l.abre(); l.manda("GET / HTTP/1.1\r\n\r\n"); drena(l, 60);
+    confere(l.tem("503") && !l.tem("Content-Encoding: gzip"), "na contagem (fora da ESPERA) o painel não é entregue: 503");
+    l.fecha();
+    estadoFalso = ESPERA; bombeia(5);
+    confere(telemetria_wifi_ligado(), "e o rádio continua ligado");
+#endif
   }
 #endif
 
@@ -332,17 +341,36 @@ int main() {
   confere(telemetria_wifi_ligado(), "na contagem de 5 s o radio continua ligado (o modo autonomo conta logo depois de ligar)");
   estadoFalso = BUSCA; bombeia(5);
   confere(!telemetria_wifi_ligado(), "luta iniciada sem painel: radio desligado sozinho");
-  confere(usb.find("luta iniciada sem painel conectado") != std::string::npos, "o desligamento automatico explica o motivo");
+  confere(usb.find("luta iniciada") != std::string::npos, "o desligamento automatico explica o motivo");
+#if WIFI_VOLTA_NA_ESPERA
+  // de volta na ESPERA, o rádio volta sozinho depois de 1 s (para calibrar e gravar pelo Wi-Fi sem reiniciar)
+  estadoFalso = ESPERA; bombeia(500);
+  confere(!telemetria_wifi_ligado(), "ESPERA ha 0,5 s depois da luta: radio ainda desligado");
+  bombeia(600);
+  confere(telemetria_wifi_ligado(), "ESPERA ha mais de 1 s depois da luta: radio religado sozinho");
+  confere(usb.find("WiFi religado") != std::string::npos, "a volta do radio aparece no terminal");
+  telemetria_wifi_desliga("wifi off do terminal"); bombeia(1500);
+  confere(!telemetria_wifi_ligado(), "o wifi off do terminal nao volta sozinho na ESPERA");
+#endif
 
-  // ---- com painel conectado, a luta não desliga o rádio; o painel sair desliga
+  // ---- com painel conectado
   usb.clear(); estadoFalso = ESPERA;
   telemetria_init();
   p = Cliente(); p.abre(); p.manda("GET /stream HTTP/1.1\r\n\r\n"); drena(p, 40);
   confere(telemetria_paineis() == 1, "painel reconectado depois de religar o radio", telemetria_paineis());
+#if WIFI_NA_LUTA
+  // WIFI_NA_LUTA 1 (demonstração): a luta não desliga o rádio com o painel conectado; o painel sair desliga
   estadoFalso = BUSCA; bombeia(20);
   confere(telemetria_wifi_ligado(), "luta com painel conectado: radio continua ligado");
   p.fecha(); bombeia(20);
   confere(!telemetria_wifi_ligado(), "o painel saiu durante a luta: radio desligado");
+#else
+  // de fábrica, o rádio sai na luta mesmo com o painel conectado e com o "ajuste wifi 1" gravado
+  ajustes().wifi_luta = true;
+  estadoFalso = BUSCA; bombeia(20);
+  confere(!telemetria_wifi_ligado(), "luta com painel conectado e ajuste wifi 1: radio desligado mesmo assim");
+  ajustes().wifi_luta = false; p.fecha();
+#endif
 
   // ---- Wi-Fi leve: pelo rádio só o essencial, a USB segue completa
   usb.clear(); estadoFalso = ESPERA; ajustes().wifi_leve = false;       // a rede cheia a seguir é do stream completo
@@ -412,10 +440,19 @@ int main() {
     confere(ArduinoOTA.handles == h0, "OTA: com teste mov ou pwm rodando, nenhum pedido é lido", ArduinoOTA.handles - h0);
     alinhaAtivo = true; h0 = ArduinoOTA.handles; bombeia(50); alinhaAtivo = false;
     confere(ArduinoOTA.handles == h0, "OTA: com o alinhamento rodando, nenhum pedido é lido", ArduinoOTA.handles - h0);
-    Cliente po; po.abre(); po.manda("GET /stream HTTP/1.1\r\n\r\n"); drena(po, 40);   // painel conectado: o rádio fica na luta
+    Cliente po; po.abre(); po.manda("GET /stream HTTP/1.1\r\n\r\n"); drena(po, 40);
+#if WIFI_NA_LUTA
+    // painel conectado: o rádio fica na luta
     estadoFalso = BUSCA; h0 = ArduinoOTA.handles; bombeia(50);
     confere(telemetria_wifi_ligado() && ArduinoOTA.handles == h0, "OTA: em luta (rádio ligado pelo painel), nenhum pedido é lido", ArduinoOTA.handles - h0);
     estadoFalso = ESPERA;
+#else
+    // na luta o rádio sai, com ele a OTA; de volta na ESPERA, os dois voltam sozinhos
+    estadoFalso = BUSCA; h0 = ArduinoOTA.handles; bombeia(50);
+    confere(!telemetria_wifi_ligado() && ArduinoOTA.handles == h0, "OTA: em luta o radio e a gravacao saem, nenhum pedido e lido", ArduinoOTA.handles - h0);
+    po.fecha(); estadoFalso = ESPERA; bombeia(1100);
+    confere(telemetria_wifi_ligado() && ArduinoOTA.begins == b0 + 2, "OTA: de volta na ESPERA, o radio e a gravacao voltam", ArduinoOTA.begins - b0);
+#endif
     // uma gravação: motores param no começo, progresso a cada 25%, aviso no fim
     usb.clear(); int m0 = motoresParados;
     ArduinoOTA.inicio();
