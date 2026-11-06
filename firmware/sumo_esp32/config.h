@@ -625,6 +625,10 @@ inline float tof_alvo_longe_mm(const CfgToF& s) {
 // Potência do rádio: o robô fica a 1 ou 2 m do computador, e a potência baixa corta os picos de corrente do rádio, que
 // com o USB e os ToF ligados derrubam a tensão e fazem a rede aparecer sem aceitar conexão (WIFI_POWER_19_5dBm é o máximo)
 #define WIFI_TX_POTENCIA  WIFI_POWER_8_5dBm
+// Entrega do painel (204 KB) aos poucos: WIFI_PAINEL_PEDACOS pedaços de 1436 bytes por volta, e só com mais de
+// WIFI_HEAP_MIN bytes livres, para a pilha do Wi-Fi não ficar sem memória no meio (a rede caía ao abrir o painel)
+#define WIFI_PAINEL_PEDACOS 2
+#define WIFI_HEAP_MIN     20000
 #define WIFI_DESLIGA_SEM_PAINEL 1        // 1: a luta desliga o rádio (com WIFI_NA_LUTA 1, só sem painel conectado)
 // Na luta o rádio sai sempre (Felipe, 05/11: nada de perder processamento nem precisão por causa do Wi-Fi): no fim da
 // contagem ele desliga com painel conectado ou não e com qualquer opção gravada, e o núcleo 0 fica só com os ToF e o
@@ -948,6 +952,13 @@ inline Ajustes& ajustes() {
 #endif
 #define RUSH_CONFIRMA_MS      250
 #define RUSH_ARRANCADA_MAX_MS 2000   // segurança: a arrancada acaba nesse tempo (o dojô de 77 cm cruza em uns 1,6 s)
+// Fim da arrancada sem oponente à frente: depois de RUSH_LIVRE_MM sem ver o oponente, a fração RUSH_VEL_FIM da velocidade,
+// para o robô parar na faixa do outro lado. Largando atrás da linha Shikiri, de frente para o centro, a faixa do outro
+// lado fica a uns 43 a 55 cm de andar; 30 cm com tudo deixam folga para a frenagem. Com o oponente visto, segue com tudo.
+#ifndef RUSH_LIVRE_MM
+#define RUSH_LIVRE_MM         300
+#endif
+#define RUSH_VEL_FIM          0.5f
 #define ABERTURA_FLANCO_DEG   25
 #define T_ABERTURA_FLANCO_MS  700
 // Abertura do Flank até a linha (pedido do Felipe, 04/11 e 05/11): na largada, esteja o oponente onde estiver, curva de
@@ -1082,7 +1093,13 @@ inline Ajustes& ajustes() {
 #define ANTI_TRAVA_T_QUENTE_MS 600  // o mesmo com o motor quente (limite térmico ligado)
 #define ANTI_TRAVA_TOL_MM    25     // tolerância da distância da caixa (erro do rastreador perto de 10 mm)
 #define ANTI_TRAVA_TOL_DEG   12     // tolerância do lado da caixa (erro do rastreador de 3 a 8 graus na frente)
-#define ANTI_TRAVA_PERTO_MM  60     // menor leitura do oponente até isso (ou contato) conta como encostado
+// Menor leitura do oponente até ANTI_TRAVA_PERTO_MM (ou contato) conta como encostado. O FC fica 31 mm atrás da ponta
+// da rampa, e no robô o VL53L0X ainda soma o erro de distância do alvo escuro e a face do oponente fica atrás da rampa
+// dele: com 60 mm, o empurrão de frente do Rush e do Flank às vezes nem contava como encostado, e a recua só saía no
+// Fan out, que encosta pela quina (Felipe, 05/11). 100 mm cobre a rampa e o erro sem pegar oponente solto à frente.
+#ifndef ANTI_TRAVA_PERTO_MM
+#define ANTI_TRAVA_PERTO_MM  100
+#endif
 #define ANTI_TRAVA_FORA_MS   150    // saída da tolerância mais curta que isso (salto da estimativa) não zera a janela
 #define ANTI_TRAVA_PAUSA_MS  1000   // depois de uma manobra, tempo até a próxima detecção
 #define ANTI_TRAVA_LIVRE_MM  150    // espaço mínimo atrás para a ré da manobra lateral

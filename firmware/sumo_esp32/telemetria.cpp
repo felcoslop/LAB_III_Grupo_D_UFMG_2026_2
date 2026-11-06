@@ -80,6 +80,9 @@ int entrada_le() {
 #if USAR_WIFI
 #include <WiFi.h>
 #include <esp_wifi.h>
+#ifdef ARDUINO_ARCH_ESP32
+#include <esp_heap_caps.h>
+#endif
 #include <ESPmDNS.h>
 #include <lwip/sockets.h>
 #include <errno.h>
@@ -347,7 +350,12 @@ static void atende(Req& r) {
 static void enviaPainel() {
   if (!pag) return;
   if (millis() - pagT0 > 30000) { pag.stop(); return; }
-  for (uint8_t k = 0; k < 8 && pagOff < PAINEL_GZ_N; k++) {
+#ifdef ARDUINO_ARCH_ESP32
+  // memória curta (o mapa do rastreador e a localização ocupam uns 97 KB): o envio espera a pilha do Wi-Fi devolver
+  // buffers, para a rede não ficar sem memória no meio e parar de aceitar conexão
+  if (ESP.getFreeHeap() < WIFI_HEAP_MIN) return;
+#endif
+  for (uint8_t k = 0; k < WIFI_PAINEL_PEDACOS && pagOff < PAINEL_GZ_N; k++) {
     uint32_t falta = PAINEL_GZ_N - pagOff;
     int r = send(pag.fd(), PAINEL_GZ + pagOff, falta > 1436 ? 1436 : falta, MSG_DONTWAIT);
     if (r > 0) { pagOff += (uint32_t)r; continue; }
@@ -465,6 +473,10 @@ void telemetria_wifi_info() {
              telemetria_paineis(), ajustes().wifi_leve ? "Wi-Fi leve (D a 100 ms, Q e A a 250 ms, mapa a 500 ms)" : "stream completo a 20 ms",
              (unsigned long)descartes);
 #if OTA_WIFI
+#ifdef ARDUINO_ARCH_ESP32
+  Log.printf("# memoria livre %u bytes (menor desde o boot %u, maior bloco %u)\n", (unsigned)ESP.getFreeHeap(),
+             (unsigned)ESP.getMinFreeHeap(), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+#endif
   if (otaPronto) Log.printf("# OTA: pronta (porta de rede \"%s\", porta %u; so em ESPERA)\n", WIFI_NOME_MDNS, (unsigned)OTA_PORTA);
   else           Log.println(F("# OTA: indisponivel (particao sem OTA ou radio desligado)"));
 #endif

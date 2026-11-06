@@ -284,6 +284,20 @@ int main() {
   confere(estado_atual() == ATAQUE && estados_em_arrancada(), "Rush: arrancada na largada, mesmo sem ver o oponente", estado_atual());
   passo(100);
   confere(pwmE > 200 && pwmD > 200 && abs(pwmE - pwmD) < 10, "arrancada: reto com tudo, sem giro", pwmE - pwmD);
+#if RUSH_LIVRE_MM > 0
+  {
+    // sem ver o oponente, depois de RUSH_LIVRE_MM a arrancada segue reta na fração RUSH_VEL_FIM, para parar na faixa
+    estados_arrancada(true); dip = 0; luta(); float d0 = cinematica_dist(); int k = 0;
+    while (cinematica_dist() - d0 < RUSH_LIVRE_MM - 30 && k < 2000) { passo(2); k++; }
+    confere(estado_atual() == ATAQUE && estados_em_arrancada() && pwmE > 200, "arrancada sem oponente: com tudo antes de RUSH_LIVRE_MM", pwmE);
+    passo(200);
+    confere(estado_atual() == ATAQUE && estados_em_arrancada() && pwmE < 200 && pwmE > 60 && abs(pwmE - pwmD) < 10,
+            "arrancada sem oponente depois de RUSH_LIVRE_MM: reta mais devagar, para parar na faixa", pwmE);
+    oponente(true, 2, 300); passo(60);
+    confere(pwmE > 200, "arrancada com o oponente visto: com tudo de novo", pwmE);
+    oponente(false, 0); estados_arrancada(true); dip = 0; luta();
+  }
+#endif
   oponente(true, 70, 300); passo(RUSH_CONFIRMA_MS / 2);
   confere(estado_atual() == ATAQUE && estados_em_arrancada() && abs(pwmE - pwmD) < 10, "arrancada: oponente de lado por pouco tempo nao vira giro", pwmE - pwmD);
   oponente(false, 0); passo(40);

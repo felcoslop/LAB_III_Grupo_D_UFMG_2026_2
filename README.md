@@ -542,6 +542,7 @@ Os ajustes ficam no `config.h`, comentados um por um. Os principais:
 | `BORDA_MEM_*` | | memória da borda da frente |
 | `FIM_LUTA_NA_BORDA` e `FIM_DOIS_SENSORES` | 0 e 0 | valor de fábrica do fim de luta pela borda |
 | `RUSH_ARRANCADA` e `RUSH_CONFIRMA_MS` | 1 e 250 | arrancada reta do Rush na largada, até o contato, a borda ou o oponente confirmado por 250 ms (0 desliga) |
+| `RUSH_LIVRE_MM` e `RUSH_VEL_FIM` | 300 e 0,5 | arrancada sem ver o oponente: depois de 30 cm, metade da velocidade até a faixa do outro lado, para o robô conseguir parar nela (05/11: largando na ponta, com o oponente fora do caminho, ele chegava na faixa com tudo e saía) |
 | `LARGADA_SEM_RE_MS` | 1000 | trava da largada: no primeiro segundo da luta, sem ré fora da fuga da borda (0 desliga) |
 | `TOF_RETRY_LUTA_MS` | 250 | na luta, nova tentativa de religar um ToF que caiu, um sensor por vez (0 desliga) |
 | `TOF_RETRY_MAX_MS`, `TOF_RETRY_TODOS_ATE` e `TOF_BARRAMENTO_TENTATIVAS` | 2000, 2 e 3 | espera dobrada de quem não volta, tentativa em todos com até 2 sensores funcionando e I2C do zero depois de 3 rodadas com todos fora |
@@ -551,6 +552,7 @@ Os ajustes ficam no `config.h`, comentados um por um. Os principais:
 | `FLANCO_ALINHA_TOL_DEG`, `FLANCO_VARRE_LADO_DEG`, `FLANCO_MIRA_MAX_MS` e `FLANCO_SEM_CAIXA_MS` | 10, 60, 2000 e 1500 | giro na linha do Flank: de frente para o centro (até 10°), varredura de 60° para cada lado, segurança de 2 s e busca no lugar, sem a caixa, por 1,5 s |
 | `FLANCO_LARGADA_LINHA` e `FLANCO_LARGADA_LADO` | 1 e 1 | abertura do Flank até a linha (curva, reta até a faixa, ré curta, giro para o oponente e ataque na lateral), para a esquerda (-1 direita, 0 o lado com mais espaço); `FLANCO_LARGADA_LINHA 0` volta ao arco de 25° |
 | `ANTI_TRAVA` e `ANTI_TRAVA_MANOBRA` | 1 e 6 | reconhecimento do empurrão travado e manobra de saída (0 só avisa; 6 recua: ré com 100% até a linha de trás e saída na diagonal; `ANTI_TRAVA_RECUA_CONFERE 1` liga as conferências do simulador) |
+| `ANTI_TRAVA_PERTO_MM` | 100 | leitura do oponente até isso conta como encostado para a recua: o FC fica 31 mm atrás da ponta da rampa e o VL53L0X soma o erro do alvo escuro; com 60, o empurrão de frente do Rush e do Flank às vezes nem contava como encostado, e a recua só saía no Fan out, que encosta pela quina. Encostado, a caixa do rastreador não zera mais a janela da recua, e o terminal mostra uma linha com o motivo quando o ataque passa de 2 s com o oponente perto e sem recua |
 | `MOTOR_QUENTE_K` e `MOTOR_PWM_QUENTE` | 60 e 0,7 | limite térmico dos motores |
 | `T_CONTAGEM_MS` e `AUTO_START_ESPERA_MS` | 5000 e 1000 | contagem obrigatória e espera do modo autônomo |
 | `ALINHA_*` | | tolerância, pulsos, pausas e giro máximo do alinhamento |
@@ -558,6 +560,7 @@ Os ajustes ficam no `config.h`, comentados um por um. Os principais:
 | `WIFI_AP_SSID`, `WIFI_AP_SENHA`, `WIFI_AP_CANAL`, `WIFI_STA_SSID` e `WIFI_NOME_MDNS` | "SUMO-ROBO", "sumo1234", 6, vazio e "sumo" | rede própria do robô ou roteador a procurar primeiro (vazio usa só a rede própria) |
 | `WIFI_DESLIGA_SEM_PAINEL`, `WIFI_SERVE_PAINEL` e `WIFI_LEVE` | 1, 1 e 1 | rádio desligado na luta, painel entregue pelo robô e Wi-Fi leve de fábrica |
 | `WIFI_TX_POTENCIA` | `WIFI_POWER_8_5dBm` | potência do rádio: baixa, porque o robô fica perto do computador e os picos de corrente da potência máxima, com o USB e os ToF ligados, derrubam a tensão e fazem a rede aparecer sem aceitar conexão |
+| `WIFI_PAINEL_PEDACOS` e `WIFI_HEAP_MIN` | 2 e 20000 | painel de 204 KB entregue aos poucos, só com mais de 20 KB de memória livre: o mapa do rastreador e a localização ocupam uns 97 KB, e a rede caía ao abrir o painel; o comando `wifi` mostra a memória livre e a menor desde o boot |
 | `WIFI_NA_LUTA` e `WIFI_VOLTA_NA_ESPERA` | 0 e 1 | rádio fora da luta mesmo com o painel conectado (1 só para demonstração) e de volta 1 s depois de o robô voltar para a ESPERA |
 | `OTA_WIFI`, `OTA_SENHA` e `OTA_PORTA` | 1, "sumo-ota" e 3232 | gravação pelo Wi-Fi |
 | `MODO_DEFENSIVO` | 0 | 1 faz o robô só mirar, sem avançar |

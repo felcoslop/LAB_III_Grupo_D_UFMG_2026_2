@@ -196,14 +196,30 @@ bool antitrava_passo(bool podeAgir) {
   // isso, no empurrão travado a janela recomeçava a cada falha e a recua demorava ou nem saía)
   if (perto) tPerto = marca_ms(P.t_ms);
   else if (tPerto && P.t_ms - tPerto < 2 * ANTI_TRAVA_FORA_MS) perto = true;
+  // Diagnóstico para o dojô: ataque longo com o oponente por perto e a recua sem sair, uma linha por ataque com o
+  // que faltou (a janela da caixa parada recomeçando, a leitura longe demais ou o contato caindo)
+  static uint32_t tAtq = 0, recomecos = 0; static bool avisou = false;
+  if (!podeAgir) { tAtq = 0; recomecos = 0; avisou = false; }
+  else if (!tAtq) tAtq = marca_ms(P.t_ms);
+  else if (!avisou && P.t_ms - tAtq >= 2 * ANTI_TRAVA_T_MS && P.op.visto && P.op.dist_mm >= 0 && P.op.dist_mm <= 200) {
+    avisou = true;
+    Log.printf("# ataque ha %u ms com o oponente a %d mm e %+.0f graus e sem recua: contato %d, encostado %d, janela %u ms, "
+               "recomecos %u\n", (unsigned)(P.t_ms - tAtq), P.op.dist_mm, P.op.angulo, P.op.contato ? 1 : 0, perto ? 1 : 0,
+               tRef ? (unsigned)(P.t_ms - tRef) : 0u, (unsigned)recomecos);
+  }
   if (!podeAgir || !perto || (tPausa && P.t_ms - tPausa < ANTI_TRAVA_PAUSA_MS)) { tRef = 0; return false; }
   float d = hypotf(P.op.x, P.op.y), a = atan2f(P.op.y, P.op.x) * (float)RAD_TO_DEG;
   if (!tRef) { tRef = P.t_ms; dRef = d; aRef = a; tFora = 0; return false; }
   // um salto curto da estimativa (leitura colada no contato) não zera a janela; fora da
-  // tolerância por mais de ANTI_TRAVA_FORA_MS, a caixa andou e a janela recomeça ali
-  if (fabsf(d - dRef) > ANTI_TRAVA_TOL_MM || fabsf(difAng(a, aRef)) > ANTI_TRAVA_TOL_DEG) {
+  // tolerância por mais de ANTI_TRAVA_FORA_MS, a caixa andou e a janela recomeça ali. Encostado de frente (contato), a
+  // caixa não vale: o ToF colado perde a leitura e o rastreador, com o avanço pedido às rodas, leva a caixa para dentro
+  // do robô em poucos milissegundos; até 05/11 isso zerava a janela no empurrão de frente do Rush e do Flank, e a recua
+  // só saía no Fan out, que chega de lado e mantém um ToF da quina lendo o oponente
+  bool encostado = P.op.contato || P.op.colados;
+  if (encostado) { tFora = 0; dRef = d; aRef = a; }
+  else if (fabsf(d - dRef) > ANTI_TRAVA_TOL_MM || fabsf(difAng(a, aRef)) > ANTI_TRAVA_TOL_DEG) {
     if (!tFora) tFora = marca_ms(P.t_ms);
-    if (P.t_ms - tFora >= ANTI_TRAVA_FORA_MS) { tRef = P.t_ms; dRef = d; aRef = a; tFora = 0; }
+    if (P.t_ms - tFora >= ANTI_TRAVA_FORA_MS) { tRef = P.t_ms; dRef = d; aRef = a; tFora = 0; recomecos++; }
     return false;
   }
   tFora = 0;

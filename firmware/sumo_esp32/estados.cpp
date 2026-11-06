@@ -72,6 +72,8 @@ static uint32_t tFlLinha = 0;           // batida da frente na linha (Log)
 static bool     arrancadaLigada = RUSH_ARRANCADA;
 static bool     arrancada = false;      // a arrancada está em curso (dentro do ATAQUE)
 static uint32_t tArrancada = 0;         // começo da arrancada
+static float    dArrancada = 0;         // distância (cinemática) no começo da arrancada
+static bool     arrancadaLenta = false; // arrancada já na velocidade do fim (Log)
 static uint32_t tVistoSeguido = 0;      // começo do oponente visto sem interrupção (0 sem ver)
 void estados_arrancada(bool liga) { arrancadaLigada = liga; if (!liga) arrancada = false; }
 static bool     flancoLinhaLigada = FLANCO_LARGADA_LINHA;   // abertura do Flank até a linha (testes podem desligar)
@@ -1241,7 +1243,7 @@ void estados_passo() {
         if (estrategia == RUSH && arrancadaLigada) {
           // Rush: arrancada reta, sem olhar a busca nem a mira (RUSH_ARRANCADA, config.h)
           entra(ATAQUE);
-          arrancada = true; tArrancada = P.t_ms; tVistoSeguido = 0;
+          arrancada = true; tArrancada = P.t_ms; tVistoSeguido = 0; dArrancada = cinematica_dist(); arrancadaLenta = false;
           Log.printf("# rush: arrancada reta%s\n", P.op.visto ? "" : " (oponente nao visto na contagem)");
         } else if (P.op.visto) abertura();            // quem já está à vista recebe a abertura da estratégia
       }
@@ -1293,7 +1295,15 @@ void estados_passo() {
                            : (tVistoSeguido && P.t_ms - tVistoSeguido >= RUSH_CONFIRMA_MS) ? "oponente confirmado"
                            : (P.t_ms - tArrancada >= RUSH_ARRANCADA_MAX_MS) ? "tempo maximo" : nullptr;
         if (!motivo) {
-          cinematica_comanda(VEL_MAX_MMS, P.op.centrado ? K_ATAQUE * P.op.angulo : 0);
+          // Depois de RUSH_LIVRE_MM sem ver o oponente, a faixa do outro lado pode estar perto: a arrancada segue reta na
+          // fração RUSH_VEL_FIM da velocidade, para o robô conseguir parar nela (Felipe, 05/11: largando na ponta, com o
+          // oponente fora do caminho, ele chegava na faixa com tudo e não parava). Com o oponente visto, segue com tudo.
+          bool lenta = RUSH_LIVRE_MM > 0 && !P.op.visto && cinematica_dist() - dArrancada >= RUSH_LIVRE_MM;
+          if (lenta && !arrancadaLenta) {
+            arrancadaLenta = true;
+            Log.printf("# rush: %d mm sem ver o oponente: %.0f%% da velocidade ate a faixa\n", RUSH_LIVRE_MM, RUSH_VEL_FIM * 100);
+          }
+          cinematica_comanda(VEL_MAX_MMS * (lenta ? RUSH_VEL_FIM : 1.0f), P.op.centrado ? K_ATAQUE * P.op.angulo : 0);
           break;
         }
         arrancada = false;
