@@ -3,7 +3,7 @@
 // O setup inicializa cada módulo uma única vez e o loop chama os módulos em sequência.
 // Nenhum módulo usa delay dentro do loop: cada um faz uma parte pequena do trabalho e
 // devolve o controle, assim a borda e os motores nunca ficam parados esperando outra tarefa.
-// O firmware nunca liga Bluetooth; o WiFi só existe com USAR_WIFI 1 no config.h (padrão 0, sem rádio).
+// O firmware nunca liga Bluetooth; o WiFi só existe com USAR_WIFI 1 no config.h (o valor de fábrica desde a v2.1.0; 0 compila sem rádio).
 //
 // Configuração usada na Arduino IDE: placa "ESP32 Dev Module", biblioteca "VL53L0X" da
 // Pololu (versão 1.3.1) e monitor serial em 115200 com "Nova linha". O Partition Scheme
