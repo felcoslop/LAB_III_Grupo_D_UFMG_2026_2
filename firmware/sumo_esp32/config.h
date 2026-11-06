@@ -311,7 +311,9 @@ inline const CfgToF* tof_em_uso() {
 #define TOF_RETRY_MAX_MS  2000
 #define TOF_RETRY_TODOS_ATE 2
 #define TOF_BARRAMENTO_TENTATIVAS 3
-#define TOF_CONGELADO_N   40
+// Desligados de fábrica desde 05/11 à noite: no robô, com eles, os ToF da frente pararam de ver o oponente colado.
+#define TOF_CONGELADO_N   0
+#define TOF_TRAVADO_RELIGA 0
 #define TOF_MINIMO_PARA_LUTAR 3   // com menos ToF funcionando o robô não inicia (segurança)
 
 // Calibração de 2 pontos (comando "cal NOME"): distâncias padrão do alvo em mm, medidas
