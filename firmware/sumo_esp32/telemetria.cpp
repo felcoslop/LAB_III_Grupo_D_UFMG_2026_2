@@ -774,7 +774,7 @@ void telemetria_wifi_desliga(const char* motivo) {
   WiFi.mode(WIFI_OFF);
   Log.printf("# radio parado em %lu ms\n", (unsigned long)(millis() - t0));
 #if WIFI_LIBERA_MAPA
-  tof_mapa(true);                             // rádio fora: o mapa do rastreador volta (na largada, 1 s antes do fim da contagem)
+  tof_mapa(true);                             // rádio fora: o mapa do rastreador volta (na luta, no aperto do botão, 5 s antes da largada)
 #endif
 }
 
@@ -795,7 +795,7 @@ void telemetria_wifi_info() {
   if (!modoSta) Log.printf("# WiFi: %d aparelho(s) na rede | servidor DHCP %s\n", WiFi.softAPgetStationNum(), dhcpEstado());
 #if WIFI_LIBERA_MAPA
   Log.printf("# WiFi: mapa do rastreador %s\n", tof_mapa_ativo() ? "montado (a rede pode ficar sem memoria)"
-                                                                  : "guardado enquanto o radio esta ligado (volta 1 s antes da largada)");
+                                                                  : "guardado enquanto o radio esta ligado (volta no aperto do botao, 5 s antes da largada)");
 #endif
 #if OTA_WIFI
 #ifdef ARDUINO_ARCH_ESP32
@@ -848,7 +848,8 @@ void telemetria_passo() {
   }
 #else
   if (luta) {
-    telemetria_wifi_desliga("fim da contagem, a luta vai comecar (o radio volta quando o robo voltar para a ESPERA)");
+    telemetria_wifi_desliga(e == CONTAGEM ? "contagem da luta (o radio volta quando o robo voltar para a ESPERA)"
+                                          : "luta (o radio volta quando o robo voltar para a ESPERA)");
     desligouNaLuta = true;
     return;
   }

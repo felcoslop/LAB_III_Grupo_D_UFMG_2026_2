@@ -284,7 +284,7 @@ int main() {
     l.fecha();
     estadoFalso = ESPERA; ajustes().wifi_luta = false; bombeia(5);
     confere(telemetria_wifi_ligado(), "e o rádio continua ligado");
-#else
+#elif WIFI_DESLIGA_ANTES_MS < T_CONTAGEM_MS
     estadoFalso = CONTAGEM;
     Cliente l; l.abre(); l.manda("GET / HTTP/1.1\r\n\r\n"); drena(l, 60);
     confere(l.tem("503") && !l.tem("Content-Encoding: gzip"), "na contagem (fora da ESPERA) o painel não é entregue: 503");
@@ -292,6 +292,7 @@ int main() {
     estadoFalso = ESPERA; bombeia(5);
     confere(telemetria_wifi_ligado(), "e o rádio continua ligado");
 #endif
+    // (com o rádio saindo no aperto do botão, fora da ESPERA não existe rede para pedir o painel)
   }
 #endif
 
@@ -367,18 +368,27 @@ int main() {
   bombeia(10);
   confere(telemetria_wifi_ligado(), "na ESPERA o radio fica ligado mesmo sem painel");
   estadoFalso = CONTAGEM; bombeia(5);
+#if !WIFI_NA_LUTA && WIFI_DESLIGA_ANTES_MS >= T_CONTAGEM_MS
+  // desde 09/11: o rádio sai no aperto do botão, com os 5 s inteiros de folga até a largada
+  confere(!telemetria_wifi_ligado(), "aperto do botao (comeco da contagem): radio desligado na hora, 5 s antes da largada");
+  confere(usb.find("contagem da luta") != std::string::npos && usb.find("radio parado em") != std::string::npos,
+          "o desligamento explica o motivo e mostra quanto segurou o loop");
+  estadoFalso = BUSCA; bombeia(5);
+  confere(!telemetria_wifi_ligado(), "na luta o radio continua desligado");
+#else
   confere(telemetria_wifi_ligado(), "na contagem de 5 s o radio continua ligado (o modo autonomo conta logo depois de ligar)");
+#endif
 #if WIFI_NA_LUTA
   estadoFalso = BUSCA; bombeia(5);
   confere(!telemetria_wifi_ligado(), "luta iniciada sem painel: radio desligado sozinho");
   confere(usb.find("luta iniciada") != std::string::npos, "o desligamento automatico explica o motivo");
-#else
+#elif WIFI_DESLIGA_ANTES_MS < T_CONTAGEM_MS
   // o rádio sai WIFI_DESLIGA_ANTES_MS antes do fim da contagem, com o robô parado, e não na largada
   bombeia(T_CONTAGEM_MS - WIFI_DESLIGA_ANTES_MS - 100);
   confere(telemetria_wifi_ligado(), "contagem antes de WIFI_DESLIGA_ANTES_MS do fim: radio ligado");
   bombeia(150);
   confere(!telemetria_wifi_ligado(), "WIFI_DESLIGA_ANTES_MS antes do fim da contagem: radio desligado, com o robo parado");
-  confere(usb.find("fim da contagem") != std::string::npos && usb.find("radio parado em") != std::string::npos,
+  confere(usb.find("contagem da luta") != std::string::npos && usb.find("radio parado em") != std::string::npos,
           "o desligamento explica o motivo e mostra quanto segurou o loop");
   estadoFalso = BUSCA; bombeia(5);
   confere(!telemetria_wifi_ligado(), "na luta o radio continua desligado");
@@ -542,8 +552,8 @@ int main() {
               "OTA pelo navegador: conexão caída no meio descarta o que chegou");
       // fora da ESPERA e sem a partição: recusado sem tocar na flash
       int b0u = Update.begins;
-      estadoFalso = CONTAGEM; rx = post(fw, fw.size(), false); estadoFalso = ESPERA;
-      confere(rx.find("503") != npos && Update.begins == b0u, "OTA pelo navegador: fora da ESPERA, recusado");
+      testeAtivo = true; rx = post(fw, fw.size(), false); testeAtivo = false;   // robô andando num teste mov ou pwm
+      confere(rx.find("503") != npos && Update.begins == b0u, "OTA pelo navegador: com o robô andando (teste), recusado");
       g_particao_ota = false; rx = post(fw, fw.size(), false); g_particao_ota = true;
       confere(rx.find("507") != npos && Update.begins == b0u, "OTA pelo navegador: sem a partição de OTA, recusado com a explicação");
       // OPTIONS (painel aberto do disco): o POST é liberado

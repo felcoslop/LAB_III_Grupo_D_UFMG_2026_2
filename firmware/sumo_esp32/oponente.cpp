@@ -742,7 +742,7 @@ uint8_t tof_init() {
   // de devolver a memória já chegou (telemetria_init vem antes): o mapa fica para a largada, depois do rádio desligar
   if (!usaBayes && mapaPedido == 0) {
     mapaPedido = -1;
-    Log.println(F("# rastreador: mapa guardado enquanto o Wi-Fi esta ligado (a memoria fica para a rede; ele volta 1 s antes da largada)"));
+    Log.println(F("# rastreador: mapa guardado enquanto o Wi-Fi esta ligado (a memoria fica para a rede; ele volta no aperto do botao, 5 s antes da largada)"));
   } else if (!usaBayes) {
     uint32_t t0 = millis();
     usaBayes = rastreador_init();
