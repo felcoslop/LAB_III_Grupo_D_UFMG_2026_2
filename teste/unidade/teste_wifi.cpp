@@ -145,6 +145,7 @@ int main() {
   confere(telemetria_wifi_ligado(), "telemetria_init liga o WiFi");
   confere(g_wifi_if_largura == WIFI_IF_AP && g_wifi_largura == WIFI_BW_HT20, "o ponto de acesso trabalha em 20 MHz (HT20)");
   confere(usb.find("conecte na rede \"SUMO-ROBO\"") != std::string::npos, "USB mostra a rede e o endereco");
+  confere(WiFi.apConfigs >= 1, "endereço e DHCP da rede própria configurados de forma explícita", WiFi.apConfigs);
 
   // ---- /ping e cabeçalhos CORS (o painel abre do disco, origem diferente do robô)
   Cliente c;
@@ -547,6 +548,7 @@ int main() {
     }
     // "wifi": mostra o estado da OTA
     usb.clear(); telemetria_wifi_info();
+    confere(usb.find("servidor DHCP ligado") != npos, "\"wifi\" mostra os aparelhos na rede e o servidor DHCP");
     confere(usb.find("# OTA: pronta") != npos, "OTA: o comando wifi mostra a gravação pronta");
     // rádio desligado: a OTA sai junto
     int e0 = ArduinoOTA.ends;

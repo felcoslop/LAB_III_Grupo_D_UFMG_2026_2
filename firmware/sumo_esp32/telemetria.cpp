@@ -92,6 +92,10 @@ int entrada_le() {
 #include <strings.h>
 #include <fcntl.h>
 #include <unistd.h>
+#ifdef ARDUINO_ARCH_ESP32
+#include <esp_netif.h>
+#include <esp_arduino_version.h>
+#endif
 #if WIFI_SERVE_PAINEL
 #include "src/painel_gz.h"
 #endif
@@ -626,6 +630,29 @@ static void dnsPasso() {
 }
 #endif
 
+// Servidor DHCP da rede própria: sem ele, o aparelho entra na rede mas fica sem endereço (169.254.x.x no Windows) e não
+// fala com o robô (o painel cai na hora, o navegador não abre o 192.168.4.1 e a porta de rede some da IDE). No robô, em
+// 09/11, foi o que aconteceu. A conferência roda a cada 2 s com a rede no ar e religa o servidor parado.
+static const char* dhcpEstado() {
+#ifdef ARDUINO_ARCH_ESP32
+  esp_netif_t* n = esp_netif_get_handle_from_ifkey("WIFI_AP_DEF");
+  esp_netif_dhcp_status_t st;
+  if (!n || esp_netif_dhcps_get_status(n, &st) != ESP_OK) return "sem interface";
+  return st == ESP_NETIF_DHCP_STARTED ? "ligado" : "parado";
+#else
+  return "ligado";
+#endif
+}
+static void dhcpConfere() {
+#ifdef ARDUINO_ARCH_ESP32
+  esp_netif_t* n = esp_netif_get_handle_from_ifkey("WIFI_AP_DEF");
+  esp_netif_dhcp_status_t st;
+  if (!n || esp_netif_dhcps_get_status(n, &st) != ESP_OK || st == ESP_NETIF_DHCP_STARTED) return;
+  esp_err_t e = esp_netif_dhcps_start(n);
+  Log.printf("! WiFi: o servidor DHCP do robo estava parado (os aparelhos ficavam sem endereco); religado: %s\n", esp_err_to_name(e));
+#endif
+}
+
 // memória livre (no computador, nos testes, 0)
 static uint32_t memLivre() {
 #ifdef ARDUINO_ARCH_ESP32
@@ -665,6 +692,15 @@ void telemetria_init() {
       if (!tNovaTentativa) tNovaTentativa = 1;
       return;
     }
+    // endereço e DHCP da rede própria configurados de forma explícita: o servidor DHCP para e volta com a faixa
+    // 192.168.4.2 em diante e com o DNS no robô (o do portal)
+    IPAddress ipAp(192, 168, 4, 1), mascara(255, 255, 255, 0);
+#if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
+    bool cfg = WiFi.softAPConfig(ipAp, ipAp, mascara, IPAddress(192, 168, 4, 2), ipAp);
+#else
+    bool cfg = WiFi.softAPConfig(ipAp, ipAp, mascara);
+#endif
+    if (!cfg) Log.println(F("! WiFi: a configuracao do endereco e do DHCP da rede propria falhou"));
   }
   esp_wifi_set_bandwidth(sta ? WIFI_IF_STA : WIFI_IF_AP, WIFI_BW_HT20);   // canal de 20 MHz: mais estável que o de 40 MHz em 2,4 GHz
   WiFi.setSleep(false);                       // sem economia de energia = menor atraso
@@ -729,6 +765,7 @@ void telemetria_wifi_info() {
              modoSta ? "roteador" : "rede propria (AP)", modoSta ? WIFI_STA_SSID : WIFI_AP_SSID, ip.toString().c_str(),
              telemetria_paineis(), ajustes().wifi_leve ? "Wi-Fi leve (D a 100 ms, Q e A a 250 ms, mapa a 500 ms)" : "stream completo a 20 ms",
              (unsigned long)descartes);
+  if (!modoSta) Log.printf("# WiFi: %d aparelho(s) na rede | servidor DHCP %s\n", WiFi.softAPgetStationNum(), dhcpEstado());
 #if OTA_WIFI
 #ifdef ARDUINO_ARCH_ESP32
   Log.printf("# memoria livre %u bytes (menor desde o boot %u, maior bloco %u)\n", (unsigned)ESP.getFreeHeap(),
@@ -799,6 +836,8 @@ void telemetria_passo() {
       estados_aparelho_na_rede(n > 0);     // com aparelho na rede, a partida automática espera (estados.cpp)
     }
   }
+  static uint32_t tDhcp = 0;
+  if (!modoSta && agora - tDhcp >= 2000) { tDhcp = agora; dhcpConfere(); }
   if (ipEntregue) {
     uint32_t a = ipEntregue; ipEntregue = 0;
     Log.printf("# WiFi: aparelho recebeu o endereco %u.%u.%u.%u do robo (DHCP)\n", (unsigned)(a & 0xFF), (unsigned)((a >> 8) & 0xFF),

@@ -26,6 +26,7 @@ typedef void (*EventoFalso)(arduino_event_id_t, arduino_event_info_t);
 struct IPAddress {
   std::string txt;
   IPAddress(const char* t = "0.0.0.0") : txt(t) {}
+  IPAddress(int a, int b, int c, int d) { char t[16]; snprintf(t, sizeof(t), "%d.%d.%d.%d", a, b, c, d); txt = t; }
   std::string toString() const { return txt; }
 };
 
@@ -102,6 +103,8 @@ struct WiFiFalso {
   bool disconnect(bool) { return true; }
   bool setTxPower(int p) { txPower = p; return true; }
   int  softAPgetStationNum() { return estacoes; }
+  int  apConfigs = 0;                    // vezes que o endereço e o DHCP da rede própria foram configurados
+  bool softAPConfig(IPAddress, IPAddress, IPAddress) { apConfigs++; return true; }
   EventoFalso evento = nullptr;          // o teste chama para simular o DHCP entregando um endereço
   int  onEvent(EventoFalso f, arduino_event_id_t) { evento = f; return 1; }
   int  txPower = 0, estacoes = 0, aps = 0;
