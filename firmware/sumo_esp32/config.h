@@ -662,6 +662,16 @@ inline float tof_alvo_longe_mm(const CfgToF& s) {
 #ifndef WIFI_DNS_PORTAL
 #define WIFI_DNS_PORTAL   1
 #endif
+// Mapa do rastreador sob demanda (09/11): com o rádio ligado e o robô parado, a memória do mapa (uns 78 KB) fica para a
+// rede. No robô, com o mapa e a localização na memória, sobravam 51 KB em pedaços de no máximo 6,6 KB, e a rede não
+// entregava endereço ao PC (169.254.x.x) nem atendia o painel. O rádio desliga 1 s antes do fim da contagem e o mapa é
+// montado nesse momento (uns 40 ms), então a luta é igual. Enquanto o mapa está guardado, os 7 ToF continuam na linha D
+// e todas as calibrações funcionam; a estimativa do oponente usa a fusão simples e o radar fica sem a mancha do mapa.
+// Pela USB, o painel conectado sem aparelho na rede Wi-Fi desliga o rádio e monta o mapa (modo USB, tudo completo);
+// "wifi on" e "wifi off" trocam de modo. Com WIFI_NA_LUTA 1 (rádio na luta), o mapa fica sempre montado.
+#ifndef WIFI_LIBERA_MAPA
+#define WIFI_LIBERA_MAPA  (!WIFI_NA_LUTA && FUSAO_BAYES)
+#endif
 #ifndef WIFI_DNS_PORTA
 #define WIFI_DNS_PORTA    53
 #endif

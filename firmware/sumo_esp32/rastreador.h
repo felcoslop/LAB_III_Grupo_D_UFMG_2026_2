@@ -29,6 +29,9 @@
 #define RAST_NR  ((TOF_ALCANCE_MM + 50) / 20 + 1)
 
 bool  rastreador_init();     // alocação e pré-cálculo das tabelas (uns 75 KB de RAM e 40 ms no boot)
+// Devolve a memória do mapa (Wi-Fi ligado com o robô parado: a rede precisa dela). Só a tarefa dos sensores chama, entre
+// dois passos; a estimativa publicada passa a "sem oponente" e o mapa do painel some até o próximo rastreador_init.
+void  rastreador_libera();
 void  rastreador_zera();     // mapa de volta para "pode estar em qualquer lugar"
 // Rascunho do passo (uns 17 KB) emprestado ao aprendizado dos ToF, que roda com o robô parado; nullptr se não houver
 // rastreador ou se o pedido não couber. Quem pede garante que o rastreador_passo não roda enquanto usa a memória.

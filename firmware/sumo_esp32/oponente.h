@@ -121,4 +121,9 @@ int16_t  tof_alcance_preto(float sinal);       // até onde um oponente preto ap
 
 void     oponente_funde(Oponente& op);// preenchimento de P.op a partir das leituras
 bool     oponente_bayes();            // true quando o rastreador bayesiano está em uso (FUSAO_BAYES 1)
+// Mapa do rastreador sob demanda: com o Wi-Fi ligado e o robô parado, a memória do mapa (uns 78 KB) fica para a rede;
+// o rádio desliga antes da largada e o mapa volta na hora. O pedido sai do loop e a tarefa dos sensores atende entre
+// dois ciclos (nunca no meio de um passo do rastreador nem com o rascunho emprestado ao aprendizado dos ToF).
+void     tof_mapa(bool ligado);       // pede o mapa montado (true) ou a memória devolvida (false)
+bool     tof_mapa_ativo();            // true com o mapa montado e em uso
 int16_t  tof_cru(uint8_t i);          // última medida corrigida sem mediana (-1 nada, -2 sem medida)

@@ -34,3 +34,6 @@ bool     telemetria_wifi_ligado();// true enquanto o rádio está ligado
 void     telemetria_wifi_desliga(const char* motivo);   // desliga o rádio (comando "wifi off" e partida sem painel)
 void     telemetria_wifi_info();  // linha do terminal com rede, endereço, painéis e linhas descartadas
 uint32_t telemetria_descartes_wifi(); // linhas de dados não enviadas pelo WiFi por causa da rede cheia
+void     telemetria_wifi_liga();  // comando "wifi on": o rádio volta, com o robô parado (o mapa do rastreador sai antes)
+int      telemetria_aparelhos();  // aparelhos na rede própria na última conferida (0 sem rádio)
+bool     entrada_da_usb();        // true quando o último caractere do entrada_le() veio da USB (e não do Wi-Fi)

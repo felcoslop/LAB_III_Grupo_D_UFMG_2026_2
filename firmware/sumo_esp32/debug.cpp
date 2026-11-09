@@ -91,7 +91,7 @@ static void ajuda() {
 #endif
   Log.println(F("# go | stop          inicia (5 s) / para a maquina de estados"));
   Log.println(F("# s1 | s0            liga/desliga stream para o painel (HTML)"));
-  Log.println(F("# wifi | wifi off    rede, endereco e paineis conectados / desliga o radio (USAR_WIFI 1)"));
+  Log.println(F("# wifi | wifi off | wifi on   rede e paineis / desliga o radio (modo USB, rastreador completo) / liga de novo"));
   Log.println(F("# ============================================"));
 }
 
@@ -863,10 +863,20 @@ static void executa(char* c) {
   else if (!strcmp(c, "ajuste") || !strncmp(c, "ajuste ", 7)) ajuste(c + (c[6] ? 7 : 6));
   else if (!strcmp(c, "go"))     { estados_iniciar(); Log.println(F("# start: contagem de 5 s")); }
   else if (!strcmp(c, "stop"))   { estados_parar();   Log.println(F("# parado")); }
-  else if (!strcmp(c, "s1") || !strcmp(c, "geo") || !strcmp(c, "cfg")) { modoStream = modoStream || !strcmp(c, "s1"); streamCabecalho(); }
+  else if (!strcmp(c, "s1") || !strcmp(c, "geo") || !strcmp(c, "cfg")) {
+    modoStream = modoStream || !strcmp(c, "s1");
+#if USAR_WIFI && WIFI_LIBERA_MAPA
+    // painel conectado pela USB (ele manda o s1 ao abrir a porta) sem ninguém na rede Wi-Fi: modo USB, com o rádio
+    // desligado e o mapa do rastreador montado; "wifi on" volta ao Wi-Fi
+    if (!strcmp(c, "s1") && entrada_da_usb() && telemetria_wifi_ligado() && telemetria_aparelhos() == 0)
+      telemetria_wifi_desliga("painel pela USB sem aparelho na rede Wi-Fi: modo USB, com o rastreador completo (\"wifi on\" volta ao Wi-Fi)");
+#endif
+    streamCabecalho();
+  }
   else if (!strcmp(c, "s0"))     modoStream = false;
   else if (!strcmp(c, "wifi"))     telemetria_wifi_info();
-  else if (!strcmp(c, "wifi off")) { if (telemetria_wifi_ligado()) telemetria_wifi_desliga("comando wifi off"); else telemetria_wifi_info(); }
+  else if (!strcmp(c, "wifi off")) { if (telemetria_wifi_ligado()) telemetria_wifi_desliga("comando wifi off (modo USB, com o rastreador completo)"); else telemetria_wifi_info(); }
+  else if (!strcmp(c, "wifi on"))  telemetria_wifi_liga();
   else Log.printf("! comando desconhecido: %s (digite help)\n", c);
 }
 
