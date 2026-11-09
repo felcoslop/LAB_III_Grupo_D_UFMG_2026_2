@@ -431,8 +431,11 @@ O jeito mais simples, no computador ou no celular: entre na rede `SUMO-ROBO` (se
 
 O painel funciona no celular só pelo Wi-Fi (o celular não tem a Web Serial da USB). A página se ajusta à tela, e o controle remoto tem as setas na tela.
 
-1. Conecte o celular na rede `SUMO-ROBO` (senha `sumo1234`). Se o Android avisar que a rede não tem internet, escolha manter a conexão; se a página não abrir, desligue os dados móveis.
-2. Abra `http://192.168.4.1` no navegador. O robô entrega o painel, que conecta sozinho.
+1. Conecte o celular na rede `SUMO-ROBO` (senha `sumo1234`).
+2. Toque no aviso "Fazer login na rede" que o celular mostra (no iPhone, a janela abre sozinha): o painel abre e conecta sozinho.
+3. Sem o aviso, abra `http://192.168.4.1` ou `http://sumo.robo` no navegador.
+
+Desde 09/11 o robô tem um portal de rede (`WIFI_DNS_PORTAL`): um DNS responde todo nome com o IP do robô, e o teste de internet que o celular faz ao entrar numa rede recebe um redirecionamento para o painel. No robô, o celular entrava na rede (o terminal mostrava o aparelho), mas o `http://192.168.4.1` não abria: como a rede do robô não tem internet, o Android manda o navegador pela operadora, e o pedido nunca chega ao robô. A janela do aviso fica presa ao Wi-Fi, então o painel abre mesmo com os dados móveis ligados; no navegador comum, os dados móveis desligados resolvem. O terminal da USB mostra cada passo: `# WiFi: 1 aparelho(s) na rede`, `# WiFi: teste de internet de 192.168.4.2 (/generate_204): redirecionado para o painel`, `# WiFi: pedido GET / de 192.168.4.2`, `# WiFi: painel entregue (51 KB em 900 ms)` e `# WiFi: painel conectado de 192.168.4.2`. Sem a linha do pedido, o pedido não chegou ao robô; com o pedido e sem a entrega, a linha seguinte diz onde a entrega parou.
 
 | Oponente à vista (rumo ATACAR) | Arena vazia (rumo PROCURAR) |
 |---|---|

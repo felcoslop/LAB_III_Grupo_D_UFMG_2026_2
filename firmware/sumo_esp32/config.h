@@ -653,6 +653,18 @@ inline float tof_alvo_longe_mm(const CfgToF& s) {
 #ifndef WIFI_SERVE_PAINEL
 #define WIFI_SERVE_PAINEL 1
 #endif
+// Portal da rede (09/11): na rede própria, um DNS responde todo nome com o IP do robô, e o teste de internet do celular
+// (generate_204 no Android, hotspot-detect.html no iPhone, connecttest.txt no Windows) recebe um redirecionamento para o
+// painel. O celular mostra "Fazer login na rede" e abre o painel numa janela presa ao Wi-Fi, mesmo com os dados móveis
+// ligados: no robô, o celular entrava na rede e o http://192.168.4.1 não abria, porque o Android manda o navegador pela
+// operadora quando a rede Wi-Fi não tem internet. http://sumo.robo também abre o painel. Só fora da luta, como o resto do
+// rádio. WIFI_DNS_PORTA muda só nos testes do computador (a porta 53 pede administrador).
+#ifndef WIFI_DNS_PORTAL
+#define WIFI_DNS_PORTAL   1
+#endif
+#ifndef WIFI_DNS_PORTA
+#define WIFI_DNS_PORTA    53
+#endif
 // Gravação do firmware pelo Wi-Fi (OTA, biblioteca ArduinoOTA que já vem no core do ESP32), só com USAR_WIFI 1. Com o
 // computador na rede do robô, a IDE mostra em Ferramentas > Porta uma porta de rede ("sumo at 192.168.4.1") e pede a
 // senha OTA_SENHA ao carregar. O painel também grava (cartão "Gravar firmware pelo Wi-Fi"): ele manda o .bin de "Exportar

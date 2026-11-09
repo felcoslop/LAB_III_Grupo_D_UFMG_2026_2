@@ -42,6 +42,7 @@ public:
   int available() { int n = 0; if (fd() >= 0) ioctl(fd(), FIONREAD, &n); return n; }
   int read() { unsigned char c; return fd() >= 0 && ::recv(fd(), &c, 1, MSG_DONTWAIT) == 1 ? c : -1; }
   int read(uint8_t* b, size_t n) { if (fd() < 0) return -1; ssize_t r = ::recv(fd(), b, n, MSG_DONTWAIT); return r > 0 ? (int)r : 0; }
+  IPAddress remoteIP() { return IPAddress("192.168.4.2"); }
   void setNoDelay(bool on) { int v = on; if (fd() >= 0) setsockopt(fd(), IPPROTO_TCP, TCP_NODELAY, &v, sizeof(v)); }
   void stop() { if (s && s->fd >= 0) { ::close(s->fd); s->fd = -1; } }
   size_t write(uint8_t c) override { return write(&c, 1); }

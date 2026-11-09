@@ -21,6 +21,10 @@
 #include "Update.h"
 #include "esp_system.h"
 #include "esp_ota_ops.h"
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <unistd.h>
 #include "config.h"
 #include "telemetria.h"
 #include "estados.h"
@@ -551,6 +555,58 @@ int main() {
     po.fecha();
   }
 
+#if WIFI_DNS_PORTAL
+  // ---- portal da rede: o DNS responde todo nome com o IP do robô, e o teste de internet do celular vira o painel
+  {
+    const size_t npos = std::string::npos;
+    estadoFalso = ESPERA;
+    if (!telemetria_wifi_ligado()) { telemetria_init(); bombeia(5); }
+    int u = socket(AF_INET, SOCK_DGRAM, 0);
+    struct sockaddr_in rob; memset(&rob, 0, sizeof(rob));
+    rob.sin_family = AF_INET; rob.sin_port = htons(WIFI_DNS_PORTA); rob.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    auto pergunta = [&](const char* nome, uint8_t tipo, uint8_t* resp) {
+      uint8_t q[300] = {0x12, 0x34, 0x01, 0x00, 0, 1, 0, 0, 0, 0, 0, 1};   // RD, uma pergunta e um registro EDNS
+      int n = 12;
+      const char* p = nome;
+      while (*p) { const char* f = strchr(p, '.'); int l = f ? (int)(f - p) : (int)strlen(p); q[n++] = l; memcpy(q + n, p, l); n += l; p += l + (f ? 1 : 0); }
+      q[n++] = 0; q[n++] = 0; q[n++] = tipo; q[n++] = 0; q[n++] = 1;
+      const uint8_t opt[11] = {0, 0, 41, 0x10, 0, 0, 0, 0, 0, 0, 0}; memcpy(q + n, opt, 11); n += 11;
+      sendto(u, q, n, 0, (struct sockaddr*)&rob, sizeof(rob));
+      int r = -1;
+      for (int i = 0; i < 50 && r < 0; i++) { bombeia(1); r = (int)recv(u, resp, 300, MSG_DONTWAIT); }
+      return r;
+    };
+    uint8_t resp[300];
+    int n = pergunta("connectivitycheck.gstatic.com", 1, resp);
+    confere(n >= 16 && resp[0] == 0x12 && resp[1] == 0x34 && (resp[2] & 0x80) && resp[7] == 1 &&
+            resp[n - 4] == 192 && resp[n - 3] == 168 && resp[n - 2] == 4 && resp[n - 1] == 1,
+            "DNS do portal: o nome do teste de internet aponta para o robô (192.168.4.1)", n);
+    n = pergunta("sumo.robo", 1, resp);
+    confere(n >= 16 && resp[7] == 1 && resp[n - 1] == 1, "DNS do portal: sumo.robo também aponta para o robô", n);
+    n = pergunta("connectivitycheck.gstatic.com", 28, resp);
+    confere(n > 12 && (resp[2] & 0x80) && resp[7] == 0, "DNS do portal: pergunta AAAA recebe resposta sem endereço", n);
+    close(u);
+    // o teste de internet do Android chega pelo nome e é redirecionado para o painel
+    usb.clear();
+    Cliente t; t.abre(); t.manda("GET /generate_204 HTTP/1.1\r\nHost: connectivitycheck.gstatic.com\r\n\r\n"); drena(t, 40);
+    confere(t.tem("302 Found") && t.tem("Location: http://192.168.4.1/") && usb.find("teste de internet de 192.168.4.2") != npos,
+            "teste de internet do celular: redirecionado para o painel, com aviso no terminal");
+    t.fecha(); bombeia(5);
+    Cliente ip; ip.abre(); ip.manda("GET /hotspot-detect.html HTTP/1.1\r\nHost: captive.apple.com\r\n\r\n"); drena(ip, 40);
+    confere(ip.tem("302 Found"), "teste de internet do iPhone: redirecionado para o painel");
+    ip.fecha(); bombeia(5);
+    // os endereços do painel valem com qualquer nome no Host, e a página aparece no terminal com o fim da entrega
+    usb.clear();
+    Cliente pg; pg.abre(); pg.manda("GET / HTTP/1.1\r\nHost: sumo.robo\r\n\r\n");
+    for (int i = 0; i < 20000 && !pg.fechado(); i++) { bombeia(1); pg.le(); }
+    confere(pg.tem("200 OK") && pg.tem("Content-Encoding: gzip") && usb.find("# WiFi: pedido GET / de 192.168.4.2") != npos &&
+            usb.find("# WiFi: painel entregue") != npos, "http://sumo.robo entrega o painel, com o pedido e a entrega no terminal");
+    pg.fecha(); bombeia(5);
+    Cliente pi; pi.abre(); pi.manda("GET /ping HTTP/1.1\r\nHost: connectivitycheck.gstatic.com\r\n\r\n"); drena(pi, 40);
+    confere(pi.tem("pong"), "o /ping do painel responde com qualquer nome no Host");
+    pi.fecha(); bombeia(5);
+  }
+#endif
   // ---- aparelhos na rede: a máquina de estados fica sabendo (a partida automática espera)
   {
     estadoFalso = ESPERA; telemetria_init(); bombeia(5);
