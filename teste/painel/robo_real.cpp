@@ -32,6 +32,11 @@ UpdateFalso Update;
 int g_reinicios = 0;
 bool g_particao_ota = true;
 void estados_aparelho_na_rede(bool) {}
+// mapa do rastreador sob demanda (oponente.cpp): aqui o pedido é atendido na hora
+static bool mapaAtivo = true;
+static int  mapaPedidos = 0;
+void tof_mapa(bool ligado) { mapaAtivo = ligado; mapaPedidos++; }
+bool tof_mapa_ativo() { return mapaAtivo; }
 Estado estado_atual() { return ESPERA; }
 bool estados_teste_ativo() { return false; }
 bool estados_alinha_ativo() { return false; }

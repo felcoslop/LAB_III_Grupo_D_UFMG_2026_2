@@ -146,6 +146,7 @@ static volatile int16_t ultZ[TOF_MAX];
 static int16_t  alcance[TOF_MAX];      // maior leitura que ainda fica dentro do raio TOF_ALCANCE_MM em volta do robô
 static uint16_t seqUsado[TOF_MAX];     // última medida já entregue ao rastreador
 static bool     usaBayes = false;    // true quando o rastreador conseguiu memória e está ativo
+static volatile int8_t mapaPedido = -1;   // pedido do loop para a tarefa dos sensores: 1 montar o mapa, 0 devolver, -1 nada
 static uint32_t tPasso = 0;          // momento do último passo do rastreador
 
 // perfil do oponente (claro ou escuro): orçamento de tempo de cada medida e tempo para perder o alvo
@@ -737,8 +738,12 @@ uint8_t tof_init() {
     if (abs(TOF[i].ang) < menor) { menor = abs(TOF[i].ang); idxCentro = i; }
 
 #if FUSAO_BAYES
-  // o rastreador é criado só uma vez; num segundo tof_init o mapa apenas recomeça
-  if (!usaBayes) {
+  // o rastreador é criado só uma vez; num segundo tof_init o mapa apenas recomeça. Com o Wi-Fi ligado no boot, o pedido
+  // de devolver a memória já chegou (telemetria_init vem antes): o mapa fica para a largada, depois do rádio desligar
+  if (!usaBayes && mapaPedido == 0) {
+    mapaPedido = -1;
+    Log.println(F("# rastreador: mapa guardado enquanto o Wi-Fi esta ligado (a memoria fica para a rede; ele volta 1 s antes da largada)"));
+  } else if (!usaBayes) {
     uint32_t t0 = millis();
     usaBayes = rastreador_init();
     if (usaBayes) Log.printf("# rastreador bayesiano: oponente %d mm, mapa %dx%d pronto em %lu ms\n",
@@ -1046,8 +1051,32 @@ static void passoRastreador() {
 #endif
 }
 
+// Atendimento do pedido de mapa (tof_mapa), entre dois ciclos da tarefa dos sensores: nada do rastreador está rodando e o
+// loop só lê as cópias publicadas. Com o rascunho emprestado ao aprendizado dos ToF, o pedido espera o fim dele.
+static void atendeMapa() {
+#if FUSAO_BAYES
+  int8_t pm = mapaPedido;
+  if (pm < 0 || aprendendo || apEmprestado) return;
+  mapaPedido = -1;
+  if (pm == 1 && !usaBayes) {
+    uint32_t t0 = millis();
+    usaBayes = rastreador_init();
+    if (usaBayes) { rastreador_zera(); tPasso = millis(); }
+    if (usaBayes) Log.printf("# rastreador: mapa montado em %lu ms (radio desligado)\n", (unsigned long)(millis() - t0));
+    else          Log.println(F("! rastreador: sem memoria para o mapa, usando a fusao simples"));
+  } else if (pm == 0 && usaBayes) {
+    usaBayes = false;
+    rastreador_libera();
+    Log.println(F("# rastreador: mapa guardado, memoria livre para o Wi-Fi (fusao simples ate o radio desligar)"));
+  }
+#endif
+}
+void tof_mapa(bool ligado) { mapaPedido = ligado ? 1 : 0; }
+bool tof_mapa_ativo() { return usaBayes; }
+
 // Um ciclo completo da tarefa dos sensores (núcleo 0), com o I2C reservado.
 static void tofCiclo() {
+  atendeMapa();
   if (escuroPedido != escuroAtual) {              // troca de perfil pedida pela chave DIP 4
     bool e = escuroPedido;
     for (uint8_t i = 0; i < N_TOF; i++) {

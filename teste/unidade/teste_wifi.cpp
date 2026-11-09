@@ -47,6 +47,11 @@ int g_reinicios = 0;
 bool g_particao_ota = true;
 static bool aparelhoAvisado = false;          // o que o telemetria.cpp avisou à máquina de estados
 void estados_aparelho_na_rede(bool sim) { aparelhoAvisado = sim; }
+// mapa do rastreador sob demanda (oponente.cpp): aqui o pedido é atendido na hora
+static bool mapaAtivo = true;
+static int  mapaPedidos = 0;
+void tof_mapa(bool ligado) { mapaAtivo = ligado; mapaPedidos++; }
+bool tof_mapa_ativo() { return mapaAtivo; }
 static Estado estadoFalso = ESPERA;
 Estado estado_atual() { return estadoFalso; }
 static bool testeAtivo = false, alinhaAtivo = false;
@@ -620,6 +625,24 @@ int main() {
     confere(usb.find("# WiFi: aparelho recebeu o endereco 192.168.4.2 do robo (DHCP)") != std::string::npos,
             "endereço entregue pelo DHCP aparece no terminal");
   }
+#if WIFI_LIBERA_MAPA
+  // ---- mapa do rastreador sob demanda: guardado com o rádio ligado, montado com ele desligado
+  {
+    estadoFalso = ESPERA;
+    if (!telemetria_wifi_ligado()) { telemetria_init(); bombeia(5); }
+    confere(!mapaAtivo, "rádio ligado: o mapa do rastreador sai da memória antes da rede");
+    telemetria_wifi_desliga("teste do mapa"); bombeia(5);
+    confere(mapaAtivo, "rádio desligado: o mapa do rastreador volta");
+    // "wifi on" na luta espera a ESPERA; parado, o rádio volta e o mapa sai de novo
+    estadoFalso = CONTAGEM; usb.clear();
+    telemetria_wifi_liga(); bombeia(50);
+    confere(!telemetria_wifi_ligado() && mapaAtivo, "wifi on fora da ESPERA espera o robô parar");
+    estadoFalso = ESPERA; bombeia(50);
+    confere(telemetria_wifi_ligado() && !mapaAtivo, "wifi on com o robô parado: rádio ligado e mapa guardado");
+    usb.clear(); telemetria_wifi_info();
+    confere(usb.find("mapa do rastreador guardado") != std::string::npos, "\"wifi\" mostra o mapa guardado");
+  }
+#endif
   // ---- aparelhos na rede: a máquina de estados fica sabendo (a partida automática espera)
   {
     estadoFalso = ESPERA; telemetria_init(); bombeia(5);

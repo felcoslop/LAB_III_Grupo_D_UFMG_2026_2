@@ -198,6 +198,16 @@ static void zeraMapa() {
   est.existe = rExiste;
 }
 
+void rastreador_libera() {
+  if (!p) return;
+  TRAVA();
+  memset(&estPub, 0, sizeof(estPub));
+  estPub.distSensor = -1;
+  mapaN = 0;
+  DESTRAVA();
+  libera();
+}
+
 void* rastreador_rascunho(size_t bytes) { return q && bytes <= (size_t)NC * sizeof(float) ? (void*)q : nullptr; }
 
 // Alocação e pré-cálculo de todas as tabelas; chamada uma vez pelo tof_init (oponente.cpp).

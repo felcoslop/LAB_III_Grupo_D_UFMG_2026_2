@@ -74,11 +74,13 @@ static void __attribute__((unused)) anelPoe(char c) {
   uint16_t prox = (anelFim + 1) % sizeof(anel);
   if (prox != anelIni) { anel[anelFim] = c; anelFim = prox; }   // com o anel cheio o caractere é perdido
 }
+static bool daUsb = false;              // origem do último caractere lido
 int entrada_le() {
-  if (Serial.available()) return Serial.read();
-  if (anelIni != anelFim) { char c = anel[anelIni]; anelIni = (anelIni + 1) % sizeof(anel); return (uint8_t)c; }
+  if (Serial.available()) { daUsb = true; return Serial.read(); }
+  if (anelIni != anelFim) { daUsb = false; char c = anel[anelIni]; anelIni = (anelIni + 1) % sizeof(anel); return (uint8_t)c; }
   return -1;
 }
+bool entrada_da_usb() { return daUsb; }
 
 #if USAR_WIFI
 #include <WiFi.h>
@@ -95,6 +97,9 @@ int entrada_le() {
 #ifdef ARDUINO_ARCH_ESP32
 #include <esp_netif.h>
 #include <esp_arduino_version.h>
+#endif
+#if WIFI_LIBERA_MAPA
+#include "oponente.h"
 #endif
 #if WIFI_SERVE_PAINEL
 #include "src/painel_gz.h"
@@ -143,6 +148,7 @@ static uint32_t   tVoltaEspera = 0;      // começo da ESPERA depois da luta
 static bool       modoSta = false;       // true quando entrou no roteador, false na rede própria
 static uint32_t   tNovaTentativa = 0;    // rede própria que não subiu: nova tentativa neste instante (0 = nenhuma)
 static int        nEstacoes = 0;         // aparelhos na rede própria na última conferida
+static bool       querLigar = false;     // comando "wifi on" esperando o robô parado
 static char       ipTxt[16] = "192.168.4.1";   // endereço do robô na rede (o redirecionamento do portal manda para ele)
 static uint32_t   tLogPortal = 0;        // último aviso de redirecionamento no terminal (os celulares repetem o teste)
 static uint32_t   tLogPing = 0;          // último aviso de /ping no terminal
@@ -665,6 +671,14 @@ static uint32_t memLivre() {
 // Inicialização do WiFi. Com WIFI_STA_SSID preenchido, o ESP32 tenta o roteador por até 8 s;
 // sem conexão, ele cria a rede própria (modo AP).
 void telemetria_init() {
+#if WIFI_LIBERA_MAPA
+  // a memória do mapa do rastreador (uns 78 KB) sai antes do rádio: com ela ocupada, a rede ficava sem memória contínua
+  // (maior bloco livre de 6,6 KB no robô, em 09/11), o PC entrava na rede sem receber endereço e o servidor do painel
+  // não atendia. No boot o mapa ainda não existe e o pedido só impede a montagem (oponente.cpp, tof_init).
+  tof_mapa(false);
+  for (uint32_t t0 = millis(); tof_mapa_ativo() && millis() - t0 < 300;) delay(2);
+  if (tof_mapa_ativo()) Log.println(F("! WiFi: o mapa do rastreador nao saiu da memoria a tempo; a rede pode falhar"));
+#endif
   static bool eventoRegistrado = false;
   if (!eventoRegistrado) { WiFi.onEvent(aoEventoWifi, ARDUINO_EVENT_WIFI_AP_STAIPASSIGNED); eventoRegistrado = true; }
   tNovaTentativa = 0;
@@ -688,6 +702,9 @@ void telemetria_init() {
       Log.printf("! WiFi: a rede propria \"%s\" nao subiu (memoria livre %u bytes); nova tentativa em 3 s\n", WIFI_AP_SSID,
                  (unsigned)memLivre());
       WiFi.mode(WIFI_OFF);
+#if WIFI_LIBERA_MAPA
+      tof_mapa(true);                         // sem rádio, o mapa volta (a nova tentativa devolve de novo)
+#endif
       tNovaTentativa = millis() + 3000;
       if (!tNovaTentativa) tNovaTentativa = 1;
       return;
@@ -756,16 +773,30 @@ void telemetria_wifi_desliga(const char* motivo) {
   WiFi.disconnect(true);
   WiFi.mode(WIFI_OFF);
   Log.printf("# radio parado em %lu ms\n", (unsigned long)(millis() - t0));
+#if WIFI_LIBERA_MAPA
+  tof_mapa(true);                             // rádio fora: o mapa do rastreador volta (na largada, 1 s antes do fim da contagem)
+#endif
 }
 
+void telemetria_wifi_liga() {
+  if (ligado) { telemetria_wifi_info(); return; }
+  querLigar = true;
+  Log.println(F("# WiFi: ligando o radio (o mapa do rastreador sai da memoria; so com o robo parado, em ESPERA)"));
+}
+int telemetria_aparelhos() { return ligado ? nEstacoes : 0; }
+
 void telemetria_wifi_info() {
-  if (!ligado) { Log.println(F("# WiFi desligado (USAR_WIFI 1, mas o radio foi desligado; reinicie o ESP32 para ligar de novo)")); return; }
+  if (!ligado) { Log.println(F("# WiFi desligado (USAR_WIFI 1, mas o radio foi desligado; \"wifi on\" liga de novo, com o robo parado)")); return; }
   IPAddress ip = modoSta ? WiFi.localIP() : WiFi.softAPIP();
   Log.printf("# WiFi: %s | rede \"%s\" | IP %s | %u painel(is) conectado(s) | %s | linhas descartadas %lu\n",
              modoSta ? "roteador" : "rede propria (AP)", modoSta ? WIFI_STA_SSID : WIFI_AP_SSID, ip.toString().c_str(),
              telemetria_paineis(), ajustes().wifi_leve ? "Wi-Fi leve (D a 100 ms, Q e A a 250 ms, mapa a 500 ms)" : "stream completo a 20 ms",
              (unsigned long)descartes);
   if (!modoSta) Log.printf("# WiFi: %d aparelho(s) na rede | servidor DHCP %s\n", WiFi.softAPgetStationNum(), dhcpEstado());
+#if WIFI_LIBERA_MAPA
+  Log.printf("# WiFi: mapa do rastreador %s\n", tof_mapa_ativo() ? "montado (a rede pode ficar sem memoria)"
+                                                                  : "guardado enquanto o radio esta ligado (volta 1 s antes da largada)");
+#endif
 #if OTA_WIFI
 #ifdef ARDUINO_ARCH_ESP32
   Log.printf("# memoria livre %u bytes (menor desde o boot %u, maior bloco %u)\n", (unsigned)ESP.getFreeHeap(),
@@ -780,6 +811,8 @@ void telemetria_wifi_info() {
 // requisição por vez e lê só o que já chegou, guardando a primeira linha e pulando os cabeçalhos.
 void telemetria_passo() {
   if (!ligado) {
+    // "wifi on" do terminal ou do painel pela USB: o rádio volta com o robô parado
+    if (querLigar && estado_atual() == ESPERA) { querLigar = false; telemetria_init(); return; }
     // rede própria que não subiu: nova tentativa, só com o robô parado
     if (tNovaTentativa && (int32_t)(millis() - tNovaTentativa) >= 0 && estado_atual() == ESPERA) { telemetria_init(); return; }
 #if WIFI_VOLTA_NA_ESPERA
@@ -900,4 +933,6 @@ bool     telemetria_wifi_ligado() { return false; }
 void     telemetria_wifi_desliga(const char*) {}
 void     telemetria_wifi_info() { Log.println(F("# WiFi desligado no firmware (USAR_WIFI 0 em config.h)")); }
 uint32_t telemetria_descartes_wifi() { return 0; }
+void     telemetria_wifi_liga() { telemetria_wifi_info(); }
+int      telemetria_aparelhos() { return 0; }
 #endif
