@@ -625,6 +625,10 @@ inline float tof_alvo_longe_mm(const CfgToF& s) {
 // Potência do rádio: o robô fica a 1 ou 2 m do computador, e a potência baixa corta os picos de corrente do rádio, que
 // com o USB e os ToF ligados derrubam a tensão e fazem a rede aparecer sem aceitar conexão (WIFI_POWER_19_5dBm é o máximo)
 #define WIFI_TX_POTENCIA  WIFI_POWER_8_5dBm
+// Entrega do painel (página de 51 KB e vista 3D de 154 KB) aos poucos: WIFI_PAINEL_PEDACOS pedaços de 1436 bytes por volta, e só com mais de
+// WIFI_HEAP_MIN bytes livres, para a pilha do Wi-Fi não ficar sem memória no meio (a rede caía ao abrir o painel)
+#define WIFI_PAINEL_PEDACOS 2
+#define WIFI_HEAP_MIN     20000
 #define WIFI_DESLIGA_SEM_PAINEL 1        // 1: a luta desliga o rádio (com WIFI_NA_LUTA 1, só sem painel conectado)
 // Na luta o rádio sai sempre (Felipe, 05/11: nada de perder processamento nem precisão por causa do Wi-Fi): no fim da
 // contagem ele desliga com painel conectado ou não e com qualquer opção gravada, e o núcleo 0 fica só com os ToF e o
@@ -642,14 +646,17 @@ inline float tof_alvo_longe_mm(const CfgToF& s) {
 // navegador, sem copiar o painel_sumo.html e sem servidor no computador. A página já escolhe o Wi-Fi e conecta sozinha.
 // Como a página e o robô ficam no mesmo endereço, o navegador não pede a permissão de acesso à rede local nem bloqueia a
 // conexão, o que pode acontecer com o painel aberto do disco ou de outro computador. O painel vai comprimido no firmware
-// (src/painel_gz.h, uns 200 KB de flash, gerado pelo ferramentas/gera_painel.py) e sai aos poucos, sem segurar o loop, só
-// com o robô em ESPERA. WIFI_SERVE_PAINEL 0 tira a página do firmware (o painel aberto do disco continua valendo).
+// (src/painel_gz.h, uns 205 KB de flash, gerado pelo ferramentas/gera_painel.py) e sai aos poucos, sem segurar o loop, só
+// com o robô em ESPERA. Desde 09/11 a página sai sem o three.js (51 KB em vez de 204 KB: no robô, a rede caiu ao abrir a
+// página inteira), e a vista 3D (/3d.js) só sai quando o botão da página pede. WIFI_SERVE_PAINEL 0 tira a página do
+// firmware (o painel aberto do disco continua valendo).
 #ifndef WIFI_SERVE_PAINEL
 #define WIFI_SERVE_PAINEL 1
 #endif
 // Gravação do firmware pelo Wi-Fi (OTA, biblioteca ArduinoOTA que já vem no core do ESP32), só com USAR_WIFI 1. Com o
 // computador na rede do robô, a IDE mostra em Ferramentas > Porta uma porta de rede ("sumo at 192.168.4.1") e pede a
-// senha OTA_SENHA ao carregar. Cuidados: o robô só atende o pedido em ESPERA (sem teste mov/pwm e sem o alinhamento; na
+// senha OTA_SENHA ao carregar. O painel também grava (cartão "Gravar firmware pelo Wi-Fi"): ele manda o .bin de "Exportar
+// binário compilado" num POST /ota, sem depender da porta de rede da IDE. Cuidados: o robô só atende o pedido em ESPERA (sem teste mov/pwm e sem o alinhamento; na
 // luta o pedido nem é lido), os motores param no começo da gravação, e o firmware novo vai para a outra metade da memória:
 // o robô só troca de firmware se ele chegar inteiro e conferido, senão continua com o antigo. Precisa de uma tabela de
 // partições com duas metades para o programa (na IDE, Partition Scheme "Minimal SPIFFS (1.9MB APP with OTA)"; o padrão
@@ -948,6 +955,13 @@ inline Ajustes& ajustes() {
 #endif
 #define RUSH_CONFIRMA_MS      250
 #define RUSH_ARRANCADA_MAX_MS 2000   // segurança: a arrancada acaba nesse tempo (o dojô de 77 cm cruza em uns 1,6 s)
+// Fim da arrancada sem oponente à frente: depois de RUSH_LIVRE_MM sem ver o oponente, a fração RUSH_VEL_FIM da velocidade,
+// para o robô parar na faixa do outro lado. Largando atrás da linha Shikiri, de frente para o centro, a faixa do outro
+// lado fica a uns 43 a 55 cm de andar; 30 cm com tudo deixam folga para a frenagem. Com o oponente visto, segue com tudo.
+#ifndef RUSH_LIVRE_MM
+#define RUSH_LIVRE_MM         300
+#endif
+#define RUSH_VEL_FIM          0.5f
 #define ABERTURA_FLANCO_DEG   25
 #define T_ABERTURA_FLANCO_MS  700
 // Abertura do Flank até a linha (pedido do Felipe, 04/11 e 05/11): na largada, esteja o oponente onde estiver, curva de
@@ -997,17 +1011,51 @@ inline Ajustes& ajustes() {
 //     em ~0,45 s, no meio do pivô, e pega a lateral: a sequência do Genesis 2 com pivôs de 45 graus fez 78 vitórias e
 //     77 derrotas; com estes valores (pivô de 25 graus, retas de 40 e 100 mm e virando de frente para a investida),
 //     111 e 4. Fica para o teste no dojô de verdade (#define ZIG_MODO 1, ou -DZIG_MODO=1 na compilação).
+//   3 (padrão desde 09/11, pedido do Felipe) zigue-zague em volta da linha de largada, como o livro descreve: o robô larga
+//     mais ou menos no centro, de frente para o adversário, e a linha da largada é a referência. Pivô para a diagonal da
+//     frente de um lado (ZIG_DIAG_DEG da linha), reta até ficar ZIG_LATERAL_MM para esse lado, contrapulso, pivô para a
+//     diagonal do outro lado, reta que volta à linha e passa ZIG_LATERAL_MM para o outro lado, e assim por diante, sempre
+//     com as rodas em 100%. O rumo de cada perna é fixo (a linha mais ou menos a diagonal): no modo 2 ele seguia o
+//     ângulo medido do oponente a cada volta, e no robô a oscilação dessa medida deixava a frente virando sem parar. Nas
+//     primeiras ZIG_VIRADAS_CEGO viradas o oponente visto longe não muda nada; só o contato, um ToF colado na frente ou o
+//     oponente a menos de ZIG_PERTO_MM levam ao ataque. Depois delas, o oponente visto leva à mira e ao ataque; sem ele,
+//     o zigue-zague segue até ZIG3_T_MAX_MS, até ZIG_FRENTE_MAX_MM à frente da largada ou até a borda ficar a menos de
+//     ZIG_LIVRE_MIN_MM na frente. No modo 3 não há zigue-zague no meio da luta (ZIG_NA_LUTA vale só para os modos 1 e 2).
 #ifndef ZIG_MODO
-#define ZIG_MODO              2
+#define ZIG_MODO              3
 #endif
+#ifndef ZIG_DIAG_DEG
+#define ZIG_DIAG_DEG          45    // modo 3: ângulo de cada perna com a linha de largada (45: diagonal da frente)
+#endif
+#ifndef ZIG_LATERAL_MM
+#define ZIG_LATERAL_MM        100   // modo 3: quanto o robô sai para cada lado da linha (a primeira perna só sai dela)
+#endif
+#ifndef ZIG_VIRADAS_CEGO
+#define ZIG_VIRADAS_CEGO      2     // modo 3: viradas em que o oponente visto longe não interrompe o zigue-zague (com
+                                    // 45 graus e 10 cm, a segunda acaba a uns 30 cm da largada; a terceira não cabe)
+#endif
+#ifndef ZIG_PERTO_MM
+#define ZIG_PERTO_MM          250   // modo 3: oponente visto a menos disso (do sensor até a face dele): vira de frente
+                                    // e ataca (a 480 mm/s, 25 cm é o tempo de virar de frente antes de ele bater na lateral)
+#endif
+#define ZIG_REF_MAX_DEG       30    // modo 3: oponente visto na largada a até isso da frente: a linha vai até ele
+#ifndef ZIG_FRENTE_MAX_MM
+#define ZIG_FRENTE_MAX_MM     350   // modo 3: o zigue-zague acaba depois de andar isso para a frente da largada (a faixa
+#endif                              // do outro lado fica a uns 40 cm na largada mais perto do centro)
+#define ZIG_LIVRE_MIN_MM      180   // modo 3: borda (pela localização) mais perto que isso na frente: fim do zigue-zague
+#define ZIG3_T_MAX_MS         4000  // modo 3: segurança, o zigue-zague inteiro não passa disso
+#define ZIG3_PIVO_MAX_MS      500   // modo 3: segurança de cada pivô (90 graus levam uns 0,25 s)
+#define ZIG3_RETA_MAX_MS      1200  // modo 3: segurança de cada reta (a perna de 28 cm leva uns 0,7 s)
+#define ZIG3_CORRIGE_DPS      60    // modo 3: correção máxima de giro na reta, para manter o rumo da perna
 #define ZIG_DESVIO_DEG        30    // modo 2: rumo de cada perna, para um lado do oponente
 #define ZIG_PERNA_MM          100   // modo 2: comprimento de cada perna (a primeira tem a metade)
 #define ZIG_VEL               1.0f  // modo 2: fração da velocidade máxima
 #define ZIG_ANG_MAX_DEG       70    // modo 2: oponente aberto além disso, mira
 #define ZIG_ATAQUE_MM         200   // os dois: oponente a menos disso (no modo 1, centrado), ataque direto
-#define ZIG_LADO              0     // lado da primeira perna: 0 sorteado na largada, 1 esquerda, -1 direita,
-                                    // 2 longe do lado do oponente, 3 para o lado do oponente
-#define ZIG_NA_LUTA           1     // 1: o zigue-zague volta no meio da luta, com o oponente longe e na frente
+#ifndef ZIG_LADO
+#define ZIG_LADO              1     // lado da primeira perna: 1 esquerda (Felipe, 09/11), -1 direita, 0 sorteado na
+#endif                              // largada, 2 longe do lado do oponente, 3 para o lado do oponente
+#define ZIG_NA_LUTA           1     // modos 1 e 2: o zigue-zague volta no meio da luta, com o oponente longe e na frente
 #define ZIG_LUTA_MIN_MM       260   // distância mínima até o oponente para o zigue-zague no meio da luta
 #define T_ZIG_MAX_MS          1500  // segurança: o zigue-zague inteiro não passa disso
 #define ZIG_GIRO1_DEG         25    // modo 1: primeiro pivô, a partir da linha até o oponente
@@ -1015,8 +1063,10 @@ inline Ajustes& ajustes() {
 #define ZIG_GIRO2_DEG         15    // modo 1: segundo pivô, até este ângulo além do oponente, do outro lado
 #define ZIG_GIRO2_SEGUE       1     // modo 1: o alvo do segundo pivô acompanha o oponente visto durante o pivô
 #define ZIG_RETA2_MM          100   // modo 1: segunda reta (no Genesis 2, o dobro do tempo da primeira)
-#define ZIG_FREIO_MAX_MS      60    // modo 1: contrapulso até as rodas pararem, no máximo isso (o Genesis 2 usa 30 ms)
-#define ZIG_INVESTIDA_MM      400   // modo 1: oponente vindo rápido (APROX_RAPIDA_MMS) mais perto que isso: vira de
+#define ZIG_FREIO_MAX_MS      60    // modos 1 e 3: contrapulso até as rodas pararem, no máximo isso (o Genesis 2 usa 30 ms)
+#ifndef ZIG_INVESTIDA_MM
+#define ZIG_INVESTIDA_MM      400   // modos 1 e 3: oponente vindo rápido (APROX_RAPIDA_MMS) mais perto que isso: vira de
+#endif
                                     // frente e recebe com o torque todo; 0 desliga
 
 // ============================================================================
@@ -1082,7 +1132,13 @@ inline Ajustes& ajustes() {
 #define ANTI_TRAVA_T_QUENTE_MS 600  // o mesmo com o motor quente (limite térmico ligado)
 #define ANTI_TRAVA_TOL_MM    25     // tolerância da distância da caixa (erro do rastreador perto de 10 mm)
 #define ANTI_TRAVA_TOL_DEG   12     // tolerância do lado da caixa (erro do rastreador de 3 a 8 graus na frente)
-#define ANTI_TRAVA_PERTO_MM  60     // menor leitura do oponente até isso (ou contato) conta como encostado
+// Menor leitura do oponente até ANTI_TRAVA_PERTO_MM (ou contato) conta como encostado. O FC fica 31 mm atrás da ponta
+// da rampa, e no robô o VL53L0X ainda soma o erro de distância do alvo escuro e a face do oponente fica atrás da rampa
+// dele: com 60 mm, o empurrão de frente do Rush e do Flank às vezes nem contava como encostado, e a recua só saía no
+// Fan out, que encosta pela quina (Felipe, 05/11). 100 mm cobre a rampa e o erro sem pegar oponente solto à frente.
+#ifndef ANTI_TRAVA_PERTO_MM
+#define ANTI_TRAVA_PERTO_MM  100
+#endif
 #define ANTI_TRAVA_FORA_MS   150    // saída da tolerância mais curta que isso (salto da estimativa) não zera a janela
 #define ANTI_TRAVA_PAUSA_MS  1000   // depois de uma manobra, tempo até a próxima detecção
 #define ANTI_TRAVA_LIVRE_MM  150    // espaço mínimo atrás para a ré da manobra lateral

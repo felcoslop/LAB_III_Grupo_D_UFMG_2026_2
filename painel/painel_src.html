@@ -284,6 +284,17 @@ code{font:12px var(--mono);background:#0d1418;padding:0 4px;border-radius:4px}
   <div class="note" id="cfgNota"></div>
 </div>
 
+<div class="card" id="cardOta">
+  <h2>Gravar firmware pelo Wi-Fi <span class="sp"></span><span class="pill" id="otaPill">só pelo Wi-Fi</span></h2>
+  <div class="row" style="margin-top:0">
+    <input type="file" id="otaArq" accept=".bin">
+    <button id="otaGrava" class="pri" disabled>Gravar no robô</button>
+    <progress id="otaBarra" max="100" value="0" style="flex:1;min-width:120px"></progress>
+    <span id="otaTxt" class="mut"></span>
+  </div>
+  <div class="note">Na Arduino IDE, <b>Sketch → Exportar binário compilado</b> (Ctrl+Alt+S) cria o <code>sumo_esp32.ino.bin</code> na pasta <code>build</code> do sketch; é esse o arquivo (o <code>.bootloader.bin</code>, o <code>.partitions.bin</code> e o <code>.merged.bin</code> não servem). Com o painel conectado pelo Wi-Fi e o robô parado (ESPERA), escolha o arquivo e clique em <b>Gravar no robô</b>: o robô para os motores, recebe e confere o firmware (uns 20 s) e reinicia com ele, e o painel volta a conectar sozinho. Um erro no meio não estraga nada, porque o firmware antigo continua. O Partition Scheme do robô precisa ser o "Minimal SPIFFS (1.9MB APP with OTA)", gravado uma vez pela USB. A porta de rede "sumo" da IDE (senha sumo-ota) também grava, quando aparece.</div>
+</div>
+
 <div class="grid2">
 <div class="card">
   <h2>Sensores de borda (TCRT5000) <span class="sp"></span>
@@ -1459,231 +1470,262 @@ function desenha2d() {
 }
 
 // ============================== 3D ==============================
-// eixos: robô (x frente, y esquerda, z cima) -> three (X = -y, Y = z, Z = -x)
-const T = (x, y, z) => new THREE.Vector3(-y, z, -x);
-const v3 = $("v3d"), c3 = $("c3d");
-const ren = new THREE.WebGLRenderer({canvas: c3, antialias: true});
-ren.setPixelRatio(window.devicePixelRatio || 1);
-const cena = new THREE.Scene(); cena.background = new THREE.Color(0x070b0e);
-const cam = new THREE.PerspectiveCamera(45, 1, 1, 10000);
-const ctl = new THREE.OrbitControls(cam, c3);
-ctl.enableDamping = true; ctl.target.set(0, 20, -150);
-cena.add(new THREE.AmbientLight(0xffffff, 0.55));
-const luz = new THREE.DirectionalLight(0xffffff, 0.8); luz.position.set(300, 800, 400); cena.add(luz);
-let grupo = new THREE.Group(); cena.add(grupo);
-const dinam = new THREE.Group(); cena.add(dinam);
-let caps = [], capGeo = null, regMesh = null, alvoMesh = null, lbls = [], bordas3d = [], mapaMesh = null, mapaChave = "";
-const seta3d = new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 30, 0), 150, 0x6fb6ff, 40, 24);
-seta3d.visible = false; dinam.add(seta3d);
+// O painel do disco (painel_sumo.html) traz o three.js embutido e a vista 3D começa na hora. O painel que o robô entrega pelo
+// Wi-Fi vem sem ele (uns 50 KB em vez de 204 KB, para a rede do robô não engasgar ao abrir a página) e busca a vista 3D no
+// robô (/3d.js) só quando o botão "Carregar a vista 3D" pede. Até lá, as quatro funções abaixo não fazem nada.
+let cena3d = () => {}, mapa3d = () => {}, desenha3d = () => {}, vista = () => {};
+let tem3d = false;
+function inicia3d() {
+  if (tem3d || !window.THREE) return;
+  tem3d = true;
+  const aviso = $("aviso3d"); if (aviso) aviso.remove();
+  // eixos: robô (x frente, y esquerda, z cima) -> three (X = -y, Y = z, Z = -x)
+  const T = (x, y, z) => new THREE.Vector3(-y, z, -x);
+  const v3 = $("v3d"), c3 = $("c3d");
+  const ren = new THREE.WebGLRenderer({canvas: c3, antialias: true});
+  ren.setPixelRatio(window.devicePixelRatio || 1);
+  const cena = new THREE.Scene(); cena.background = new THREE.Color(0x070b0e);
+  const cam = new THREE.PerspectiveCamera(45, 1, 1, 10000);
+  const ctl = new THREE.OrbitControls(cam, c3);
+  ctl.enableDamping = true; ctl.target.set(0, 20, -150);
+  cena.add(new THREE.AmbientLight(0xffffff, 0.55));
+  const luz = new THREE.DirectionalLight(0xffffff, 0.8); luz.position.set(300, 800, 400); cena.add(luz);
+  let grupo = new THREE.Group(); cena.add(grupo);
+  const dinam = new THREE.Group(); cena.add(dinam);
+  let caps = [], capGeo = null, regMesh = null, alvoMesh = null, lbls = [], bordas3d = [], mapaMesh = null, mapaChave = "";
+  const seta3d = new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 30, 0), 150, 0x6fb6ff, 40, 24);
+  seta3d.visible = false; dinam.add(seta3d);
 
-function vista(tipo) {
-  if (tipo === "topo") { cam.position.set(0, 1100, -148); ctl.target.set(0, 0, -150); }   // levemente atrás: frente fica para cima
-  else if (tipo === "lado") { cam.position.set(-700, 120, -150); ctl.target.set(0, 30, -150); }
-  else { cam.position.set(-380, 420, 420); ctl.target.set(0, 20, -150); }
-  ctl.update();
-}
-function capaUnit(meio, seg) {        // calota de raio 1, eixo +x (robô), meio-ângulo "meio" graus
-  const pos = [], idx = [];
-  const nr = seg, na = seg * 2;
-  pos.push(1, 0, 0);
-  for (let r = 1; r <= nr; r++) {
-    const th = rad(meio) * r / nr;
-    for (let a = 0; a < na; a++) {
-      const ph = 2 * Math.PI * a / na;
-      pos.push(Math.cos(th), Math.sin(th) * Math.cos(ph), Math.sin(th) * Math.sin(ph));
+  function vistaR(tipo) {
+    if (tipo === "topo") { cam.position.set(0, 1100, -148); ctl.target.set(0, 0, -150); }   // levemente atrás: frente fica para cima
+    else if (tipo === "lado") { cam.position.set(-700, 120, -150); ctl.target.set(0, 30, -150); }
+    else { cam.position.set(-380, 420, 420); ctl.target.set(0, 20, -150); }
+    ctl.update();
+  }
+  function capaUnit(meio, seg) {        // calota de raio 1, eixo +x (robô), meio-ângulo "meio" graus
+    const pos = [], idx = [];
+    const nr = seg, na = seg * 2;
+    pos.push(1, 0, 0);
+    for (let r = 1; r <= nr; r++) {
+      const th = rad(meio) * r / nr;
+      for (let a = 0; a < na; a++) {
+        const ph = 2 * Math.PI * a / na;
+        pos.push(Math.cos(th), Math.sin(th) * Math.cos(ph), Math.sin(th) * Math.sin(ph));
+      }
     }
-  }
-  for (let a = 0; a < na; a++) idx.push(0, 1 + a, 1 + (a + 1) % na);
-  for (let r = 1; r < nr; r++) for (let a = 0; a < na; a++) {
-    const p = 1 + (r - 1) * na + a, q = 1 + (r - 1) * na + (a + 1) % na, p2 = p + na, q2 = q + na;
-    idx.push(p, p2, q2, p, q2, q);
-  }
-  const g = new THREE.BufferGeometry();
-  // converte (x frente, y esq, z cima) -> three
-  const P = []; for (let i = 0; i < pos.length; i += 3) { const v = T(pos[i], pos[i + 1], pos[i + 2]); P.push(v.x, v.y, v.z); }
-  g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setIndex(idx); g.computeVertexNormals();
-  return g;
-}
-function cena3d() {
-  cena.remove(grupo); grupo = new THREE.Group(); cena.add(grupo);
-  lbls.forEach(l => l.el.remove()); lbls = [];
-  const c = S.corpo;
-  // chão com grade e anéis
-  const grid = new THREE.GridHelper(2000, 40, 0x22333d, 0x141e25); grupo.add(grid);
-  for (let d = 100; d <= 800; d += 100) {
-    const pts = []; for (let a = 0; a <= 64; a++) { const t = 2 * Math.PI * a / 64; pts.push(T(d * Math.cos(t), d * Math.sin(t), 0.5)); }
-    grupo.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({color: 0x2b3f4b})));
-  }
-  // corpo
-  const L = c.f + c.t, Wd = c.e + c.d;
-  const banc = c.nome === "BANCADA";
-  // no robô o corpo fica translúcido, para os sensores dentro do contorno (atrás da rampa e nas laterais) aparecerem
-  const corpo = new THREE.Mesh(new THREE.BoxGeometry(Wd, c.h, L), banc ? new THREE.MeshLambertMaterial({color: 0xeeeeee})
-    : new THREE.MeshLambertMaterial({color: 0x39424a, transparent: true, opacity: 0.28, depthWrite: false}));
-  corpo.position.copy(T((c.f - c.t) / 2, (c.e - c.d) / 2, c.h / 2)); grupo.add(corpo);
-  if (!banc) {
-    const ar = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(Wd, c.h, L)), new THREE.LineBasicMaterial({color: 0x6b7a85}));
-    ar.position.copy(corpo.position); grupo.add(ar);
-  }
-  if (c.roda > 0 && c.bitola > 0) {
-    [1, -1].forEach(l => {
-      const r = new THREE.Mesh(new THREE.CylinderGeometry(c.roda / 2, c.roda / 2, c.rodaL, 28), new THREE.MeshLambertMaterial({color: 0x22262a}));
-      r.rotation.z = Math.PI / 2; r.position.copy(T(0, l * c.bitola / 2, c.roda / 2)); grupo.add(r);
-    });
-  }
-  const frente = new THREE.Mesh(new THREE.BoxGeometry(Wd, 2, 2), new THREE.MeshLambertMaterial({color: 0x111111}));
-  frente.position.copy(T(c.f, (c.e - c.d) / 2, c.h + 1)); grupo.add(frente);
-  // sensores, palitos e cones
-  caps = [];
-  capGeo = capaUnit(MEIO, 8);
-  for (let i = 0; i < N(); i++) {
-    const g = S.geo[i], cor = new THREE.Color(CORES[i]), Hl = lenteZ(g);
-    const eixo = new THREE.Group(); eixo.position.copy(T(g.x, g.y, Hl)); eixo.rotation.y = rad(g.a); grupo.add(eixo);
-    // placa atrás da lente: deitada (25 mm na horizontal) ou de pé, como o TE e o TD no robô montado
-    const pcb = new THREE.Mesh(g.pe ? new THREE.BoxGeometry(PCB_H, PCB_L, PCB_E) : new THREE.BoxGeometry(PCB_L, PCB_H, PCB_E),
-      new THREE.MeshLambertMaterial({color: 0x7b2d8e}));
-    pcb.position.set(0, 0, 1.8); eixo.add(pcb);
-    const chip = new THREE.Mesh(g.pe ? new THREE.BoxGeometry(2.4, 4.4, 1) : new THREE.BoxGeometry(4.4, 2.4, 1), new THREE.MeshLambertMaterial({color: 0x050505}));
-    chip.position.set(0, 0, 0.5); eixo.add(chip);
-    if (banc) {                             // bancada: palito colado na protoboard
-      const palito = new THREE.Mesh(new THREE.BoxGeometry(12, Hl + 2, 2), new THREE.MeshLambertMaterial({color: 0xd8b98a}));
-      palito.position.set(0, -(Hl + 2) / 2 + 2, 3.6); eixo.add(palito);
-    } else {                                // robô: suporte de PLA (SS_* do CAD), 26 x 16,5 mm deitado ou 13 x 32 mm de pé
-      const sup = new THREE.Mesh(g.pe ? new THREE.BoxGeometry(13, 32, 3.5) : new THREE.BoxGeometry(26, 16.5, 3.5),
-        new THREE.MeshLambertMaterial({color: 0xd8b98a}));
-      sup.position.set(0, g.pe ? 0 : 0.5, 4.4); eixo.add(sup);
-    }
-    // cone de visão (vértice na lente)
-    const Lc = alcSensor(g);
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(Lc * Math.tan(rad(MEIO)), Lc, 40, 1, true),
-      new THREE.MeshBasicMaterial({color: cor, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false}));
-    cone.rotation.x = Math.PI / 2; cone.position.set(0, 0, -Lc / 2); eixo.add(cone);
-    // calota da leitura (escala = distância)
-    const cap = new THREE.Mesh(capGeo, new THREE.MeshLambertMaterial({color: cor, transparent: true, opacity: 0.75, side: THREE.DoubleSide}));
-    const capG = new THREE.Group(); capG.position.copy(T(g.x, g.y, Hl)); capG.rotation.y = rad(g.a); capG.add(cap); capG.visible = false;
-    grupo.add(capG); caps.push({g: capG, cone});
-    const el = document.createElement("div"); el.className = "lbl3d"; el.style.color = CORES[i]; v3.appendChild(el);
-    lbls.push({el, p: T(g.x + 6 * Math.cos(rad(g.a)), g.y + 6 * Math.sin(rad(g.a)), Hl + 14), i});
-  }
-  // sensores de borda: caixinha do TCRT5000 + disco no chão que acende
-  bordas3d = [];
-  for (let i = 0; i < S.bg.length; i++) {
-    const g = S.bg[i];
-    const caixa = new THREE.Mesh(new THREE.BoxGeometry(10, 7, 6), new THREE.MeshLambertMaterial({color: 0x1b2a6b}));
-    caixa.position.copy(T(g.x, g.y, g.alt + 3.5)); grupo.add(caixa);
-    const placa = new THREE.Mesh(new THREE.BoxGeometry(14, 1.6, 32), new THREE.MeshLambertMaterial({color: 0x1d4fa8}));
-    placa.position.copy(T(g.x, g.y - Math.sign(g.y) * 11, g.alt + 7.8)); placa.rotation.y = Math.PI / 2; grupo.add(placa);
-    const disco = new THREE.Mesh(new THREE.CircleGeometry(16, 24), new THREE.MeshBasicMaterial({color: 0xff3030, transparent: true, opacity: 0.8, depthWrite: false}));
-    disco.rotation.x = -Math.PI / 2; disco.position.copy(T(g.x, g.y, 0.8)); grupo.add(disco);
-    bordas3d.push({caixa, disco});
-  }
-  const elA = document.createElement("div"); elA.className = "lbl3d"; elA.style.color = "#ff6b6b"; v3.appendChild(elA);
-  lbls.push({el: elA, alvo: true});
-  if (!alvoMesh) {                          // oponente: caixa L x L (altura 60 mm), escala ajustada a cada quadro
-    alvoMesh = new THREE.Group();
-    const cx = new THREE.BoxGeometry(1, 1, 1);
-    const corpoOp = new THREE.Mesh(cx, new THREE.MeshLambertMaterial({color: 0xff4646, transparent: true, opacity: 0.45, depthWrite: false}));
-    const arestas = new THREE.LineSegments(new THREE.EdgesGeometry(cx), new THREE.LineBasicMaterial({color: 0xff8080}));
-    alvoMesh.add(corpoOp); alvoMesh.add(arestas);
-    dinam.add(alvoMesh);
-  }
-}
-// mapa de probabilidade no chão: um quadrilátero por célula, cor/transparência por nível
-function mapa3d() {
-  const M = S.mapa; if (!M) return;
-  const chave = [M.nb, M.nr, M.r0, M.dr].join(",");
-  if (chave !== mapaChave) {
-    if (mapaMesh) { dinam.remove(mapaMesh); mapaMesh.geometry.dispose(); }
-    const pos = [], db = 360 / M.nb;
-    for (let R = 0; R < M.nr; R++) for (let m = 0; m < M.nb; m++) {
-      const r0 = M.r0 + R * M.dr, r1 = r0 + M.dr, b0 = rad(-180 + m * db), b1 = rad(-180 + (m + 1) * db);
-      const P = (r, b) => T(r * Math.cos(b), r * Math.sin(b), 1);
-      const a = P(r0, b0), b = P(r1, b0), c = P(r1, b1), d = P(r0, b1);
-      for (const v of [a, b, c, a, c, d]) pos.push(v.x, v.y, v.z);
+    for (let a = 0; a < na; a++) idx.push(0, 1 + a, 1 + (a + 1) % na);
+    for (let r = 1; r < nr; r++) for (let a = 0; a < na; a++) {
+      const p = 1 + (r - 1) * na + a, q = 1 + (r - 1) * na + (a + 1) % na, p2 = p + na, q2 = q + na;
+      idx.push(p, p2, q2, p, q2, q);
     }
     const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 4), 4));
-    mapaMesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide}));
-    dinam.add(mapaMesh); mapaChave = chave;
+    // converte (x frente, y esq, z cima) -> three
+    const P = []; for (let i = 0; i < pos.length; i += 3) { const v = T(pos[i], pos[i + 1], pos[i + 2]); P.push(v.x, v.y, v.z); }
+    g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setIndex(idx); g.computeVertexNormals();
+    return g;
   }
-  const col = mapaMesh.geometry.attributes.color;
-  for (let c = 0; c < M.nb * M.nr; c++) {
-    const lv = M.v[c] / 63, a = M.v[c] >= 3 ? 0.03 + 0.75 * Math.pow(lv, 1.5) : 0;
-    for (let k = 0; k < 6; k++) col.setXYZW(c * 6 + k, 1, (150 - 63 * lv) / 255, 40 / 255, a);
+  function cena3dR() {
+    cena.remove(grupo); grupo = new THREE.Group(); cena.add(grupo);
+    lbls.forEach(l => l.el.remove()); lbls = [];
+    const c = S.corpo;
+    // chão com grade e anéis
+    const grid = new THREE.GridHelper(2000, 40, 0x22333d, 0x141e25); grupo.add(grid);
+    for (let d = 100; d <= 800; d += 100) {
+      const pts = []; for (let a = 0; a <= 64; a++) { const t = 2 * Math.PI * a / 64; pts.push(T(d * Math.cos(t), d * Math.sin(t), 0.5)); }
+      grupo.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({color: 0x2b3f4b})));
+    }
+    // corpo
+    const L = c.f + c.t, Wd = c.e + c.d;
+    const banc = c.nome === "BANCADA";
+    // no robô o corpo fica translúcido, para os sensores dentro do contorno (atrás da rampa e nas laterais) aparecerem
+    const corpo = new THREE.Mesh(new THREE.BoxGeometry(Wd, c.h, L), banc ? new THREE.MeshLambertMaterial({color: 0xeeeeee})
+      : new THREE.MeshLambertMaterial({color: 0x39424a, transparent: true, opacity: 0.28, depthWrite: false}));
+    corpo.position.copy(T((c.f - c.t) / 2, (c.e - c.d) / 2, c.h / 2)); grupo.add(corpo);
+    if (!banc) {
+      const ar = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(Wd, c.h, L)), new THREE.LineBasicMaterial({color: 0x6b7a85}));
+      ar.position.copy(corpo.position); grupo.add(ar);
+    }
+    if (c.roda > 0 && c.bitola > 0) {
+      [1, -1].forEach(l => {
+        const r = new THREE.Mesh(new THREE.CylinderGeometry(c.roda / 2, c.roda / 2, c.rodaL, 28), new THREE.MeshLambertMaterial({color: 0x22262a}));
+        r.rotation.z = Math.PI / 2; r.position.copy(T(0, l * c.bitola / 2, c.roda / 2)); grupo.add(r);
+      });
+    }
+    const frente = new THREE.Mesh(new THREE.BoxGeometry(Wd, 2, 2), new THREE.MeshLambertMaterial({color: 0x111111}));
+    frente.position.copy(T(c.f, (c.e - c.d) / 2, c.h + 1)); grupo.add(frente);
+    // sensores, palitos e cones
+    caps = [];
+    capGeo = capaUnit(MEIO, 8);
+    for (let i = 0; i < N(); i++) {
+      const g = S.geo[i], cor = new THREE.Color(CORES[i]), Hl = lenteZ(g);
+      const eixo = new THREE.Group(); eixo.position.copy(T(g.x, g.y, Hl)); eixo.rotation.y = rad(g.a); grupo.add(eixo);
+      // placa atrás da lente: deitada (25 mm na horizontal) ou de pé, como o TE e o TD no robô montado
+      const pcb = new THREE.Mesh(g.pe ? new THREE.BoxGeometry(PCB_H, PCB_L, PCB_E) : new THREE.BoxGeometry(PCB_L, PCB_H, PCB_E),
+        new THREE.MeshLambertMaterial({color: 0x7b2d8e}));
+      pcb.position.set(0, 0, 1.8); eixo.add(pcb);
+      const chip = new THREE.Mesh(g.pe ? new THREE.BoxGeometry(2.4, 4.4, 1) : new THREE.BoxGeometry(4.4, 2.4, 1), new THREE.MeshLambertMaterial({color: 0x050505}));
+      chip.position.set(0, 0, 0.5); eixo.add(chip);
+      if (banc) {                             // bancada: palito colado na protoboard
+        const palito = new THREE.Mesh(new THREE.BoxGeometry(12, Hl + 2, 2), new THREE.MeshLambertMaterial({color: 0xd8b98a}));
+        palito.position.set(0, -(Hl + 2) / 2 + 2, 3.6); eixo.add(palito);
+      } else {                                // robô: suporte de PLA (SS_* do CAD), 26 x 16,5 mm deitado ou 13 x 32 mm de pé
+        const sup = new THREE.Mesh(g.pe ? new THREE.BoxGeometry(13, 32, 3.5) : new THREE.BoxGeometry(26, 16.5, 3.5),
+          new THREE.MeshLambertMaterial({color: 0xd8b98a}));
+        sup.position.set(0, g.pe ? 0 : 0.5, 4.4); eixo.add(sup);
+      }
+      // cone de visão (vértice na lente)
+      const Lc = alcSensor(g);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(Lc * Math.tan(rad(MEIO)), Lc, 40, 1, true),
+        new THREE.MeshBasicMaterial({color: cor, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false}));
+      cone.rotation.x = Math.PI / 2; cone.position.set(0, 0, -Lc / 2); eixo.add(cone);
+      // calota da leitura (escala = distância)
+      const cap = new THREE.Mesh(capGeo, new THREE.MeshLambertMaterial({color: cor, transparent: true, opacity: 0.75, side: THREE.DoubleSide}));
+      const capG = new THREE.Group(); capG.position.copy(T(g.x, g.y, Hl)); capG.rotation.y = rad(g.a); capG.add(cap); capG.visible = false;
+      grupo.add(capG); caps.push({g: capG, cone});
+      const el = document.createElement("div"); el.className = "lbl3d"; el.style.color = CORES[i]; v3.appendChild(el);
+      lbls.push({el, p: T(g.x + 6 * Math.cos(rad(g.a)), g.y + 6 * Math.sin(rad(g.a)), Hl + 14), i});
+    }
+    // sensores de borda: caixinha do TCRT5000 + disco no chão que acende
+    bordas3d = [];
+    for (let i = 0; i < S.bg.length; i++) {
+      const g = S.bg[i];
+      const caixa = new THREE.Mesh(new THREE.BoxGeometry(10, 7, 6), new THREE.MeshLambertMaterial({color: 0x1b2a6b}));
+      caixa.position.copy(T(g.x, g.y, g.alt + 3.5)); grupo.add(caixa);
+      const placa = new THREE.Mesh(new THREE.BoxGeometry(14, 1.6, 32), new THREE.MeshLambertMaterial({color: 0x1d4fa8}));
+      placa.position.copy(T(g.x, g.y - Math.sign(g.y) * 11, g.alt + 7.8)); placa.rotation.y = Math.PI / 2; grupo.add(placa);
+      const disco = new THREE.Mesh(new THREE.CircleGeometry(16, 24), new THREE.MeshBasicMaterial({color: 0xff3030, transparent: true, opacity: 0.8, depthWrite: false}));
+      disco.rotation.x = -Math.PI / 2; disco.position.copy(T(g.x, g.y, 0.8)); grupo.add(disco);
+      bordas3d.push({caixa, disco});
+    }
+    const elA = document.createElement("div"); elA.className = "lbl3d"; elA.style.color = "#ff6b6b"; v3.appendChild(elA);
+    lbls.push({el: elA, alvo: true});
+    if (!alvoMesh) {                          // oponente: caixa L x L (altura 60 mm), escala ajustada a cada quadro
+      alvoMesh = new THREE.Group();
+      const cx = new THREE.BoxGeometry(1, 1, 1);
+      const corpoOp = new THREE.Mesh(cx, new THREE.MeshLambertMaterial({color: 0xff4646, transparent: true, opacity: 0.45, depthWrite: false}));
+      const arestas = new THREE.LineSegments(new THREE.EdgesGeometry(cx), new THREE.LineBasicMaterial({color: 0xff8080}));
+      alvoMesh.add(corpoOp); alvoMesh.add(arestas);
+      dinam.add(alvoMesh);
+    }
   }
-  col.needsUpdate = true;
+  // mapa de probabilidade no chão: um quadrilátero por célula, cor/transparência por nível
+  function mapa3dR() {
+    const M = S.mapa; if (!M) return;
+    const chave = [M.nb, M.nr, M.r0, M.dr].join(",");
+    if (chave !== mapaChave) {
+      if (mapaMesh) { dinam.remove(mapaMesh); mapaMesh.geometry.dispose(); }
+      const pos = [], db = 360 / M.nb;
+      for (let R = 0; R < M.nr; R++) for (let m = 0; m < M.nb; m++) {
+        const r0 = M.r0 + R * M.dr, r1 = r0 + M.dr, b0 = rad(-180 + m * db), b1 = rad(-180 + (m + 1) * db);
+        const P = (r, b) => T(r * Math.cos(b), r * Math.sin(b), 1);
+        const a = P(r0, b0), b = P(r1, b0), c = P(r1, b1), d = P(r0, b1);
+        for (const v of [a, b, c, a, c, d]) pos.push(v.x, v.y, v.z);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 4), 4));
+      mapaMesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide}));
+      dinam.add(mapaMesh); mapaChave = chave;
+    }
+    const col = mapaMesh.geometry.attributes.color;
+    for (let c = 0; c < M.nb * M.nr; c++) {
+      const lv = M.v[c] / 63, a = M.v[c] >= 3 ? 0.03 + 0.75 * Math.pow(lv, 1.5) : 0;
+      for (let k = 0; k < 6; k++) col.setXYZW(c * 6 + k, 1, (150 - 63 * lv) / 255, 40 / 255, a);
+    }
+    col.needsUpdate = true;
+  }
+  function regiao3d() {
+    if (regMesh) { dinam.remove(regMesh); regMesh.geometry.dispose(); regMesh = null; }
+    const r = S.reg; if (!r) return;
+    const g = S.geo[r.a], Hl = lenteZ(g), d = r.da;
+    const pos = [], idx = [], na = Math.max(2, r.pts.length), nv = 8;
+    for (let a = 0; a < na; a++) {
+      const th = rad(r.th1 + (r.th2 - r.th1) * a / (na - 1));
+      for (let b = 0; b <= nv; b++) {
+        const el = rad(-MEIO + FOV * b / nv);
+        const v = T(g.x + d * Math.cos(el) * Math.cos(th), g.y + d * Math.cos(el) * Math.sin(th), Hl + d * Math.sin(el));
+        pos.push(v.x, v.y, v.z);
+      }
+    }
+    for (let a = 0; a < na - 1; a++) for (let b = 0; b < nv; b++) {
+      const p = a * (nv + 1) + b, q = p + nv + 1; idx.push(p, q, q + 1, p, q + 1, p + 1);
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
+    regMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({color: r.incons ? 0xffcf40 : 0xff4646, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false}));
+    dinam.add(regMesh);
+  }
+  function desenha3dR() {
+    const rc = v3.getBoundingClientRect();
+    if (ren.domElement.width !== Math.round(rc.width * (window.devicePixelRatio || 1))) {
+      ren.setSize(rc.width, rc.height, false); cam.aspect = rc.width / rc.height; cam.updateProjectionMatrix();
+    }
+    for (let i = 0; i < caps.length; i++) {
+      const ve = S.v[i] > 0;
+      caps[i].g.visible = ve;
+      if (ve) caps[i].g.children[0].scale.setScalar(S.v[i]);
+      caps[i].cone.material.opacity = S.ok[i] === false ? 0.02 : ve ? 0.14 : 0.06;
+    }
+    regiao3d();
+    for (let i = 0; i < bordas3d.length; i++) {
+      const conf = S.bmask & (1 << i), cru = S.bcru & (1 << i);
+      bordas3d[i].disco.visible = !!(conf || cru);
+      bordas3d[i].disco.material.color.setHex(conf ? 0xff3030 : 0xf0f0f0);
+      bordas3d[i].caixa.material.color.setHex(conf ? 0xff3030 : 0x1b2a6b);
+    }
+    const t = S.tgt, provavel = provavelOp(t);
+    if (alvoMesh) {
+      alvoMesh.visible = !!(t.visto || provavel);
+      if (alvoMesh.visible) {
+        alvoMesh.position.copy(T(t.cx, t.cy, 30)); alvoMesh.scale.set(S.opLado, 60, S.opLado); alvoMesh.rotation.y = rad(t.ang);
+        alvoMesh.children[0].material.opacity = t.visto ? 0.45 : 0.12;
+      }
+    }
+    // seta do rumo: sai do centro do robô, um pouco acima dele, e aponta para onde ele deve virar
+    if (S.rumo && S.rumo.modo) {
+      const ru = S.rumo, alvo = ru.modo <= 3 && t.cx !== undefined ? Math.hypot(t.cx, t.cy) : 0;
+      const L = Math.max(90, Math.min(alvo ? alvo - S.opLado / 2 : 170, 450));
+      seta3d.position.copy(T(0, 0, S.corpo.h + 22));
+      seta3d.setDirection(T(Math.cos(rad(ru.ang)), Math.sin(rad(ru.ang)), 0).normalize());
+      seta3d.setLength(L, Math.min(45, L * 0.35), 26); seta3d.setColor(new THREE.Color(corRumo(ru.modo)));
+      seta3d.visible = true;
+    } else seta3d.visible = false;
+    if (mapaMesh) { mapaMesh.visible = !!(S.mapa && performance.now() - S.mapa.t < 2000 && forcaMapa() > 0); mapaMesh.material.opacity = forcaMapa(); }
+    ctl.update();
+    ren.render(cena, cam);
+    for (const l of lbls) {
+      let p, txt;
+      if (l.alvo) {
+        if (!(t.visto || provavel)) { l.el.style.display = "none"; continue; }
+        p = T(t.cx, t.cy, 80); txt = `${t.ang.toFixed(0)}°` + (S.bayes && t.sigma > 0 ? ` ±${t.sigma.toFixed(0)}°` : "") + ` · ${(Math.hypot(t.cx, t.cy) / 10).toFixed(0)} cm` + (t.visto ? "" : " (provável)");
+      }
+      else { p = l.p; txt = S.geo[l.i].n + (S.v[l.i] > 0 ? " " + S.v[l.i] : ""); }
+      const q = p.clone().project(cam);
+      if (q.z > 1) { l.el.style.display = "none"; continue; }
+      l.el.style.display = ""; l.el.textContent = txt;
+      l.el.style.left = ((q.x + 1) / 2 * rc.width) + "px"; l.el.style.top = ((1 - q.y) / 2 * rc.height) + "px";
+    }
+  }
+  cena3d = cena3dR; mapa3d = mapa3dR; desenha3d = desenha3dR; vista = vistaR;
+  cena3d(); vista("persp"); mapa3d();
 }
-function regiao3d() {
-  if (regMesh) { dinam.remove(regMesh); regMesh.geometry.dispose(); regMesh = null; }
-  const r = S.reg; if (!r) return;
-  const g = S.geo[r.a], Hl = lenteZ(g), d = r.da;
-  const pos = [], idx = [], na = Math.max(2, r.pts.length), nv = 8;
-  for (let a = 0; a < na; a++) {
-    const th = rad(r.th1 + (r.th2 - r.th1) * a / (na - 1));
-    for (let b = 0; b <= nv; b++) {
-      const el = rad(-MEIO + FOV * b / nv);
-      const v = T(g.x + d * Math.cos(el) * Math.cos(th), g.y + d * Math.cos(el) * Math.sin(th), Hl + d * Math.sin(el));
-      pos.push(v.x, v.y, v.z);
-    }
-  }
-  for (let a = 0; a < na - 1; a++) for (let b = 0; b < nv; b++) {
-    const p = a * (nv + 1) + b, q = p + nv + 1; idx.push(p, q, q + 1, p, q + 1, p + 1);
-  }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
-  regMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({color: r.incons ? 0xffcf40 : 0xff4646, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false}));
-  dinam.add(regMesh);
+// botão da vista 3D no painel entregue pelo robô: o three.js vem do robô (gzip, uns 155 KB, guardado pelo navegador por um dia)
+function pede3d() {
+  const b = $("b3d"), txt = $("t3d");
+  if (b) b.disabled = true;
+  if (txt) txt.textContent = "carregando a vista 3D pelo Wi-Fi...";
+  const sc = document.createElement("script");
+  sc.src = (wifiBase || "") + "/3d.js";
+  sc.onload = () => inicia3d();
+  sc.onerror = () => { if (b) b.disabled = false; if (txt) txt.textContent = "a vista 3D não veio (o robô só entrega parado, em ESPERA); tente de novo"; };
+  document.head.appendChild(sc);
 }
-function desenha3d() {
-  const rc = v3.getBoundingClientRect();
-  if (ren.domElement.width !== Math.round(rc.width * (window.devicePixelRatio || 1))) {
-    ren.setSize(rc.width, rc.height, false); cam.aspect = rc.width / rc.height; cam.updateProjectionMatrix();
-  }
-  for (let i = 0; i < caps.length; i++) {
-    const ve = S.v[i] > 0;
-    caps[i].g.visible = ve;
-    if (ve) caps[i].g.children[0].scale.setScalar(S.v[i]);
-    caps[i].cone.material.opacity = S.ok[i] === false ? 0.02 : ve ? 0.14 : 0.06;
-  }
-  regiao3d();
-  for (let i = 0; i < bordas3d.length; i++) {
-    const conf = S.bmask & (1 << i), cru = S.bcru & (1 << i);
-    bordas3d[i].disco.visible = !!(conf || cru);
-    bordas3d[i].disco.material.color.setHex(conf ? 0xff3030 : 0xf0f0f0);
-    bordas3d[i].caixa.material.color.setHex(conf ? 0xff3030 : 0x1b2a6b);
-  }
-  const t = S.tgt, provavel = provavelOp(t);
-  if (alvoMesh) {
-    alvoMesh.visible = !!(t.visto || provavel);
-    if (alvoMesh.visible) {
-      alvoMesh.position.copy(T(t.cx, t.cy, 30)); alvoMesh.scale.set(S.opLado, 60, S.opLado); alvoMesh.rotation.y = rad(t.ang);
-      alvoMesh.children[0].material.opacity = t.visto ? 0.45 : 0.12;
-    }
-  }
-  // seta do rumo: sai do centro do robô, um pouco acima dele, e aponta para onde ele deve virar
-  if (S.rumo && S.rumo.modo) {
-    const ru = S.rumo, alvo = ru.modo <= 3 && t.cx !== undefined ? Math.hypot(t.cx, t.cy) : 0;
-    const L = Math.max(90, Math.min(alvo ? alvo - S.opLado / 2 : 170, 450));
-    seta3d.position.copy(T(0, 0, S.corpo.h + 22));
-    seta3d.setDirection(T(Math.cos(rad(ru.ang)), Math.sin(rad(ru.ang)), 0).normalize());
-    seta3d.setLength(L, Math.min(45, L * 0.35), 26); seta3d.setColor(new THREE.Color(corRumo(ru.modo)));
-    seta3d.visible = true;
-  } else seta3d.visible = false;
-  if (mapaMesh) { mapaMesh.visible = !!(S.mapa && performance.now() - S.mapa.t < 2000 && forcaMapa() > 0); mapaMesh.material.opacity = forcaMapa(); }
-  ctl.update();
-  ren.render(cena, cam);
-  for (const l of lbls) {
-    let p, txt;
-    if (l.alvo) {
-      if (!(t.visto || provavel)) { l.el.style.display = "none"; continue; }
-      p = T(t.cx, t.cy, 80); txt = `${t.ang.toFixed(0)}°` + (S.bayes && t.sigma > 0 ? ` ±${t.sigma.toFixed(0)}°` : "") + ` · ${(Math.hypot(t.cx, t.cy) / 10).toFixed(0)} cm` + (t.visto ? "" : " (provável)");
-    }
-    else { p = l.p; txt = S.geo[l.i].n + (S.v[l.i] > 0 ? " " + S.v[l.i] : ""); }
-    const q = p.clone().project(cam);
-    if (q.z > 1) { l.el.style.display = "none"; continue; }
-    l.el.style.display = ""; l.el.textContent = txt;
-    l.el.style.left = ((q.x + 1) / 2 * rc.width) + "px"; l.el.style.top = ((1 - q.y) / 2 * rc.height) + "px";
-  }
+function sem3d() {
+  const v = $("v3d"); if (!v || $("aviso3d")) return;
+  const d = document.createElement("div"); d.id = "aviso3d";
+  d.style.cssText = "position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:12px";
+  d.innerHTML = '<button id="b3d" class="pri">Carregar a vista 3D</button><span id="t3d" class="mut">O painel do robô vem sem a vista 3D para abrir rápido pelo Wi-Fi (ela tem uns 155 KB).</span>';
+  v.appendChild(d);
+  $("b3d").onclick = pede3d;
 }
 
 // ============================== SERIAL ==============================
@@ -2107,6 +2149,51 @@ document.addEventListener("keydown", e => {
 $("cTopo").onclick = () => vista("topo"); $("cPersp").onclick = () => vista("persp"); $("cLado").onclick = () => vista("lado");
 if ("serial" in navigator) navigator.serial.addEventListener("disconnect", () => { if (conectado && modo === "usb") { log("[painel] cabo USB desconectado", "e"); desconectar(); } });
 
+// ---- gravação do firmware pelo Wi-Fi: o .bin vai num POST /ota (OTA_WIFI no config.h), com o progresso do envio
+let otaRodando = false;
+function otaUi() {
+  const pronto = conectado && modo === "wifi";
+  $("otaGrava").disabled = !pronto || otaRodando || !$("otaArq").files.length;
+  $("otaArq").disabled = otaRodando;
+  $("otaPill").textContent = otaRodando ? "gravando" : pronto ? "pronto" : "só pelo Wi-Fi";
+  $("otaPill").className = "pill" + (otaRodando ? " demo" : pronto ? " on" : "");
+}
+$("otaArq").onchange = otaUi;
+$("otaGrava").onclick = () => {
+  const f = $("otaArq").files[0];
+  if (!f || !conectado || modo !== "wifi") return;
+  if (!/\.bin$/i.test(f.name) || /bootloader|partitions|merged/i.test(f.name)) {
+    log("[painel] escolha o sumo_esp32.ino.bin (o bootloader, o partitions e o merged não servem)", "e"); return;
+  }
+  otaRodando = true; otaUi();
+  $("otaBarra").value = 0; $("otaTxt").textContent = "enviando...";
+  log(`[painel] gravando ${f.name} (${(f.size / 1024).toFixed(0)} KB) pelo Wi-Fi; não desligue o robô`, "u");
+  const x = new XMLHttpRequest();
+  x.open("POST", wifiBase + "/ota");
+  x.setRequestHeader("Content-Type", "application/octet-stream");
+  x.timeout = 180000;
+  x.upload.onprogress = e => {
+    if (!e.lengthComputable) return;
+    $("otaBarra").value = 100 * e.loaded / e.total;
+    $("otaTxt").textContent = `${(e.loaded / 1024).toFixed(0)} de ${(e.total / 1024).toFixed(0)} KB`;
+  };
+  x.onload = () => {
+    otaRodando = false;
+    const ok = x.status === 200;
+    log("[painel] gravação pelo Wi-Fi: " + (x.responseText || x.status), ok ? "u" : "e");
+    $("otaTxt").textContent = ok ? "gravado; o robô reinicia e o painel volta a conectar" : (x.responseText || "erro " + x.status);
+    otaUi();
+  };
+  x.onerror = x.ontimeout = () => {
+    otaRodando = false;
+    log("[painel] a gravação não chegou ao fim (a conexão caiu); o firmware antigo continua", "e");
+    $("otaTxt").textContent = "não chegou ao fim; o firmware antigo continua";
+    otaUi();
+  };
+  x.send(f);
+};
+setInterval(otaUi, 500);
+if (window.THREE) inicia3d(); else sem3d();
 montaTabela(); montaBorda(); cena3d(); vista("persp"); tam2d(); painel(); painelBorda(); calUi(); alUi(); wsUi(); cfgUi(); ajUi();
 (function loop() { desenha2d(); desenha3d(); requestAnimationFrame(loop); })();
 log("[painel] Pronto. Conecte pela USB (Chrome ou Edge) ou pelo Wi-Fi do robô (firmware com USAR_WIFI 1), ou use o modo demo.", "u");
