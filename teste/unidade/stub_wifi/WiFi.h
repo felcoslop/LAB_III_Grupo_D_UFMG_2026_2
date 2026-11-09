@@ -16,7 +16,7 @@
 #include <errno.h>
 #include <signal.h>
 
-inline void delay(unsigned long) {}
+inline void delay(unsigned long ms) { relogio_us += (uint32_t)(ms * 1000); }   // o relógio do teste anda
 
 struct IPAddress {
   std::string txt;
@@ -41,6 +41,7 @@ public:
   operator bool() { return connected(); }
   int available() { int n = 0; if (fd() >= 0) ioctl(fd(), FIONREAD, &n); return n; }
   int read() { unsigned char c; return fd() >= 0 && ::recv(fd(), &c, 1, MSG_DONTWAIT) == 1 ? c : -1; }
+  int read(uint8_t* b, size_t n) { if (fd() < 0) return -1; ssize_t r = ::recv(fd(), b, n, MSG_DONTWAIT); return r > 0 ? (int)r : 0; }
   void setNoDelay(bool on) { int v = on; if (fd() >= 0) setsockopt(fd(), IPPROTO_TCP, TCP_NODELAY, &v, sizeof(v)); }
   void stop() { if (s && s->fd >= 0) { ::close(s->fd); s->fd = -1; } }
   size_t write(uint8_t c) override { return write(&c, 1); }
@@ -85,7 +86,7 @@ enum { WL_CONNECTED = 3, WL_DISCONNECTED = 6 };
 struct WiFiFalso {
   void persistent(bool) {}
   bool mode(int) { return true; }
-  bool softAP(const char*, const char*, int, int, int) { return true; }
+  bool softAP(const char*, const char*, int, int, int) { aps++; return !apFalha; }
   void begin(const char*, const char*) {}
   int  status() { return WL_DISCONNECTED; }
   bool setSleep(bool) { return true; }
@@ -95,7 +96,8 @@ struct WiFiFalso {
   bool disconnect(bool) { return true; }
   bool setTxPower(int p) { txPower = p; return true; }
   int  softAPgetStationNum() { return estacoes; }
-  int  txPower = 0, estacoes = 0;
+  int  txPower = 0, estacoes = 0, aps = 0;
+  bool apFalha = false;                 // o teste faz a rede própria não subir
 };
 enum { WIFI_POWER_19_5dBm = 78, WIFI_POWER_11dBm = 44, WIFI_POWER_8_5dBm = 34 };
 extern WiFiFalso WiFi;

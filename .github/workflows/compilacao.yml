@@ -126,6 +126,12 @@ jobs:
           g++ -std=c++11 -Wall -Wextra -Werror -DZIG_MODO=1 $INC teste/unidade/teste_estados.cpp \
             $FW/estados.cpp $FW/cinematica.cpp $FW/arena.cpp $FW/chave.cpp $FW/antitrava.cpp -o teste_estados_zig1
           ./teste_estados_zig1
+      # o zigue-zague de pernas fechadas que segue o oponente (ZIG_MODO 2, o padrão até 09/11), que fica como opção
+      - name: Máquina de estados com o zigue-zague de pernas fechadas (ZIG_MODO 2)
+        run: |
+          g++ -std=c++11 -Wall -Wextra -Werror -DZIG_MODO=2 $INC teste/unidade/teste_estados.cpp \
+            $FW/estados.cpp $FW/cinematica.cpp $FW/arena.cpp $FW/chave.cpp $FW/antitrava.cpp -o teste_estados_zig2
+          ./teste_estados_zig2
       # a recua com as conferências da issue #113 (oponente que vem junto, espaço atrás, oponente na beirada), que
       # ficam como opção no config.h desde a issue #117
       - name: Máquina de estados com as conferências da recua (ANTI_TRAVA_RECUA_CONFERE 1)

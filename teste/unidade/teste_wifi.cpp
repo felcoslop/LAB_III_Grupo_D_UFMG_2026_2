@@ -18,6 +18,8 @@
 #include "esp_wifi.h"
 #include "ESPmDNS.h"
 #include "ArduinoOTA.h"
+#include "Update.h"
+#include "esp_system.h"
 #include "esp_ota_ops.h"
 #include "config.h"
 #include "telemetria.h"
@@ -36,7 +38,11 @@ int g_envio_max = 0;                          // limite de bytes por send() do f
 WiFiFalso WiFi;
 MDNSFalso MDNS;
 ArduinoOTAFalso ArduinoOTA;
+UpdateFalso Update;
+int g_reinicios = 0;
 bool g_particao_ota = true;
+static bool aparelhoAvisado = false;          // o que o telemetria.cpp avisou à máquina de estados
+void estados_aparelho_na_rede(bool sim) { aparelhoAvisado = sim; }
 static Estado estadoFalso = ESPERA;
 Estado estado_atual() { return estadoFalso; }
 static bool testeAtivo = false, alinhaAtivo = false;
@@ -227,8 +233,8 @@ int main() {
       if (us > piorPasso) piorPasso = us;
       voltas++;
       if (i % 3 == 0) g.le();                         // o navegador lê mais devagar que o robô manda
-      if (i == 30) { q.abre(); q.manda("GET /ping HTTP/1.1\r\n\r\n"); }
-      if (i > 30 && q.fd >= 0) { q.le(); if (q.tem("pong")) { pingNoMeio = true; q.fecha(); } }
+      if (i == 2) { q.abre(); q.manda("GET /ping HTTP/1.1\r\n\r\n"); }
+      if (i > 2 && q.fd >= 0) { q.le(); if (q.tem("pong")) { pingNoMeio = true; q.fecha(); } }
     }
     g.le();
     size_t fimCab = g.rx.find("\r\n\r\n");
@@ -247,6 +253,19 @@ int main() {
     Cliente h; h.abre(); h.manda("GET /index.html HTTP/1.1\r\n\r\n"); drena(h, 60);
     confere(h.tem("200 OK") && h.tem("Content-Encoding: gzip"), "/index.html também entrega o painel");
     h.fecha(); bombeia(5);
+    // a página vem sem o three.js; a vista 3D sai em /3d.js só quando a página pede
+    confere(PAINEL_GZ_N < 70000, "a página do painel vem leve, sem o three.js (bytes comprimidos)", (double)PAINEL_GZ_N);
+    {
+      Cliente j; j.abre(); j.manda("GET /3d.js HTTP/1.1\r\n\r\n");
+      for (int i = 0; i < 20000 && !j.fechado(); i++) { bombeia(1); j.le(); }
+      j.le();
+      size_t fc = j.rx.find("\r\n\r\n");
+      std::string cab3 = fc == std::string::npos ? "" : j.rx.substr(0, fc), corpo3 = fc == std::string::npos ? "" : j.rx.substr(fc + 4);
+      confere(cab3.find("application/javascript") != std::string::npos && cab3.find("Content-Encoding: gzip") != std::string::npos &&
+              corpo3.size() == PAINEL3D_GZ_N && memcmp(corpo3.data(), PAINEL3D_GZ, PAINEL3D_GZ_N) == 0,
+              "/3d.js entrega a vista 3D (three.js) inteira, em gzip", (double)corpo3.size());
+      j.fecha(); bombeia(5);
+    }
 #if WIFI_NA_LUTA
     ajustes().wifi_luta = true;                       // na luta, com o rádio mantido de propósito
     estadoFalso = BUSCA;
@@ -479,6 +498,49 @@ int main() {
     ArduinoOTA.erro(OTA_RECEIVE_ERROR);
     confere(motoresParados == m0 + 1 && usb.find("! OTA: erro 3") != npos && usb.find("firmware antigo continua") != npos,
             "OTA: erro na gravação para os motores e avisa que o firmware antigo continua");
+    // ---- gravação pelo navegador (POST /ota com o .bin no corpo)
+    {
+      auto post = [&](const std::string& corpo, size_t declarado, bool fechaNoMeio) {
+        Cliente o; o.abre();
+        char cab[160]; snprintf(cab, sizeof(cab), "POST /ota HTTP/1.1\r\nHost: 192.168.4.1\r\nContent-Type: application/octet-stream\r\n"
+                                                  "Content-Length: %u\r\n\r\n", (unsigned)declarado);
+        o.manda(cab); o.manda(corpo);
+        if (fechaNoMeio) shutdown(o.fd, SHUT_WR);
+        for (int i = 0; i < 400 && !o.fechado(); i++) { bombeia(1); o.le(); }
+        o.le(); o.fecha();
+        return o.rx;
+      };
+      std::string fw(200000, '\0');
+      for (size_t i = 0; i < fw.size(); i++) fw[i] = (char)(i * 131 + 7);
+      fw[0] = (char)0xE9;
+      usb.clear(); int m0 = motoresParados, r0 = g_reinicios;
+      std::string rx = post(fw, fw.size(), false);
+      confere(rx.find("200 OK") != npos && Update.gravado == fw && Update.fimOk && g_reinicios == r0 + 1,
+              "OTA pelo navegador: o .bin chega inteiro, é conferido e o robô reinicia", (double)Update.gravado.size());
+      confere(motoresParados > m0 && usb.find("# OTA pelo navegador: recebendo 200000 bytes") != npos && usb.find("# OTA pelo navegador: 100%") != npos,
+              "OTA pelo navegador: motores parados antes, progresso no terminal");
+      // arquivo errado (sem o byte mágico do ESP32): nada gravado, o firmware antigo continua
+      std::string ruim = fw; ruim[0] = 'P';
+      usb.clear(); r0 = g_reinicios; int a0 = Update.aborts;
+      rx = post(ruim, ruim.size(), false);
+      confere(rx.find("400") != npos && Update.aborts == a0 + 1 && g_reinicios == r0 && usb.find("firmware antigo continua") != npos,
+              "OTA pelo navegador: arquivo que não é firmware do ESP32 é recusado");
+      // conexão que cai no meio
+      usb.clear(); a0 = Update.aborts;
+      rx = post(fw.substr(0, 50000), fw.size(), true);
+      confere(Update.aborts == a0 + 1 && g_reinicios == r0 && usb.find("fechou a conexao no meio") != npos,
+              "OTA pelo navegador: conexão caída no meio descarta o que chegou");
+      // fora da ESPERA e sem a partição: recusado sem tocar na flash
+      int b0u = Update.begins;
+      estadoFalso = CONTAGEM; rx = post(fw, fw.size(), false); estadoFalso = ESPERA;
+      confere(rx.find("503") != npos && Update.begins == b0u, "OTA pelo navegador: fora da ESPERA, recusado");
+      g_particao_ota = false; rx = post(fw, fw.size(), false); g_particao_ota = true;
+      confere(rx.find("507") != npos && Update.begins == b0u, "OTA pelo navegador: sem a partição de OTA, recusado com a explicação");
+      // OPTIONS (painel aberto do disco): o POST é liberado
+      Cliente op; op.abre(); op.manda("OPTIONS /ota HTTP/1.1\r\n\r\n"); drena(op, 30);
+      confere(op.tem("Access-Control-Allow-Methods: GET, POST, OPTIONS"), "OPTIONS libera o POST do painel aberto do disco");
+      op.fecha(); bombeia(5);
+    }
     // "wifi": mostra o estado da OTA
     usb.clear(); telemetria_wifi_info();
     confere(usb.find("# OTA: pronta") != npos, "OTA: o comando wifi mostra a gravação pronta");
@@ -487,6 +549,30 @@ int main() {
     telemetria_wifi_desliga("teste"); h0 = ArduinoOTA.handles; bombeia(20);
     confere(ArduinoOTA.ends == e0 + 1 && ArduinoOTA.handles == h0, "OTA: com o rádio desligado a gravação também é desligada");
     po.fecha();
+  }
+
+  // ---- aparelhos na rede: a máquina de estados fica sabendo (a partida automática espera)
+  {
+    estadoFalso = ESPERA; telemetria_init(); bombeia(5);
+    WiFi.estacoes = 1; bombeia(600);
+    confere(aparelhoAvisado, "aparelho entrou na rede: a máquina de estados fica sabendo");
+    WiFi.estacoes = 0; bombeia(600);
+    confere(!aparelhoAvisado, "aparelho saiu da rede: a máquina de estados fica sabendo");
+    WiFi.estacoes = 1; bombeia(600);
+    telemetria_wifi_desliga("teste"); bombeia(5);
+    confere(!aparelhoAvisado, "rádio desligado: nenhum aparelho na rede");
+    WiFi.estacoes = 0;
+  }
+  // ---- rede própria que não sobe: o robô segue sem ela e tenta de novo em 3 s, parado
+  {
+    const size_t npos = std::string::npos;
+    usb.clear(); WiFi.apFalha = true; int ap0 = WiFi.aps;
+    telemetria_init(); bombeia(5);
+    confere(!telemetria_wifi_ligado() && usb.find("nao subiu") != npos, "rede que não sobe: avisa no terminal e fica desligada");
+    bombeia(2000);
+    confere(WiFi.aps == ap0 + 1, "rede que não sobe: espera 3 s antes de tentar de novo", WiFi.aps - ap0);
+    WiFi.apFalha = false; bombeia(1100);
+    confere(telemetria_wifi_ligado() && WiFi.aps == ap0 + 2, "rede que não subiu: a nova tentativa liga a rede", WiFi.aps - ap0);
   }
 
   printf("\n%s: %d falha(s)\n", falhas ? "ERRO" : "OK", falhas);

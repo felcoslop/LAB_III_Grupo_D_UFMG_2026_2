@@ -20,8 +20,11 @@
 // de redes de 2,4 GHz.
 // Com OTA_WIFI 1 (config.h), o firmware também pode ser gravado pelo Wi-Fi (ArduinoOTA): só em ESPERA, com os motores
 // parados durante a gravação, senha OTA_SENHA, e só se a tabela de partições tiver lugar para o firmware novo.
-// Com WIFI_SERVE_PAINEL 1, o endereço / entrega o painel inteiro (src/painel_gz.h, gzip): o navegador abre
-// http://192.168.4.1 e a página conversa com o robô no mesmo endereço.
+// Com WIFI_SERVE_PAINEL 1, o endereço / entrega o painel (src/painel_gz.h, gzip): o navegador abre http://192.168.4.1 e a
+// página conversa com o robô no mesmo endereço. Desde 09/11 a página vem sem o three.js (uns 50 KB em vez de 204 KB, para a
+// rede não engasgar na abertura) e a vista 3D (/3d.js, uns 155 KB) só vem quando o botão da página pede.
+// A gravação do firmware também vai pelo navegador: o painel manda o .bin exportado pela Arduino IDE num POST /ota, sem
+// precisar da porta de rede da IDE (que nem sempre aparece no Windows).
 
 #include "telemetria.h"
 #include "config.h"
@@ -86,12 +89,15 @@ int entrada_le() {
 #include <ESPmDNS.h>
 #include <lwip/sockets.h>
 #include <errno.h>
+#include <strings.h>
 #if WIFI_SERVE_PAINEL
 #include "src/painel_gz.h"
 #endif
 #if OTA_WIFI
 #include <ArduinoOTA.h>
+#include <Update.h>
 #include <esp_ota_ops.h>
+#include <esp_system.h>
 #include "motores.h"
 #endif
 
@@ -116,6 +122,9 @@ struct Req {
   uint8_t    n;
   bool       linha1Ok, linhaVazia;
   uint32_t   t0;                         // momento em que a conexão chegou
+  char       cab[32];                    // começo do cabeçalho sendo lido (só o Content-Length interessa)
+  uint8_t    nc;
+  uint32_t   tam;                        // Content-Length (corpo do POST /ota)
 };
 static Req        reqs[MAX_REQ];
 static bool algumaReq() { for (uint8_t k = 0; k < MAX_REQ; k++) if (reqs[k].c) return true; return false; }
@@ -125,10 +134,14 @@ static bool       ligado = false;        // rádio ligado
 static bool       desligouNaLuta = false; // rádio desligado pela luta (volta na ESPERA)
 static uint32_t   tVoltaEspera = 0;      // começo da ESPERA depois da luta
 static bool       modoSta = false;       // true quando entrou no roteador, false na rede própria
+static uint32_t   tNovaTentativa = 0;    // rede própria que não subiu: nova tentativa neste instante (0 = nenhuma)
+static int        nEstacoes = 0;         // aparelhos na rede própria na última conferida
 #if WIFI_SERVE_PAINEL
-static WiFiClient pag;                   // navegador recebendo o painel (um de cada vez)
-static uint32_t   pagOff = 0;            // bytes do painel já entregues
-static uint32_t   pagT0 = 0;             // começo da entrega
+static WiFiClient     pag;               // navegador recebendo o painel ou a vista 3D (um de cada vez)
+static const uint8_t* pagDados = nullptr;
+static uint32_t       pagN = 0;          // tamanho do arquivo sendo entregue
+static uint32_t       pagOff = 0;        // bytes já entregues
+static uint32_t       pagT0 = 0;         // começo da entrega
 #endif
 
 uint32_t telemetria_descartes_wifi() { return descartes; }
@@ -264,6 +277,84 @@ static const char* parametro(const char* q, const char* nome) {
   return nullptr;
 }
 
+#if WIFI_SERVE_PAINEL
+// Começo da entrega de um arquivo comprimido (painel ou vista 3D): o cabeçalho sai agora e o corpo aos poucos, no
+// enviaPainel(), a cada volta do loop. Um arquivo de cada vez: um pedido novo encerra o anterior.
+static void entregaArquivo(Req& r, const uint8_t* dados, uint32_t n, const char* tipo, const char* cache) {
+  if (pag) pag.stop();
+  r.c.setNoDelay(true);
+  r.c.printf("HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Encoding: gzip\r\nContent-Length: %u\r\n"
+             "Cache-Control: %s\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n", tipo, (unsigned)n, cache);
+  pag = r.c;
+  pagDados = dados; pagN = n; pagOff = 0;
+  pagT0 = millis();
+  r.c = WiFiClient();
+}
+#endif
+
+#if OTA_WIFI
+// Gravação pelo navegador (POST /ota com o .bin no corpo). Só com o robô parado de verdade (ESPERA, sem teste e sem o
+// alinhamento) e com a partição de OTA. A gravação segura o loop (uns 15 s para 1,3 MB): os motores param antes, e nada
+// mais comanda as rodas até o robô reiniciar com o firmware novo. Erro no meio (arquivo errado, conexão caída, 10 s sem
+// dados) descarta o que chegou e o firmware antigo continua.
+static void otaNavegador(WiFiClient& cli, uint32_t tam) {
+  const char* txt = "text/plain; charset=utf-8";
+  if (estado_atual() != ESPERA || estados_teste_ativo() || estados_alinha_ativo()) {
+    responde(cli, "503 Service Unavailable", txt, "o robo so grava parado (ESPERA, sem teste e sem o alinhamento): mande stop");
+    return;
+  }
+  if (esp_ota_get_next_update_partition(NULL) == NULL) {
+    responde(cli, "507 Insufficient Storage", txt, "a tabela de particoes nao tem lugar para gravar pelo Wi-Fi: grave uma vez pela USB com "
+             "Partition Scheme \"Minimal SPIFFS (1.9MB APP with OTA)\"");
+    return;
+  }
+  if (tam < 1024) { responde(cli, "411 Length Required", txt, "o pedido chegou sem o arquivo (Content-Length)"); return; }
+  motores_para();
+  Log.printf("# OTA pelo navegador: recebendo %u bytes; motores parados, nao desligue o robo\n", (unsigned)tam);
+  if (!Update.begin(tam, U_FLASH)) {
+    Log.printf("! OTA pelo navegador: o firmware nao cabe (%s)\n", Update.errorString());
+    responde(cli, "507 Insufficient Storage", txt, "o firmware novo nao cabe na particao de OTA");
+    return;
+  }
+  static uint8_t buf[1436];
+  uint32_t feito = 0, tUlt = millis();
+  uint8_t pct = 0;
+  const char* erro = nullptr;
+  while (feito < tam && !erro) {
+    int n = cli.available();
+    if (n <= 0) {
+      if (!cli.connected()) erro = "o navegador fechou a conexao no meio";
+      else if (millis() - tUlt > 10000) erro = "10 s sem dados do navegador";
+      else delay(1);
+      continue;
+    }
+    uint32_t q = (uint32_t)n < sizeof(buf) ? (uint32_t)n : sizeof(buf);
+    if (q > tam - feito) q = tam - feito;
+    int lido = cli.read(buf, q);
+    if (lido <= 0) continue;
+    if (feito == 0 && buf[0] != 0xE9) { erro = "o arquivo nao e um firmware do ESP32 (use o .bin do \"Exportar binario compilado\")"; break; }
+    if (Update.write(buf, (size_t)lido) != (size_t)lido) { erro = Update.errorString(); break; }
+    feito += (uint32_t)lido; tUlt = millis();
+    uint8_t p = (uint8_t)((uint64_t)feito * 100 / tam);
+    if (p >= pct + 25) { pct = p - p % 25; Log.printf("# OTA pelo navegador: %u%%\n", (unsigned)pct); }
+  }
+  if (!erro && !Update.end(true)) erro = Update.errorString();
+  if (erro) {
+    Update.abort();
+    motores_para();
+    Log.printf("! OTA pelo navegador: %s; o firmware antigo continua\n", erro);
+    char msg[200]; snprintf(msg, sizeof(msg), "erro: %s; o firmware antigo continua", erro);
+    responde(cli, "400 Bad Request", txt, msg);
+    return;
+  }
+  Log.println(F("# OTA pelo navegador: firmware novo gravado e conferido; o robo reinicia agora"));
+  responde(cli, "200 OK", txt, "ok: firmware novo gravado e conferido; o robo reinicia agora");
+  cli.stop();
+  delay(300);                                  // a resposta sai antes de o rádio cair
+  esp_restart();
+}
+#endif
+
 // Tratamento de uma requisição completa. A primeira linha tem o formato "GET /caminho?consulta HTTP/1.1".
 static void atende(Req& r) {
   WiFiClient& cli = r.c;
@@ -271,11 +362,15 @@ static void atende(Req& r) {
   // OPTIONS é a consulta prévia (preflight) que alguns navegadores fazem antes de falar com um endereço da rede local
   if (strncmp(req, "OPTIONS ", 8) == 0) {
     cli.print("HTTP/1.1 204 No Content\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Private-Network: true\r\n"
-              "Access-Control-Allow-Methods: GET, OPTIONS\r\nAccess-Control-Allow-Headers: *\r\nConnection: close\r\n\r\n");
+              "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: *\r\nConnection: close\r\n\r\n");
     cli.stop();
     return;
   }
-  if (strncmp(req, "GET ", 4) != 0) { responde(cli, "405 Method Not Allowed", "text/plain", "so GET"); cli.stop(); return; }
+#if OTA_WIFI
+  // "POST /ota": firmware novo pelo navegador (o corpo é o .bin exportado pela Arduino IDE)
+  if (strncmp(req, "POST /ota", 9) == 0 && (req[9] == ' ' || req[9] == '?' || req[9] == 0)) { otaNavegador(cli, r.tam); cli.stop(); return; }
+#endif
+  if (strncmp(req, "GET ", 4) != 0) { responde(cli, "405 Method Not Allowed", "text/plain", "so GET (e POST /ota)"); cli.stop(); return; }
   char* caminho = req + 4;
   char* fim = strchr(caminho, ' ');
   if (fim) *fim = 0;
@@ -329,14 +424,18 @@ static void atende(Req& r) {
       cli.stop();
       return;
     }
-    if (pag) pag.stop();
-    cli.setNoDelay(true);
-    cli.printf("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Encoding: gzip\r\nContent-Length: %u\r\n"
-               "Cache-Control: no-cache\r\nConnection: close\r\n\r\n", (unsigned)PAINEL_GZ_N);
-    pag = cli;
-    pagOff = 0;
-    pagT0 = millis();
-    r.c = WiFiClient();
+    entregaArquivo(r, PAINEL_GZ, PAINEL_GZ_N, "text/html; charset=utf-8", "no-cache");
+    return;
+  }
+  // "/3d.js": three.js e OrbitControls, só quando a página pede a vista 3D (o mesmo arquivo em toda gravação: o navegador
+  // guarda por um dia)
+  if (!strcmp(caminho, "/3d.js")) {
+    if (estado_atual() != ESPERA) {
+      responde(cli, "503 Service Unavailable", "text/plain; charset=utf-8", "o robo so entrega a vista 3D parado (ESPERA): mande stop");
+      cli.stop();
+      return;
+    }
+    entregaArquivo(r, PAINEL3D_GZ, PAINEL3D_GZ_N, "application/javascript; charset=utf-8", "max-age=86400");
     return;
   }
 #endif
@@ -355,14 +454,14 @@ static void enviaPainel() {
   // buffers, para a rede não ficar sem memória no meio e parar de aceitar conexão
   if (ESP.getFreeHeap() < WIFI_HEAP_MIN) return;
 #endif
-  for (uint8_t k = 0; k < WIFI_PAINEL_PEDACOS && pagOff < PAINEL_GZ_N; k++) {
-    uint32_t falta = PAINEL_GZ_N - pagOff;
-    int r = send(pag.fd(), PAINEL_GZ + pagOff, falta > 1436 ? 1436 : falta, MSG_DONTWAIT);
+  for (uint8_t k = 0; k < WIFI_PAINEL_PEDACOS && pagOff < pagN; k++) {
+    uint32_t falta = pagN - pagOff;
+    int r = send(pag.fd(), pagDados + pagOff, falta > 1436 ? 1436 : falta, MSG_DONTWAIT);
     if (r > 0) { pagOff += (uint32_t)r; continue; }
     if (r < 0 && errno != EAGAIN && errno != EWOULDBLOCK) { pag.stop(); return; }
     return;                                   // socket cheio: o resto sai na próxima volta
   }
-  if (pagOff >= PAINEL_GZ_N) pag.stop();      // tudo na fila do lwIP: o fechamento espera a entrega
+  if (pagOff >= pagN) pag.stop();             // tudo na fila do lwIP: o fechamento espera a entrega
 }
 #endif
 
@@ -407,9 +506,20 @@ static void otaPasso() {
 }
 #endif
 
+// memória livre (no computador, nos testes, 0)
+static uint32_t memLivre() {
+#ifdef ARDUINO_ARCH_ESP32
+  return ESP.getFreeHeap();
+#else
+  return 0;
+#endif
+}
+
 // Inicialização do WiFi. Com WIFI_STA_SSID preenchido, o ESP32 tenta o roteador por até 8 s;
 // sem conexão, ele cria a rede própria (modo AP).
 void telemetria_init() {
+  tNovaTentativa = 0;
+  desligouNaLuta = false; tVoltaEspera = 0;   // quem liga o rádio encerra a volta pendente depois da luta
   WiFi.persistent(false);                     // a configuração do WiFi não vai para a flash
   bool sta = false;
   if (strlen(WIFI_STA_SSID) > 0) {
@@ -424,7 +534,15 @@ void telemetria_init() {
   }
   if (!sta) {
     WiFi.mode(WIFI_AP);
-    WiFi.softAP(WIFI_AP_SSID, WIFI_AP_SENHA, WIFI_AP_CANAL, 0, MAX_PAINEIS + 1);
+    if (!WiFi.softAP(WIFI_AP_SSID, WIFI_AP_SENHA, WIFI_AP_CANAL, 0, MAX_PAINEIS + 1)) {
+      // a rede não subiu (memória curta, rádio sem resposta): o robô segue sem ela e tenta de novo em 3 s, parado
+      Log.printf("! WiFi: a rede propria \"%s\" nao subiu (memoria livre %u bytes); nova tentativa em 3 s\n", WIFI_AP_SSID,
+                 (unsigned)memLivre());
+      WiFi.mode(WIFI_OFF);
+      tNovaTentativa = millis() + 3000;
+      if (!tNovaTentativa) tNovaTentativa = 1;
+      return;
+    }
   }
   esp_wifi_set_bandwidth(sta ? WIFI_IF_STA : WIFI_IF_AP, WIFI_BW_HT20);   // canal de 20 MHz: mais estável que o de 40 MHz em 2,4 GHz
   WiFi.setSleep(false);                       // sem economia de energia = menor atraso
@@ -442,6 +560,10 @@ void telemetria_init() {
 #if OTA_WIFI
   otaInicia();
 #endif
+#ifdef ARDUINO_ARCH_ESP32
+  Log.printf("# WiFi: memoria livre %u bytes com o radio ligado (maior bloco %u)\n", (unsigned)memLivre(),
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+#endif
 }
 
 void telemetria_wifi_desliga(const char* motivo) {
@@ -449,6 +571,8 @@ void telemetria_wifi_desliga(const char* motivo) {
   Log.printf("# WiFi desligado: %s\n", motivo);   // a linha sai antes de cortar a conexão dos painéis
   uint32_t t0 = millis();
   ligado = false;
+  nEstacoes = 0;
+  estados_aparelho_na_rede(false);
 #if OTA_WIFI
   if (otaPronto) { ArduinoOTA.end(); otaPronto = false; }
 #endif
@@ -486,6 +610,8 @@ void telemetria_wifi_info() {
 // requisição por vez e lê só o que já chegou, guardando a primeira linha e pulando os cabeçalhos.
 void telemetria_passo() {
   if (!ligado) {
+    // rede própria que não subiu: nova tentativa, só com o robô parado
+    if (tNovaTentativa && (int32_t)(millis() - tNovaTentativa) >= 0 && estado_atual() == ESPERA) { telemetria_init(); return; }
 #if WIFI_VOLTA_NA_ESPERA
     // o rádio que a luta desligou volta 1 s depois de o robô voltar para a ESPERA (o "wifi off" do terminal não volta)
     if (desligouNaLuta && estado_atual() == ESPERA) {
@@ -530,13 +656,14 @@ void telemetria_passo() {
 #endif
   uint32_t agora = millis();
   // aparelhos na rede do robô: diz no terminal se o celular ou o computador conseguiu entrar (senha e sinal certos)
-  static uint32_t tEst = 0; static int nEstAnt = 0;
+  static uint32_t tEst = 0;
   if (!modoSta && agora - tEst >= 500) {
     tEst = agora;
     int n = WiFi.softAPgetStationNum();
-    if (n != nEstAnt) {
-      Log.printf("# WiFi: %d aparelho(s) na rede %s%s\n", n, WIFI_AP_SSID, n > nEstAnt ? " (entrou um)" : " (saiu um)");
-      nEstAnt = n;
+    if (n != nEstacoes) {
+      Log.printf("# WiFi: %d aparelho(s) na rede %s%s\n", n, WIFI_AP_SSID, n > nEstacoes ? " (entrou um)" : " (saiu um)");
+      nEstacoes = n;
+      estados_aparelho_na_rede(n > 0);     // com aparelho na rede, a partida automática espera (estados.cpp)
     }
   }
   descarrega();
@@ -551,7 +678,7 @@ void telemetria_passo() {
     WiFiClient c = srv.accept();
     if (!c) break;
     Req& r = reqs[k];
-    r.c = c; r.n = 0; r.linha1Ok = false; r.linhaVazia = false; r.t0 = agora;
+    r.c = c; r.n = 0; r.linha1Ok = false; r.linhaVazia = false; r.t0 = agora; r.nc = 0; r.tam = 0;
   }
   // cada conexão lê só o que já chegou; a primeira linha fica guardada e os cabeçalhos são pulados até a linha vazia
   for (uint8_t k = 0; k < MAX_REQ; k++) {
@@ -563,8 +690,13 @@ void telemetria_passo() {
         if (ch == '\n') { r.linha[r.n] = 0; r.linha1Ok = true; r.linhaVazia = true; }
         else if (ch != '\r' && r.n < sizeof(r.linha) - 1) r.linha[r.n++] = ch;
       } else {
-        if (ch == '\n') { if (r.linhaVazia) { atende(r); break; } r.linhaVazia = true; }
-        else if (ch != '\r') r.linhaVazia = false;
+        if (ch == '\n') {
+          if (r.linhaVazia) { atende(r); break; }
+          r.cab[r.nc] = 0;                    // fim de um cabeçalho: só o Content-Length (do POST /ota) é guardado
+          if (!strncasecmp(r.cab, "content-length:", 15)) r.tam = (uint32_t)strtoul(r.cab + 15, nullptr, 10);
+          r.nc = 0; r.linhaVazia = true;
+        }
+        else if (ch != '\r') { r.linhaVazia = false; if (r.nc < sizeof(r.cab) - 1) r.cab[r.nc++] = ch; }
       }
     }
     if (r.c && agora - r.t0 > 1500) r.c.stop();   // conexão parada ou requisição incompleta: encerrada sem segurar as outras

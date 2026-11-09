@@ -43,6 +43,13 @@ static void confere(bool ok, const char* oque, double valor) {
 static bool pinos(int in1, int in2, int in3, int in4) {
   return duty[PINO_IN1] == in1 && duty[PINO_IN2] == in2 && duty[PINO_IN3] == in3 && duty[PINO_IN4] == in4;
 }
+// Pinos esperados para um comando (esquerda, direita) já limitado a 255, com o INVERTE_ESQ e o INVERTE_DIR do config.h
+// (desde a v2.1.0 o robô da equipe sai com INVERTE_ESQ 1): para a frente, PWM no IN1 (IN3); para trás, no IN2 (IN4).
+static bool esperado(int esq, int dir) {
+  if (INVERTE_ESQ) esq = -esq;
+  if (INVERTE_DIR) dir = -dir;
+  return pinos(esq > 0 ? esq : 0, esq < 0 ? -esq : 0, dir > 0 ? dir : 0, dir < 0 ? -dir : 0);
+}
 
 int main() {
   printf("# core %d.x\n", ESP_ARDUINO_VERSION_MAJOR);
@@ -54,26 +61,26 @@ int main() {
 
   // pwm 30 30: 30% de 255 dá 76 no IN1 e no IN3, com IN2 e IN4 em 0
   motores(76, 76);
-  confere(pinos(76, 0, 76, 0), "frente 30%: PWM no IN1 (GPIO 25) e no IN3 (GPIO 27)", duty[PINO_IN3]);
+  confere(esperado(76, 76), "frente 30%: PWM no IN1 (GPIO 25) e no IN3 (GPIO 27), com o INVERTE_*", duty[PINO_IN3]);
 
   // o loop repete o mesmo comando milhares de vezes por segundo
   int cfgAntes = configuracoes, escAntes = escritas;
   for (int i = 0; i < 5000; i++) motores(76, 76);
   confere(configuracoes == cfgAntes, "loop: comando repetido nao reconfigura o PWM", configuracoes - cfgAntes);
   confere(escritas == escAntes, "loop: comando repetido nao escreve de novo no periferico", escritas - escAntes);
-  confere(pinos(76, 0, 76, 0), "loop: duty continua o mesmo", duty[PINO_IN1]);
+  confere(esperado(76, 76), "loop: duty continua o mesmo", duty[PINO_IN3]);
 
   motores(-76, -76);
-  confere(pinos(0, 76, 0, 76), "tras 30%: PWM no IN2 (GPIO 26) e no IN4 (GPIO 13)", duty[PINO_IN4]);
+  confere(esperado(-76, -76), "tras 30%: PWM no IN2 (GPIO 26) e no IN4 (GPIO 13), com o INVERTE_*", duty[PINO_IN4]);
 
   motores(255, -255);
-  confere(pinos(255, 0, 0, 255), "giro: esquerda para frente e direita para tras a 100%", duty[PINO_IN1]);
+  confere(esperado(255, -255), "giro: esquerda para frente e direita para tras a 100%", duty[PINO_IN4]);
 
   motores(400, -400);
-  confere(pinos(255, 0, 0, 255), "comando fora da faixa limitado a 255", duty[PINO_IN4]);
+  confere(esperado(255, -255), "comando fora da faixa limitado a 255", duty[PINO_IN4]);
 
   motores(0, 76);
-  confere(pinos(0, 0, 76, 0), "so a direita: esquerda parada, PWM no IN3", duty[PINO_IN3]);
+  confere(esperado(0, 76), "so a direita: esquerda parada, PWM no IN3", duty[PINO_IN3]);
 
   motores_para();
   confere(pinos(0, 0, 0, 0), "parada: os quatro IN em 0", 0);

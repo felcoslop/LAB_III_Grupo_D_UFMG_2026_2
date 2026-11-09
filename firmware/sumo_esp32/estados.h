@@ -38,6 +38,8 @@ float       estados_mov_giro();       // giro estimado (graus) no fim do último
 void        estados_teste_mov(float v_mms, float w_dps, uint16_t ms, uint8_t flags = 0);   // movimento de teste em ESPERA (comando "mov")
 void        estados_teste_pwm(int8_t esq_pct, int8_t dir_pct, uint16_t ms, uint8_t flags = 0); // PWM direto em cada roda (comando "pwm")
 bool        estados_teste_ativo();    // true durante um teste mov ou pwm
+// aparelho (celular, computador) na rede Wi-Fi do robô: a partida automática (modo autônomo) espera ele sair
+void        estados_aparelho_na_rede(bool sim);
 // Demonstração de alinhamento (comando "alinha", config.h ALINHA_*): em ESPERA, só gira no lugar em pulsos até o oponente
 // ficar centrado; não anda, ignora a linha, não busca às cegas e gira no máximo ALINHA_GIRO_MAX_DEG para cada lado.
 // Fase: 0 desligado, 1 sem oponente ao alcance (a contagem de 5 s busca em pulsos; a demonstração fica parada), 2 virando,

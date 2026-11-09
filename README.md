@@ -40,7 +40,8 @@ O que se usa no dia a dia com o robô montado. Os detalhes estão nas seções i
 | Rede Wi-Fi do robô | `SUMO-ROBO` | `WIFI_AP_SSID` |
 | Senha do Wi-Fi | `sumo1234` | `WIFI_AP_SENHA` (no mínimo 8 caracteres) |
 | Endereço do robô e do painel | `http://192.168.4.1` no navegador (o robô entrega o painel) | fixo na rede própria do robô |
-| Senha da gravação pelo Wi-Fi (a IDE pede ao carregar) | `sumo-ota` | `OTA_SENHA` |
+| Gravação pelo navegador | cartão "Gravar firmware pelo Wi-Fi" do painel em `http://192.168.4.1`, com o `sumo_esp32.ino.bin` de "Exportar binário compilado" | `OTA_WIFI` |
+| Senha da gravação pela IDE (a IDE pede ao carregar) | `sumo-ota` | `OTA_SENHA` |
 | Porta da gravação pelo Wi-Fi | "sumo at 192.168.4.1" na IDE, porta 3232 | `OTA_PORTA` |
 | Monitor Serial | 115200 baud, com "Nova linha" | `SERIAL_BAUD` |
 | Partition Scheme na IDE | Minimal SPIFFS (1.9MB APP with OTA) | menu Ferramentas da IDE |
@@ -67,7 +68,7 @@ A pinagem completa e a ligação fio a fio estão em [Hardware](#hardware).
 - O `config.h` já vem com os valores do robô da equipe: `USAR_MOTORES 1` (as rodas andam), `USAR_WIFI 1` (painel e gravação sem cabo) e `INVERTE_ESQ 1`. Em outro robô, confira `INVERTE_ESQ` e `INVERTE_DIR` com as rodas no ar (no W do painel as duas rodas giram para a frente); na bancada, sem rodas, `USAR_MOTORES 0`. Os pinos, `QTD_TOF 5` e `AUTO_START 0` já vêm certos.
 - DIP 1 desligada na hora de ligar o ESP32, e o botão de início solto durante a gravação pela USB.
 - Regravar o firmware (pela USB ou pelo Wi-Fi) não apaga as calibrações nem as opções do painel, que ficam na memória do robô (NVS); só o "Erase All Flash Before Sketch Upload" ligado na IDE apaga tudo.
-- Pelo Wi-Fi: robô em ESPERA, computador na rede `SUMO-ROBO`, porta de rede "sumo at 192.168.4.1" e senha `sumo-ota` ([Gravação pelo Wi-Fi](#gravação-pelo-wi-fi-ota)).
+- Pelo Wi-Fi: robô em ESPERA, computador ou celular na rede `SUMO-ROBO` e o `.bin` exportado pela IDE no cartão "Gravar firmware pelo Wi-Fi" do painel; a porta de rede "sumo at 192.168.4.1" da IDE, com a senha `sumo-ota`, também grava ([Gravação pelo Wi-Fi](#gravação-pelo-wi-fi-ota)).
 
 ### Ligar e desligar
 
@@ -85,7 +86,7 @@ Para desligar: botão de início, `stop` ou o botão PARAR do painel, depois des
 4. Conferência: o botão de início acende o LED azul do ESP32 e começa a contagem de 5 s (com `USAR_MOTORES 1` o robô luta depois dela; faça com as rodas no ar e mande `stop`), a DIP 3 ligada mostra a estratégia Fan out no painel e os 4 sensores de linha leem perto de 1000 mV ou mais no preto e uns 260 mV no branco.
 5. Na competição: contagem "Parado". O Wi-Fi desliga sozinho 1 s antes do fim da contagem, com o painel conectado ou não (o regulamento proíbe rádio durante a luta), e volta 1 s depois de o robô voltar para a ESPERA.
 
-O painel abre no PC e no celular pelo Wi-Fi: na rede `SUMO-ROBO`, abra `http://192.168.4.1` no navegador, e ele conecta sozinho ([Painel pelo celular](#painel-pelo-celular)). Se a rede não aparecer, o rádio está desligado: firmware gravado sem `USAR_WIFI 1` (só a USB grava de novo), robô ainda na luta (o rádio volta 1 s depois da ESPERA) ou `wifi off` no terminal (desligue e ligue a KCD1).
+O painel abre no PC e no celular pelo Wi-Fi: na rede `SUMO-ROBO`, abra `http://192.168.4.1` no navegador, e ele conecta sozinho ([Painel pelo celular](#painel-pelo-celular)). Pelo Wi-Fi o painel faz tudo o que faz pela USB: terminal com os mesmos comandos, sensores ao vivo, calibrações, opções do robô, controle remoto e gravação do firmware. Se a rede não aparecer, o rádio está desligado: firmware gravado sem `USAR_WIFI 1` (só a USB grava de novo), robô ainda na luta (o rádio volta 1 s depois da ESPERA) ou `wifi off` no terminal (desligue e ligue a KCD1).
 
 ## Hardware
 
@@ -187,7 +188,7 @@ As três estratégias da proposta do Grupo D [GRUPO D, 2026a] ficam nas vias 1 a
 |---|---|---|---|---|---|
 | ligada | desligada | desligada | Rush | giro no eixo para o lado do rumo, com avanços curtos | na largada, arrancada reta com tudo; depois, mira em curva e ataque com o torque todo |
 | desligada | ligada | desligada | Flank | igual ao Rush | na largada, curva de 50° para a esquerda e reta até a linha, freio, giro para dentro até ficar de frente para o centro, varredura de 60° para cada lado e ataque reto no oponente achado; no meio da luta, arco mirando 25° ao lado do oponente |
-| desligada | desligada | ligada | Fan out | leque: o rumo oscila 45° para cada lado e o robô avança devagar | zigue-zague (estado LEQUE): o rumo vai 30° para cada lado do oponente, em pernas de 10 cm na velocidade máxima (a primeira, para o lado sorteado, com a metade), e a 20 cm o ataque é direto |
+| desligada | desligada | ligada | Fan out | leque: o rumo oscila 45° para cada lado e o robô avança devagar | na largada, zigue-zague em volta da linha de largada (estado LEQUE): pernas nas diagonais de 45° da frente, 10 cm para cada lado da linha, primeiro para a esquerda, sem seguir o oponente visto longe nas duas primeiras viradas; com ele a até 25 cm, vindo rápido a até 40 cm ou em contato, vira de frente e ataca; depois, mira e ataque reto, como no Rush |
 
 | DIP 4 | Perfil | Sensores | Rastreador |
 |---|---|---|---|
@@ -196,11 +197,13 @@ As três estratégias da proposta do Grupo D [GRUPO D, 2026a] ficam nas vias 1 a
 
 Um robô preto e fosco devolve pouca luz ao VL53L0X e, no perfil claro, some antes do fim do dojô. O perfil escuro troca velocidade e limpeza da medida por sensibilidade, e o rastreador absorve as leituras falsas a mais com o modelo de ruído do perfil.
 
-Cada estratégia tem a sua abertura quando os 5 s acabam. O Rush faz a arrancada (`RUSH_ARRANCADA`, pedido da equipe em 04/11, porque o robô sempre larga de frente para o adversário): vai reto com tudo, sem girar e sem parar para procurar, até encostar no oponente, até a borda (a fuga normal) ou até um oponente ficar confirmado sem interrupção por 250 ms em qualquer sensor; a correção de giro só vale com o sensor central vendo o oponente centrado, e uma leitura solta de lado ou de trás não vira giro. Antes, um oponente não visto na contagem levava a um giro de busca, uma leitura falsa de lado levava à mira, e o ataque que perdia o oponente parava para procurar. No simulador, em 108 largadas de frente por adversário (adversário a 20, 30 e 45 cm, alinhado ou 6 cm para um lado, com e sem o chão aparecendo nos cones), a arrancada deu 71 vitórias e 22 derrotas contra o adversário rápido (antes 50 e 45), 88 e 0 contra o parado (antes 83 e 0) e 42 e 56 contra o que vaga (antes 48 e 55); nas 288 lutas com 5t, com largadas de frente, de lado e de costas, 172 vitórias, 100 derrotas e 16 empates (antes 169, 108 e 11), sem queda própria. O Fan out abre com o oponente a até 60° da frente. O Flank sai num arco em velocidade alta, mirando 25° ao lado do oponente por até 0,7 s, para o lado com mais espaço até a borda, e vira para a lateral dele a 18 cm ou quando o oponente fica a 75° da frente; depois da largada, com o oponente a mais de 24 cm, faz o mesmo arco, que vira uma espiral até a lateral, e ataca direto a 18 cm, com o oponente aberto mais de 75°, depois de 1,5 s ou se ele investir. Os ToF da frente enxergam até uns 32° para cada lado, então os 25° deixam o oponente à vista durante a curva. Até 03/11 o arco da largada mirava 75° ao lado: com o rumo tão aberto, a velocidade caía para 35% e o giro ia no máximo, o robô praticamente girava no lugar, o oponente saía dos ToF da frente em uns 0,2 s e o robô voltava a procurar (no simulador, partindo a 25 cm, ele andava 5 cm em 0,6 s; com 25°, uns 22 cm). O Fan out chega em zigue-zague e ataca direto a 20 cm; o leque só avança com pelo menos 20 cm livres à frente. No Flank e no zigue-zague, o oponente que some dos ToF por até 0,5 s (`MANOBRA_PERDE_MS`), com a caixa do rastreador ainda no mapa, não leva o robô de volta para a busca: ele segue para a caixa.
+Cada estratégia tem a sua abertura quando os 5 s acabam. O Rush faz a arrancada (`RUSH_ARRANCADA`, pedido da equipe em 04/11, porque o robô sempre larga de frente para o adversário): vai reto com tudo, sem girar e sem parar para procurar, até encostar no oponente, até a borda (a fuga normal) ou até um oponente ficar confirmado sem interrupção por 250 ms em qualquer sensor; a correção de giro só vale com o sensor central vendo o oponente centrado, e uma leitura solta de lado ou de trás não vira giro. Antes, um oponente não visto na contagem levava a um giro de busca, uma leitura falsa de lado levava à mira, e o ataque que perdia o oponente parava para procurar. No simulador, em 108 largadas de frente por adversário (adversário a 20, 30 e 45 cm, alinhado ou 6 cm para um lado, com e sem o chão aparecendo nos cones), a arrancada deu 71 vitórias e 22 derrotas contra o adversário rápido (antes 50 e 45), 88 e 0 contra o parado (antes 83 e 0) e 42 e 56 contra o que vaga (antes 48 e 55); nas 288 lutas com 5t, com largadas de frente, de lado e de costas, 172 vitórias, 100 derrotas e 16 empates (antes 169, 108 e 11), sem queda própria. O Fan out abre sempre em zigue-zague, com o oponente visto ou não. O Flank sai num arco em velocidade alta, mirando 25° ao lado do oponente por até 0,7 s, para o lado com mais espaço até a borda, e vira para a lateral dele a 18 cm ou quando o oponente fica a 75° da frente; depois da largada, com o oponente a mais de 24 cm, faz o mesmo arco, que vira uma espiral até a lateral, e ataca direto a 18 cm, com o oponente aberto mais de 75°, depois de 1,5 s ou se ele investir. Os ToF da frente enxergam até uns 32° para cada lado, então os 25° deixam o oponente à vista durante a curva. Até 03/11 o arco da largada mirava 75° ao lado: com o rumo tão aberto, a velocidade caía para 35% e o giro ia no máximo, o robô praticamente girava no lugar, o oponente saía dos ToF da frente em uns 0,2 s e o robô voltava a procurar (no simulador, partindo a 25 cm, ele andava 5 cm em 0,6 s; com 25°, uns 22 cm). O leque da busca do Fan out só avança com pelo menos 20 cm livres à frente. No Flank, o oponente que some dos ToF por até 0,5 s (`MANOBRA_PERDE_MS`), com a caixa do rastreador ainda no mapa, não leva o robô de volta para a busca: ele segue para a caixa.
 
-O zigue-zague é a abertura preferida do autor do Sumo Robot Blackbook [DEDE, s.d.], montada com primitivas medidas e com os sensores lidos o tempo todo. Cada perna acaba pela distância que a cinemática estima (o modelo que o `mov` confere com a régua), o rumo de cada perna é corrigido a cada volta do loop para a frente nunca abrir mais que 30° do oponente, e o lado da primeira perna é sorteado na largada, para o caminho não ser previsível. Desde 05/11 (pedido da equipe: rápido e sem perna curta, senão o zigue-zague não atrapalha o adversário e só dá tempo para ele), o rumo vai 30° para cada lado, em pernas de 10 cm, na velocidade máxima: cada perna tira a frente uns 5 cm da linha do adversário, contra menos de 2 cm com 15° e 7 cm. No simulador de combate, contra o firmware congelado e largando de frente (200 lutas de 90 s), foram 131 vitórias e 68 derrotas, contra 134 e 64 dos valores antigos, dentro do erro; o adversário do simulador acompanha o robô sem se confundir, e o ganho contra um adversário de sensores simples só aparece no dojô. No simulador de combate, contra o firmware anterior e largando de frente (300 lutas), ele fez 148 vitórias e nenhuma derrota, contra 125 e 1 do zigue-zague anterior (30° trocando a cada 200 ms) e 156 e 0 do Rush. A sequência do código do autor (JSumo Genesis 2: pivô, contrapulso, reta, pivô para o outro lado, contrapulso e reta, com as rodas em 100%) fica no firmware como `ZIG_MODO 1`, com cada pivô e cada reta acabando no ângulo e na distância medidos, descontado o que o robô anda no contrapulso. No dojô de 77 cm, com o JGB37-520 de 319 rpm, o adversário chega em uns 0,45 s, no meio do pivô, e pega a lateral: com pivôs de 45° ela fez 78 vitórias e 77 derrotas, e com pivôs de 25°, retas de 4 e 10 cm e virando de frente para a investida, 111 e 4. O terminal mostra no fim de cada zigue-zague o que ele fez (`# zigue-zague: ...`), para conferir as primitivas no dojô.
+O zigue-zague é a abertura preferida do autor do Sumo Robot Blackbook [DEDE, s.d.], montada com primitivas medidas (quanto o robô anda e gira em tanto tempo) e com os sensores lidos o tempo todo. Desde 09/11 (`ZIG_MODO 3`, pedido da equipe), ele segue a descrição do livro: o robô larga mais ou menos no centro, de frente para o adversário, e a linha da largada é a referência. Na largada, um pivô leva a frente para a diagonal de 45° da esquerda (`ZIG_DIAG_DEG` e `ZIG_LADO`), e uma reta com as duas rodas em 100% leva o robô até 10 cm à esquerda da linha (`ZIG_LATERAL_MM`); depois de um contrapulso, um pivô vira a frente para a diagonal da direita, e a reta seguinte volta à linha e passa 10 cm para o outro lado, e assim por diante. O rumo de cada perna é fixo, a linha da largada mais ou menos a diagonal, e a posição do robô sai da cinemática, projetada na linha a cada volta. Até 09/11 (`ZIG_MODO 2`) o rumo de cada perna era o ângulo medido do oponente mais 30°, corrigido a cada volta; no robô, a oscilação dessa medida deixava a frente virando sem parar, e o zigue-zague ficava parecido com o arco do Flank. Nas duas primeiras viradas (`ZIG_VIRADAS_CEGO`), o oponente visto longe não muda nada. O contato, um ToF colado na frente, o oponente a até 25 cm (`ZIG_PERTO_MM`) ou vindo a mais de 300 mm/s a até 40 cm (`ZIG_INVESTIDA_MM`) acabam com o zigue-zague na hora: o robô vira de frente e ataca com o torque todo, porque um adversário de 480 mm/s anda 25 cm no tempo de um pivô de 90° e, de lado, o robô perde. Depois das duas viradas, o oponente visto leva à mira e ao ataque; sem ele, o zigue-zague segue até 35 cm à frente da largada (`ZIG_FRENTE_MAX_MM`: largando atrás da linha Shikiri, a faixa do outro lado fica a uns 40 cm), até a borda ficar a menos de 18 cm na frente pela localização ou até 4 s, e a busca do Fan out continua dali. Com 45° e 10 cm, a primeira virada acontece a uns 10 cm da largada e a segunda a uns 30 cm, então a terceira não cabe no dojô de 77 cm. A trava da largada vale igual: o contrapulso só freia as rodas, e o robô nunca anda de ré no zigue-zague. O terminal mostra cada virada (`# zigue-zague: virada 1 para a diagonal da direita, robo +98 mm do lado da linha e 101 mm a frente da largada`) e um resumo no fim, para conferir as primitivas com a régua no dojô.
 
-Na prática, as três diferem só na chegada: o Rush mira e vai reto, com a frente sempre no oponente; o Fan out chega trocando de lado em pernas de 10 cm, com a frente a no máximo 30° dele, o que tira o robô da linha em que o adversário mirou sem mostrar a lateral; e o Flank sai num arco para pegar a lateral do adversário, mas mostra a própria lateral durante o arco. Largando de frente para o adversário, no simulador de combate (300 lutas por estratégia contra o firmware anterior, 30/10, com o arco de 75° da época), o Rush fez 156 vitórias e nenhuma derrota, o Fan out 148 e nenhuma e o Flank 89 e 52: contra quem vem reto, o arco do Flank é pego de lado. O Flank fica para o adversário que espera parado ou demora a achar o robô.
+No simulador de combate, contra o firmware atual com o zigue-zague anterior e largando de frente (240 lutas de 90 s com o Fan out, adversário de 319, 600 ou 1000 rpm, claro ou escuro, com Rush, Flank ou Fan out e em qualquer rumo de largada), o zigue-zague novo fez 130 vitórias e 108 derrotas, contra 149 e 91 do anterior; nas mesmas lutas, ele ganhou 23 que o anterior perdia e perdeu 40 que o anterior ganhava, sem nenhuma queda própria. O adversário do simulador é o próprio firmware, que acompanha o robô sem se confundir e vem direto: cada pivô mostra a lateral, e o ganho contra um adversário de sensores simples, que o zigue-zague existe para confundir, só aparece no dojô. Com o oponente a até 15 cm em vez de 25 e sem a regra da investida, foram 93 vitórias e 142 derrotas; com 7 cm para cada lado em vez de 10 (`ZIG_LATERAL_MM 70`), 139 e 98; e com o oponente a até 30 cm em vez de 25, 161 e 78, mas aí o zigue-zague quase nunca chega à primeira virada, porque no simulador os dois robôs largam a 10 a 45 cm um do outro. O zigue-zague de pernas fechadas que segue o oponente fica no firmware como `ZIG_MODO 2`, com o zigue-zague no meio da luta (`ZIG_NA_LUTA`), e a sequência do código do autor (JSumo Genesis 2: pivô, contrapulso, reta, pivô para o outro lado, contrapulso e reta, com as rodas em 100%) como `ZIG_MODO 1`. No dojô de 77 cm, com o JGB37-520 de 319 rpm, o adversário chega em uns 0,45 s, no meio do pivô, e pega a lateral: com pivôs de 45° o modo 1 fez 78 vitórias e 77 derrotas, e com pivôs de 25°, retas de 4 e 10 cm e virando de frente para a investida, 111 e 4.
+
+Na prática, as três diferem só na chegada: o Rush mira e vai reto, com a frente sempre no oponente; o Fan out sai em zigue-zague em volta da linha de largada, 10 cm para cada lado, o que tira o robô da linha em que o adversário mirou, mas mostra a lateral em cada pivô; e o Flank sai num arco para pegar a lateral do adversário, mas mostra a própria lateral durante o arco. Largando de frente para o adversário, no simulador de combate (300 lutas por estratégia contra o firmware anterior, 30/10, com o arco de 75° da época), o Rush fez 156 vitórias e nenhuma derrota, o Fan out (com o zigue-zague de pernas fechadas da época) 148 e nenhuma e o Flank 89 e 52: contra quem vem reto, o arco do Flank é pego de lado. O Flank fica para o adversário que espera parado ou demora a achar o robô.
 
 O Flank abre até a linha (`FLANCO_LARGADA_LINHA`, pedido da equipe em 04 e 05/11): quando os 5 s acabam, esteja o oponente onde estiver, o robô faz uma curva de 50° para a esquerda (`FLANCO_LARGADA_LADO`), com a roda de dentro parada, e uma reta com tudo até um sensor de linha da frente ver a faixa, sem reagir ao oponente visto ou perdido no caminho (só ao contato na frente e à borda de trás); o rastreador continua estimando a posição do oponente com o giro e o avanço das rodas. Na linha, um freio com ré só até a frente sair do branco, sem recuo a mais (`FLANCO_LINHA_RE_MM 0`; até 05/11, 5 cm, que atrapalhavam o giro), e o robô gira parado sempre para dentro, o lado contrário ao da curva, até ficar perpendicular à borda, de frente para o centro do dojô: o tamanho do giro vem da localização quando ela concorda com o lado e, sem isso, é de 135° (largando a 30 cm do centro, a curva e a reta chegam na faixa com o centro a uns 127° para dentro). No simulador, sem o recuo, o robô não caiu nenhuma vez em 96 lutas sorteadas do Flank, e com o oponente parado perto do centro (144 largadas) fez 90 vitórias em 15 s, contra 80 com o recuo de 5 cm. Da borda de um círculo, o dojô inteiro fica a até 90° da frente, e uma varredura de 60° para cada lado (`FLANCO_VARRE_LADO_DEG`) cobre os vãos entre os ToF. Com o oponente visto por algum sensor, no giro ou na varredura, o robô gira parado até ele ficar a até 8° da frente e ataca reto, com tudo. Sem achar, a busca começa no lugar e fica 1,5 s sem ir até a caixa do mapa (`FLANCO_SEM_CAIXA_MS`). O mapa sem o oponente à vista não decide nada: até 05/11 o giro seguia o mapa, e no robô, com o oponente parado no centro, o mapa apontou para trás e o robô foi procurar lá. No simulador o modelo das rodas é exato e o mapa quase nunca erra, então o giro para o centro empatou com a mira pelo mapa: nas 288 lutas sorteadas, o Flank fez 51 vitórias contra 50; com o robô numa ponta e o oponente parado perto do centro (216 largadas, oponente escuro ou furtivo, com e sem metade das leituras perdidas), 184 vitórias em 30 s contra 190, no mesmo tempo médio. Entregar o oponente visto à mira normal, em vez do giro parado, dava 47 vitórias nas 288 lutas, porque a mira do Flank abre um arco em vez de ir reto. Na primeira versão (04/11), sem a ré curta, o giro em cima da linha levava a quina de trás ao branco, e o robô caiu sozinho 10 vezes em 288 lutas simuladas; com a ré curta, nenhuma. No simulador (05/11), com o robô numa ponta e o oponente a 25, 33 ou 40 cm, alinhado ou 6 cm para um lado (54 largadas por oponente), a abertura até a linha deu 43 vitórias e 7 derrotas contra o oponente rápido (o arco de 25° deu 10 e 40) e 53 vitórias contra o parado (52); nas 288 lutas com largadas sorteadas, o Flank fez 48 vitórias, 38 derrotas e 10 empates (o arco de 25°, 57, 34 e 5). O freio com ré na faixa acontece em menos de 1 s de luta, mas é fuga da borda, que a trava da largada sempre deixou passar.
 
@@ -209,7 +212,7 @@ Um ToF que cai do I2C durante a luta (ruído dos motores travados ou queda de te
 | Estratégia (largando de frente) | Vitórias | Derrotas | Empates |
 |---|---|---|---|
 | Rush | 156 | 0 | 144 |
-| Fan out (zigue-zague) | 148 | 0 | 152 |
+| Fan out (zigue-zague de pernas fechadas, até 09/11) | 148 | 0 | 152 |
 | Flank | 89 | 52 | 159 |
 
 Algumas regras valem nas três. No primeiro segundo da luta (`LARGADA_SEM_RE_MS`), o robô só anda para a frente ou gira parado para alinhar com o oponente, nunca de ré: o robô sempre larga de frente para o adversário, e o oponente "atrás" nesse começo é leitura falsa do chão ou da faixa nos ToF de trás. Nesse tempo não há ataque de ré, a DESTRAVA avança em vez de recuar e a manobra do empurrão travado espera (a janela continua contando, e a recua sai quando a trava acaba). Só a fuga da borda continua com ré, porque cair do dojô é pior. No simulador com o chão nos cones, as rés falsas da largada saem entre 0,16 e 0,25 s depois dos 5 s, e a versão sem trava dava esse pulso de ré em 36 a 47 de 72 largadas de frente; com a trava, em nenhuma. Até 04/11 a trava durava 2 s; com 1 s sobra menos tempo para um adversário que contorna chegar atrás com o robô impedido de empurrar de ré. As 288 lutas com 5t ficaram iguais (169 vitórias, 108 derrotas e 11 empates). Um oponente que vem de frente a mais de 300 mm/s (investida) é recebido de frente, com o torque todo, porque oferecer a lateral numa curva a um robô rápido é o pior caso. Com o oponente colado na frente, o ToF pode perder a leitura por estar perto demais, e o ataque continua por 400 ms sem confirmação. Com o oponente colado atrás (7 sensores ou 5t), o robô empurra de ré em vez de girar 180° na frente dele. Com o oponente colado (centro a até 20 cm) e visto pelos dois ToF de trás, a tolerância do ângulo do ataque de ré sobe de 35° para 50° (`ANG_RE_PERTO_DEG`): com o TE e o TD virados 20° para fora, o mapa põe o oponente colado em uns 140°, e até 03/11 o robô girava antes de bater de ré. Entre 03 e 04/11 a ré também saía pela leitura direta de um ToF de trás até 10 cm, sem o rastreador; no simulador com o chão aparecendo nos cones, essa regra dobrou as rés falsas (de 268 para 535 em 144 largadas de frente), e saiu. Com a tolerância maior só nos dois ToF de trás e a trava de 1 s, as mesmas largadas deram 230 rés falsas. Uma leitura abaixo de 15 mm, o mínimo do VL53L0X, conta como oponente encostado naquele lado. E a busca sem pista começa voltando para o meio do dojô quando a localização mostra o robô a mais de 15 cm do centro.
@@ -345,7 +348,15 @@ O firmware usa o core do ESP32 [ESPRESSIF SYSTEMS, s.d.a] e a biblioteca VL53L0X
 
 ### Gravação pelo Wi-Fi (OTA)
 
-Com `USAR_WIFI 1`, o firmware também aceita gravação pelo Wi-Fi (`OTA_WIFI 1`, ArduinoOTA, que já vem no core). A primeira gravação com o OTA é sempre pela USB, com o Partition Scheme da tabela acima. Depois:
+Com `USAR_WIFI 1`, o firmware também aceita gravação pelo Wi-Fi (`OTA_WIFI 1`). A primeira gravação com o OTA é sempre pela USB, com o Partition Scheme da tabela acima. Depois, o jeito mais simples é pelo painel, que não depende da porta de rede da IDE (no Windows, ela nem sempre aparece):
+
+1. Na Arduino IDE, com o mesmo Partition Scheme, Sketch > Exportar binário compilado (Ctrl+Alt+S). O arquivo `sumo_esp32.ino.bin` fica na pasta `build` do sketch; o `.bootloader.bin`, o `.partitions.bin` e o `.merged.bin` não servem.
+2. Robô ligado e parado (ESPERA), e o computador ou o celular na rede `SUMO-ROBO` (senha `sumo1234`), com o painel aberto em `http://192.168.4.1`.
+3. No cartão "Gravar firmware pelo Wi-Fi", o arquivo e o botão "Gravar no robô". A barra mostra o envio; o robô para os motores, confere o arquivo (o primeiro byte de todo firmware do ESP32 é 0xE9), grava, confere de novo e reinicia com o firmware novo, uns 20 s ao todo. O painel volta a conectar sozinho quando a rede volta.
+
+O pedido vai num POST `/ota` com o arquivo no corpo; o robô só aceita em ESPERA, sem teste `mov` ou `pwm` e sem o alinhamento, e responde com o motivo quando recusa (fora da ESPERA, partição sem OTA, arquivo que não é firmware do ESP32, conexão caída no meio ou 10 s sem dados). A gravação segura o loop até acabar, com os motores parados; um erro no meio descarta o que chegou, e o firmware antigo continua.
+
+Pela IDE, com o ArduinoOTA:
 
 1. Robô ligado e parado (ESPERA), e o computador conectado na rede `SUMO-ROBO` (senha `sumo1234`).
 2. Na IDE, em Ferramentas > Porta, a porta de rede "sumo at 192.168.4.1". Se ela não aparecer (o Windows às vezes bloqueia o mDNS), feche e abra a IDE ou grave pela linha de comando com o `espota.py` do core apontando para 192.168.4.1, porta 3232.
@@ -406,12 +417,14 @@ O `painel/painel_sumo.html` abre direto no Chrome ou no Edge do computador, sem 
 
 #### Pelo Wi-Fi
 
-O jeito mais simples, no computador ou no celular: entre na rede `SUMO-ROBO` (senha `sumo1234`) e abra `http://192.168.4.1`. O próprio robô entrega o painel (`WIFI_SERVE_PAINEL 1`, o padrão com `USAR_WIFI 1`), comprimido no firmware (`firmware/sumo_esp32/src/painel_gz.h`), só com o robô em ESPERA; a página escolhe "Wi-Fi" e conecta sozinha, e o navegador não pede a permissão de acesso à rede local. Aberto do disco, o painel também conecta: escolha "Wi-Fi" na barra, com o endereço `192.168.4.1`, e "Conectar". Aberto por `https`, o navegador bloqueia a conexão com o robô, que só fala `http`.
+O jeito mais simples, no computador ou no celular: entre na rede `SUMO-ROBO` (senha `sumo1234`) e abra `http://192.168.4.1`. O próprio robô entrega o painel (`WIFI_SERVE_PAINEL 1`, o padrão com `USAR_WIFI 1`), comprimido no firmware (`firmware/sumo_esp32/src/painel_gz.h`), só com o robô em ESPERA; a página escolhe "Wi-Fi" e conecta sozinha, e o navegador não pede a permissão de acesso à rede local. Desde 09/11 a página vem sem o three.js, com uns 51 KB em vez de 204 KB, para a rede do robô não engasgar na abertura (no robô, a rede caiu ao abrir o painel de 204 KB); a vista 3D, com uns 154 KB, só vem quando o botão "Carregar a vista 3D" pede, e o navegador guarda o arquivo por um dia. O painel aberto do disco continua com a vista 3D embutida. Aberto do disco, o painel também conecta: escolha "Wi-Fi" na barra, com o endereço `192.168.4.1`, e "Conectar". Aberto por `https`, o navegador bloqueia a conexão com o robô, que só fala `http`.
 
 - Os comandos saem por `/cmd`, um por vez e na ordem, e os dados chegam por `/stream` (o mesmo protocolo de linhas da USB). Se o ESP32 reiniciar ou o sinal cair, o navegador reconecta sozinho. O firmware atende até dois painéis e nunca espera a rede: quando ela engasga, a linha de dados é descartada (o `tempo` conta quantas).
 - **Wi-Fi leve** (opção do painel, de fábrica ligada): pelo rádio, a linha `D` sai a 10 Hz, a `Q` e a `A` a 4 Hz e o mapa a 2 Hz, uns 3,6 KB/s contra 13 KB/s da telemetria completa, para o controle remoto e os ajustes responderem rápido. A USB continua completa.
 - Um comando fora de ordem (um `go` que chega depois do `stop`) é ignorado, e um de movimento ou largada (`go`, `mov`, `pwm`, `alinha on`) que chega mais de 1 s atrasado também; o `stop` atrasado vale. Toda largada aparece no terminal com a origem (botão de início, `go` ou modo autônomo).
 - O ponto de acesso usa canal de 20 MHz. Se o rádio engasgar, troque `WIFI_AP_CANAL` (1, 6 ou 11) e afaste a antena do ESP32 de metal e de baterias.
+- Se a rede própria não subir (memória curta, rádio sem resposta), o terminal mostra `! WiFi: a rede propria "SUMO-ROBO" nao subiu (memoria livre N bytes)` e o robô tenta de novo a cada 3 s, parado. Com a rede no ar, o boot mostra a memória livre com o rádio ligado, e o terminal avisa cada aparelho que entra ou sai da rede (`# WiFi: 1 aparelho(s) na rede SUMO-ROBO (entrou um)`); aparelho que não aparece nessa linha não passou da senha ou do sinal.
+- Com o modo autônomo ligado e um celular ou computador na rede do robô, a partida automática espera o aparelho sair (o botão e o `go` continuam valendo): a luta desliga o rádio, e a calibração ou a gravação pelo Wi-Fi seriam cortadas no meio. Sem nenhum aparelho na rede, o modo autônomo larga como antes.
 - Com `USAR_WIFI 0` o código do rádio nem é compilado. Com `USAR_WIFI 1`, o rádio fica ligado na ESPERA e na contagem, para o painel (calibração, ajustes, controle) e a gravação pelo Wi-Fi, e desliga sempre 1 s antes do fim da contagem (`WIFI_DESLIGA_ANTES_MS`), com o robô parado, com o painel conectado ou não e com qualquer opção gravada (`WIFI_NA_LUTA 0`, pedido da equipe em 05/11): na luta, o núcleo 0 fica só com os ToF e o rastreador, e o loop dos motores e da borda não passa pelo rádio. O desligamento segura o loop por alguns milissegundos (o terminal mostra quanto, em `radio parado em N ms`), e por isso ele acontece com o robô parado, e não na largada. No boot, o Wi-Fi começa antes da percepção, a ordem que funcionava no robô (em 05/11 a percepção passou a vir antes e voltou na mesma noite); o boot mostra a memória livre e se o rastreador bayesiano ficou pronto. Ele volta sozinho 1 s depois de o robô voltar para a ESPERA (`WIFI_VOLTA_NA_ESPERA`), sem reiniciar; o `wifi off` do terminal desliga até o robô reiniciar. Até 05/11 o rádio desligava já no começo da contagem (no modo autônomo, em que a contagem começa sozinha logo depois de ligar, a rede sumia antes de dar tempo de conectar), ficava ligado na luta com o painel conectado e só voltava reiniciando o robô. `WIFI_NA_LUTA 1` volta a manter o rádio na luta com o painel conectado ou com `ajuste wifi 1`, só para demonstração.
 
 #### Painel pelo celular
@@ -537,7 +550,9 @@ Os ajustes ficam no `config.h`, comentados um por um. Os principais:
 | `BUSCA_VARRE_DEG`, `T_BUSCA_AVANCO_MS` e `BUSCA_CAIXA_DEG` | 100, 500 e 30 | varredura da busca para cada lado da frente de quando ela começou, avanço depois de cada ida e volta e ângulo até onde o robô anda em curva atrás da caixa do rastreador |
 | `BUSCA_PONTAS_VOLTA` | 6 | pontas da varredura sem achar nada (3 para cada lado) antes de uma volta inteira no eixo |
 | `ARENA_DUVIDA_MS` | 4000 | tempo sem usar a localização depois de uma borda que a contradiz |
-| `FLANCO_*`, `FAN_*` e `ZIG_*` | | desvio, distância e tempos do Flank, do leque do Fan out e do zigue-zague (`ZIG_MODO` 2 pernas fechadas, 1 primitivas do Genesis 2) |
+| `FLANCO_*`, `FAN_*` e `ZIG_*` | | desvio, distância e tempos do Flank, do leque do Fan out e do zigue-zague (`ZIG_MODO` 3 em volta da linha de largada, 2 pernas fechadas que seguem o oponente, 1 primitivas do Genesis 2) |
+| `ZIG_DIAG_DEG`, `ZIG_LATERAL_MM`, `ZIG_LADO` e `ZIG_VIRADAS_CEGO` | 45, 100, 1 e 2 | zigue-zague do Fan out: diagonal de cada perna, distância para cada lado da linha de largada, primeira perna para a esquerda (0 sorteia) e viradas sem seguir o oponente visto longe |
+| `ZIG_PERTO_MM`, `ZIG_INVESTIDA_MM` e `ZIG_FRENTE_MAX_MM` | 250, 400 e 350 | oponente perto ou vindo rápido que acaba com o zigue-zague (vira de frente e ataca) e quanto o zigue-zague anda para a frente da largada |
 | `RECUO_MIN_MM`, `GIRO_BORDA_DPS` e `T_GIRO_BORDA_MAX_MS` | 60, 370 e 900 | ré depois da borda, giro de recuperação e limite dele |
 | `BORDA_MEM_*` | | memória da borda da frente |
 | `FIM_LUTA_NA_BORDA` e `FIM_DOIS_SENSORES` | 0 e 0 | valor de fábrica do fim de luta pela borda |
@@ -560,7 +575,7 @@ Os ajustes ficam no `config.h`, comentados um por um. Os principais:
 | `WIFI_AP_SSID`, `WIFI_AP_SENHA`, `WIFI_AP_CANAL`, `WIFI_STA_SSID` e `WIFI_NOME_MDNS` | "SUMO-ROBO", "sumo1234", 6, vazio e "sumo" | rede própria do robô ou roteador a procurar primeiro (vazio usa só a rede própria) |
 | `WIFI_DESLIGA_SEM_PAINEL`, `WIFI_SERVE_PAINEL` e `WIFI_LEVE` | 1, 1 e 1 | rádio desligado na luta, painel entregue pelo robô e Wi-Fi leve de fábrica |
 | `WIFI_TX_POTENCIA` | `WIFI_POWER_8_5dBm` | potência do rádio: baixa, porque o robô fica perto do computador e os picos de corrente da potência máxima, com o USB e os ToF ligados, derrubam a tensão e fazem a rede aparecer sem aceitar conexão |
-| `WIFI_PAINEL_PEDACOS` e `WIFI_HEAP_MIN` | 2 e 20000 | painel de 204 KB entregue aos poucos, só com mais de 20 KB de memória livre: o mapa do rastreador e a localização ocupam uns 97 KB, e a rede caía ao abrir o painel; o comando `wifi` mostra a memória livre e a menor desde o boot |
+| `WIFI_PAINEL_PEDACOS` e `WIFI_HEAP_MIN` | 2 e 20000 | página do painel (51 KB) e vista 3D (154 KB) entregues aos poucos, só com mais de 20 KB de memória livre: o mapa do rastreador e a localização ocupam uns 97 KB, e a rede caía ao abrir o painel; o comando `wifi` mostra a memória livre e a menor desde o boot |
 | `WIFI_NA_LUTA` e `WIFI_VOLTA_NA_ESPERA` | 0 e 1 | rádio fora da luta mesmo com o painel conectado (1 só para demonstração) e de volta 1 s depois de o robô voltar para a ESPERA |
 | `OTA_WIFI`, `OTA_SENHA` e `OTA_PORTA` | 1, "sumo-ota" e 3232 | gravação pelo Wi-Fi |
 | `MODO_DEFENSIVO` | 0 | 1 faz o robô só mirar, sem avançar |
@@ -603,7 +618,7 @@ Q = {ESPERA, CONTAGEM, BUSCA, MIRA, ATAQUE, FLANCO, ATAQUE_RE, DESTRAVA, RECUO, 
 | GIRO_BORDA | giro no eixo para o centro do dojô |
 | AVANCO_BORDA | avanço com 100% enquanto a traseira vê branco |
 | SAIDA_LATERAL | curva para dentro com a roda de dentro parada |
-| LEQUE | zigue-zague com pernas de 10 cm a 30° do oponente, na velocidade máxima (Fan out) |
+| LEQUE | zigue-zague da largada do Fan out: pivô até a diagonal de 45° da linha de largada, contrapulso, reta com 100% até 10 cm do lado da linha e contrapulso, trocando de diagonal a cada perna |
 
 ### Σ: alfabeto de símbolos de entrada
 
@@ -614,7 +629,7 @@ Cada símbolo σ ∈ Σ é o vetor das condições abaixo, avaliadas uma vez por
 | `bot` | o botão de início foi apertado nesta volta (aperto filtrado em 20 ms) |
 | `stop` | chegou o comando `stop` |
 | `go` | chegou o comando `go` ou a partida automática; na luta, só com o modo autônomo ligado |
-| `tempo` | o tempo do estado acabou: 5 s na CONTAGEM, 250 ms na DESTRAVA, 0,7 s no arco de largada do Flank, 2 s no giro e na varredura da linha da abertura do Flank e 1,5 s no arco do meio da luta, 1,5 s no LEQUE e 0,9 s no GIRO_BORDA |
+| `tempo` | o tempo do estado acabou: 5 s na CONTAGEM, 250 ms na DESTRAVA, 0,7 s no arco de largada do Flank, 2 s no giro e na varredura da linha da abertura do Flank e 1,5 s no arco do meio da luta, 4 s no LEQUE e 0,9 s no GIRO_BORDA |
 | `borda` | classe da borda confirmada: β₀ nenhuma, β_F só sensores da frente no branco, β_T só os de trás, β_L frente e trás do mesmo lado, β_X frente e trás de lados opostos. "Frente no branco" vale para β_F, β_L e β_X; "trás no branco", para β_T, β_L e β_X |
 | `fim` | a fuga acabou: no RECUO, frente fora do branco há 10 ms e ré mínima feita (60 mm ou 0,4 s); no AVANCO_BORDA e na SAIDA_LATERAL, traseira ou lado fora do branco há 10 ms; no GIRO_BORDA, giro até o ângulo alvo |
 | `visto` | o rastreador confirma o oponente |
@@ -626,8 +641,8 @@ Cada símbolo σ ∈ Σ é o vetor das condições abaixo, avaliadas uma vez por
 | `aberto` | no ataque, o oponente aparece a mais de 13° do centro por 80 ms seguidos (`ATAQUE_ABERTO_MS`), ou a mais de 35° (`ATAQUE_ABERTO_DEG`), sem contato, e sem `empurra` ou a mais de 60° |
 | `segura` | no ataque, o oponente foi visto a até 13° da frente, ou em contato, há até 250 ms (`ATAQUE_SEGURA_MS`) |
 | `flanco` | Flank e oponente pronto para o arco: na largada, a até 60° e com espaço para o arco; na luta, visto a mais de 24 cm, a até 60°, sem investida, 4 s depois do último contato e 2 s depois do último arco |
-| `leque` | Fan out e oponente pronto para o zigue-zague: na largada, a até 60°; na luta, visto a mais de 26 cm, a até 60°, sem investida e 2 s depois do último zigue-zague |
-| `fecha` | hora de fechar a chegada: no FLANCO, contato, oponente a até 18 cm, aberto mais de 75° ou investida (esta só no arco do meio da luta); no LEQUE, oponente a até 20 cm ou aberto mais de 70° |
+| `leque` | Fan out, a estratégia travada no start pela DIP 3: o fim da CONTAGEM leva ao zigue-zague, com o oponente visto ou não (no meio da luta não há zigue-zague) |
+| `fecha` | hora de fechar a chegada: no FLANCO, contato, oponente a até 18 cm, aberto mais de 75° ou investida (esta só no arco do meio da luta); no LEQUE, ToF colado na frente, oponente visto a até 25 cm, vindo a mais de 300 mm/s a até 40 cm (em qualquer direção), visto depois de duas viradas, 35 cm andados para a frente da largada ou, numa reta, a borda a menos de 18 cm na frente pela localização |
 | `preso` | na MIRA, o giro estimado passou de 90° em 0,6 s e o ângulo do oponente melhorou menos de 15° (quina presa) |
 | `manobra` | a manobra do empurrão travado acabou nesta volta |
 | `fimluta` | o fim de luta pela borda foi marcado (opção do painel, desligada de fábrica) |
@@ -645,7 +660,7 @@ Investida é o oponente vindo de frente a mais de 300 mm/s, a até 45° da frent
 
 δ(q, σ) sai de uma lista de regras em ordem: a primeira regra verdadeira decide o próximo estado, e sem nenhuma regra verdadeira o estado continua o mesmo, δ(q, σ) = q. Como toda lista tem ordem fixa e termina nessa regra, cada par (q, σ) tem exatamente um próximo estado, e δ é uma função total. Três funções auxiliares aparecem nas regras:
 
-- D(σ), decisão com o oponente: ATAQUE_RE com `atras`; FLANCO com `flanco`; LEQUE com `leque`; ATAQUE com `centro`; MIRA nos outros casos.
+- D(σ), decisão com o oponente: ATAQUE_RE com `atras`; FLANCO com `flanco`; ATAQUE com `centro`; MIRA nos outros casos.
 - B(σ), fuga da borda: SAIDA_LATERAL com β_L; GIRO_BORDA com β_X; RECUO com β_F; AVANCO_BORDA com β_T.
 - E(σ), fim da fuga: ESPERA com `fimluta`; BUSCA sem.
 
@@ -660,12 +675,12 @@ Nos estados de luta, cinco regras vêm antes das regras de cada estado, nesta or
 | Estado q | Regras de q, em ordem |
 |---|---|
 | ESPERA | `bot` ∨ `go` → CONTAGEM |
-| CONTAGEM | `bot` ∨ `stop` → ESPERA; `go` → CONTAGEM, com os 5 s recomeçando; `tempo` na Rush → ATAQUE, com `arrancada`; `tempo` no Flank → FLANCO, a abertura até a linha; `tempo` ∧ `visto` → D(σ), a abertura do Fan out; `tempo` → BUSCA |
+| CONTAGEM | `bot` ∨ `stop` → ESPERA; `go` → CONTAGEM, com os 5 s recomeçando; `tempo` na Rush → ATAQUE, com `arrancada`; `tempo` no Flank → FLANCO, a abertura até a linha; `tempo` ∧ `leque` → LEQUE, o zigue-zague do Fan out; `tempo` → BUSCA |
 | BUSCA | `visto` ∨ `atras` → D(σ) |
-| MIRA | ¬`visto` ∧ `contato` → ATAQUE; ¬`visto` → BUSCA; `atras` → ATAQUE_RE; `flanco` → FLANCO; `leque` → LEQUE; `centro` → ATAQUE |
+| MIRA | ¬`visto` ∧ `contato` → ATAQUE; ¬`visto` → BUSCA; `atras` → ATAQUE_RE; `flanco` → FLANCO; `centro` → ATAQUE |
 | ATAQUE | com `arrancada`, nenhuma regra de saída: o robô segue reto até `contato`, `confirmado`, 2 s ou a borda (regra 3), e só então valem as regras abaixo; `empurra` ∧ ¬`visto` ∧ `livre` → RECUO (com `largada`, BUSCA, parado); ¬`visto` ∧ ¬`contato` ∧ ¬`empurra` ∧ ¬`segura` → BUSCA; `aberto` → MIRA |
 | FLANCO | na abertura até a linha (curva, reta, freio, giro para o centro e varredura, fases internas): `contato` → ATAQUE; `alinhado` → ATAQUE, reto e com tudo; `tempo` do giro e da varredura (2 s) → MIRA com `visto`; `varrido`, ou `tempo` sem `visto` → BUSCA, que fica 1,5 s sem ir até a caixa do mapa (`FLANCO_SEM_CAIXA_MS`); no arco do meio da luta: ¬`visto` ∧ ¬`caixa` → BUSCA; (`fecha` ∨ `tempo`) ∧ `centro` → ATAQUE; `fecha` ∨ `tempo` → MIRA |
-| LEQUE | `atras` → ATAQUE_RE; `contato` ∨ (`centro` ∧ `fecha`) → ATAQUE; ¬`visto` ∧ ¬`caixa` → BUSCA; (`fecha` ∨ `tempo`) ∧ `centro` → ATAQUE; `fecha` ∨ `tempo` → MIRA |
+| LEQUE | `atras` → ATAQUE_RE; `contato` → ATAQUE; (`fecha` ∨ `tempo`) ∧ `centro` → ATAQUE; (`fecha` ∨ `tempo`) ∧ `visto` → MIRA; `fecha` ∨ `tempo` → BUSCA |
 | ATAQUE_RE | ¬`visto` ∧ `atras` falso há mais de 0,4 s → BUSCA; `visto` ∧ `saiu` → MIRA |
 | DESTRAVA | `tempo` ∧ `visto` → D(σ); `tempo` → BUSCA |
 | RECUO | trás no branco → GIRO_BORDA; `atras` ∧ frente fora do branco há 10 ms ∧ ¬`fimluta` → ATAQUE_RE; `fim` → GIRO_BORDA |
@@ -693,13 +708,12 @@ stateDiagram-v2
     CONTAGEM --> BUSCA: tempo (5 s)
     CONTAGEM --> ATAQUE: tempo na Rush (arrancada)
     CONTAGEM --> FLANCO: tempo no Flank (até a linha)
-    CONTAGEM --> D: tempo e visto (abertura do Fan out)
-    state "D(σ): ATAQUE_RE, FLANCO, LEQUE, ATAQUE ou MIRA" as D
+    CONTAGEM --> LEQUE: tempo no Fan out (zigue-zague)
+    state "D(σ): ATAQUE_RE, FLANCO, ATAQUE ou MIRA" as D
     BUSCA --> D: visto ou atras
     MIRA --> ATAQUE: centro, ou contato sem visto
     MIRA --> ATAQUE_RE: atras
     MIRA --> FLANCO: flanco
-    MIRA --> LEQUE: leque
     MIRA --> BUSCA: sem visto
     MIRA --> DESTRAVA: preso
     ATAQUE --> MIRA: aberto
@@ -710,9 +724,9 @@ stateDiagram-v2
     FLANCO --> MIRA: fecha ou tempo
     FLANCO --> BUSCA: sem visto e sem caixa, ou varrido
     LEQUE --> ATAQUE_RE: atras
-    LEQUE --> ATAQUE: contato, ou centro e fecha
-    LEQUE --> MIRA: fecha ou tempo
-    LEQUE --> BUSCA: sem visto e sem caixa
+    LEQUE --> ATAQUE: contato, ou fecha ou tempo com centro
+    LEQUE --> MIRA: fecha ou tempo, com visto
+    LEQUE --> BUSCA: fecha ou tempo, sem visto
     ATAQUE_RE --> MIRA: saiu
     ATAQUE_RE --> BUSCA: sem visto e sem atras por 0,4 s
     DESTRAVA --> D: tempo e visto
@@ -733,9 +747,9 @@ stateDiagram-v2
     AVANCO_BORDA --> ESPERA: fim com fimluta
 ```
 
-A caixa D(σ) não é um estado de Q: ela representa a função de decisão e leva a um dos cinco estados da lista. O diagrama mostra a borda saindo só da BUSCA, para não poluir: a regra 3 vale igual na MIRA, no ATAQUE, no FLANCO, no ATAQUE_RE, na DESTRAVA, no LEQUE e no GIRO_BORDA (este, sem β_X), e as regras 1 e 2 (`bot`, `stop` e `go`) valem em todos os estados de luta.
+A caixa D(σ) não é um estado de Q: ela representa a função de decisão e leva a um dos quatro estados da lista. O diagrama mostra a borda saindo só da BUSCA, para não poluir: a regra 3 vale igual na MIRA, no ATAQUE, no FLANCO, no ATAQUE_RE, na DESTRAVA, no LEQUE e no GIRO_BORDA (este, sem β_X), e as regras 1 e 2 (`bot`, `stop` e `go`) valem em todos os estados de luta.
 
-No simulador (576 lutas, com 7 ToF e com o 5t, as três estratégias, os seis oponentes, claro e escuro), todas as 9577 transições do terminal, em 49 pares diferentes de estados, estão na tabela de δ. Os testes de unidade (`teste/unidade/teste_estados.cpp`, no `dev`) conferem as regras estado por estado, com `P` montada à mão.
+No simulador (576 lutas, com 7 ToF e com o 5t, as três estratégias, os seis oponentes, claro e escuro), todas as 9715 transições do terminal, em 53 pares diferentes de estados, estão na tabela de δ (conferido em 09/11, com o zigue-zague novo; a passagem pela BUSCA na mesma volta, no fim da CONTAGEM, da DESTRAVA e da manobra, conta como a transição direta). Os testes de unidade (`teste/unidade/teste_estados.cpp`, no `dev`) conferem as regras estado por estado, com `P` montada à mão.
 
 ### As três estratégias como autômatos
 
@@ -745,9 +759,9 @@ A chave DIP escolhe a estratégia antes da contagem, e ela fica travada até o f
 |---|---|---|---|---|
 | Rush | nenhuma ou DIP 1 | M_R = (Σ, Q_R, δ_R, ESPERA, {ESPERA}) | Q_R = Q − {FLANCO, LEQUE}, 11 estados | arrancada reta na largada (ATAQUE com `arrancada`) e, depois, mira e ataque reto, com a frente sempre no oponente |
 | Flank | DIP 2 | M_F = (Σ, Q_F, δ_F, ESPERA, {ESPERA}) | Q_F = Q − {LEQUE}, 12 estados | na largada, curva de 50° para a esquerda e reta até a linha, freio, giro para dentro até ficar de frente para o centro, varredura de 60° para cada lado e ataque reto no oponente achado; no meio da luta, arco mirando 25° ao lado do oponente |
-| Fan out | DIP 3 | M_Z = (Σ, Q_Z, δ_Z, ESPERA, {ESPERA}) | Q_Z = Q − {FLANCO}, 12 estados | zigue-zague com a frente a no máximo 30° do oponente (LEQUE) |
+| Fan out | DIP 3 | M_Z = (Σ, Q_Z, δ_Z, ESPERA, {ESPERA}) | Q_Z = Q − {FLANCO}, 12 estados | na largada, zigue-zague em volta da linha de largada, 10 cm para cada lado nas diagonais de 45° (LEQUE), sem seguir o oponente visto longe nas duas primeiras viradas; depois, mira e ataque reto, como na Rush |
 
-Em cada uma, δ é a tabela da seção anterior com as condições falsas da estratégia: na Rush, D(σ) só leva a ATAQUE_RE, ATAQUE ou MIRA; na Flank, também a FLANCO; na Fan out, também a LEQUE. Os diagramas abaixo mostram o núcleo de luta de cada estratégia. A caixa "Fuga da borda" junta os quatro estados da borda, que entram por B(σ) de qualquer estado de luta fora da fuga e terminam em BUSCA (ou em ESPERA com `fimluta`); `bot` e `stop` levam qualquer estado à ESPERA.
+Em cada uma, δ é a tabela da seção anterior com as condições falsas da estratégia: na Rush e na Fan out, D(σ) só leva a ATAQUE_RE, ATAQUE ou MIRA; na Flank, também a FLANCO. Na Fan out, o LEQUE só entra pela CONTAGEM. A manobra 6 (recua), que tira o robô do empurrão travado, roda dentro do ATAQUE nas três, e o fim dela passa por D(σ), como mostram as setas `manobra` (nos diagramas, D(σ) aparece pela MIRA, o caso mais comum). Os diagramas abaixo mostram o núcleo de luta de cada estratégia. A caixa "Fuga da borda" junta os quatro estados da borda, que entram por B(σ) de qualquer estado de luta fora da fuga e terminam em BUSCA (ou em ESPERA com `fimluta`); `bot` e `stop` levam qualquer estado à ESPERA.
 
 **Rush (M_R)**
 
@@ -767,8 +781,11 @@ stateDiagram-v2
     MIRA --> BUSCA: sem visto
     ATAQUE --> MIRA: aberto
     ATAQUE --> BUSCA: sem visto, contato, empurra e segura
+    ATAQUE --> MIRA: manobra (recua), com visto
+    ATAQUE --> BUSCA: manobra (recua), sem visto
     ATAQUE_RE --> MIRA: saiu
     ATAQUE_RE --> BUSCA: sem visto e sem atras por 0,4 s
+    DESTRAVA --> MIRA: tempo e visto
     DESTRAVA --> BUSCA: tempo
     state "Fuga da borda" as BORDA
     BUSCA --> BORDA: borda
@@ -801,8 +818,11 @@ stateDiagram-v2
     FLANCO --> BUSCA: sem visto e sem caixa
     ATAQUE --> MIRA: aberto
     ATAQUE --> BUSCA: sem visto, contato, empurra e segura
+    ATAQUE --> MIRA: manobra (recua), com visto
+    ATAQUE --> BUSCA: manobra (recua), sem visto
     ATAQUE_RE --> MIRA: saiu
     ATAQUE_RE --> BUSCA: sem visto e sem atras por 0,4 s
+    DESTRAVA --> MIRA: tempo e visto
     DESTRAVA --> BUSCA: tempo
     state "Fuga da borda" as BORDA
     BUSCA --> BORDA: borda
@@ -819,25 +839,25 @@ stateDiagram-v2
     [*] --> ESPERA
     ESPERA --> CONTAGEM: bot ou go
     CONTAGEM --> ESPERA: bot ou stop
-    CONTAGEM --> BUSCA: tempo, sem visto
     CONTAGEM --> LEQUE: tempo e leque (zigue-zague de largada)
-    CONTAGEM --> MIRA: tempo e visto a mais de 60°
-    BUSCA --> LEQUE: leque
     BUSCA --> MIRA: visto
+    BUSCA --> ATAQUE: visto e centro
     BUSCA --> ATAQUE_RE: atras
-    MIRA --> LEQUE: leque
     MIRA --> ATAQUE: centro, ou contato sem visto
     MIRA --> ATAQUE_RE: atras
     MIRA --> DESTRAVA: preso
     MIRA --> BUSCA: sem visto
-    LEQUE --> ATAQUE: contato, ou centro e fecha
-    LEQUE --> MIRA: fecha ou tempo
+    LEQUE --> ATAQUE: contato, ou fecha ou tempo com centro
+    LEQUE --> MIRA: fecha ou tempo, com visto
+    LEQUE --> BUSCA: fecha ou tempo, sem visto
     LEQUE --> ATAQUE_RE: atras
-    LEQUE --> BUSCA: sem visto e sem caixa
     ATAQUE --> MIRA: aberto
     ATAQUE --> BUSCA: sem visto, contato, empurra e segura
+    ATAQUE --> MIRA: manobra (recua), com visto
+    ATAQUE --> BUSCA: manobra (recua), sem visto
     ATAQUE_RE --> MIRA: saiu
     ATAQUE_RE --> BUSCA: sem visto e sem atras por 0,4 s
+    DESTRAVA --> MIRA: tempo e visto
     DESTRAVA --> BUSCA: tempo
     state "Fuga da borda" as BORDA
     BUSCA --> BORDA: borda
@@ -909,7 +929,7 @@ Todos ficam em `firmware/sumo_esp32/`, sem subpastas, porque a Arduino IDE só m
 | `ajustes.h` / `.cpp` | opções do painel gravadas na NVS (namespace `ajustes`) |
 | `telemetria.h` / `.cpp` | objeto `Log` (linhas inteiras, dados descartados quando o buffer enche) e, com `USAR_WIFI 1`, a rede, o servidor HTTP (`/stream`, `/cmd`, `/ping` e `/` com o painel) e a gravação pelo Wi-Fi |
 | `debug.h` / `.cpp` | comandos, calibrações e stream para o painel |
-| `src/painel_gz.h` | painel comprimido que o robô entrega em `http://192.168.4.1` |
+| `src/painel_gz.h` | painel comprimido que o robô entrega em `http://192.168.4.1` (a página, sem o three.js) e em `/3d.js` (a vista 3D) |
 
 ### Protocolo do painel
 

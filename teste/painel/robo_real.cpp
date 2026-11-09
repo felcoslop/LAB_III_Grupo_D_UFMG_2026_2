@@ -15,6 +15,8 @@
 #include "esp_wifi.h"
 #include "ESPmDNS.h"
 #include "ArduinoOTA.h"
+#include "Update.h"
+#include "esp_system.h"
 #include "esp_ota_ops.h"
 #include "config.h"
 #include "telemetria.h"
@@ -26,7 +28,10 @@ int g_envio_max = 0;
 WiFiFalso WiFi;
 MDNSFalso MDNS;
 ArduinoOTAFalso ArduinoOTA;
+UpdateFalso Update;
+int g_reinicios = 0;
 bool g_particao_ota = true;
+void estados_aparelho_na_rede(bool) {}
 Estado estado_atual() { return ESPERA; }
 bool estados_teste_ativo() { return false; }
 bool estados_alinha_ativo() { return false; }

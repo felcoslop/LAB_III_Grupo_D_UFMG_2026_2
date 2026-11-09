@@ -19,7 +19,7 @@ ALVO=${1:-nativo}
 DIR=teste/combate
 GEN=$(mktemp -d)
 trap 'rm -rf "$GEN"' EXIT
-FLAGS="-std=c++17 -O2 -DGEOMETRIA_BANCADA=0 -DUSAR_MOTORES=1 -DQTD_TOF=7 -I $DIR/stub -I teste/sim/stub -I $DIR -I firmware/sumo_esp32"
+FLAGS="-std=c++17 -O2 -DGEOMETRIA_BANCADA=0 -DUSAR_MOTORES=1 -DUSAR_WIFI=0 -DQTD_TOF=7 -I $DIR/stub -I teste/sim/stub -I $DIR -I firmware/sumo_esp32"
 LIGA=""
 EXTRA=()
 if [ "${MUJOCO:-0}" = 1 ] && [ "$ALVO" != wasm ]; then
@@ -51,7 +51,7 @@ if [ "$ALVO" = nativo ] && { [ -n "${FW_A:-}" ] || [ -n "${FW_B:-}" ]; }; then
   # pelo caminho absoluto; o config.h e os cabeçalhos vêm do mesmo diretório do .cpp ou do -I do robô)
   SAIDA=${2:-$DIR/combate}
   OBJ="$GEN/obj"; mkdir -p "$OBJ"
-  FLAGS_BASE="-std=c++17 -O2 -DGEOMETRIA_BANCADA=0 -DUSAR_MOTORES=1 -DQTD_TOF=7 -I $DIR/stub -I teste/sim/stub -I $DIR"
+  FLAGS_BASE="-std=c++17 -O2 -DGEOMETRIA_BANCADA=0 -DUSAR_MOTORES=1 -DUSAR_WIFI=0 -DQTD_TOF=7 -I $DIR/stub -I teste/sim/stub -I $DIR"
   : > "$GEN/cmds"
   for f in $COMUNS ${MAIN:-$DIR/main_nativo.cpp}; do
     echo "g++ $FLAGS_BASE -I firmware/sumo_esp32 -Wall -Wextra -Wno-unused-parameter -c $f -o $OBJ/$(basename "$f").o" >> "$GEN/cmds"

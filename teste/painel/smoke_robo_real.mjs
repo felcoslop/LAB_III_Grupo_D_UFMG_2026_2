@@ -31,8 +31,8 @@ try {
   const resp = await pagina.goto("http://127.0.0.1:8080/", { waitUntil: "load", timeout: 20000 });
   confere(resp && resp.status() === 200, "o robô entrega o painel em /", resp ? String(resp.status()) : "sem resposta");
   confere(resp && /gzip/.test(resp.headers()["content-encoding"] || ""), "comprimido em gzip");
-  confere(await pagina.evaluate(() => typeof THREE !== "undefined" && typeof conectar === "function"), "a página inteira carrega (three.js e o código do painel)",
-          `${Date.now() - t0} ms`);
+  confere(await pagina.evaluate(() => typeof THREE === "undefined" && typeof conectar === "function" && !!$("b3d")),
+          "a página leve carrega (código do painel, sem o three.js, com o botão da vista 3D)", `${Date.now() - t0} ms`);
   confere(await pagina.evaluate(() => PELO_ROBO && $("selCon").value === "wifi" && $("ip").value === location.host), "aberta pelo robô: Wi-Fi escolhido e o endereço da página");
   confere(await ate(async () => (await pagina.textContent("#status")) === "Wi-Fi conectado", 10000), "conecta sozinha, sem clicar");
   confere(await ate(() => pagina.evaluate(() => S.geo.length === 5 && S.bg.length === 4 && !!S.cfg)), "recebe o cabeçalho (5 ToF, 4 sensores de linha, linha F)");
@@ -53,6 +53,24 @@ try {
     confere((await pagina.textContent("#status")) === "desconectado", `desconecta (${k})`);
     await pagina.click("#bConn");
     confere(await ate(async () => (await pagina.textContent("#status")) === "Wi-Fi conectado"), `conecta de novo pelo botão (${k})`);
+  }
+  // a vista 3D vem do robô (/3d.js) só quando o botão pede
+  await pagina.click("#b3d");
+  confere(await ate(() => pagina.evaluate(() => typeof THREE !== "undefined" && tem3d && !$("aviso3d")), 15000),
+          "o botão busca a vista 3D no robô (/3d.js) e ela começa");
+  // gravação do firmware pelo navegador: o .bin vai num POST /ota e o robô confere e responde
+  {
+    const fs = await import("node:fs"), os = await import("node:os"), path = await import("node:path");
+    const bin = path.join(os.tmpdir(), "sumo_esp32.ino.bin");
+    const dados = Buffer.alloc(120000, 7); dados[0] = 0xE9;
+    fs.writeFileSync(bin, dados);
+    await pagina.setInputFiles("#otaArq", bin);
+    confere(await ate(() => pagina.evaluate(() => !$("otaGrava").disabled)), "gravação pelo Wi-Fi: o botão libera com o arquivo escolhido");
+    await pagina.click("#otaGrava");
+    confere(await ate(async () => /gravado/.test(await pagina.textContent("#otaTxt")), 15000), "gravação pelo Wi-Fi: o robô recebe, confere e responde",
+            await pagina.textContent("#otaTxt"));
+    confere(/OTA pelo navegador: recebendo 120000 bytes/.test(logRobo), "e o terminal do robô mostra a gravação");
+    await ate(async () => (await pagina.textContent("#status")) === "Wi-Fi conectado", 10000);
   }
   // recarregar a página (como o celular faz ao voltar para o navegador) também funciona
   await pagina.reload({ waitUntil: "load" });

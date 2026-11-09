@@ -58,8 +58,14 @@ int main() {
   passo(4000);
   confere(estado_atual() == ESPERA, "sensores nao prontos: fica na ESPERA depois de 4 s", estado_atual());
 
-  // sensores prontos: espera AUTO_START_ESPERA_MS antes de pedir o start
+  // aparelho na rede Wi-Fi do robô (calibrando ou gravando pelo painel): a partida automática espera ele sair
   P.saude.pronto = true;
+  estados_aparelho_na_rede(true);
+  passo(4000);
+  confere(estado_atual() == ESPERA, "aparelho na rede Wi-Fi: a partida automatica espera", estado_atual());
+  estados_aparelho_na_rede(false);
+
+  // sensores prontos: espera AUTO_START_ESPERA_MS antes de pedir o start
   passo(AUTO_START_ESPERA_MS - 100);
   confere(estado_atual() == ESPERA, "sensores prontos ha menos de AUTO_START_ESPERA_MS: ainda ESPERA", estado_atual());
   passo(200);
