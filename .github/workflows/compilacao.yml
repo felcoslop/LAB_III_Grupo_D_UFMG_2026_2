@@ -160,6 +160,9 @@ jobs:
           # WIFI_NA_LUTA 1 (demonstração): o painel conectado ou o "ajuste wifi 1" mantêm o rádio na luta
           g++ -std=c++11 -Wall -Wextra -Werror -DUSAR_WIFI=1 -DWIFI_NA_LUTA=1 -DWIFI_DNS_PORTA=15354 -I teste/unidade/stub_wifi $INC teste/unidade/teste_wifi.cpp $FW/telemetria.cpp -o teste_wifi_luta
           ./teste_wifi_luta
+          # rádio ligado na contagem (como até 09/11): o servidor recusa o painel e a gravação fora da ESPERA
+          g++ -std=c++11 -Wall -Wextra -Werror -DUSAR_WIFI=1 -DWIFI_DESLIGA_ANTES_MS=1000 -DWIFI_DNS_PORTA=15356 -I teste/unidade/stub_wifi $INC teste/unidade/teste_wifi.cpp $FW/telemetria.cpp -o teste_wifi_contagem
+          ./teste_wifi_contagem
       # demonstração: o robô só gira em pulsos até alinhar com o oponente, sem andar e sem olhar a linha
       - name: Alinhamento com o oponente (comando alinha)
         run: |

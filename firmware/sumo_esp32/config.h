@@ -638,9 +638,18 @@ inline float tof_alvo_longe_mm(const CfgToF& s) {
 #ifndef WIFI_NA_LUTA
 #define WIFI_NA_LUTA      0
 #endif
-// O desligamento do rádio segura o loop por alguns milissegundos (o driver para a rede): ele acontece
-// WIFI_DESLIGA_ANTES_MS antes do fim da contagem, com o robô parado, e não na largada (até 05/11, na largada).
-#define WIFI_DESLIGA_ANTES_MS 1000
+// O desligamento do rádio segura o loop por alguns milissegundos (o driver para a rede), e o mapa do rastreador é montado
+// logo depois (WIFI_LIBERA_MAPA): os dois acontecem WIFI_DESLIGA_ANTES_MS antes do fim da contagem, com o robô parado.
+// Desde 09/11 (pedido da equipe), no aperto do botão: os 5 s inteiros de folga até a largada, e o rastreador acompanha o
+// oponente a contagem toda. A contagem é medida a partir do aperto, então o tempo do desligamento não atrasa a largada.
+// Até 09/11 era 1 s antes do fim, e até 05/11 na largada.
+#ifndef WIFI_DESLIGA_ANTES_MS
+#if WIFI_NA_LUTA
+#define WIFI_DESLIGA_ANTES_MS 1000              // demonstração (rádio na luta com o painel): como antes de 09/11
+#else
+#define WIFI_DESLIGA_ANTES_MS T_CONTAGEM_MS     // no aperto do botão
+#endif
+#endif
 #define WIFI_VOLTA_NA_ESPERA 1
 // O próprio robô entrega o painel: com o computador ou o celular na rede SUMO-ROBO, é só abrir http://192.168.4.1 no
 // navegador, sem copiar o painel_sumo.html e sem servidor no computador. A página já escolhe o Wi-Fi e conecta sozinha.
@@ -664,7 +673,7 @@ inline float tof_alvo_longe_mm(const CfgToF& s) {
 #endif
 // Mapa do rastreador sob demanda (09/11): com o rádio ligado e o robô parado, a memória do mapa (uns 78 KB) fica para a
 // rede. No robô, com o mapa e a localização na memória, sobravam 51 KB em pedaços de no máximo 6,6 KB, e a rede não
-// entregava endereço ao PC (169.254.x.x) nem atendia o painel. O rádio desliga 1 s antes do fim da contagem e o mapa é
+// entregava endereço ao PC (169.254.x.x) nem atendia o painel. O rádio desliga no aperto do botão e o mapa é
 // montado nesse momento (uns 40 ms), então a luta é igual. Enquanto o mapa está guardado, os 7 ToF continuam na linha D
 // e todas as calibrações funcionam; a estimativa do oponente usa a fusão simples e o radar fica sem a mancha do mapa.
 // Pela USB, o painel conectado sem aparelho na rede Wi-Fi desliga o rádio e monta o mapa (modo USB, tudo completo);
