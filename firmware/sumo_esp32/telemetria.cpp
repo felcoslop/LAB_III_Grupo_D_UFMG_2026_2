@@ -90,6 +90,12 @@ int entrada_le() {
 #include <lwip/sockets.h>
 #include <errno.h>
 #include <strings.h>
+#include <fcntl.h>
+#include <unistd.h>
+#ifdef ARDUINO_ARCH_ESP32
+#include <esp_netif.h>
+#include <esp_arduino_version.h>
+#endif
 #if WIFI_SERVE_PAINEL
 #include "src/painel_gz.h"
 #endif
@@ -122,9 +128,10 @@ struct Req {
   uint8_t    n;
   bool       linha1Ok, linhaVazia;
   uint32_t   t0;                         // momento em que a conexão chegou
-  char       cab[32];                    // começo do cabeçalho sendo lido (só o Content-Length interessa)
+  char       cab[32];                    // começo do cabeçalho sendo lido (o Content-Length e o Host interessam)
   uint8_t    nc;
   uint32_t   tam;                        // Content-Length (corpo do POST /ota)
+  bool       alheio;                     // Host de outro endereço (teste de internet do celular, pelo DNS do portal)
 };
 static Req        reqs[MAX_REQ];
 static bool algumaReq() { for (uint8_t k = 0; k < MAX_REQ; k++) if (reqs[k].c) return true; return false; }
@@ -136,9 +143,23 @@ static uint32_t   tVoltaEspera = 0;      // começo da ESPERA depois da luta
 static bool       modoSta = false;       // true quando entrou no roteador, false na rede própria
 static uint32_t   tNovaTentativa = 0;    // rede própria que não subiu: nova tentativa neste instante (0 = nenhuma)
 static int        nEstacoes = 0;         // aparelhos na rede própria na última conferida
+static char       ipTxt[16] = "192.168.4.1";   // endereço do robô na rede (o redirecionamento do portal manda para ele)
+static uint32_t   tLogPortal = 0;        // último aviso de redirecionamento no terminal (os celulares repetem o teste)
+static uint32_t   tLogPing = 0;          // último aviso de /ping no terminal
+static volatile uint32_t ipEntregue = 0; // endereço que o DHCP da rede própria acabou de entregar (0 = nenhum novo)
+// Evento do WiFi (tarefa de eventos do ESP32): o DHCP entregou um endereço a um aparelho. Só guarda; o terminal mostra
+// no telemetria_passo, no loop. Aparelho na rede sem essa linha não recebeu endereço e não fala com o robô.
+static void aoEventoWifi(arduino_event_id_t ev, arduino_event_info_t info) {
+  if (ev == ARDUINO_EVENT_WIFI_AP_STAIPASSIGNED) ipEntregue = info.wifi_ap_staipassigned.ip.addr ? info.wifi_ap_staipassigned.ip.addr : 1;
+}
+#if WIFI_DNS_PORTAL
+static int        dnsFd = -1;            // socket UDP do DNS do portal (porta 53 na rede própria)
+static uint8_t    dnsIp[4] = {192, 168, 4, 1};
+#endif
 #if WIFI_SERVE_PAINEL
 static WiFiClient     pag;               // navegador recebendo o painel ou a vista 3D (um de cada vez)
 static const uint8_t* pagDados = nullptr;
+static const char*    pagNome = "";      // "painel" ou "vista 3D", para o terminal
 static uint32_t       pagN = 0;          // tamanho do arquivo sendo entregue
 static uint32_t       pagOff = 0;        // bytes já entregues
 static uint32_t       pagT0 = 0;         // começo da entrega
@@ -280,8 +301,12 @@ static const char* parametro(const char* q, const char* nome) {
 #if WIFI_SERVE_PAINEL
 // Começo da entrega de um arquivo comprimido (painel ou vista 3D): o cabeçalho sai agora e o corpo aos poucos, no
 // enviaPainel(), a cada volta do loop. Um arquivo de cada vez: um pedido novo encerra o anterior.
-static void entregaArquivo(Req& r, const uint8_t* dados, uint32_t n, const char* tipo, const char* cache) {
-  if (pag) pag.stop();
+static void entregaArquivo(Req& r, const uint8_t* dados, uint32_t n, const char* tipo, const char* cache, const char* nome) {
+  if (pag) {
+    pag.stop();
+    Log.printf("! WiFi: entrega do %s interrompida em %u de %u bytes (pedido novo)\n", pagNome, (unsigned)pagOff, (unsigned)pagN);
+  }
+  pagNome = nome;
   r.c.setNoDelay(true);
   r.c.printf("HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Encoding: gzip\r\nContent-Length: %u\r\n"
              "Cache-Control: %s\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n", tipo, (unsigned)n, cache);
@@ -356,6 +381,19 @@ static void otaNavegador(WiFiClient& cli, uint32_t tam) {
 #endif
 
 // Tratamento de uma requisição completa. A primeira linha tem o formato "GET /caminho?consulta HTTP/1.1".
+// Portal da rede: o celular que entra numa rede testa a internet pedindo uma página conhecida (generate_204 no Android,
+// hotspot-detect.html no iPhone, connecttest.txt no Windows). Com o DNS do portal, esses nomes apontam para o robô, e a
+// resposta é um redirecionamento para o painel: o celular mostra "Fazer login na rede" e abre o painel numa janela presa
+// ao Wi-Fi, mesmo com os dados móveis ligados (sem isso, o Android manda o navegador pela operadora, porque a rede do
+// robô não tem internet, e o pedido para o 192.168.4.1 nunca chega).
+static bool testeDeInternet(const char* c) {
+  static const char* const lista[] = {"/generate_204", "/gen_204", "/hotspot-detect.html", "/library/test/success.html",
+                                      "/connecttest.txt", "/ncsi.txt", "/redirect", "/canonical.html", "/success.txt",
+                                      "/mobile/status.php", "/kindle-wifi/wifistub.html"};
+  for (const char* l : lista) if (!strcmp(c, l)) return true;
+  return false;
+}
+
 static void atende(Req& r) {
   WiFiClient& cli = r.c;
   char* req = r.linha;
@@ -377,6 +415,25 @@ static void atende(Req& r) {
   char* consulta = strchr(caminho, '?');
   if (consulta) *consulta++ = 0;               // separação entre o caminho e a consulta
 
+  // os pedidos de página aparecem no terminal (os do painel aberto, /cmd, /ping e /stream, não, porque são muitos)
+  bool doPainel = !strcmp(caminho, "/cmd") || !strcmp(caminho, "/ping") || !strcmp(caminho, "/stream");
+#if WIFI_DNS_PORTAL
+  // teste de internet conhecido, ou endereço de outro nome que o painel não usa: redirecionamento para o painel (os
+  // endereços do painel valem com qualquer nome no Host)
+  bool nosso = doPainel || !strcmp(caminho, "/") || !strcmp(caminho, "/index.html") || !strcmp(caminho, "/3d.js");
+  if (!modoSta && (testeDeInternet(caminho) || (r.alheio && !nosso))) {
+    if (millis() - tLogPortal > 5000) {
+      tLogPortal = millis();
+      Log.printf("# WiFi: teste de internet de %s (%s): redirecionado para o painel\n", cli.remoteIP().toString().c_str(), caminho);
+    }
+    cli.printf("HTTP/1.1 302 Found\r\nLocation: http://%s/\r\nCache-Control: no-cache\r\nContent-Length: 0\r\n"
+               "Connection: close\r\n\r\n", ipTxt);
+    cli.stop();
+    return;
+  }
+#endif
+  if (!doPainel) Log.printf("# WiFi: pedido GET %s de %s\n", caminho, cli.remoteIP().toString().c_str());
+
   // "/stream" mantém a conexão aberta e passa a receber todas as linhas do Log
   if (!strcmp(caminho, "/stream")) {
     cli.setNoDelay(true);
@@ -387,6 +444,7 @@ static void atende(Req& r) {
     if (k == MAX_PAINEIS) { painel[0].c.stop(); k = 0; }           // sem vaga: o painel mais antigo sai
     painel[k].c = cli;
     painel[k].nResto = 0;
+    Log.printf("# WiFi: painel conectado de %s\n", cli.remoteIP().toString().c_str());
     r.c = WiFiClient();
     return;
   }
@@ -414,7 +472,10 @@ static void atende(Req& r) {
     cli.stop();
     return;
   }
-  if (!strcmp(caminho, "/ping")) { responde(cli, "200 OK", "text/plain", "pong"); cli.stop(); return; }
+  if (!strcmp(caminho, "/ping")) {
+    if (millis() - tLogPing > 3000) { tLogPing = millis(); Log.printf("# WiFi: ping do painel de %s\n", cli.remoteIP().toString().c_str()); }
+    responde(cli, "200 OK", "text/plain", "pong"); cli.stop(); return;
+  }
 #if WIFI_SERVE_PAINEL
   // "/" entrega o painel comprimido. Só com o robô parado (ESPERA): o envio é aos poucos, sem segurar o loop, mas na luta
   // o rádio fica para o que importa. Um envio de cada vez; o resto sai no enviaPainel(), a cada volta.
@@ -424,7 +485,7 @@ static void atende(Req& r) {
       cli.stop();
       return;
     }
-    entregaArquivo(r, PAINEL_GZ, PAINEL_GZ_N, "text/html; charset=utf-8", "no-cache");
+    entregaArquivo(r, PAINEL_GZ, PAINEL_GZ_N, "text/html; charset=utf-8", "no-cache", "painel");
     return;
   }
   // "/3d.js": three.js e OrbitControls, só quando a página pede a vista 3D (o mesmo arquivo em toda gravação: o navegador
@@ -435,7 +496,7 @@ static void atende(Req& r) {
       cli.stop();
       return;
     }
-    entregaArquivo(r, PAINEL3D_GZ, PAINEL3D_GZ_N, "application/javascript; charset=utf-8", "max-age=86400");
+    entregaArquivo(r, PAINEL3D_GZ, PAINEL3D_GZ_N, "application/javascript; charset=utf-8", "max-age=86400", "vista 3D");
     return;
   }
 #endif
@@ -448,7 +509,12 @@ static void atende(Req& r) {
 // da flash para os próprios buffers. Navegador que sumiu ou demorou mais de 30 s perde a conexão.
 static void enviaPainel() {
   if (!pag) return;
-  if (millis() - pagT0 > 30000) { pag.stop(); return; }
+  if (millis() - pagT0 > 30000) {
+    Log.printf("! WiFi: entrega do %s parou em %u de %u bytes (30 s; a rede do celular ou do PC nao recebeu)\n", pagNome,
+               (unsigned)pagOff, (unsigned)pagN);
+    pag.stop();
+    return;
+  }
 #ifdef ARDUINO_ARCH_ESP32
   // memória curta (o mapa do rastreador e a localização ocupam uns 97 KB): o envio espera a pilha do Wi-Fi devolver
   // buffers, para a rede não ficar sem memória no meio e parar de aceitar conexão
@@ -458,10 +524,18 @@ static void enviaPainel() {
     uint32_t falta = pagN - pagOff;
     int r = send(pag.fd(), pagDados + pagOff, falta > 1436 ? 1436 : falta, MSG_DONTWAIT);
     if (r > 0) { pagOff += (uint32_t)r; continue; }
-    if (r < 0 && errno != EAGAIN && errno != EWOULDBLOCK) { pag.stop(); return; }
+    if (r < 0 && errno != EAGAIN && errno != EWOULDBLOCK) {
+      Log.printf("! WiFi: entrega do %s parou em %u de %u bytes (conexao caiu, erro %d)\n", pagNome, (unsigned)pagOff,
+                 (unsigned)pagN, errno);
+      pag.stop();
+      return;
+    }
     return;                                   // socket cheio: o resto sai na próxima volta
   }
-  if (pagOff >= pagN) pag.stop();             // tudo na fila do lwIP: o fechamento espera a entrega
+  if (pagOff >= pagN) {                       // tudo na fila do lwIP: o fechamento espera a entrega
+    Log.printf("# WiFi: %s entregue (%u KB em %u ms)\n", pagNome, (unsigned)((pagN + 512) / 1024), (unsigned)(millis() - pagT0));
+    pag.stop();
+  }
 }
 #endif
 
@@ -506,6 +580,79 @@ static void otaPasso() {
 }
 #endif
 
+#if WIFI_DNS_PORTAL
+// DNS do portal: na rede própria, todo nome que o celular pergunta aponta para o robô (resposta A com o IP dele; para os
+// outros tipos, resposta sem endereço). É assim que o teste de internet do celular chega ao robô e vira o aviso
+// "Fazer login na rede", e que http://sumo.robo também abre o painel. Um socket UDP sem bloqueio, lido a cada volta.
+static void dnsPara() { if (dnsFd >= 0) { close(dnsFd); dnsFd = -1; } }
+static void dnsInicia() {
+  dnsPara();
+  unsigned a, b, c, d;
+  if (sscanf(ipTxt, "%u.%u.%u.%u", &a, &b, &c, &d) == 4) { dnsIp[0] = a; dnsIp[1] = b; dnsIp[2] = c; dnsIp[3] = d; }
+  int fd = socket(AF_INET, SOCK_DGRAM, 0);
+  if (fd < 0) { Log.println(F("! WiFi: DNS do portal sem socket; o painel continua no IP")); return; }
+  struct sockaddr_in end;
+  memset(&end, 0, sizeof(end));
+  end.sin_family = AF_INET; end.sin_port = htons(WIFI_DNS_PORTA); end.sin_addr.s_addr = htonl(INADDR_ANY);
+  if (bind(fd, (struct sockaddr*)&end, sizeof(end)) < 0) {
+    close(fd);
+    Log.println(F("! WiFi: DNS do portal nao abriu a porta; o painel continua no IP"));
+    return;
+  }
+  fcntl(fd, F_SETFL, fcntl(fd, F_GETFL, 0) | O_NONBLOCK);
+  dnsFd = fd;
+}
+static void dnsPasso() {
+  if (dnsFd < 0) return;
+  uint8_t b[320];
+  for (uint8_t k = 0; k < 4; k++) {                 // até 4 perguntas por volta
+    struct sockaddr_in de;
+    socklen_t nd = sizeof(de);
+    int n = recvfrom(dnsFd, b, sizeof(b) - 16, MSG_DONTWAIT, (struct sockaddr*)&de, &nd);
+    if (n < 12) return;
+    if ((b[2] & 0x80) || (b[2] & 0x78) || b[4] != 0 || b[5] != 1) continue;   // só pergunta padrão, com uma pergunta
+    int i = 12;
+    while (i < n && b[i] && !(b[i] & 0xC0)) i += b[i] + 1;                   // nome da pergunta (rótulos)
+    if (i + 5 > n || b[i]) continue;
+    bool tipoA = b[i + 1] == 0 && b[i + 2] == 1 && b[i + 3] == 0 && b[i + 4] == 1;
+    int m = i + 5;                                   // fim da pergunta: o resto (EDNS) sai da resposta
+    b[2] = 0x84 | (b[2] & 0x01);                     // resposta com autoridade, RD copiado
+    b[3] = 0x80;                                     // RA, sem erro
+    b[6] = 0; b[7] = tipoA ? 1 : 0;                  // uma resposta só para o tipo A
+    b[8] = b[9] = b[10] = b[11] = 0;
+    if (tipoA) {
+      static const uint8_t r[12] = {0xC0, 0x0C, 0, 1, 0, 1, 0, 0, 0, 30, 0, 4};   // ponteiro para o nome, A, IN, 30 s
+      memcpy(b + m, r, sizeof(r)); m += sizeof(r);
+      memcpy(b + m, dnsIp, 4); m += 4;
+    }
+    sendto(dnsFd, b, m, MSG_DONTWAIT, (struct sockaddr*)&de, nd);
+  }
+}
+#endif
+
+// Servidor DHCP da rede própria: sem ele, o aparelho entra na rede mas fica sem endereço (169.254.x.x no Windows) e não
+// fala com o robô (o painel cai na hora, o navegador não abre o 192.168.4.1 e a porta de rede some da IDE). No robô, em
+// 09/11, foi o que aconteceu. A conferência roda a cada 2 s com a rede no ar e religa o servidor parado.
+static const char* dhcpEstado() {
+#ifdef ARDUINO_ARCH_ESP32
+  esp_netif_t* n = esp_netif_get_handle_from_ifkey("WIFI_AP_DEF");
+  esp_netif_dhcp_status_t st;
+  if (!n || esp_netif_dhcps_get_status(n, &st) != ESP_OK) return "sem interface";
+  return st == ESP_NETIF_DHCP_STARTED ? "ligado" : "parado";
+#else
+  return "ligado";
+#endif
+}
+static void dhcpConfere() {
+#ifdef ARDUINO_ARCH_ESP32
+  esp_netif_t* n = esp_netif_get_handle_from_ifkey("WIFI_AP_DEF");
+  esp_netif_dhcp_status_t st;
+  if (!n || esp_netif_dhcps_get_status(n, &st) != ESP_OK || st == ESP_NETIF_DHCP_STARTED) return;
+  esp_err_t e = esp_netif_dhcps_start(n);
+  Log.printf("! WiFi: o servidor DHCP do robo estava parado (os aparelhos ficavam sem endereco); religado: %s\n", esp_err_to_name(e));
+#endif
+}
+
 // memória livre (no computador, nos testes, 0)
 static uint32_t memLivre() {
 #ifdef ARDUINO_ARCH_ESP32
@@ -518,6 +665,8 @@ static uint32_t memLivre() {
 // Inicialização do WiFi. Com WIFI_STA_SSID preenchido, o ESP32 tenta o roteador por até 8 s;
 // sem conexão, ele cria a rede própria (modo AP).
 void telemetria_init() {
+  static bool eventoRegistrado = false;
+  if (!eventoRegistrado) { WiFi.onEvent(aoEventoWifi, ARDUINO_EVENT_WIFI_AP_STAIPASSIGNED); eventoRegistrado = true; }
   tNovaTentativa = 0;
   desligouNaLuta = false; tVoltaEspera = 0;   // quem liga o rádio encerra a volta pendente depois da luta
   WiFi.persistent(false);                     // a configuração do WiFi não vai para a flash
@@ -543,6 +692,15 @@ void telemetria_init() {
       if (!tNovaTentativa) tNovaTentativa = 1;
       return;
     }
+    // endereço e DHCP da rede própria configurados de forma explícita: o servidor DHCP para e volta com a faixa
+    // 192.168.4.2 em diante e com o DNS no robô (o do portal)
+    IPAddress ipAp(192, 168, 4, 1), mascara(255, 255, 255, 0);
+#if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
+    bool cfg = WiFi.softAPConfig(ipAp, ipAp, mascara, IPAddress(192, 168, 4, 2), ipAp);
+#else
+    bool cfg = WiFi.softAPConfig(ipAp, ipAp, mascara);
+#endif
+    if (!cfg) Log.println(F("! WiFi: a configuracao do endereco e do DHCP da rede propria falhou"));
   }
   esp_wifi_set_bandwidth(sta ? WIFI_IF_STA : WIFI_IF_AP, WIFI_BW_HT20);   // canal de 20 MHz: mais estável que o de 40 MHz em 2,4 GHz
   WiFi.setSleep(false);                       // sem economia de energia = menor atraso
@@ -552,10 +710,18 @@ void telemetria_init() {
   srv.setNoDelay(true);
   ligado = true; modoSta = sta;
   IPAddress ip = sta ? WiFi.localIP() : WiFi.softAPIP();
+  snprintf(ipTxt, sizeof(ipTxt), "%s", ip.toString().c_str());
+#if WIFI_DNS_PORTAL
+  if (!sta) dnsInicia();
+#endif
   if (sta) Log.printf("# WiFi OK (roteador). Painel: IP %s ou %s.local\n", ip.toString().c_str(), WIFI_NOME_MDNS);
   else     Log.printf("# WiFi OK: conecte na rede \"%s\" (senha %s) e use o endereco %s no painel\n", WIFI_AP_SSID, WIFI_AP_SENHA, ip.toString().c_str());
 #if WIFI_SERVE_PAINEL
   Log.printf("# Painel pelo navegador (PC ou celular, na rede do robo): http://%s\n", ip.toString().c_str());
+#if WIFI_DNS_PORTAL
+  if (!sta && dnsFd >= 0)
+    Log.println(F("# Portal da rede: ao entrar na SUMO-ROBO, o celular avisa \"Fazer login na rede\" e abre o painel (ou http://sumo.robo)"));
+#endif
 #endif
 #if OTA_WIFI
   otaInicia();
@@ -583,6 +749,9 @@ void telemetria_wifi_desliga(const char* motivo) {
 #endif
   srv.end();
   MDNS.end();
+#if WIFI_DNS_PORTAL
+  dnsPara();
+#endif
   if (!modoSta) WiFi.softAPdisconnect(true);
   WiFi.disconnect(true);
   WiFi.mode(WIFI_OFF);
@@ -596,6 +765,7 @@ void telemetria_wifi_info() {
              modoSta ? "roteador" : "rede propria (AP)", modoSta ? WIFI_STA_SSID : WIFI_AP_SSID, ip.toString().c_str(),
              telemetria_paineis(), ajustes().wifi_leve ? "Wi-Fi leve (D a 100 ms, Q e A a 250 ms, mapa a 500 ms)" : "stream completo a 20 ms",
              (unsigned long)descartes);
+  if (!modoSta) Log.printf("# WiFi: %d aparelho(s) na rede | servidor DHCP %s\n", WiFi.softAPgetStationNum(), dhcpEstado());
 #if OTA_WIFI
 #ifdef ARDUINO_ARCH_ESP32
   Log.printf("# memoria livre %u bytes (menor desde o boot %u, maior bloco %u)\n", (unsigned)ESP.getFreeHeap(),
@@ -666,7 +836,17 @@ void telemetria_passo() {
       estados_aparelho_na_rede(n > 0);     // com aparelho na rede, a partida automática espera (estados.cpp)
     }
   }
+  static uint32_t tDhcp = 0;
+  if (!modoSta && agora - tDhcp >= 2000) { tDhcp = agora; dhcpConfere(); }
+  if (ipEntregue) {
+    uint32_t a = ipEntregue; ipEntregue = 0;
+    Log.printf("# WiFi: aparelho recebeu o endereco %u.%u.%u.%u do robo (DHCP)\n", (unsigned)(a & 0xFF), (unsigned)((a >> 8) & 0xFF),
+               (unsigned)((a >> 16) & 0xFF), (unsigned)(a >> 24));
+  }
   descarrega();
+#if WIFI_DNS_PORTAL
+  dnsPasso();
+#endif
 #if WIFI_SERVE_PAINEL
   enviaPainel();
 #endif
@@ -678,7 +858,7 @@ void telemetria_passo() {
     WiFiClient c = srv.accept();
     if (!c) break;
     Req& r = reqs[k];
-    r.c = c; r.n = 0; r.linha1Ok = false; r.linhaVazia = false; r.t0 = agora; r.nc = 0; r.tam = 0;
+    r.c = c; r.n = 0; r.linha1Ok = false; r.linhaVazia = false; r.t0 = agora; r.nc = 0; r.tam = 0; r.alheio = false;
   }
   // cada conexão lê só o que já chegou; a primeira linha fica guardada e os cabeçalhos são pulados até a linha vazia
   for (uint8_t k = 0; k < MAX_REQ; k++) {
@@ -694,6 +874,11 @@ void telemetria_passo() {
           if (r.linhaVazia) { atende(r); break; }
           r.cab[r.nc] = 0;                    // fim de um cabeçalho: só o Content-Length (do POST /ota) é guardado
           if (!strncasecmp(r.cab, "content-length:", 15)) r.tam = (uint32_t)strtoul(r.cab + 15, nullptr, 10);
+          if (!strncasecmp(r.cab, "host:", 5)) {      // Host de outro nome: teste de internet chegando pelo DNS do portal
+            const char* h = r.cab + 5;
+            while (*h == ' ') h++;
+            r.alheio = *h && strncmp(h, ipTxt, strlen(ipTxt)) != 0 && strncasecmp(h, "sumo", 4) != 0;
+          }
           r.nc = 0; r.linhaVazia = true;
         }
         else if (ch != '\r') { r.linhaVazia = false; if (r.nc < sizeof(r.cab) - 1) r.cab[r.nc++] = ch; }

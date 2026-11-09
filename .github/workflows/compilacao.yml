@@ -155,10 +155,10 @@ jobs:
       # confere também o Wi-Fi leve (D a 10 Hz, Q e A a 4 Hz, sem mapa; USB completa) e o canal de 20 MHz
       - name: Servidor WiFi (USAR_WIFI 1)
         run: |
-          g++ -std=c++11 -Wall -Wextra -Werror -DUSAR_WIFI=1 -I teste/unidade/stub_wifi $INC teste/unidade/teste_wifi.cpp $FW/telemetria.cpp -o teste_wifi
+          g++ -std=c++11 -Wall -Wextra -Werror -DUSAR_WIFI=1 -DWIFI_DNS_PORTA=15353 -I teste/unidade/stub_wifi $INC teste/unidade/teste_wifi.cpp $FW/telemetria.cpp -o teste_wifi
           ./teste_wifi
           # WIFI_NA_LUTA 1 (demonstração): o painel conectado ou o "ajuste wifi 1" mantêm o rádio na luta
-          g++ -std=c++11 -Wall -Wextra -Werror -DUSAR_WIFI=1 -DWIFI_NA_LUTA=1 -I teste/unidade/stub_wifi $INC teste/unidade/teste_wifi.cpp $FW/telemetria.cpp -o teste_wifi_luta
+          g++ -std=c++11 -Wall -Wextra -Werror -DUSAR_WIFI=1 -DWIFI_NA_LUTA=1 -DWIFI_DNS_PORTA=15354 -I teste/unidade/stub_wifi $INC teste/unidade/teste_wifi.cpp $FW/telemetria.cpp -o teste_wifi_luta
           ./teste_wifi_luta
       # demonstração: o robô só gira em pulsos até alinhar com o oponente, sem andar e sem olhar a linha
       - name: Alinhamento com o oponente (comando alinha)
@@ -446,7 +446,7 @@ jobs:
           echo "Chrome: $CHROME_PATH $("$CHROME_PATH" --version 2>&1 | head -1)"
           falhou=0
           # o robô com o servidor de verdade (telemetria.cpp), que entrega o painel em http://127.0.0.1:8080/
-          g++ -std=c++11 -O1 -DUSAR_WIFI=1 -I teste/unidade/stub_wifi -I teste/unidade/stub -I firmware/sumo_esp32 \
+          g++ -std=c++11 -O1 -DUSAR_WIFI=1 -DWIFI_DNS_PORTA=15355 -I teste/unidade/stub_wifi -I teste/unidade/stub -I firmware/sumo_esp32 \
             teste/painel/robo_real.cpp firmware/sumo_esp32/telemetria.cpp -o teste/painel/robo_real
           for t in smoke_wifi smoke_calibracao smoke_demo smoke_opcoes smoke_robo_real; do
             set +e
