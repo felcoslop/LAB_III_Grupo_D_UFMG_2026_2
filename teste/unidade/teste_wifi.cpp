@@ -607,6 +607,17 @@ int main() {
     pi.fecha(); bombeia(5);
   }
 #endif
+  // ---- endereço entregue pelo DHCP: linha no terminal (aparelho na rede sem ela não fala com o robô)
+  {
+    if (!telemetria_wifi_ligado()) { telemetria_init(); bombeia(5); }
+    usb.clear();
+    arduino_event_info_t inf; inf.wifi_ap_staipassigned.ip.addr = 192u | (168u << 8) | (4u << 16) | (2u << 24);
+    confere(WiFi.evento != nullptr, "o evento do DHCP da rede própria é registrado");
+    if (WiFi.evento) WiFi.evento(ARDUINO_EVENT_WIFI_AP_STAIPASSIGNED, inf);
+    bombeia(5);
+    confere(usb.find("# WiFi: aparelho recebeu o endereco 192.168.4.2 do robo (DHCP)") != std::string::npos,
+            "endereço entregue pelo DHCP aparece no terminal");
+  }
   // ---- aparelhos na rede: a máquina de estados fica sabendo (a partida automática espera)
   {
     estadoFalso = ESPERA; telemetria_init(); bombeia(5);

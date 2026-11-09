@@ -141,6 +141,13 @@ static uint32_t   tNovaTentativa = 0;    // rede própria que não subiu: nova t
 static int        nEstacoes = 0;         // aparelhos na rede própria na última conferida
 static char       ipTxt[16] = "192.168.4.1";   // endereço do robô na rede (o redirecionamento do portal manda para ele)
 static uint32_t   tLogPortal = 0;        // último aviso de redirecionamento no terminal (os celulares repetem o teste)
+static uint32_t   tLogPing = 0;          // último aviso de /ping no terminal
+static volatile uint32_t ipEntregue = 0; // endereço que o DHCP da rede própria acabou de entregar (0 = nenhum novo)
+// Evento do WiFi (tarefa de eventos do ESP32): o DHCP entregou um endereço a um aparelho. Só guarda; o terminal mostra
+// no telemetria_passo, no loop. Aparelho na rede sem essa linha não recebeu endereço e não fala com o robô.
+static void aoEventoWifi(arduino_event_id_t ev, arduino_event_info_t info) {
+  if (ev == ARDUINO_EVENT_WIFI_AP_STAIPASSIGNED) ipEntregue = info.wifi_ap_staipassigned.ip.addr ? info.wifi_ap_staipassigned.ip.addr : 1;
+}
 #if WIFI_DNS_PORTAL
 static int        dnsFd = -1;            // socket UDP do DNS do portal (porta 53 na rede própria)
 static uint8_t    dnsIp[4] = {192, 168, 4, 1};
@@ -461,7 +468,10 @@ static void atende(Req& r) {
     cli.stop();
     return;
   }
-  if (!strcmp(caminho, "/ping")) { responde(cli, "200 OK", "text/plain", "pong"); cli.stop(); return; }
+  if (!strcmp(caminho, "/ping")) {
+    if (millis() - tLogPing > 3000) { tLogPing = millis(); Log.printf("# WiFi: ping do painel de %s\n", cli.remoteIP().toString().c_str()); }
+    responde(cli, "200 OK", "text/plain", "pong"); cli.stop(); return;
+  }
 #if WIFI_SERVE_PAINEL
   // "/" entrega o painel comprimido. Só com o robô parado (ESPERA): o envio é aos poucos, sem segurar o loop, mas na luta
   // o rádio fica para o que importa. Um envio de cada vez; o resto sai no enviaPainel(), a cada volta.
@@ -628,6 +638,8 @@ static uint32_t memLivre() {
 // Inicialização do WiFi. Com WIFI_STA_SSID preenchido, o ESP32 tenta o roteador por até 8 s;
 // sem conexão, ele cria a rede própria (modo AP).
 void telemetria_init() {
+  static bool eventoRegistrado = false;
+  if (!eventoRegistrado) { WiFi.onEvent(aoEventoWifi, ARDUINO_EVENT_WIFI_AP_STAIPASSIGNED); eventoRegistrado = true; }
   tNovaTentativa = 0;
   desligouNaLuta = false; tVoltaEspera = 0;   // quem liga o rádio encerra a volta pendente depois da luta
   WiFi.persistent(false);                     // a configuração do WiFi não vai para a flash
@@ -786,6 +798,11 @@ void telemetria_passo() {
       nEstacoes = n;
       estados_aparelho_na_rede(n > 0);     // com aparelho na rede, a partida automática espera (estados.cpp)
     }
+  }
+  if (ipEntregue) {
+    uint32_t a = ipEntregue; ipEntregue = 0;
+    Log.printf("# WiFi: aparelho recebeu o endereco %u.%u.%u.%u do robo (DHCP)\n", (unsigned)(a & 0xFF), (unsigned)((a >> 8) & 0xFF),
+               (unsigned)((a >> 16) & 0xFF), (unsigned)(a >> 24));
   }
   descarrega();
 #if WIFI_DNS_PORTAL

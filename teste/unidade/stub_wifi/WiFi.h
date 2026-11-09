@@ -18,6 +18,11 @@
 
 inline void delay(unsigned long ms) { relogio_us += (uint32_t)(ms * 1000); }   // o relógio do teste anda
 
+// eventos do WiFi (só o do endereço entregue pelo DHCP da rede própria)
+enum arduino_event_id_t { ARDUINO_EVENT_WIFI_AP_STAIPASSIGNED = 1, ARDUINO_EVENT_MAX = 2 };
+struct arduino_event_info_t { struct { struct { uint32_t addr; } ip; } wifi_ap_staipassigned; };
+typedef void (*EventoFalso)(arduino_event_id_t, arduino_event_info_t);
+
 struct IPAddress {
   std::string txt;
   IPAddress(const char* t = "0.0.0.0") : txt(t) {}
@@ -97,6 +102,8 @@ struct WiFiFalso {
   bool disconnect(bool) { return true; }
   bool setTxPower(int p) { txPower = p; return true; }
   int  softAPgetStationNum() { return estacoes; }
+  EventoFalso evento = nullptr;          // o teste chama para simular o DHCP entregando um endereço
+  int  onEvent(EventoFalso f, arduino_event_id_t) { evento = f; return 1; }
   int  txPower = 0, estacoes = 0, aps = 0;
   bool apFalha = false;                 // o teste faz a rede própria não subir
 };
