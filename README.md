@@ -259,7 +259,7 @@ A localização tem três usos: o GIRO_BORDA termina de frente para o centro e a
 O robô anda como um robô diferencial: rodas na mesma velocidade seguem reto, velocidades diferentes fazem curva e velocidades opostas giram no eixo. A máquina de estados não trabalha com PWM: cada estado pede um avanço `v`, em mm/s, e um giro `w`, em graus/s (positivo para a esquerda, o mesmo sentido dos ângulos dos sensores), e o `cinematica.cpp` transforma o pedido no PWM de cada lado da ponte H.
 
 ```mermaid
-flowchart LR
+flowchart TB
     EST["estados.cpp<br/>v em mm/s, w em graus/s"] --> DES["desaturação<br/>prioridade para o giro"]
     DES --> LIM["limitador de aceleração<br/>(fora no perfil da borda)"]
     LIM --> CI["cinemática inversa<br/>vE = v - w.B/2<br/>vD = v + w.B/2"]
