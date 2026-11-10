@@ -61,6 +61,7 @@ static uint32_t tChute[TOF_MAX];        // reinício da medida contínua de um c
 static uint8_t  nFalhaRetry[TOF_MAX];   // tentativas seguidas sem religar (espera dobrada na luta)
 static uint32_t tProxRetry[TOF_MAX];    // próxima tentativa na luta deste sensor
 static uint8_t  ordemRetry[TOF_MAX];    // sensores na ordem das tentativas: os da frente primeiro
+static uint8_t  ordemLeitura[TOF_MAX];  // sensores na ordem da leitura: os da frente por último (TOF_LE_FRENTE_NO_FIM)
 static int8_t   idxCentro = -1;       // índice do sensor central
 
 // calibração: leitura corrigida = ganho * bruto + offset
@@ -177,6 +178,36 @@ static volatile float    memNx = 1, memNy = 0, memL = 0;
 static float             memX = 0, memY = 0, memTh = 0;
 static uint32_t          memT0 = 0;
 
+// Velocidade do I2C (comando i2c): o modo rápido só entra depois do teste de leitura e sai sozinho se der erro
+static volatile uint32_t i2cHz = I2C_CLOCK_HZ;      // velocidade em uso
+static bool              i2cGravado = false;        // modo rápido gravado na NVS
+static volatile uint8_t  i2cPedido = 0;             // pedido do loop para a tarefa: 1 testar e ligar o rápido, 2 voltar ao normal
+static volatile uint8_t  i2cAviso = 0;              // aviso da tarefa para o loop: 1 rápido ligado, 2 teste com erro, 3 voltou
+                                                    // ao normal por erro com o robô em uso, 4 normal a pedido
+static volatile uint16_t i2cTesteErros = 0;         // do último teste: erros e tempo médio de uma leitura (us)
+static volatile uint32_t i2cTesteUs = 0;
+static uint8_t           i2cErros = 0;              // erros de I2C com o modo rápido (núcleo 0)
+static volatile bool     i2cCaiu = false;           // o modo rápido saiu por erro desde o boot (comando i2c)
+static uint32_t          tI2cErro = 0;
+
+// Tempos da tarefa dos sensores (comando tempo), em duas janelas: 0 com o robô parado e 1 da contagem ao fim da luta
+struct Tm {
+  uint32_t ms;                          // duração da janela
+  uint32_t usI2C;                       // tempo dentro da leitura dos sensores (consultas e medidas)
+  uint32_t med, usMed, usMedMax;        // medidas lidas e tempo de I2C de cada uma
+  uint32_t n[TOF_MAX];                  // medidas de cada sensor
+  uint16_t intMax[TOF_MAX];             // maior intervalo entre duas medidas do sensor (ms)
+  uint32_t passos, usPasso, usPassoMax; // passos do mapa e custo de cada um
+  uint32_t somaPassoMs;                 // soma dos intervalos entre os passos
+  uint16_t passoMax;
+  uint32_t nIdade, somaIdade;           // idade da medida mais nova do sensor central no começo do passo
+  uint16_t idadeMax;
+};
+static Tm                tm[2];
+static uint8_t           tmJ = 0;                   // janela em uso
+static uint32_t          tmAnt = 0;                 // começo do ciclo anterior (ms)
+static volatile bool     tmZera = false;            // pedido do loop: zerar a janela do robô parado
+
 static const char* MOTIVO = "FALHOU (VCC/GND/SDA/SCL frouxo ou fio XSHUT deste sensor)";
 
 // XSHUT: saída LOW desliga o sensor; entrada com pull-up liga sem nunca forçar nível alto
@@ -272,6 +303,7 @@ static void calCarrega() {
   }
   uint8_t a = prefs.isKey("tc_alvo") ? prefs.getUChar("tc_alvo", 0) : 0;   // 0: todos; 1 + índice: um sensor
   tcAlvo = a >= 1 && a <= N_TOF ? (int8_t)(a - 1) : -1;
+  i2cGravado = prefs.isKey("i2c_rapido") && prefs.getUChar("i2c_rapido", 0) != 0;
   prefs.end();
 }
 
@@ -741,7 +773,9 @@ static void reiniciaMedida(uint8_t i) {
 
 // Sensor fora: XSHUT em LOW (ele volta para o 0x29 e larga o barramento) e marcado como FALHOU, para a nova tentativa
 // religar. travou: respondia no I2C, mas parou de medir ou congelou no mesmo resultado.
+static void i2cErroRapido(bool caiu);
 static void derruba(uint8_t i, bool travou) {
+  if (!travou) i2cErroRapido(true);
   ok[i] = false;
   xshutDesliga(i);
   zeraLeitura(i);
@@ -767,6 +801,54 @@ static bool religa(uint8_t i) {
 // Barramento I2C do zero, para quando nenhum sensor volta: nove pulsos no SCL soltam um escravo preso no meio de um
 // byte, a condição de parada fecha a transação e o periférico do ESP32 recomeça. Os pinos só vão a LOW ou ficam soltos
 // (dreno aberto), como o XSHUT, porque os módulos têm pull-up para a própria tensão.
+// ==================== velocidade do I2C (comando i2c) ====================
+// Teste do modo rápido: n leituras do registrador de identificação do chip (0xC0, que sempre vale 0xEE) em cada sensor
+// ligado. O retorno é o número de leituras erradas (sem resposta ou com outro valor). O teste para em I2C_TESTE_PARA
+// erros: uma leitura sem resposta espera o tempo limite do barramento (20 ms), e o barramento ruim não precisa de mais.
+static uint16_t testaI2C(uint16_t n, uint32_t* usPorLeitura) {
+  uint16_t erros = 0;
+  uint32_t leituras = 0, t0 = micros();
+  for (uint8_t i = 0; i < N_TOF && erros < I2C_TESTE_PARA; i++) {
+    if (!ok[i]) continue;
+    for (uint16_t k = 0; k < n && erros < I2C_TESTE_PARA; k++) {
+      uint8_t v = sensor[i].readReg(VL53L0X::IDENTIFICATION_MODEL_ID);
+      leituras++;
+      if (sensor[i].last_status != 0 || v != 0xEE) erros++;
+    }
+  }
+  if (usPorLeitura) *usPorLeitura = leituras ? (micros() - t0) / leituras : 0;
+  return leituras ? erros : 65535;                   // sem sensor ligado não há o que testar
+}
+static void i2cNormal() { Wire.setClock(I2C_CLOCK_HZ); i2cHz = I2C_CLOCK_HZ; i2cErros = 0; }
+static bool i2cTentaRapido(uint16_t n) {
+  Wire.setClock(I2C_RAPIDO_HZ);
+  uint32_t us = 0;
+  uint16_t e = testaI2C(n, &us);
+  i2cTesteErros = e; i2cTesteUs = us;
+  if (e != 0) { i2cNormal(); return false; }
+  i2cHz = I2C_RAPIDO_HZ; i2cErros = 0;
+  return true;
+}
+// Erro de I2C com o modo rápido em uso: I2C_ERROS_VOLTA erros com menos de 10 s entre um e outro, ou um sensor que
+// para de responder, devolvem o barramento aos 100 kHz na hora. O loop avisa e grava a volta com o robô parado.
+static void i2cErroRapido(bool caiu) {
+  if (i2cHz == I2C_CLOCK_HZ) return;
+  uint32_t agora = millis();
+  if (agora - tI2cErro > 10000) i2cErros = 0;
+  tI2cErro = agora;
+  if (caiu || ++i2cErros >= I2C_ERROS_VOLTA) { i2cNormal(); i2cAviso = 3; i2cCaiu = true; }
+}
+uint32_t tof_i2c_hz() { return i2cHz; }
+bool     tof_i2c_rapido_gravado() { return i2cGravado; }
+bool     tof_i2c_caiu() { return i2cCaiu; }
+void     tof_i2c_pede(bool rapido) { i2cPedido = rapido ? 1 : 2; }
+static void i2cGrava(bool rapido) {
+  prefs.begin("tofcal", false);
+  if (rapido) prefs.putUChar("i2c_rapido", 1); else prefs.remove("i2c_rapido");
+  prefs.end();
+  i2cGravado = rapido;
+}
+
 static void reiniciaBarramento() {
   Wire.end();
   pinMode(PINO_SDA, INPUT_PULLUP);
@@ -782,6 +864,7 @@ static void reiniciaBarramento() {
   Wire.begin(PINO_SDA, PINO_SCL);
   Wire.setClock(I2C_CLOCK_HZ);
   Wire.setTimeOut(20);
+  if (i2cHz != I2C_CLOCK_HZ) { i2cHz = I2C_CLOCK_HZ; i2cErros = 0; i2cAviso = 3; i2cCaiu = true; }   // nenhum sensor voltou: o modo rápido sai
   if (!barramentoAvisado) { evBarramento = true; barramentoAvisado = true; }
 }
 
@@ -801,6 +884,7 @@ static void tarefaSensores(void*) {
 // Inicialização dos ToF, chamada no percepcao_init (núcleo 1, antes de a tarefa existir).
 uint8_t tof_init() {
   calCarrega();
+  i2cNormal();                         // os sensores sempre ligam a 100 kHz; o modo rápido gravado entra depois do teste
   for (uint8_t i = 0; i < N_TOF; i++) alcance[i] = (int16_t)rastreador_alcance_sensor(i);
   // etapa 1: todos desligados, assim só um sensor responde no 0x29 de cada vez
   for (uint8_t i = 0; i < N_TOF; i++) { xshutDesliga(i); ok[i] = false; zeraLeitura(i); }
@@ -824,6 +908,20 @@ uint8_t tof_init() {
     for (uint8_t b = a; b > 0 && abs(TOF[ordemRetry[b]].ang) < abs(TOF[ordemRetry[b - 1]].ang); b--) {
       uint8_t t = ordemRetry[b]; ordemRetry[b] = ordemRetry[b - 1]; ordemRetry[b - 1] = t;
     }
+  // Ordem da leitura: o passo do mapa vem logo depois da passada pelos sensores, e a 100 kHz cada medida lida ocupa o
+  // barramento por uns 2,4 ms. Lidos por último, os sensores da frente (o central no fim) chegam ao passo com a medida
+  // mais nova possível; os de trás e os laterais, lidos antes, esperam as outras leituras.
+  for (uint8_t j = 0; j < N_TOF; j++) ordemLeitura[j] = TOF_LE_FRENTE_NO_FIM ? ordemRetry[N_TOF - 1 - j] : j;
+
+  // modo rápido do I2C gravado (comando i2c 400): só vale depois de um teste curto sem erro neste boot
+  if (i2cGravado && nOk > 0) {
+    if (i2cTentaRapido(I2C_TESTE_BOOT_N))
+      Log.printf("# I2C dos ToF a %lu kHz (modo rapido gravado; teste do boot sem erro, %lu us por leitura)\n",
+                 (unsigned long)(i2cHz / 1000), (unsigned long)i2cTesteUs);
+    else
+      Log.printf("! I2C: o modo rapido esta gravado, mas o teste do boot teve %u erro(s): os ToF ficam a %lu kHz ate o proximo boot\n",
+                 (unsigned)i2cTesteErros, (unsigned long)(I2C_CLOCK_HZ / 1000));
+  }
 
   // o sensor central é o de ângulo mais perto de 0 (Blackbook, capítulo 2: ele decide o ataque)
   int16_t menor = 999;
@@ -927,18 +1025,24 @@ static int16_t mediana3(int16_t a, int16_t b, int16_t c) {
 
 // Leitura dos sensores que já têm medida nova (uma passada por todos).
 static void leSensores() {
-  uint32_t agora = millis();
-  for (uint8_t i = 0; i < N_TOF; i++) {
+  Tm& T = tm[tmJ];
+  for (uint8_t j = 0; j < N_TOF; j++) {
+    const uint8_t i = ordemLeitura[j];
     if (!ok[i]) continue;
+    // a hora é lida em cada sensor: a 100 kHz a passada inteira leva mais de 15 ms, e a hora do começo dela deixava a
+    // marca da medida (tUlt) dos últimos sensores atrasada nesse tanto
+    uint32_t agora = millis();
     uint32_t desde = agora - tUlt[i];
 
     // leitura escalonada: o sensor só é consultado perto da hora de ter medida nova,
     // o que economiza o barramento I2C
     if (desde + 3 < periodoMs) continue;
 
+    uint32_t u0 = micros();
     uint8_t st = sensor[i].readReg(VL53L0X::RESULT_INTERRUPT_STATUS);
     if (sensor[i].last_status != 0) {               // o sensor não respondeu no I2C
       if (errI2C[i] < 255) errI2C[i]++;
+      i2cErroRapido(false);
       if (desde > TOF_TIMEOUT_MS) { bruto[i] = -1; filtrado[i] = -1; ultZ[i] = -2; }
       // O sensor só vira FALHOU com erro repetido de verdade. Uma pausa longa (por exemplo,
       // religando outro sensor com o comando init) não derruba um sensor bom.
@@ -973,9 +1077,15 @@ static void leSensores() {
     // 10-11, o mesmo registrador que a biblioteca da Pololu lê). Depois a interrupção é limpa.
     uint8_t b[12];
     sensor[i].readMulti(VL53L0X::RESULT_RANGE_STATUS, b, 12);
-    if (sensor[i].last_status != 0) { if (errI2C[i] < 255) errI2C[i]++; continue; }
+    if (sensor[i].last_status != 0) { if (errI2C[i] < 255) errI2C[i]++; i2cErroRapido(false); continue; }
     sensor[i].writeReg(VL53L0X::SYSTEM_INTERRUPT_CLEAR, 0x01);
     tUlt[i] = agora;
+    {                                               // tempos (comando tempo): I2C desta medida e intervalo desde a anterior
+      uint32_t du = micros() - u0;
+      T.med++; T.usMed += du;
+      if (du > T.usMedMax) T.usMedMax = du;
+      if (T.n[i]++ && desde > T.intMax[i]) T.intMax[i] = (uint16_t)(desde > 65535 ? 65535 : desde);
+    }
     // Chip congelado: o mesmo resultado, byte a byte, em TOF_CONGELADO_N medidas seguidas com distância. Um sensor bom
     // sempre muda o sinal e a luz ambiente de uma medida para a outra.
     {
@@ -1123,9 +1233,27 @@ static bool alemDaBorda(uint8_t i, int16_t z) {
 // "no meu cone não tem nada", menos as leituras de fora do dojô.
 static void passoRastreador() {
   uint32_t agora = millis();
-  if (agora - tPasso < periodoMs) return;
-  float dt = (agora - tPasso) * 0.001f;
+  uint32_t desde = agora - tPasso;
+#if TOF_PASSO_ESPERA_MS > 0
+  // O passo fica preso à medida do sensor central: ele espera essa medida (até TOF_PASSO_ESPERA_MS além do período) e
+  // sai logo depois dela. Só pelo relógio, o passo saía com a medida do central lida de 0 a 20 ms antes (10 ms em
+  // média, 16 ms no perfil escuro), esperando o passo seguinte. Com o barramento ocupado o tempo todo (100 kHz e 7
+  // sensores), o central já é o último lido da passada e nada muda; sem o central, vale só o relógio, como antes.
+  if (idxCentro >= 0 && ok[idxCentro]) {
+    bool nova = seq[idxCentro] != seqUsado[idxCentro];
+    if (nova ? desde + TOF_PASSO_ADIANTA_MS < periodoMs : desde < periodoMs + TOF_PASSO_ESPERA_MS) return;
+  } else
+#endif
+  if (desde < periodoMs) return;
+  float dt = desde * 0.001f;
   tPasso = agora;
+  Tm& T = tm[tmJ];
+  if (T.passos) { T.somaPassoMs += desde; if (desde > T.passoMax) T.passoMax = (uint16_t)(desde > 65535 ? 65535 : desde); }
+  if (idxCentro >= 0 && ok[idxCentro]) {
+    uint32_t id = agora - tUlt[idxCentro];
+    T.nIdade++; T.somaIdade += id;
+    if (id > T.idadeMax) T.idadeMax = (uint16_t)(id > 65535 ? 65535 : id);
+  }
   // memória da borda: batida nova zera a pose; a pose anda com a cinemática e a memória acaba com o tempo ou a distância
   if (memPedido) { memPedido = false; memX = memY = memTh = 0; memT0 = agora; memAtiva = true; }
   if (memAtiva) {
@@ -1149,6 +1277,7 @@ static void passoRastreador() {
     if (z[i] > 0 && novo[i] && alemDaBorda(i, z[i])) { z[i] = -1; descartes++; }
     else if (z[i] > 0 && foraDoDojo(i, z[i], a, agora)) { novo[i] = false; z[i] = -1; descartes++; }
   }
+  uint32_t u0 = micros();
 #if USAR_MOTORES
   // com motores, o giro e o avanço vêm do modelo do acionamento (cinematica.cpp), que já
   // conta a rampa e o atraso das rodas, e o mapa gira junto
@@ -1157,6 +1286,9 @@ static void passoRastreador() {
   // na bancada o robô é girado na mão, sem aviso, e esse giro entra como incerteza
   rastreador_passo(z, novo, 0, false, 0, dt, &a);
 #endif
+  uint32_t du = micros() - u0;
+  T.passos++; T.usPasso += du;
+  if (du > T.usPassoMax) T.usPassoMax = du;
 }
 
 // Atendimento do pedido de mapa (tof_mapa), entre dois ciclos da tarefa dos sensores: nada do rastreador está rodando e o
@@ -1184,6 +1316,21 @@ bool tof_mapa_ativo() { return usaBayes; }
 
 // Um ciclo completo da tarefa dos sensores (núcleo 0), com o I2C reservado.
 static void tofCiclo() {
+  // janela dos tempos: a da luta recomeça quando o robô sai da ESPERA e fica guardada depois que ele volta
+  {
+    uint32_t agora = millis();
+    uint8_t j = manutencaoLiberada ? 0 : 1;
+    if (j != tmJ) { tmJ = j; if (j == 1) memset(&tm[1], 0, sizeof(Tm)); }
+    else if (tmAnt) tm[tmJ].ms += agora - tmAnt;
+    if (tmZera) { tmZera = false; memset(&tm[0], 0, sizeof(Tm)); }
+    tmAnt = agora ? agora : 1;
+  }
+  if (i2cPedido) {                                 // comando i2c: o teste e a troca acontecem aqui, com o barramento parado
+    uint8_t pd = i2cPedido;
+    i2cPedido = 0;
+    if (pd == 1) { i2cAviso = i2cTentaRapido(I2C_TESTE_N) ? 1 : 2; if (i2cAviso == 1) i2cCaiu = false; }
+    else { i2cNormal(); i2cAviso = 4; }
+  }
   atendeMapa();
   if (escuroPedido != escuroAtual) {              // troca de perfil pedida pela chave DIP 4
     bool e = escuroPedido;
@@ -1199,7 +1346,11 @@ static void tofCiclo() {
     perdeMs = e ? ESCURO_PERDE_MS : FUSAO_PERDE_MS;
     if (usaBayes) { rastreador_perfil(e); rastreador_zera(); }
   }
-  leSensores();
+  {
+    uint32_t u0 = micros();
+    leSensores();
+    tm[tmJ].usI2C += micros() - u0;
+  }
   if (usaBayes) {
     // parado enquanto o aprendizado usa o rascunho dele; na volta, mapa novo e passo sem o tempo parado no meio
     static bool estavaEmprestado = false;
@@ -1237,6 +1388,31 @@ void tof_atualiza() {
 #endif
   tofCiclo();
 }
+
+// Tempos da tarefa dos sensores para o comando tempo. A cópia sai sem trava: são contadores, e um valor pego no meio
+// de uma soma muda o resultado em uma medida.
+static_assert(TOF_MAX <= TOF_TEMPOS_N, "TofTempos: aumente TOF_TEMPOS_N no oponente.h");
+bool tof_tempos(bool luta, TofTempos& t) {
+  Tm c = tm[luta ? 1 : 0];
+  memset(&t, 0, sizeof(t));
+  if (c.ms < 50) return false;
+  t.ms = c.ms;
+  t.medidas = c.med;
+  t.usMedida = c.med ? c.usMed / c.med : 0;
+  t.usMedidaMax = c.usMedMax;
+  uint32_t pct = c.usI2C / (c.ms * 10);
+  t.i2cPct = (uint8_t)(pct > 100 ? 100 : pct);
+  for (uint8_t i = 0; i < N_TOF; i++) { t.hz[i] = c.n[i] * 1000.0f / c.ms; t.intMaxMs[i] = c.intMax[i]; }
+  t.passos = c.passos;
+  t.passoMs = c.passos > 1 ? (uint16_t)(c.somaPassoMs / (c.passos - 1)) : 0;
+  t.passoMaxMs = c.passoMax;
+  t.usPasso = c.passos ? c.usPasso / c.passos : 0;
+  t.usPassoMax = c.usPassoMax;
+  t.idadeMs = c.nIdade ? (uint16_t)(c.somaIdade / c.nIdade) : 0;
+  t.idadeMaxMs = c.idadeMax;
+  return true;
+}
+void tof_tempos_zera() { tmZera = true; }
 
 bool     tof_ok(uint8_t i)    { return i < N_TOF && ok[i]; }
 int16_t  tof_mm(uint8_t i)    { return i < N_TOF ? filtrado[i] : -1; }
@@ -1281,6 +1457,26 @@ static void imprimeAvisos() {
   evCaiu = evVoltou = evTravou = evChute = evMediu = 0; evBarramento = false;
   DESTRAVA_EV();
   if (bar) Log.println(F("! nenhum ToF voltou: barramento I2C reiniciado"));
+  // velocidade do I2C: resultado do comando i2c e volta aos 100 kHz por erro (a gravação na NVS espera o robô parado)
+  uint8_t av = i2cAviso;
+  if (av == 1) {
+    i2cAviso = 0; i2cGrava(true);
+    Log.printf("# I2C dos ToF a %lu kHz: teste sem erro (%u leituras por sensor, %lu us cada). Gravado no robo; com erro de I2C na luta ele volta sozinho para %lu kHz\n",
+               (unsigned long)(I2C_RAPIDO_HZ / 1000), (unsigned)I2C_TESTE_N, (unsigned long)i2cTesteUs, (unsigned long)(I2C_CLOCK_HZ / 1000));
+  } else if (av == 2) {
+    i2cAviso = 0;
+    if (i2cTesteErros == 65535) Log.println(F("! I2C: nenhum ToF ligado para testar o modo rapido"));
+    else Log.printf("! I2C a %lu kHz: %u leitura(s) errada(s) no teste%s. O barramento continua a %lu kHz (fio longo ou emenda frouxa no SDA ou no SCL)\n",
+                    (unsigned long)(I2C_RAPIDO_HZ / 1000), (unsigned)i2cTesteErros, i2cTesteErros >= I2C_TESTE_PARA ? " (parou ai)" : "",
+                    (unsigned long)(I2C_CLOCK_HZ / 1000));
+  } else if (av == 3 && manutencaoLiberada) {
+    i2cAviso = 0; i2cGrava(false);
+    Log.printf("! I2C a %lu kHz teve erro com o robo em uso: os ToF voltaram para %lu kHz, e ficou gravado assim (i2c 400 testa de novo)\n",
+               (unsigned long)(I2C_RAPIDO_HZ / 1000), (unsigned long)(I2C_CLOCK_HZ / 1000));
+  } else if (av == 4) {
+    i2cAviso = 0; i2cGrava(false);
+    Log.printf("# I2C dos ToF a %lu kHz (gravado no robo)\n", (unsigned long)(I2C_CLOCK_HZ / 1000));
+  }
   for (uint8_t i = 0; i < N_TOF; i++) {
     if (c & (1u << i))  Log.printf("! %s parou de responder\n", TOF[i].nome);
     if (ch & (1u << i)) Log.printf("! %s responde no I2C, mas esta sem medida nova ha %u ms: medida reiniciada\n", TOF[i].nome, (unsigned)msChute[i]);

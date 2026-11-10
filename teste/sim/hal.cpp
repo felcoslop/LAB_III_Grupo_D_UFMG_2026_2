@@ -237,6 +237,14 @@ uint8_t VL53L0X::readReg(uint8_t reg) {
   if (falhaCai(i, agoraS())) caido = true;
   last_status = ((i >= 0 && (H.tofFalho >> i) & 1) || caido) ? 2 : 0;    // 2: endereço sem resposta
   if (last_status) return 0;
+  // identificação do chip (teste do I2C rápido). I2C_RUIM=N: acima de 100 kHz, uma leitura em cada N sai errada,
+  // como num barramento com fio longo demais para o modo rápido
+  if (reg == IDENTIFICATION_MODEL_ID) {
+    static unsigned nId = 0;
+    const char* v = getenv("I2C_RUIM");
+    if (v && Wire.clock > 100000 && atoi(v) > 0 && ++nId % (unsigned)atoi(v) == 0) return 0x00;
+    return 0xEE;
+  }
   atualiza();
   if (reg == RESULT_INTERRUPT_STATUS) return (pronta && !falhaMudo(i, agoraS(), tIni)) ? 0x07 : 0x00;
   return 0;

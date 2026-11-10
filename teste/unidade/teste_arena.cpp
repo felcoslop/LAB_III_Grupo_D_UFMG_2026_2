@@ -20,6 +20,7 @@
 uint32_t relogio_us = 0;
 
 static int falhas = 0;
+static long limConferidos = 0, limDiferentes = 0;   // arena_limites contra arena_limite
 static void confere(bool ok, const char* oque, double valor) {
   printf("%s  %-72s %8.1f\n", ok ? "ok   " : "FALHA", oque, valor);
   if (!ok) falhas++;
@@ -123,6 +124,14 @@ int main() {
       paraCorpo(r, (R - 76) * cos(ang), (R - 76) * sin(ang), bx, by);
       double d = hypot(bx, by);
       if (d > arena_limite(a, (float)(bx / d), (float)(by / d))) mapaApagado++;
+      // o limite das 120 direções do mapa de uma vez (arena_limites) tem que dar o mesmo número, bit a bit, que o
+      // arena_limite em cada direção, com muito menos raízes
+      {
+        static float ux[120], uy[120], lim[120];
+        for (int b = 0; b < 120; b++) { float th = (float)((-180.0 + 1.5 + 3.0 * b) * M_PI / 180.0); ux[b] = cosf(th); uy[b] = sinf(th); }
+        arena_limites(a, ux, uy, 120, lim);
+        for (int b = 0; b < 120; b++) { limConferidos++; if (lim[b] != arena_limite(a, ux[b], uy[b])) limDiferentes++; }
+      }
     }
   }
   for (int k = 0; k < TOQUES; k++) {
@@ -144,6 +153,7 @@ int main() {
   confere(dentroDescartado <= 15, "leitura do oponente 6 cm para dentro da borda: no maximo 2% descartadas", dentroDescartado);
   confere(mapaApagado <= 15, "centro do oponente encostado na borda: no maximo 2% apagados do mapa", mapaApagado);
   confere(foraOk >= 0.3 * medidas, "pessoa 12 cm alem da borda: descartada em pelo menos 30% (%)", 100.0 * foraOk / medidas);
+  confere(limConferidos > 0 && limDiferentes == 0, "arena_limites igual ao arena_limite em todas as direcoes conferidas (diferentes)", limDiferentes);
 
   printf("\n%s: %d falha(s)\n", falhas ? "ERRO" : "OK", falhas);
   return falhas ? 1 : 0;

@@ -7,7 +7,8 @@ class TwoWire {
 public:
   bool    begin(int, int) { return true; }
   bool    end() { return true; }
-  void    setClock(uint32_t) {}
+  void    setClock(uint32_t hz) { clock = hz; }
+  uint32_t clock = 100000;            // velocidade pedida pelo firmware (comando i2c)
   void    setTimeOut(uint16_t) {}
   void    beginTransmission(uint8_t a) { alvo = a; }
   uint8_t endTransmission(bool = true);

@@ -199,6 +199,7 @@ int main(int argc, char** argv) {
   int dip = 0;
   bool pessoas = false, diag = false, vazio = false, preFase = false, aprendeFundo = false, aprendeVazio = false, semFiltro = false;
   bool calCentro = false, calAlvo = false;
+  bool i2cRapido = false;               // -I: comando i2c 400 logo depois do boot (teste e modo rápido do I2C dos ToF)
   std::string calSoNome;                // -1
   int calSoFase = 0, calSoI = -1, calSoOutro = -1;
   std::map<std::string, double> nvsAntes;
@@ -246,6 +247,7 @@ int main(int argc, char** argv) {
     }
     else if (a == "-O") { std::string v = prox(); opGap = atof(v.c_str()); size_t k = v.find(':'); opAng = k != std::string::npos ? atof(v.c_str() + k + 1) : 0; }
     else if (a == "-D") H.perdaFrac = atof(prox());
+    else if (a == "-I") i2cRapido = true;
   }
   Mundo M(semente * 2654435761u + 17);
   H.mundo = &M;
@@ -291,6 +293,7 @@ int main(int argc, char** argv) {
   uint64_t tStart = H.us + 200000 + (preFase ? (uint64_t)(FUNDO_APRENDE_MS + 400) * 1000 : 0);   // start 0,2 s depois do boot
   if (calAlvo || estatico) tStart = UINT64_MAX / 2;     // -A: o start sai quando a calibração termina; -Z: não sai
   if (semFiltro) tof_filtro_liga(false);
+  if (i2cRapido) tof_i2c_pede(true);
   if (aprendeFundo) { tof_fundo_zera(); tof_fundo_aprende(calCentro); }
   // tofcal vazio (-C): o robô vai para o centro do dojô (centro do corpo, mesmo rumo) e volta para a largada no fim
   const double xLarg = M.nosso.x, yLarg = M.nosso.y, thLarg = M.nosso.th;
@@ -582,6 +585,15 @@ int main(int argc, char** argv) {
   }
   if (tFimFw >= 0) printf("fim: o firmware parou aos %.2f s (fim de luta pela borda), oponente %s\n", tFimFw, opForaNoFim ? "ja fora" : "AINDA NO DOJO");
   if (calAlvo && calSensor != -2) printf("tofcal: INCOMPLETA (a luta acabou antes do fim da calibracao, no sensor %d)\n", calSensor);
+  // TEMPOS=1: tempos da tarefa dos sensores na luta, como no comando tempo do robô (no simulador o I2C e o passo do
+  // mapa não gastam tempo, então valem os intervalos e a idade da medida do sensor central no passo)
+  if (getenv("TEMPOS")) {
+    TofTempos t;
+    if (tof_tempos(true, t))
+      printf("tempos: I2C a %u kHz | passo do mapa a cada %u ms (pior %u) | medida do sensor central lida %u ms antes do passo (pior %u) | %lu medidas em %.1f s\n",
+             (unsigned)(tof_i2c_hz() / 1000), (unsigned)t.passoMs, (unsigned)t.passoMaxMs, (unsigned)t.idadeMs, (unsigned)t.idadeMaxMs,
+             (unsigned long)t.medidas, t.ms * 0.001);
+  }
   static const char* NOME[] = {"queda_propria", "derrota", "empate", "vitoria"};
   printf("%u,%s,%s,%d,%s,%.2f,%.2f,%d,%.2f,%.2f,%d,%d,%.3f,%.3f\n", semente, tipo.c_str(), cor.c_str(), dip,
          NOME[resultado + 2], tFim, M.tContatoTotal, bordas, tFantasma, vBat, jeitoNosso, jeitoOp,
