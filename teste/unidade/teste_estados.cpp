@@ -53,6 +53,8 @@ static void passo(int ms = 2) {
   for (int t = 0; t < ms; t += 2) { relogio_us += 2000; P.t_ms = millis(); chave_atualiza(); estados_passo(); P.start = false; }
 }
 static void semBorda() { P.borda = Borda{}; }
+// Saída para dentro depois da fuga (BORDA_SAIDA_MM): o AVANCO_BORDA reto, sem borda, até a BUSCA
+static void passaSaida() { uint32_t t0 = millis(); while (estado_atual() == AVANCO_BORDA && millis() - t0 < 1500) passo(); }
 // sensores de borda no branco, com a máscara montada a partir da tabela BORDA do config.h
 static void borda(bool fe, bool fd, bool te, bool td) {
   P.borda = Borda{};
@@ -151,15 +153,56 @@ int main() {
   // giro termina pelo ângulo estimado (135 graus), e não por tempo fixo
   uint32_t t0 = millis();
   while (estado_atual() == GIRO_BORDA && millis() - t0 < 2000) passo();
-  confere(estado_atual() == BUSCA, "GIRO_BORDA termina e volta para a BUSCA", estado_atual());
   // o comando para 10 graus antes do alvo, porque a roda ainda gira um pouco no atraso do motor
   confere(fabsf(cinematica_giro()) >= ANG_GIRO_BORDA - 11 && fabsf(cinematica_giro()) < 180, "giro de recuperacao com cerca de 135 graus estimados", fabsf(cinematica_giro()));
   confere(millis() - t0 < T_GIRO_BORDA_MAX_MS, "giro acaba pelo angulo, antes do tempo de seguranca", millis() - t0);
+#if BORDA_SAIDA_MM > 0
+  // saída para dentro (pedido do Felipe, 10/11): giro feito sem o oponente à vista, e o robô avança reto BORDA_SAIDA_MM
+  // antes de procurar, para a busca não começar colada na faixa
+  confere(estado_atual() == AVANCO_BORDA, "GIRO_BORDA termina sem oponente: avanco para dentro (AVANCO_BORDA)", estado_atual());
+  {
+    float d0 = cinematica_dist(), g0s = cinematica_giro();
+    uint32_t ts = millis();
+    passo(150);
+    confere(estado_atual() == AVANCO_BORDA && pwmE > 0 && pwmD > 0, "saida para dentro: as duas rodas para a frente", pwmE);
+    confere(cinematica_v_mms() > 30, "saida para dentro: nunca de re", cinematica_v_mms());
+    passaSaida();
+    float d = cinematica_dist() - d0;
+    confere(estado_atual() == BUSCA, "saida para dentro feita: BUSCA", estado_atual());
+    confere(d >= BORDA_SAIDA_MM - 5 && d < BORDA_SAIDA_MM + 60, "saida para dentro: avanco de BORDA_SAIDA_MM pela cinematica (mm)", d);
+    confere(millis() - ts < T_BORDA_SAIDA_MAX_MS, "saida para dentro acaba pela distancia, antes do tempo de seguranca", millis() - ts);
+    confere(fabsf(cinematica_giro() - g0s) < 25, "saida para dentro: reto, sem giro (graus)", cinematica_giro() - g0s);
+  }
+  // oponente visto no meio da saída: decisão normal na hora; borda da frente no meio dela: fuga normal (RECUO)
+  luta(); bordaFrente(-1); passo(40); semBorda();
+  { uint32_t tr = millis(); while (estado_atual() == RECUO && millis() - tr < 600) passo(); }
+  { uint32_t tg = millis(); while (estado_atual() == GIRO_BORDA && millis() - tg < 2000) passo(); }
+  passo(60);
+  confere(estado_atual() == AVANCO_BORDA, "saida para dentro (de novo): AVANCO_BORDA", estado_atual());
+  oponente(true, 30, 300); passo(10);
+  confere(estado_atual() == MIRA, "saida para dentro com o oponente visto a 30 graus: MIRA na hora", estado_atual());
+  oponente(false, 0);
+  luta(); bordaFrente(-1); passo(40); semBorda();
+  { uint32_t tr = millis(); while (estado_atual() == RECUO && millis() - tr < 600) passo(); }
+  { uint32_t tg = millis(); while (estado_atual() == GIRO_BORDA && millis() - tg < 2000) passo(); }
+  passo(60);
+  bordaFrente(1); passo(6);
+  confere(estado_atual() == RECUO, "saida para dentro com a frente no branco: fuga normal (RECUO)", estado_atual());
+  semBorda();
+  { uint32_t tr = millis(); while (estado_atual() == RECUO && millis() - tr < 600) passo(); }
+  { uint32_t tg = millis(); while (estado_atual() == GIRO_BORDA && millis() - tg < 2000) passo(); }
+  passaSaida();
+#endif
+  confere(estado_atual() == BUSCA, "fuga da borda sem oponente: termina na BUSCA", estado_atual());
 
   // empurrão por trás: AVANCO_BORDA com tensão toda para a frente
   bordaTras(0); passo();
   confere(estado_atual() == AVANCO_BORDA && pwmE == 255 && pwmD == 255, "borda atras: AVANCO_BORDA com PWM 255 na hora", pwmE);
   semBorda(); passo(20);
+#if BORDA_SAIDA_MM > 0
+  confere(estado_atual() == AVANCO_BORDA && pwmE > 0 && pwmD > 0, "branco atras sumiu: o avanco continua para dentro", estado_atual());
+  passaSaida();
+#endif
   confere(estado_atual() == BUSCA, "branco atras sumiu: volta para a BUSCA", estado_atual());
 
   // frente e trás juntas (robô de lado na linha): GIRO_BORDA direto e fica nele
@@ -196,6 +239,7 @@ int main() {
   luta(); bordaTras(0); passo(4);
   confere(estado_atual() == AVANCO_BORDA, "borda atras: AVANCO_BORDA (nunca giro para tras)", estado_atual());
   semBorda(); passo(20);
+  passaSaida();
   confere(estado_atual() == BUSCA, "fim do AVANCO_BORDA: BUSCA, ja de frente para dentro", estado_atual());
 
   // giro da borda para o centro do dojô quando a localização é confiável
@@ -539,16 +583,27 @@ int main() {
     for (int k = 0; k < 250 && !(pwmE * pwmD < 0); k++) passo(2);   // fim do freio
     confere(estado_atual() == FLANCO && pwmE > 0 && pwmD < 0,
             caso == 0 ? "Flank na linha com a localizacao: giro para dentro (direita)" : "Flank com a localizacao do lado de fora: giro para dentro mesmo assim", pwmE - pwmD);
-    float gMax = -999, gMin = 999; int ms = 0;
+    float gMax = -999, gMin = 999, gFim = 0; int ms = 0;
     while (estado_atual() == FLANCO && ms < FLANCO_MIRA_MAX_MS + 200) {
-      passo(10); ms += 10;
       float g = cinematica_giro() - g0; if (g > gMax) gMax = g; if (g < gMin) gMin = g;
+      gFim = g;                                    // o giro de volta ao centro zera a odometria: vale a última do FLANCO
+      passo(10); ms += 10;
     }
+#if BORDA_SAIDA_MM > 0
+    // sem achar: a frente volta para o centro (GIRO_BORDA, uns FLANCO_VARRE_LADO_DEG de volta), o robô sai para dentro
+    // (AVANCO_BORDA reto) e só então procura
+    confere(estado_atual() == GIRO_BORDA && ms < FLANCO_MIRA_MAX_MS - 100, "Flank de frente para o centro sem achar: giro de volta para o centro", ms);
+    { uint32_t tg = millis(); while (estado_atual() == GIRO_BORDA && millis() - tg < 2000) passo(); }
+    confere(cinematica_giro() < -(FLANCO_VARRE_LADO_DEG - 25) && cinematica_giro() > -(FLANCO_VARRE_LADO_DEG + 25),
+            "Flank sem achar: a frente volta uns FLANCO_VARRE_LADO_DEG, ate o centro", cinematica_giro());
+    confere(estado_atual() == AVANCO_BORDA, "Flank sem achar: avanco para dentro depois de voltar ao centro", estado_atual());
+    passaSaida();
+#endif
     confere(estado_atual() == BUSCA && ms < FLANCO_MIRA_MAX_MS - 100, "Flank de frente para o centro sem achar: busca no fim da varredura", ms);
     // sem mapa, a varredura começa pelo lado de dentro (direita) e termina do outro lado do centro
     confere(gMin > alvo - FLANCO_VARRE_LADO_DEG - 40 && gMin < alvo - FLANCO_VARRE_LADO_DEG + 25,
             "Flank: varredura vai FLANCO_VARRE_LADO_DEG para a direita do centro", gMin);
-    float fim = cinematica_giro() - g0;
+    float fim = gFim;
     confere(fim > alvo + FLANCO_VARRE_LADO_DEG - 25 && fim < alvo + FLANCO_VARRE_LADO_DEG + 40,
             "Flank: e depois FLANCO_VARRE_LADO_DEG para a esquerda do centro", fim);
     (void)gMax;
@@ -807,8 +862,9 @@ int main() {
   { uint32_t tr = millis(); while (estado_atual() == RECUO && millis() - tr < 800) passo(); }
   confere(estado_atual() == GIRO_BORDA, "batida de frente: GIRO_BORDA depois da re minima", estado_atual());
   { uint32_t tg = millis(); while (estado_atual() == GIRO_BORDA && millis() - tg < 2000) passo(); }
-  confere(estado_atual() == BUSCA, "batida de frente sem oponente: volta a procurar", estado_atual());
   confere(fabsf(cinematica_giro()) >= ANG_GIRO_FRENTE - 12, "batida de frente: giro de cerca de 180 graus (estimado)", fabsf(cinematica_giro()));
+  passaSaida();
+  confere(estado_atual() == BUSCA, "batida de frente sem oponente: volta a procurar", estado_atual());
 
   // batida torta: o sensor da esquerda toca, o robô ainda anda no embalo e o da direita toca depois; o giro fica
   // entre o de um sensor (135) e o de frente (180), para a direita
@@ -865,6 +921,7 @@ int main() {
     semBorda(); oponente(false, 0); P.op.contato = false;
     { uint32_t tr = millis(); while (estado_atual() == RECUO && millis() - tr < 800) passo(); }
     { uint32_t tg = millis(); while (estado_atual() == GIRO_BORDA && millis() - tg < 2000) passo(); }
+    passaSaida();
     confere(modo == 1 ? estado_atual() == ESPERA : estado_atual() == BUSCA,
             modo == 0 ? "um sensor da frente com o oponente, fim desligado: volta a procurar"
                       : modo == 1 ? "um sensor da frente com o oponente, fim com um sensor: para" : "um sensor da frente com o oponente, fim com os dois: volta a procurar",
@@ -878,6 +935,7 @@ int main() {
     semBorda(); oponente(false, 0); P.op.contato = false;
     { uint32_t tr = millis(); while (estado_atual() == RECUO && millis() - tr < 800) passo(); }
     { uint32_t tg = millis(); while (estado_atual() == GIRO_BORDA && millis() - tg < 2000) passo(); }
+    passaSaida();
     confere(modo == 2 ? estado_atual() == ESPERA : estado_atual() == BUSCA,
             modo == 2 ? "os dois da frente com o oponente, fim com os dois: para" : "os dois da frente com o oponente, fim desligado: volta a procurar", estado_atual());
   }

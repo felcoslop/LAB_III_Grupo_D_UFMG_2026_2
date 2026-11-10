@@ -773,6 +773,21 @@ inline float tof_alvo_longe_mm(const CfgToF& s) {
 // toque do primeiro e o do segundo sensor (a borda é perpendicular à reta que passa pelo centro). Com um sensor só, o
 // giro é de ANG_GIRO_BORDA, para longe dele. O giro para na hora em que algum ToF vê o oponente.
 #define ANG_GIRO_FRENTE   180
+// Saída para dentro depois da fuga (pedido do Felipe, 10/11). Com a fuga feita e o oponente fora de vista, a busca
+// começava a poucos centímetros da faixa, e a varredura girando no eixo levava os sensores de linha de volta ao branco: o
+// robô ficava agarrado na borda. Antes de procurar, ele avança BORDA_SAIDA_MM de frente, na velocidade
+// BORDA_SAIDA_VEL_MMS. Depois do giro da fuga a frente aponta para dentro do dojô, o lado com mais pista livre (a reta
+// perpendicular à faixa passa pelo centro). O avanço acaba antes com o oponente visto (decisão normal), com o contato
+// (ataque), com a borda (fuga normal) e em T_BORDA_SAIDA_MAX_MS. Vale nas três estratégias: no fim do giro da fuga, na
+// fuga pela traseira depois que ela sai do branco e no fim da abertura do Flank sem achar o oponente, em que a frente
+// volta antes para o centro quando está a mais de BORDA_SAIDA_ALINHA_DEG dele. 0 em BORDA_SAIDA_MM desliga, e a busca
+// começa onde o giro acabou, como até a v2.2.0.
+#ifndef BORDA_SAIDA_MM
+#define BORDA_SAIDA_MM         150
+#endif
+#define BORDA_SAIDA_VEL_MMS    VEL_MAX_MMS
+#define T_BORDA_SAIDA_MAX_MS   700
+#define BORDA_SAIDA_ALINHA_DEG 15
 // Fim de luta pela borda: o oponente na frente (encostado, ou, no ataque, visto a até FIM_DIST_MM e FIM_ANG_DEG do centro)
 // quando os sensores de linha da frente estão no branco quer dizer que ele foi empurrado para fora (a ponta da rampa já
 // passou da faixa). O robô faz a fuga de sempre (ré mínima e o giro de frente para o centro), sem parar o giro por
