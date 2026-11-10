@@ -678,11 +678,9 @@ int main() {
       if (pernas == 1) primeiraY = y;
     }
     printf("        zigue-zague: %d pernas, lado de %.0f a %.0f mm, %.0f mm para a frente, rumo ate %.0f graus\n", pernas, yMin, yMax, x, rumoMax);
-    // as viradas cegas cabem antes de ZIG_FRENTE_MAX_MM (pernas de 2 ZIG_LATERAL_MM de lado, a primeira com a metade)
-    const float porPerna = 2 * ZIG_LATERAL_MM / tanf(ZIG_DIAG_DEG * (float)DEG_TO_RAD);
-    const int cabem = ZIG_LATERAL_MM / tanf(ZIG_DIAG_DEG * (float)DEG_TO_RAD) + ZIG_VIRADAS_CEGO * porPerna < ZIG_FRENTE_MAX_MM
-                      ? ZIG_VIRADAS_CEGO + 1 : 1 + (int)((ZIG_FRENTE_MAX_MM - ZIG_LATERAL_MM / tanf(ZIG_DIAG_DEG * (float)DEG_TO_RAD)) / porPerna);
-    confere(pernas >= cabem, "LEQUE: oponente longe e visto nas viradas cegas nao interrompe (pernas)", pernas);
+    // as ZIG_PERNAS pernas saem inteiras, com o oponente longe visto o tempo todo
+    const int cabem = ZIG_PERNAS;
+    confere(pernas >= cabem, "LEQUE: oponente longe e visto nao interrompe as ZIG_PERNAS pernas (pernas)", pernas);
     const float paraLado = ZIG_LADO > 0 ? yMax : -yMin, outroLado = ZIG_LADO > 0 ? -yMin : yMax;
     confere(fabsf(extremos[0] - ZIG_LADO * ZIG_LATERAL_MM) <= 20 && fabsf(paraLado - ZIG_LATERAL_MM) <= 20,
             "LEQUE: primeira perna vai ZIG_LATERAL_MM para o lado da ZIG_LADO (mm)", extremos[0]);
@@ -692,7 +690,7 @@ int main() {
     confere(cheio, "LEQUE: retas com as duas rodas quase em 100%", cheio);
     confere(x > ZIG_LATERAL_MM, "LEQUE: o robo avanca na linha da largada (mm)", x);
     confere(x < ZIG_FRENTE_MAX_MM + 60, "LEQUE: o zigue-zague nao passa muito de ZIG_FRENTE_MAX_MM para a frente (mm)", x);
-    confere(estado_atual() == MIRA || estado_atual() == ATAQUE, "LEQUE: depois das viradas cegas, o oponente visto leva a mira", estado_atual());
+    confere(estado_atual() == MIRA || estado_atual() == ATAQUE, "LEQUE: com as pernas feitas, o oponente visto leva a mira", estado_atual());
     (void)primeiraY;
   }
   // sem oponente visto na largada: zigue-zague assim mesmo (o robô larga de frente para ele)
@@ -701,14 +699,21 @@ int main() {
   confere(estado_atual() == LEQUE, "Fan out sem oponente visto na largada: zigue-zague", estado_atual());
   passo(300);
   confere(estado_atual() == LEQUE, "Fan out sem oponente visto: o zigue-zague segue", estado_atual());
-  // oponente perto de lado (60 graus da linha de largada, na metade da frente) no meio das viradas cegas: mira, depois
-  // de ZIG_CONFIRMA_MS visto sem interrupção
+  // medida de sensor a menos de ZIG_PERTO_MM na frente do robô, no meio das pernas: ataque na hora
   largadaComOponente(0x04, 0);
   {
     const float ref = cinematica_giro() + 3;     // linha de largada: até o oponente visto a +3 graus
     passo(100);
-    oponente(true, 60 - (cinematica_giro() - ref), ZIG_PERTO_MM - 20); P.op.aproximacao = 0; passo(ZIG_CONFIRMA_MS + 6);
-    confere(estado_atual() == MIRA, "LEQUE com o oponente perto de lado, na frente da linha: mira", estado_atual());
+    (void)ref;
+    oponente(true, 10, ZIG_PERTO_MM - 20); P.op.aproximacao = 0; passo(ZIG_CONFIRMA_MS + 6);
+    confere(estado_atual() == ATAQUE, "LEQUE com medida a menos de ZIG_PERTO_MM na frente do robo: ataque", estado_atual());
+  }
+  // medida perto, mas de lado (60 graus da frente do robô): não é a frente, o zigue-zague segue
+  largadaComOponente(0x04, 0);
+  {
+    passo(100);
+    oponente(true, 60, ZIG_PERTO_MM - 20); P.op.aproximacao = 0; passo(ZIG_CONFIRMA_MS + 6);
+    confere(estado_atual() == LEQUE, "LEQUE com medida perto de lado (60 graus do robo): o zigue-zague segue", estado_atual());
   }
   // Trava da frente (10/11): leitura de trás, perto, desde a contagem (o chão ou a faixa nos ToF de trás, a mão de quem
   // apertou o botão). A largada é o zigue-zague assim mesmo, e nada de trás acaba com ele, nem depois da trava da largada
@@ -736,7 +741,7 @@ int main() {
     confere(estado_atual() == LEQUE, "LEQUE com o oponente perto na frente por menos de ZIG_CONFIRMA_MS: segue", estado_atual());
 #endif
     // o oponente perto e centrado na frente da linha acaba com o zigue-zague na hora
-    oponente(true, 0, 150); P.op.aproximacao = 0; passo(ZIG_CONFIRMA_MS + 6);
+    oponente(true, 0, ZIG_PERTO_MM - 10); P.op.aproximacao = 0; passo(ZIG_CONFIRMA_MS + 6);
     confere(estado_atual() == ATAQUE, "LEQUE com o oponente perto e centrado na frente, firme: ataque", estado_atual());
   }
   // contato na frente: ataque na hora
@@ -748,9 +753,9 @@ int main() {
   largadaComOponente(0x04, 0); passo(100);
   oponente(true, 0, ZIG_PERTO_MM + 150); P.op.aproximacao = 0; passo(100);
   confere(estado_atual() == LEQUE, "LEQUE com o oponente centrado e longe nas viradas cegas: continua", estado_atual());
-  // vindo rápido a menos de ZIG_INVESTIDA_MM: vira de frente e recebe com o torque todo
+  // vindo rápido, mas longe: o zigue-zague independente não olha a medida
   P.op.aproximacao = APROX_RAPIDA_MMS + 200; passo(4);
-  confere(estado_atual() == ATAQUE || estado_atual() == MIRA, "LEQUE com o oponente vindo rapido: vira de frente", estado_atual());
+  confere(estado_atual() == LEQUE, "LEQUE com o oponente longe vindo rapido: o zigue-zague segue", estado_atual());
   largadaComOponente(0x04, 0); passo(100);
   oponente(true, 0, ZIG_PERTO_MM - 30); passo(4);
   confere(estado_atual() == ATAQUE, "LEQUE com o oponente centrado perto: ataque", estado_atual());
@@ -836,7 +841,7 @@ int main() {
   largadaComOponente(0x04, 0);
   oponente(true, 40, 400); P.op.aproximacao = 0; passo(60);
   confere(estado_atual() == LEQUE, "LEQUE: oponente de lado e longe, o zigue-zague continua", estado_atual());
-  oponente(true, 2, 100); passo(4);
+  oponente(true, 2, ZIG_PERTO_MM - 10); passo(4);
   confere(estado_atual() == ATAQUE, "LEQUE perto do oponente: ataque direto", estado_atual());
 #if ZIG_MODO == 2
   // oponente sumido por pouco no zigue-zague, com a caixa ainda no mapa: segue para a caixa; sumido demais, busca

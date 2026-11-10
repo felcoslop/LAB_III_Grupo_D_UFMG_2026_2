@@ -1102,10 +1102,11 @@ inline Ajustes& ajustes() {
 //     frente de um lado (ZIG_DIAG_DEG da linha), reta até ficar ZIG_LATERAL_MM para esse lado, contrapulso, pivô para a
 //     diagonal do outro lado, reta que volta à linha e passa ZIG_LATERAL_MM para o outro lado, e assim por diante, sempre
 //     com as rodas em 100%. O rumo de cada perna é fixo (a linha mais ou menos a diagonal): no modo 2 ele seguia o
-//     ângulo medido do oponente a cada volta, e no robô a oscilação dessa medida deixava a frente virando sem parar. Nas
-//     primeiras ZIG_VIRADAS_CEGO viradas o oponente visto longe não muda nada; só o contato, um ToF colado na frente ou o
-//     oponente a menos de ZIG_PERTO_MM levam ao ataque. Depois delas, o oponente visto leva à mira e ao ataque; sem ele,
-//     o zigue-zague segue até ZIG3_T_MAX_MS, até ZIG_FRENTE_MAX_MM à frente da largada ou até a borda ficar a menos de
+//     ângulo medido do oponente a cada volta, e no robô a oscilação dessa medida deixava a frente virando sem parar. As
+//     ZIG_PERNAS pernas saem inteiras, sem olhar o oponente visto nem a caixa do mapa (10/11, pedido do Felipe: o
+//     zigue-zague independente, completo); só o contato, um ToF colado na frente ou uma medida de sensor a até
+//     ZIG_PERTO_MM na frente levam ao ataque antes. Com as pernas feitas, o oponente visto leva à mira e ao ataque e,
+//     sem ele, à busca. Seguranças: ZIG3_T_MAX_MS, ZIG_FRENTE_MAX_MM à frente da largada e a borda a menos de
 //     ZIG_LIVRE_MIN_MM na frente. No modo 3 não há zigue-zague no meio da luta (ZIG_NA_LUTA vale só para os modos 1 e 2).
 #ifndef ZIG_MODO
 #define ZIG_MODO              3
@@ -1114,15 +1115,17 @@ inline Ajustes& ajustes() {
 #define ZIG_DIAG_DEG          45    // modo 3: ângulo de cada perna com a linha de largada (45: diagonal da frente)
 #endif
 #ifndef ZIG_LATERAL_MM
-#define ZIG_LATERAL_MM        100   // modo 3: quanto o robô sai para cada lado da linha (a primeira perna só sai dela)
+#define ZIG_LATERAL_MM        40    // modo 3: quanto o robô sai para cada lado da linha (a primeira perna só sai dela).
+                                    // 40 (eram 100 até 10/11): as 4 pernas a 45 graus andam 7 x 40 = 28 cm para a
+                                    // frente, e cabem antes da faixa do outro lado
 #endif
-#ifndef ZIG_VIRADAS_CEGO
-#define ZIG_VIRADAS_CEGO      2     // modo 3: viradas em que o oponente visto longe não interrompe o zigue-zague (com
-                                    // 45 graus e 10 cm, a segunda acaba a uns 30 cm da largada; a terceira não cabe)
+#ifndef ZIG_PERNAS
+#define ZIG_PERNAS            4     // modo 3: pernas do zigue-zague, 2 para cada lado, feitas sem olhar o oponente
 #endif
 #ifndef ZIG_PERTO_MM
-#define ZIG_PERTO_MM          250   // modo 3: oponente visto a menos disso (do sensor até a face dele): vira de frente
-                                    // e ataca (a 480 mm/s, 25 cm é o tempo de virar de frente antes de ele bater na lateral)
+#define ZIG_PERTO_MM          80    // modo 3: medida de um sensor da frente (até 30 graus) a menos disso, do sensor até
+                                    // a face do oponente: ataque na hora. 80 (eram 250 até 10/11): o contato vale até
+                                    // CONTATO_MM (60), e a 480 mm/s o robô anda 1 cm por medida, o que dá 2 medidas de folga
 #endif
 #define ZIG_REF_MAX_DEG       30    // modo 3: oponente visto na largada a até isso da frente: a linha vai até ele
 // Trava da frente do zigue-zague (10/11, pedido do Felipe: o robô sempre larga de frente para o adversário). No LEQUE só
