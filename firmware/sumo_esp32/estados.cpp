@@ -1134,8 +1134,8 @@ static bool z3Passo(float dt) {
 // Uma linha por zigue-zague, para conferir as primitivas com a régua e o transferidor (como o comando mov).
 static void zigResumo() {
 #if ZIG_MODO == 3
-  Log.printf("# zigue-zague: %u ms, %u virada(s), ate %.0f mm do lado da linha, %.0f mm a frente da largada, fim: %s",
-             (unsigned)(P.t_ms - tZig0), (unsigned)z3Viradas, z3YMax, z3X, z3Fim ? z3Fim : "borda");
+  Log.printf("# zigue-zague: %u ms, %u perna(s), ate %.0f mm do lado da linha, %.0f mm a frente da largada, fim: %s",
+             (unsigned)(P.t_ms - tZig0), (unsigned)z3Pernas, z3YMax, z3X, z3Fim ? z3Fim : "borda");
   if (z3FimDist >= 0) Log.printf(" (oponente a %+.0f graus da linha de largada, %.0f mm)", z3FimAng, z3FimDist);
   Log.println();
   return;
@@ -1158,14 +1158,14 @@ static void leque(float dt) {
   if (atrasColado()) { entra(ATAQUE_RE); return; }
 #endif
 #if ZIG_MODO == 3
-  // Nas primeiras ZIG_VIRADAS_CEGO viradas o oponente visto longe não muda nada (a frente não fica girando atrás da
-  // medida, que oscila); só o contato, um ToF colado na frente, o oponente a menos de ZIG_PERTO_MM ou vindo rápido a
-  // menos de ZIG_INVESTIDA_MM (de lado, o robô perde: vira de frente e recebe com o torque todo) acabam com o
-  // zigue-zague. Depois delas, o oponente visto leva à mira e ao ataque. Sem ele, o zigue-zague segue até ZIG3_T_MAX_MS,
-  // até ZIG_FRENTE_MAX_MM à frente da largada (a faixa do outro lado fica a uns 40 cm na largada mais perto do centro) ou
-  // até a borda ficar perto na frente (com a localização confiável); a borda vista é a fuga normal, antes do switch.
-  // Trava da frente (ZIG_FRENTE_ANG_DEG e ZIG_CONFIRMA_MS): o oponente só conta na metade da frente da linha de largada,
-  // visto sem interrupção por ZIG_CONFIRMA_MS; nada de trás acaba com o zigue-zague nem vira mira ou ataque de ré.
+  // Zigue-zague independente (pedido do Felipe, 10/11): as ZIG_PERNAS pernas (2 para cada lado) saem inteiras, sem olhar
+  // o oponente visto nem a caixa do mapa, para o movimento aparecer completo e a frente não girar atrás de uma medida
+  // falsa. Só o contato, um ToF colado na frente ou uma medida de sensor a até ZIG_PERTO_MM na frente acabam com ele
+  // antes, direto para o ataque. Com as pernas feitas, o oponente visto na frente da linha leva à mira ou ao ataque e,
+  // sem ele, à busca. Ficam as seguranças: ZIG3_T_MAX_MS, ZIG_FRENTE_MAX_MM à frente da largada e a borda perto na frente
+  // (com a localização confiável); a borda vista é a fuga normal, antes do switch.
+  // Trava da frente (ZIG_FRENTE_ANG_DEG e ZIG_CONFIRMA_MS): no fim, o oponente só conta na metade da frente da linha de
+  // largada, visto sem interrupção por ZIG_CONFIRMA_MS; nada de trás vira mira ou ataque de ré.
   z3Acompanha();
   float aLinha = P.op.angulo + (cinematica_giro() - z3Ref);
   while (aLinha > 180) aLinha -= 360;
@@ -1179,23 +1179,24 @@ static void leque(float dt) {
   bool firme = naFrente;
 #endif
   bool encostado = P.op.contato || colados(true);
+  // perto: medida de um sensor (e não a caixa do mapa) a até ZIG_PERTO_MM, a até 30 graus da frente do robô
+  bool perto = P.op.visto && P.op.dist_mm >= 0 && P.op.dist_mm <= ZIG_PERTO_MM && fabsf(P.op.angulo) <= 30;
+  bool completo = z3Pernas >= ZIG_PERNAS;
   z3Fim = encostado ? "contato"
-        : (firme && distOponente() <= ZIG_PERTO_MM) ? "oponente perto"
-#if ZIG_INVESTIDA_MM > 0
-        : (firme && P.op.aproximacao > APROX_RAPIDA_MMS && distOponente() <= ZIG_INVESTIDA_MM) ? "oponente vindo rapido"
-#endif
-        : (firme && z3Viradas >= ZIG_VIRADAS_CEGO) ? "oponente visto"
+        : perto ? "oponente perto"
+        : (completo && firme) ? "zigue-zague completo, oponente visto"
+        : completo ? "zigue-zague completo"
         : (P.t_ms - tZig0 >= ZIG3_T_MAX_MS) ? "tempo maximo"
         : (z3X >= ZIG_FRENTE_MAX_MM) ? "frente maxima"
         : (zigFase == Z3_RETA && arenaOk() && arena_livre(0) < ZIG_LIVRE_MIN_MM) ? "borda perto na frente" : nullptr;
   if (z3Fim) {
     if (P.op.visto) { z3FimAng = aLinha; z3FimDist = distOponente(); }
-    if (encostado || (naFrente && P.op.centrado)) entra(ATAQUE);
-    else if (naFrente)                            entra(MIRA);
+    if (encostado || perto || (firme && P.op.centrado)) entra(ATAQUE);
+    else if (firme)                               entra(MIRA);
     else                                          entra(BUSCA);
     return;
   }
-  for (uint8_t k = 0; k < 3 && z3Passo(dt); k++) {}
+  for (uint8_t k = 0; k < 3 && z3Pernas < ZIG_PERNAS && z3Passo(dt); k++) {}
 #else
   if (P.op.contato || (P.op.centrado && distOponente() <= ZIG_ATAQUE_MM)) { entra(ATAQUE); return; }
 #if ZIG_MODO == 1 && ZIG_INVESTIDA_MM > 0
