@@ -215,6 +215,23 @@ Com `-k 4` (288 lutas, 3 estratégias, 6 oponentes, claro e escuro, pessoas em v
 
 O firmware anterior voltava para cima da faixa atrás do oponente caído, com o rumo quase oposto ao centro. Sem a condição do ataque (oponente perto só conta no ataque ou encostado), o fim de luta parou 4 vezes com o oponente ainda no dojô; com ela, um sensor parou em 182 de 185 vitórias e os dois em 38, nenhuma vez com o oponente no dojô.
 
+### Tempos da tarefa dos sensores e I2C rápido
+
+A opção `-I` manda o comando `i2c 400` logo depois do boot (teste de leitura e modo rápido do I2C dos ToF), a variável `I2C_RUIM=N` faz uma leitura de identificação em cada N sair errada acima de 100 kHz, e `TEMPOS=1` mostra no fim da luta os tempos da tarefa dos sensores, como o comando `tempo` do robô. No simulador, o I2C e o passo do mapa não gastam tempo, então os tempos de I2C e o custo do passo só valem no robô; valem aqui os intervalos e quanto tempo antes do passo a medida do sensor central foi lida.
+
+```
+TEMPOS=1 teste/sim/luta -s 5 -o espelho -c claro -d 1 -f -t 30        # passo logo depois da medida do sensor central
+I2C_RUIM=50 teste/sim/luta -s 3 -o rapido -I -v -t 8 | grep I2C       # teste do modo rápido com leitura errada
+```
+
+Mudanças de 10/11, depois da v2.2.0, conferidas aqui:
+
+- **Mesmas contas, menos tempo.** Com `-DTOF_LE_FRENTE_NO_FIM=0 -DTOF_PASSO_ESPERA_MS=0` (ordem de leitura e passo da v2.2.0), as 288 lutas da bateria com pessoas dão o mesmo arquivo de resultados da v2.2.0, byte a byte: o limite do dojô em lote (`arena_limites`), a busca só com o rumo em procurar e o mapa do painel só sob pedido não mudam nenhuma decisão. O `teste_arena` confere o `arena_limites` contra o `arena_limite` em 120 direções de cada medida, e as raízes por direção caíram de 64 para 1,2.
+- **Sensores da frente por último e passo preso ao sensor central.** A medida do sensor central chegava ao passo do mapa lida 10 ms antes, em média (até 21 ms; 16 ms e até 33 ms no perfil escuro), e passou a chegar no mesmo milissegundo, com o passo a cada 21 ms no lugar de 20 ms (34 e 33 ms no escuro). A ordem da leitura muda o sorteio das medidas do simulador, então as lutas deixam de ser as mesmas: na bateria do CI, 156 vitórias, 109 derrotas e 23 empates, contra 159, 107 e 22 da v2.2.0, e em 1440 lutas novas (40 sementes a partir da 100), 787 vitórias e 567 derrotas, contra 766 e 603, sem queda própria nas duas. A diferença fica dentro do erro do sorteio.
+- **I2C rápido.** Com `-I`, as mesmas 1440 lutas deram 787 vitórias e 567 derrotas, sem queda própria. O teste com leitura errada mantém os 100 kHz, e um sensor que para de responder com o modo rápido devolve o barramento aos 100 kHz e volta sozinho.
+
+Nenhum desses números mede o ganho de tempo no ESP32: quem mede é o comando `tempo` no robô, antes e depois.
+
 ### Outros resultados
 
 - **Vigia.** Com oponente no dojô a vigia não entra: as 288 lutas e as 180 do combate deram o mesmo resultado, luta por luta, com e sem ela. Com o dojô vazio (`-x`, 3 estratégias, 20 sementes, com e sem pessoas, 120 rounds), a vigia começou em todos (mediana de 3,9 s), o robô não caiu e ficou a uma mediana de 3 mm do ponto onde parou; em 9 rounds com pessoas ele saiu da vigia por uma leitura de pessoa, e em 2 um pulso pôs um sensor de linha na faixa branca.
@@ -369,7 +386,7 @@ O `.github/workflows/compilacao.yml` é o mesmo nos dois branches. Na `main`, e 
 |---|---|
 | Firmware | compila para o ESP32 Dev Module nos cores 2.0.17 e 3.3.0, com a VL53L0X 1.3.1, com 5 e 7 sensores, com e sem motores e com o Wi-Fi (partição Minimal SPIFFS), e mostra o uso de flash e RAM |
 | Testes no computador | os testes de `unidade/` |
-| Lutas simuladas | 288 lutas com pessoas em volta, com 7 ToF e com o 5t; o dojô vazio; o religamento dos ToF (chip travado e chip fora do I2C, parado, na contagem e na luta, precisam voltar sozinhos, e em lutas normais nenhum sensor bom pode ser religado); o fio no LE com o fundo; a calibração no dojô em cada sensor (falha se um sensor não vê o oponente perto ou longe ou se o longe fica a mais de 15% do esperado); a calibração de um sensor só (o vazio dele não pode mudar nada nos outros); 144 lutas com o FE lendo 126 mm firme e a calibração antes; o caso depois de empurrar o oponente para fora; o chão no cone com o aprendizado e o dojô vazio com o chão. Falha com queda própria ou mais de 3 s mirando algo fora do dojô numa luta |
+| Lutas simuladas | 288 lutas com pessoas em volta, com 7 ToF e com o 5t; o dojô vazio; o religamento dos ToF (chip travado e chip fora do I2C, parado, na contagem e na luta, precisam voltar sozinhos, e em lutas normais nenhum sensor bom pode ser religado); o I2C rápido (o teste sem erro liga o modo rápido, o teste com leitura errada mantém os 100 kHz, um sensor caído devolve o barramento aos 100 kHz, o passo do mapa sai logo depois da medida do sensor central e 144 lutas com o modo rápido); o fio no LE com o fundo; a calibração no dojô em cada sensor (falha se um sensor não vê o oponente perto ou longe ou se o longe fica a mais de 15% do esperado); a calibração de um sensor só (o vazio dele não pode mudar nada nos outros); 144 lutas com o FE lendo 126 mm firme e a calibração antes; o caso depois de empurrar o oponente para fora; o chão no cone com o aprendizado e o dojô vazio com o chão. Falha com queda própria ou mais de 3 s mirando algo fora do dojô numa luta |
 | Combate com dois firmwares | 48 lutas, falha com queda própria, e confere os arquivos gerados com o firmware |
 | Combate com a física do MuJoCo | 40 empurrões por motor e 54 lutas, com limites para a decisão, o equilíbrio entre robôs iguais e o robô levantado |
 | Painel no navegador | os testes de `painel/` num Chrome sem tela |

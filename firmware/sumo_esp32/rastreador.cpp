@@ -97,6 +97,9 @@ static Entrada    pend;                         // escrito pelo loop
 static Estimativa estPub;                       // publicado pela tarefa
 static char       mapaPub[MAPA_NB * MAPA_NR + 4];
 static uint16_t   mapaN = 0;
+// O mapa comprimido só é montado enquanto alguém pede (o painel, pelo stream): o pedido vale por MAPA_PEDIDO_MS.
+#define MAPA_PEDIDO_MS 1000
+static volatile uint32_t tMapaPedido = 0;       // hora do último pedido (0: nenhum até agora)
 static uint32_t   usUlt = 0, usMax = 0;
 static uint16_t   fazMapa(char* buf, uint16_t n);
 
@@ -338,8 +341,10 @@ static void predicao(float giro, bool conhecido, float avanco, float dt, const E
   // O limite de cada direção vem do arena_limite, o mesmo critério do descarte das leituras.
   if (in.arena && tot > 1e-30f) {
     float fora = 0;
+    float* const limB = swp;                 // o rascunho da busca está livre aqui (a memória estática do ESP32 é curta)
+    arena_limites(in.ar, cosB, sinB, NB, limB);
     for (int b = 0; b < NB; b++) {
-      const float lim = arena_limite(in.ar, cosB[b], sinB[b]);
+      const float lim = limB[b];
       for (int r = NR - 1; r >= 0 && anelCentro(r) > lim; r--) {
         float& c = p[r * NB + b];
         fora += c; c *= 0.02f;
@@ -478,15 +483,22 @@ static void busca() {
   float agora = 0;                                       // o que os cones já cobrem com o robô parado
   for (int b = 0; b < NB; b++) agora += Pb[b] * covFrac[b];
   const float wBusca = GIRO_BUSCA_DPS;                 // velocidade de giro na busca (graus/s)
+  // covFrac duas vezes seguidas no vetor da convolução (ext, livre fora da predição, com 2 * NB posições): a busca anda
+  // nas direções sem a conta do resto em cada uma
+  static_assert(NB + 2 * PAD >= 2 * NB, "busca: o vetor ext precisa de 2 * NB posicoes");
+  float* const cov2 = ext;
+  for (int b = 0; b < NB; b++) cov2[b] = cov2[b + NB] = covFrac[b];
   float melhor = -1, melhorAng = 0, melhorGanho = 0;
   // laço externo: os dois sentidos de giro; laço do meio: o tamanho do giro; laço interno: as direções
   for (int sentido = -1; sentido <= 1; sentido += 2) {
     for (int b = 0; b < NB; b++) swp[b] = covFrac[b];
     for (int k = 1; k <= NB / 2; k++) {
       float cob = 0;
+      // depois do giro, o que estava em b passa a b - k: como k vai até meia volta, b - k + NB (num sentido) e b + k
+      // (no outro) caem sempre dentro do vetor dobrado cov2, sem a conta do resto em cada direção
+      const float* cv = sentido > 0 ? cov2 + NB - k : cov2 + k;
       for (int b = 0; b < NB; b++) {
-        int j = b - sentido * k; j %= NB; if (j < 0) j += NB;     // depois do giro, o que estava em b passa a b - k
-        if (covFrac[j] > swp[b]) swp[b] = covFrac[j];
+        if (cv[b] > swp[b]) swp[b] = cv[b];
         cob += Pb[b] * swp[b];
       }
       if (k % 2) continue;                                 // a avaliação só acontece de 6 em 6 graus
@@ -510,11 +522,18 @@ static void processa(const Entrada& in) {
     predicao(giro, in.conhecido, in.avanco, dt, in);
     correcao(in.z, in.novo);
     estima(in.z);
-    busca();
+    // O giro da busca só é lido com o rumo em "procurar" (percepcao.cpp, atualizaRumo). Com o oponente no mapa (o
+    // critério do rumo provável, com os mesmos números), ninguém usa o resultado, e a conta fica para o passo em que
+    // ele deixar de estar: o giro e o ganho publicados ficam os da última busca feita.
+    if (!(est.existe >= 0.3f && est.existe * est.massa >= 0.15f)) busca();
     est.passo = passos + 1;
     uint32_t us = micros() - t0;
     static char m[MAPA_NB * MAPA_NR + 4];
-    uint16_t n = (passos++ % 5 == 0) ? fazMapa(m, sizeof(m)) : 0;      // mapa do painel a cada 5 passos
+    // mapa do painel a cada 5 passos, só enquanto alguém pede (rastreador_mapa): na luta, sem painel, a conta não roda
+    uint32_t tp = tMapaPedido;
+    bool pedido = tp && millis() - tp <= MAPA_PEDIDO_MS;
+    uint16_t n = (passos % 5 == 0 && pedido) ? fazMapa(m, sizeof(m)) : 0;
+    passos++;
     // publicação do resultado para o loop dentro da trava
     TRAVA();
     estPub = est;
@@ -577,7 +596,11 @@ bool     rastreador_escuro()  { return perfilEscuro; }
 // cópia do último mapa comprimido pronto (usada pelo debug.cpp no stream)
 uint16_t rastreador_mapa(char* buf, uint16_t n) {
   if (!p || n < 2) return 0;
+  uint32_t agora = millis(), tp = tMapaPedido;
+  bool parado = !tp || agora - tp > MAPA_PEDIDO_MS;       // primeiro pedido depois de um tempo sem ninguém pedir
+  tMapaPedido = agora ? agora : 1;
   TRAVA();
+  if (parado) mapaN = 0;                                  // o mapa guardado é velho: o próximo passo monta o de agora
   uint16_t k = mapaN < n ? mapaN : 0;
   if (k) memcpy(buf, mapaPub, k + 1);
   DESTRAVA();

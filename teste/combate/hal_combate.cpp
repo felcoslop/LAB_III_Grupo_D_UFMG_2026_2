@@ -141,6 +141,7 @@ void VL53L0X::writeReg(uint8_t reg, uint8_t) { if (reg == SYSTEM_INTERRUPT_CLEAR
 
 uint8_t VL53L0X::readReg(uint8_t reg) {
   last_status = 0;
+  if (reg == IDENTIFICATION_MODEL_ID) return 0xEE;       // identificação do chip (teste do I2C rápido)
   atualiza();
   if (reg == RESULT_INTERRUPT_STATUS) return pronta ? 0x07 : 0x00;
   return 0;

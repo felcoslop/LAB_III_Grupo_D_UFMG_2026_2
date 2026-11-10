@@ -25,6 +25,17 @@ inline uint32_t marca_ms(uint32_t t) { return t ? t : 1; }
 #define PINO_SCL        22
 #define I2C_CLOCK_HZ    100000   // 100 kHz é mais tolerante a fios longos de protoboard
                                  // na placa final, com fios curtos, o valor pode ir para 400000
+// Modo rápido escolhido no robô, sem regravar (comando "i2c 400", gravado na NVS; "i2c 100" volta). A 100 kHz, ler
+// uma medida de um VL53L0X (consulta, 12 bytes do resultado e limpeza da interrupção) ocupa o barramento por uns
+// 2,4 ms, e os 7 sensores somam uns 17 ms a cada 22 ms de medida; a 400 kHz, o modo rápido do chip, a mesma leitura
+// leva menos de 1 ms. O comando só liga o modo rápido depois de I2C_TESTE_N leituras sem erro em cada sensor, o boot
+// repete um teste curto (I2C_TESTE_BOOT_N) e, com o robô em uso, I2C_ERROS_VOLTA erros de I2C com menos de 10 s entre
+// eles, ou um sensor que para de responder, devolvem o barramento a I2C_CLOCK_HZ na hora.
+#define I2C_RAPIDO_HZ    400000
+#define I2C_TESTE_N      200
+#define I2C_TESTE_BOOT_N 20
+#define I2C_TESTE_PARA   5        // o teste para nesse número de erros
+#define I2C_ERROS_VOLTA  4
 
 // ============================================================================
 // Sensores de oponente: VL53L0X (ToF), placas CJVL53L0XV2 / GY-530
@@ -295,6 +306,21 @@ inline const CfgToF* tof_em_uso() {
 #define TOF_CONFIRMA         2      // 1 a 3
 #define TOF_SALTO_MM         40
 #define TOF_SALTO_FRAC       0.10f
+// Ordem da leitura dos ToF em cada passada: 1 deixa os sensores da frente por último, com o central no fim (o passo do
+// mapa vem logo depois da passada, e a medida deles chega nele sem esperar a leitura dos outros); 0 lê na ordem da
+// tabela TOF[], como até a v2.2.0.
+#ifndef TOF_LE_FRENTE_NO_FIM
+#define TOF_LE_FRENTE_NO_FIM 1
+#endif
+// Passo do mapa preso à medida do sensor central: o passo espera a medida nova dele por até TOF_PASSO_ESPERA_MS além
+// do período e sai logo depois dela, desde que o passo anterior tenha sido há pelo menos o período menos
+// TOF_PASSO_ADIANTA_MS. No simulador, a medida do central chegava ao passo lida 10 ms antes, em média (16 ms no perfil
+// escuro), e passou a chegar no mesmo milissegundo. 0 em TOF_PASSO_ESPERA_MS deixa o passo só pelo relógio, como até
+// a v2.2.0.
+#ifndef TOF_PASSO_ESPERA_MS
+#define TOF_PASSO_ESPERA_MS  8
+#endif
+#define TOF_PASSO_ADIANTA_MS 6
 #define TOF_TIMEOUT_MS    150     // sem medida nova por esse tempo, a leitura é descartada
 #define TOF_PERDIDO_MS    500     // sem responder por esse tempo, o sensor fica marcado como FALHOU
 #define TOF_RETRY_MS      500     // com o robô parado, nova tentativa de religar a cada 0,5 s (até 10/11, 2 s)

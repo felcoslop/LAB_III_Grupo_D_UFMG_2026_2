@@ -17,6 +17,7 @@ public:
     SYSTEM_INTERRUPT_CLEAR  = 0x0B,
     RESULT_INTERRUPT_STATUS = 0x13,
     RESULT_RANGE_STATUS     = 0x14,
+    IDENTIFICATION_MODEL_ID = 0xC0,     // sempre 0xEE no chip de verdade (teste do I2C rápido)
   };
   enum vcselPeriodType { VcselPeriodPreRange, VcselPeriodFinalRange };
   uint8_t last_status = 0;
