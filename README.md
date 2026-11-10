@@ -8,7 +8,7 @@
 
 Firmware e painel de telemetria do robô sumô autônomo da classe de 1 kg do **Grupo D**, da disciplina ELE635 Laboratório de Sistemas III da UFMG. O ESP32 lê cinco ou sete sensores de distância VL53L0X e quatro sensores de linha TCRT5000, estima onde está o oponente com um filtro bayesiano em grade e onde fica o centro do dojô com um filtro de partículas, e decide o movimento com uma máquina de estados de três estratégias, escolhidas na chave DIP. O painel, um arquivo HTML que abre no navegador sem internet, conversa com o robô pela USB ou pelo Wi-Fi do próprio robô e mostra sensores, mapa de probabilidade, rumo e estado em 2D e 3D.
 
-**Versão estável do firmware: v2.2.0 (10/11/2026)**, guardada no branch [`estavel/v2.2.0`](https://github.com/felcoslop/LAB_III_Grupo_D_UFMG_2026_2/tree/estavel/v2.2.0), com os 3 modos de ataque (Rush, Flank e Fan out com o zigue-zague do livro), o Wi-Fi fora da luta (painel, calibração e gravação pelo navegador) e a calibração por sensor, testada no robô pela equipe no Wi-Fi, na calibração e no dojô. A versão estável anterior é a [v2.1.0](https://github.com/felcoslop/LAB_III_Grupo_D_UFMG_2026_2/releases/tag/v2.1.0) (06/11/2026). O firmware deste branch já traz o que veio depois da v2.2.0 e ainda não foi testado no robô: a tarefa dos sensores mais leve (as mesmas contas do mapa, com menos tempo de processador), os sensores da frente lidos por último, o passo do mapa logo depois da medida do sensor central, os tempos dos ToF e do mapa no comando `tempo` e o modo rápido do I2C pelo comando `i2c 400` ([Arquitetura e código](#arquitetura-e-código)). Para voltar à v2.2.0, basta gravar o firmware do branch `estavel/v2.2.0`. Depois de gravar, faça a medida do giro (`mov 0 360 1000` e `giro real GRAUS`) e o `tofcal vazio`; as duas ficam gravadas no robô e não se perdem nas gravações seguintes.
+**Versão estável do firmware: v2.2.0 (10/11/2026)**, guardada no branch [`estavel/v2.2.0`](https://github.com/felcoslop/LAB_III_Grupo_D_UFMG_2026_2/tree/estavel/v2.2.0), com os 3 modos de ataque (Rush, Flank e Fan out com o zigue-zague do livro), o Wi-Fi fora da luta (painel, calibração e gravação pelo navegador) e a calibração por sensor, testada no robô pela equipe no Wi-Fi, na calibração e no dojô. A versão estável anterior é a [v2.1.0](https://github.com/felcoslop/LAB_III_Grupo_D_UFMG_2026_2/releases/tag/v2.1.0) (06/11/2026). O firmware deste branch já traz o que veio depois da v2.2.0 e ainda não foi testado no robô: a tarefa dos sensores mais leve (as mesmas contas do mapa, com menos tempo de processador), os sensores da frente lidos por último, o passo do mapa logo depois da medida do sensor central, os tempos dos ToF e do mapa no comando `tempo`, o modo rápido do I2C pelo comando `i2c 400` ([Arquitetura e código](#arquitetura-e-código)) e a saída para dentro depois da fuga da borda, um avanço de 150 mm antes da busca ([Fuga da borda](#fuga-da-borda)). Para voltar à v2.2.0, basta gravar o firmware do branch `estavel/v2.2.0`. Depois de gravar, faça a medida do giro (`mov 0 360 1000` e `giro real GRAUS`) e o `tofcal vazio`; as duas ficam gravadas no robô e não se perdem nas gravações seguintes.
 
 Este branch (`main`) tem o que serve para montar, gravar e operar o robô: firmware, painel, CAD e documentação. Os testes, os simuladores e os scripts que geram arquivos ficam no branch [`dev`](https://github.com/felcoslop/LAB_III_Grupo_D_UFMG_2026_2/tree/dev), explicados no [`teste/README.md`](https://github.com/felcoslop/LAB_III_Grupo_D_UFMG_2026_2/blob/dev/teste/README.md) dele, com os resultados das lutas simuladas.
 
@@ -226,11 +226,13 @@ A borda vem antes de qualquer estratégia. Cada sensor de borda confirmado no br
 | Sensores no branco | Estado | Manobra |
 |---|---|---|
 | só os da frente | RECUO | ré com a tensão toda até o branco sumir e mais 60 mm (`RECUO_MIN_MM`, no máximo 400 ms), para o giro caber sem os sensores da frente voltarem à faixa; um recuo que não tira a frente do branco em 300 ms vira uma curva de ré que desencaixa a traseira |
-| só os de trás | AVANCO_BORDA | avanço com a tensão toda, sem nenhum giro para trás |
+| só os de trás | AVANCO_BORDA | avanço com a tensão toda, sem nenhum giro para trás, seguido da saída para dentro |
 | frente e trás do mesmo lado | SAIDA_LATERAL | curva para dentro com a roda de dentro parada |
 | frente e trás em lados opostos | GIRO_BORDA | giro direto para o centro do dojô |
 
 Depois do recuo, o GIRO_BORDA vira o robô de frente para o centro do dojô, pela localização. Sem localização confiável, numa batida de frente com os dois sensores da frente no branco, o giro é de 180° menos o ângulo da batida (a distância que o robô andou entre o toque do primeiro e o do segundo sensor, sobre os 12,4 cm entre eles, dá o ângulo da faixa); com um sensor só, o giro é de 135° para longe dele. O giro para quando algum ToF vê o oponente e continua vigiando a borda. Por 2,5 s depois de cada batida de frente, ou até o robô se afastar 30 cm, toda leitura de ToF além da reta da faixa vale como "nada no alcance" (`BORDA_MEM_*`), para o oponente que acabou de cair não puxar o robô de volta. Com a borda de trás no branco, por 400 ms os ToF de trás ignoram o que passa de 120 mm.
+
+Com a fuga feita e o oponente fora de vista, o robô sai para dentro antes de procurar (`BORDA_SAIDA_MM`, pedido da equipe em 10/11): um avanço reto de 150 mm, de frente e com tudo, que é uma fase do AVANCO_BORDA. Depois do giro a frente aponta para dentro do dojô, o lado com mais pista livre, porque a reta perpendicular à faixa passa pelo centro. Sem esse avanço, a busca começava a poucos centímetros da faixa, e a varredura girando no eixo levava os sensores de linha de volta ao branco: no dojô, o robô ficava agarrado na borda. O avanço acaba antes com o oponente visto (decisão normal), com o contato (ATAQUE), com a borda (fuga normal) ou em 0,7 s. Ele vale nas três estratégias, também na fuga pela traseira, depois que ela sai do branco, e no fim da abertura do Flank sem achar o oponente, em que a frente volta antes para o centro do dojô (GIRO_BORDA). Com `BORDA_SAIDA_MM 0`, a busca começa onde o giro acabou, como até a v2.2.0. No simulador, a mudança não altera o placar nem o número de fugas por luta; o efeito no dojô ainda não foi medido.
 
 #### Fim de luta pela borda
 
@@ -312,6 +314,7 @@ Sem encoder, o mesmo modelo, rodado ao contrário, estima a velocidade real de c
 | ATAQUE | `VEL_MAX` | `2.ângulo` (correção, `K_ATAQUE`) | normal |
 | RECUO | `-VEL_MAX` | 0 | borda |
 | AVANCO_BORDA | `VEL_MAX` | 0 | borda |
+| AVANCO_BORDA, na saída para dentro | `VEL_MAX` | 0 | normal |
 | GIRO_BORDA | 0 | 370 graus/s até ficar de frente para o centro do dojô | normal |
 
 A mira é proporcional: 6 graus/s de giro para cada grau de erro, e o erro cai a 37% em cerca de 0,17 s. No ataque, uma correção menor (`K_ATAQUE`, 2 graus/s por grau) mantém o oponente no centro sem tirar avanço das rodas.
@@ -563,6 +566,7 @@ Os ajustes ficam no `config.h`, comentados um por um. Os principais:
 | `ZIG_PERTO_MM`, `ZIG_INVESTIDA_MM` e `ZIG_FRENTE_MAX_MM` | 250, 400 e 350 | oponente perto ou vindo rápido que acaba com o zigue-zague (vira de frente e ataca) e quanto o zigue-zague anda para a frente da largada |
 | `ZIG_FRENTE_ANG_DEG` e `ZIG_CONFIRMA_MS` | 90 e 0 | trava da frente do zigue-zague: só conta o oponente a até 90° da linha de largada (leitura de trás não acaba com o zigue-zague nem vira giro para trás) e, com `ZIG_CONFIRMA_MS` maior que 0, visto sem interrupção por esse tempo |
 | `RECUO_MIN_MM`, `GIRO_BORDA_DPS` e `T_GIRO_BORDA_MAX_MS` | 60, 370 e 900 | ré depois da borda, giro de recuperação e limite dele |
+| `BORDA_SAIDA_MM`, `BORDA_SAIDA_VEL_MMS`, `T_BORDA_SAIDA_MAX_MS` e `BORDA_SAIDA_ALINHA_DEG` | 150, `VEL_MAX_MMS`, 700 e 15 | saída para dentro depois da fuga, com o oponente fora de vista: avanço reto antes da busca, velocidade dele, limite de tempo e diferença para o centro acima da qual a frente volta antes para ele no fim da abertura do Flank (0 no primeiro desliga a saída) |
 | `BORDA_MEM_*` | | memória da borda da frente |
 | `FIM_LUTA_NA_BORDA` e `FIM_DOIS_SENSORES` | 0 e 0 | valor de fábrica do fim de luta pela borda |
 | `RUSH_ARRANCADA` e `RUSH_CONFIRMA_MS` | 1 e 250 | arrancada reta do Rush na largada, até o contato, a borda ou o oponente confirmado por 250 ms (0 desliga) |
@@ -632,7 +636,7 @@ Q = {ESPERA, CONTAGEM, BUSCA, MIRA, ATAQUE, FLANCO, ATAQUE_RE, DESTRAVA, RECUO, 
 | DESTRAVA | ré ou avanço reto de 250 ms para soltar a quina presa (só avanço com `largada`) |
 | RECUO | ré com 100% enquanto a frente vê branco (curva de ré depois de 0,3 s no branco) |
 | GIRO_BORDA | giro no eixo para o centro do dojô |
-| AVANCO_BORDA | avanço com 100% enquanto a traseira vê branco |
+| AVANCO_BORDA | avanço com 100% enquanto a traseira vê branco; com a fuga feita e o oponente fora de vista, saída para dentro: avanço reto de 150 mm antes da busca |
 | SAIDA_LATERAL | curva para dentro com a roda de dentro parada |
 | LEQUE | zigue-zague da largada do Fan out: pivô até a diagonal de 45° da linha de largada, contrapulso, reta com 100% até 10 cm do lado da linha e contrapulso, trocando de diagonal a cada perna |
 
@@ -645,9 +649,9 @@ Cada símbolo σ ∈ Σ é o vetor das condições abaixo, avaliadas uma vez por
 | `bot` | o botão de início foi apertado nesta volta (aperto filtrado em 20 ms) |
 | `stop` | chegou o comando `stop` |
 | `go` | chegou o comando `go` ou a partida automática; na luta, só com o modo autônomo ligado |
-| `tempo` | o tempo do estado acabou: 5 s na CONTAGEM, 250 ms na DESTRAVA, 0,7 s no arco de largada do Flank, 2 s no giro e na varredura da linha da abertura do Flank e 1,5 s no arco do meio da luta, 4 s no LEQUE e 0,9 s no GIRO_BORDA |
+| `tempo` | o tempo do estado acabou: 5 s na CONTAGEM, 250 ms na DESTRAVA, 0,7 s no arco de largada do Flank, 2 s no giro e na varredura da linha da abertura do Flank e 1,5 s no arco do meio da luta, 4 s no LEQUE, 0,9 s no GIRO_BORDA e 0,7 s na saída para dentro do AVANCO_BORDA |
 | `borda` | classe da borda confirmada: β₀ nenhuma, β_F só sensores da frente no branco, β_T só os de trás, β_L frente e trás do mesmo lado, β_X frente e trás de lados opostos. "Frente no branco" vale para β_F, β_L e β_X; "trás no branco", para β_T, β_L e β_X |
-| `fim` | a fuga acabou: no RECUO, frente fora do branco há 10 ms e ré mínima feita (60 mm ou 0,4 s); no AVANCO_BORDA e na SAIDA_LATERAL, traseira ou lado fora do branco há 10 ms; no GIRO_BORDA, giro até o ângulo alvo |
+| `fim` | a fuga acabou: no RECUO, frente fora do branco há 10 ms e ré mínima feita (60 mm ou 0,4 s); no AVANCO_BORDA e na SAIDA_LATERAL, traseira ou lado fora do branco há 10 ms; no GIRO_BORDA, giro até o ângulo alvo; na saída para dentro, avanço de 150 mm pela cinemática (`BORDA_SAIDA_MM`) |
 | `visto` | o rastreador confirma o oponente |
 | `centro` | o sensor central vê o oponente a até 7° da frente |
 | `atras` | fora da trava da largada, o oponente está colado atrás: no mapa a até 35° da traseira, com o centro dele a até 26 cm do eixo; com o centro a até 20 cm e os dois ToF de trás vendo o oponente, a até 50° da traseira |
@@ -680,12 +684,13 @@ Investida é o oponente vindo de frente a mais de 300 mm/s, a até 45° da frent
 - D(σ), decisão com o oponente: ATAQUE_RE com `atras`; FLANCO com `flanco`; ATAQUE com `centro`; MIRA nos outros casos.
 - B(σ), fuga da borda: SAIDA_LATERAL com β_L; GIRO_BORDA com β_X; RECUO com β_F; AVANCO_BORDA com β_T.
 - E(σ), fim da fuga: ESPERA com `fimluta`; BUSCA sem.
+- S(σ), saída para dentro: ESPERA com `fimluta`; AVANCO_BORDA na fase da saída para dentro sem. Com `BORDA_SAIDA_MM 0`, S(σ) = E(σ).
 
 Nos estados de luta, cinco regras vêm antes das regras de cada estado, nesta ordem:
 
 1. `bot` ∨ `stop` → ESPERA
 2. `go` → CONTAGEM (só com o modo autônomo ligado)
-3. `borda` ≠ β₀ → B(σ), fora da fuga: a regra não vale no RECUO, no AVANCO_BORDA e na SAIDA_LATERAL, no GIRO_BORDA com β_X e na borda de trás durante a manobra recua, nem na borda só da frente durante a curva, a reta e o freio da abertura do Flank até a linha (ali a faixa da frente é o fim da reta e começa o freio), porque esses estados (e essa manobra) já tratam a borda
+3. `borda` ≠ β₀ → B(σ), fora da fuga: a regra não vale no RECUO, no AVANCO_BORDA com a traseira no branco (na saída para dentro ela vale) e na SAIDA_LATERAL, no GIRO_BORDA com β_X e na borda de trás durante a manobra recua, nem na borda só da frente durante a curva, a reta e o freio da abertura do Flank até a linha (ali a faixa da frente é o fim da reta e começa o freio), porque esses estados (e essa manobra) já tratam a borda
 4. `preso`, só na MIRA → DESTRAVA
 5. `manobra`, só no ATAQUE → D(σ) com `visto`; BUSCA sem. Enquanto a manobra roda, as regras do ATAQUE ficam suspensas, e com `largada` ela não começa
 
@@ -696,14 +701,14 @@ Nos estados de luta, cinco regras vêm antes das regras de cada estado, nesta or
 | BUSCA | `visto` ∨ `atras` → D(σ) |
 | MIRA | ¬`visto` ∧ `contato` → ATAQUE; ¬`visto` → BUSCA; `atras` → ATAQUE_RE; `flanco` → FLANCO; `centro` → ATAQUE |
 | ATAQUE | com `arrancada`, nenhuma regra de saída: o robô segue reto até `contato`, `confirmado`, 2 s ou a borda (regra 3), e só então valem as regras abaixo; `empurra` ∧ ¬`visto` ∧ `livre` → RECUO (com `largada`, BUSCA, parado); ¬`visto` ∧ ¬`contato` ∧ ¬`empurra` ∧ ¬`segura` → BUSCA; `aberto` → MIRA |
-| FLANCO | na abertura até a linha (curva, reta, freio, giro para o centro e varredura, fases internas): `contato` → ATAQUE; `alinhado` → ATAQUE, reto e com tudo; `tempo` do giro e da varredura (2 s) → MIRA com `visto`; `varrido`, ou `tempo` sem `visto` → BUSCA, que fica 1,5 s sem ir até a caixa do mapa (`FLANCO_SEM_CAIXA_MS`); no arco do meio da luta: ¬`visto` ∧ ¬`caixa` → BUSCA; (`fecha` ∨ `tempo`) ∧ `centro` → ATAQUE; `fecha` ∨ `tempo` → MIRA |
+| FLANCO | na abertura até a linha (curva, reta, freio, giro para o centro e varredura, fases internas): `contato` → ATAQUE; `alinhado` → ATAQUE, reto e com tudo; `tempo` do giro e da varredura (2 s) → MIRA com `visto`; `varrido`, ou `tempo` sem `visto` → GIRO_BORDA, de volta com a frente para o centro do dojô, ou S(σ) direto com a frente a até 15° dele; a BUSCA seguinte fica 1,5 s sem ir até a caixa do mapa (`FLANCO_SEM_CAIXA_MS`); no arco do meio da luta: ¬`visto` ∧ ¬`caixa` → BUSCA; (`fecha` ∨ `tempo`) ∧ `centro` → ATAQUE; `fecha` ∨ `tempo` → MIRA |
 | LEQUE | `contato` → ATAQUE; (`fecha` ∨ `tempo`) ∧ `adiante` ∧ `centro` → ATAQUE; (`fecha` ∨ `tempo`) ∧ `adiante` → MIRA; `fecha` ∨ `tempo` → BUSCA (sem saída para o ATAQUE_RE desde 10/11: o oponente sempre larga na frente) |
 | ATAQUE_RE | ¬`visto` ∧ `atras` falso há mais de 0,4 s → BUSCA; `visto` ∧ `saiu` → MIRA |
 | DESTRAVA | `tempo` ∧ `visto` → D(σ); `tempo` → BUSCA |
 | RECUO | trás no branco → GIRO_BORDA; `atras` ∧ frente fora do branco há 10 ms ∧ ¬`fimluta` → ATAQUE_RE; `fim` → GIRO_BORDA |
-| AVANCO_BORDA | frente no branco → GIRO_BORDA; `fim` → E(σ) |
+| AVANCO_BORDA | com a traseira no branco: frente no branco → GIRO_BORDA; `fim` → S(σ). Na saída para dentro (fase interna): `visto` → D(σ); `contato` → ATAQUE; `fim` ∨ `tempo` → BUSCA |
 | SAIDA_LATERAL | `fim` → GIRO_BORDA; frente no branco com o lado limpo → RECUO |
-| GIRO_BORDA | `visto` ∧ ¬`fimluta` → D(σ); `fim` ∨ `tempo` → E(σ) |
+| GIRO_BORDA | `visto` ∧ ¬`fimluta` → D(σ); `fim` ∨ `tempo` → S(σ) |
 
 Na CONTAGEM, na DESTRAVA e no fim da manobra, o firmware passa pela BUSCA na mesma volta, sem comando nos motores, e o terminal mostra as duas linhas (`CONTAGEM -> BUSCA` e `BUSCA -> MIRA`, por exemplo).
 
@@ -739,7 +744,8 @@ stateDiagram-v2
     ATAQUE --> RECUO: empurra, sem visto e livre
     FLANCO --> ATAQUE: alinhado, ou fecha ou tempo com centro
     FLANCO --> MIRA: fecha ou tempo
-    FLANCO --> BUSCA: sem visto e sem caixa, ou varrido
+    FLANCO --> BUSCA: sem visto e sem caixa
+    FLANCO --> GIRO_BORDA: varrido (frente de volta para o centro)
     LEQUE --> ATAQUE: contato, ou fecha ou tempo com adiante e centro
     LEQUE --> MIRA: fecha ou tempo, com adiante
     LEQUE --> BUSCA: fecha ou tempo, sem adiante
@@ -754,11 +760,15 @@ stateDiagram-v2
     RECUO --> GIRO_BORDA: trás no branco ou fim
     RECUO --> ATAQUE_RE: atras com a frente limpa
     AVANCO_BORDA --> GIRO_BORDA: frente no branco
-    AVANCO_BORDA --> BUSCA: fim
+    AVANCO_BORDA --> AVANCO_BORDA: fim com a traseira limpa (saída para dentro)
+    AVANCO_BORDA --> BUSCA: fim da saída para dentro
+    AVANCO_BORDA --> D: visto na saída para dentro
+    AVANCO_BORDA --> ATAQUE: contato na saída para dentro
+    AVANCO_BORDA --> RECUO: β_F na saída para dentro
     SAIDA_LATERAL --> GIRO_BORDA: fim
     SAIDA_LATERAL --> RECUO: frente no branco
     GIRO_BORDA --> D: visto
-    GIRO_BORDA --> BUSCA: fim ou tempo
+    GIRO_BORDA --> AVANCO_BORDA: fim ou tempo (saída para dentro)
     GIRO_BORDA --> ESPERA: fim com fimluta
     AVANCO_BORDA --> ESPERA: fim com fimluta
 ```
@@ -820,7 +830,7 @@ stateDiagram-v2
     CONTAGEM --> FLANCO: tempo (curva à esquerda e reta até a linha)
     FLANCO --> FLANCO: linha da frente, freio, giro para o centro e varredura de 60°
     FLANCO --> ATAQUE: alinhado (ataque reto com tudo)
-    FLANCO --> BUSCA: giro da linha sem achar (tempo ou varrido)
+    FLANCO --> BUSCA: giro da linha sem achar (tempo ou varrido), com a frente de volta para o centro e a saída para dentro
     BUSCA --> FLANCO: flanco
     BUSCA --> MIRA: visto
     BUSCA --> ATAQUE_RE: atras
