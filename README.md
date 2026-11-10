@@ -4,7 +4,6 @@
 ![IDE](https://img.shields.io/badge/IDE-Arduino-00979D)
 ![Linguagem](https://img.shields.io/badge/linguagem-C%2B%2B-00599C)
 ![Disciplina](https://img.shields.io/badge/UFMG-ELE635-8a1538)
-[![Compilação](https://github.com/felcoslop/LAB_III_Grupo_D_UFMG_2026_2/actions/workflows/compilacao.yml/badge.svg)](https://github.com/felcoslop/LAB_III_Grupo_D_UFMG_2026_2/actions/workflows/compilacao.yml)
 
 Firmware e painel de telemetria do robô sumô autônomo da classe de 1 kg do **Grupo D**, da disciplina ELE635 Laboratório de Sistemas III da UFMG. O ESP32 lê cinco ou sete sensores de distância VL53L0X e quatro sensores de linha TCRT5000, estima onde está o oponente com um filtro bayesiano em grade e onde fica o centro do dojô com um filtro de partículas, e decide o movimento com uma máquina de estados de três estratégias, escolhidas na chave DIP. O painel, um arquivo HTML que abre no navegador sem internet, conversa com o robô pela USB ou pelo Wi-Fi do próprio robô e mostra sensores, mapa de probabilidade, rumo e estado em 2D e 3D.
 
