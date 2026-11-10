@@ -17,6 +17,7 @@ public:
   uint8_t  getUChar(const char* k, uint8_t d = 0) { return isKey(k) ? (uint8_t)dados()[chave(k)] : d; }
   size_t   putUChar(const char* k, uint8_t v) { dados()[chave(k)] = v; return 1; }
   bool     remove(const char* k) { return dados().erase(chave(k)) > 0; }
+  static std::map<std::string, double> copia() { return dados(); }   // a memória inteira, para o simulador comparar
   bool     clear() {
     for (auto it = dados().begin(); it != dados().end();) it = it->first.rfind(nome + "/", 0) == 0 ? dados().erase(it) : std::next(it);
     return true;
