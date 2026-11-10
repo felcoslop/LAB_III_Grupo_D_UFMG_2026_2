@@ -303,6 +303,22 @@ jobs:
           sys.exit(1 if ruins else 0)
           FIM
           exit $falhou
+      # calibração no dojô de um sensor só (tofcal recomeca NOME e tofcal vazio NOME, 10/11): depois da rodada inteira, o
+      # progresso gravado no robô tem todos os passos feitos; o passo 1 refeito só para o NOME, com o chão firme a 126 mm
+      # aparecendo nele e em outro sensor da frente, grava só no NOME (nenhuma chave dos outros sensores muda), e a rodada
+      # dele segue para o perto
+      - name: Calibração no dojô de um sensor só
+        run: |
+          falhou=0
+          for n in FE FC TD; do
+            s=$(teste/sim/luta -s 3 -o parado -c claro -d 1 -f -A -1 $n)
+            echo "$s" | grep '^tofcal progresso\|^tofcal so'
+            echo "$s" | grep -q '^tofcal progresso: alvo -1 LE=7 FE=7 FC=7 FD=7 LD=7 TE=7 TD=7 | proximo 3' || { echo "::error::$n: progresso da rodada inteira errado"; falhou=1; }
+            echo "$s" | grep -q "^tofcal so: $n | chaves mudadas: [1-9][0-9]* do $n, 0 dos outros sensores | fundo do $n 1[0-2][0-9] a 1[3-4][0-9] mm" || { echo "::error::$n: o passo 1 de um sensor so mexeu em outro sensor ou nao gravou o $n"; falhou=1; }
+            echo "$s" | grep -q "^tofcal so: .*progresso.* $n=1 .*| alvo [0-9] proximo 1 $n" || { echo "::error::$n: progresso da rodada de um sensor errado"; falhou=1; }
+            if echo "$s" | grep -q "INCOMPLETA"; then echo "::error::$n: a luta nao saiu depois da calibracao"; falhou=1; fi
+          done
+          exit $falhou
       # o FE lendo 126 mm firme sem nada na frente (chão visto com o sensor inclinado, como no robô em 29/10), com a
       # calibração no dojô antes da luta: nenhuma queda própria e no máximo 3 s mirando gente fora do dojô por luta
       - name: FE com leitura firme a 126 mm e a calibração no dojô

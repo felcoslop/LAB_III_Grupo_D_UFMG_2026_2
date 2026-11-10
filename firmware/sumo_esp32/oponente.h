@@ -49,10 +49,12 @@ float    tof_cal_offset(uint8_t i);
 bool     tof_cal_gravada(uint8_t i);
 
 // fundo: faixa de distância de uma peça do próprio robô no cone do sensor (FUNDO_* no config.h), gravada na NVS
-bool     tof_fundo_aprende(bool centro = false);   // começa a medir por FUNDO_APRENDE_MS (só parado em ESPERA); false sem
-                                      // memória livre ou com outra medida em curso. Uma leitura firme até FUNDO_FIXO_MAX_MM
-                                      // também vira fundo. centro: robô no centro do dojô (tofcal vazio), o que cai além
-                                      // da borda do dojô não conta como ruído
+bool     tof_fundo_aprende(bool centro = false, int8_t so = -1);   // começa a medir por FUNDO_APRENDE_MS (só parado em
+                                      // ESPERA); false sem memória livre ou com outra medida em curso. Uma leitura firme até
+                                      // FUNDO_FIXO_MAX_MM também vira fundo. centro: robô no centro do dojô (tofcal vazio), o
+                                      // que cai além da borda do dojô não conta como ruído. so >= 0: só esse sensor grava o
+                                      // resultado (tofcal vazio NOME); os outros ficam como estavam
+int8_t   tof_fundo_so();              // sensor da última medida do fundo feita só para ele (-1: todos)
 
 void     tof_fundo_cancela();
 bool     tof_fundo_aprendendo();
@@ -70,6 +72,25 @@ int16_t  tof_fundo_fixo(uint8_t i);       // > 0: objeto fixo visto a essa dist�
 bool     tof_fundo_copiado(uint8_t i);    // sinal copiado dos outros sensores (este via algo além do alcance)
 bool     tof_fundo_fixo_virou(uint8_t i);  // leitura firme longe (até FUNDO_FIXO_MAX_MM) que virou fundo
 uint8_t  tof_aprende_modo();          // 0 nada, 1 aprendendo com nada na frente, 2 e 3 adversário perto e longe (tofcal)
+bool     tof_aprende_centro();        // a medida do fundo em curso (ou a última) é o tofcal vazio
+
+// Progresso da calibração no dojô (tofcal), gravado no robô (NVS) para o passo a passo continuar de onde parou depois de
+// uma queda do Wi-Fi, de um refresh da página ou de reiniciar o robô. A rodada é de todos os sensores ou de um só; cada
+// sensor guarda os passos feitos (vazio, perto, longe) e os pulados. As medidas marcam sozinhas o passo feito quando dão
+// certo: o tofcal vazio marca o vazio dos sensores medidos; o perto e o longe, o do sensor medido.
+#define TC_VAZIO       0x01
+#define TC_PERTO       0x02
+#define TC_LONGE       0x04
+#define TC_PULA_VAZIO  0x08
+#define TC_PULA_PERTO  0x10
+#define TC_PULA_LONGE  0x20
+int8_t   tof_tc_alvo();               // -1: rodada de todos os sensores; senão, o sensor da rodada
+uint8_t  tof_tc_prog(uint8_t i);      // passos feitos e pulados do sensor na rodada (TC_*)
+void     tof_tc_recomeca(int8_t alvo);   // rodada nova (-1 todos, ou um sensor): zera o progresso de quem entra nela;
+                                         // a calibração gravada continua valendo até cada passo ser medido de novo
+void     tof_tc_marca(uint8_t i, uint8_t bits);
+uint8_t  tof_tc_proximo(int8_t* sensor);  // próximo passo da rodada: 0 vazio, 1 perto, 2 longe, 3 rodada pronta; sensor
+                                          // do passo (-1 no vazio da rodada de todos)
 
 // calibração no dojô com o adversário (tofcal, ALVO_* no config.h): perto (a ALVO_PERTO_MM) e longe (face de fora na
 // linha onde começa a faixa branca), um sensor por vez, com o robô no centro do dojô
