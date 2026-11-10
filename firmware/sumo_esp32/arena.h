@@ -52,6 +52,9 @@ void  arena_le(Arena& a);           // cópia protegida (pode ser chamada do out
 // ARENA_SIGMA_DESCARTE) a resposta é infinita e nada é descartado. O rastreador usa este limite
 // em cada direção do mapa, e o descarte das leituras usa o arena_fora abaixo, com o mesmo critério.
 float arena_limite(const Arena& a, float ux, float uy);
+// O mesmo limite em n direções (ux[b], uy[b]) de uma vez, com o mesmo resultado e sem a raiz das hipóteses que não
+// mudam o limite (o passo do mapa do rastreador pede as 120 direções).
+void  arena_limites(const Arena& a, const float* ux, const float* uy, int n, float* lim);
 // true quando o ponto (x, y) do referencial do robô passa desse limite (leitura de fora do dojô).
 // No teste_arena, com o oponente a 6 cm da borda em qualquer direção, nenhuma das 9000 medidas
 // foi descartada, e a pessoa a 12 cm da borda foi descartada em cerca de 40% delas (o resto fica

@@ -140,6 +140,32 @@ uint8_t  tof_status_ult(uint8_t i);
 void     tof_diag_le(uint8_t i, TofDiag& d);   // contadores desde o boot
 int16_t  tof_alcance_preto(float sinal);       // até onde um oponente preto aparece exigindo esse sinal (mm)
 
+// Velocidade do I2C dos ToF, escolhida no robô (comando i2c) e gravada na NVS. O modo rápido (I2C_RAPIDO_HZ) só entra
+// depois de um teste de leitura sem erro em todos os sensores ligados, e o barramento volta sozinho para I2C_CLOCK_HZ
+// quando aparece erro de I2C com o robô em uso.
+uint32_t tof_i2c_hz();                // velocidade em uso (Hz)
+bool     tof_i2c_rapido_gravado();    // modo rápido gravado na NVS
+bool     tof_i2c_caiu();              // o modo rápido saiu por erro de I2C desde o boot (ou desde o último teste sem erro)
+void     tof_i2c_pede(bool rapido);   // true: testa e liga o modo rápido; false: volta para I2C_CLOCK_HZ
+// Tempos medidos na tarefa dos sensores (comando tempo), em duas janelas: com o robô parado, desde o último
+// tof_tempos_zera, e na última luta, da contagem até a volta para a ESPERA (o rádio fica desligado na luta, então o
+// comando só chega depois dela).
+#define TOF_TEMPOS_N 8                 // tamanho dos vetores por sensor (a tabela TOF_TABELA do config.h tem 7)
+struct TofTempos {
+  uint32_t ms;                        // duração da janela
+  uint32_t medidas;                   // medidas lidas, de todos os sensores
+  uint32_t usMedida, usMedidaMax;     // tempo de I2C para ler uma medida: média e pior (us)
+  uint8_t  i2cPct;                    // parte do tempo com a tarefa na leitura dos sensores (%)
+  float    hz[TOF_TEMPOS_N];           // medidas por segundo de cada sensor
+  uint16_t intMaxMs[TOF_TEMPOS_N];     // maior intervalo entre duas medidas do sensor (ms)
+  uint32_t passos;                    // passos do mapa
+  uint16_t passoMs, passoMaxMs;       // intervalo entre os passos: média e pior (ms)
+  uint32_t usPasso, usPassoMax;       // custo do passo: média e pior (us)
+  uint16_t idadeMs, idadeMaxMs;       // tempo entre a leitura da medida do sensor central e o começo do passo (ms)
+};
+bool     tof_tempos(bool luta, TofTempos& t);   // false: janela vazia (sem luta desde o boot, por exemplo)
+void     tof_tempos_zera();                     // recomeça a janela do robô parado
+
 void     oponente_funde(Oponente& op);// preenchimento de P.op a partir das leituras
 bool     oponente_bayes();            // true quando o rastreador bayesiano está em uso (FUSAO_BAYES 1)
 // Mapa do rastreador sob demanda: com o Wi-Fi ligado e o robô parado, a memória do mapa (uns 78 KB) fica para a rede;
