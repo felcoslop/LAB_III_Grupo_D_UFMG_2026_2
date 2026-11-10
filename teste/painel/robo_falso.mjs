@@ -30,6 +30,11 @@ export function iniciaRoboFalso(porta = 0) {
   const cors = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Private-Network": "true", "Cache-Control": "no-cache"};
   const manda = (l) => { for (const r of fluxos) r.write(`data: ${l}\n\n`); };
 
+  // progresso da calibração no dojô, como o oponente.cpp: fica no servidor (o "robô"), então sobrevive ao refresh da página
+  const tcNomes = () => { const f = {tof: aj.tof, toft: aj.toft}; const t = ["FE", "FC", "FD", "LE", "LD", "TE", "TD"];
+                          return f.tof === 5 && f.toft ? ["FE", "FC", "FD", "TE", "TD"] : t.slice(0, f.tof); };
+  const linhaT = () => { const tc = servidor.tc, n = tcNomes().length; while (tc.p.length < n) tc.p.push(0);
+                         manda(`T,${tc.alvo},${tc.med},${tc.mi},${tc.p.slice(0, n).join(",")}`); };
   const cabecalho = (cfg = {}) => {
     const f = Object.assign({motores: 1, wifi: 1, auto: aj.auto, borda: 1, tof: aj.tof, toft: aj.toft, bancada: 0, radio: 1, linha: aj.linha, alinhaC: aj.alinha, wifiLuta: aj.wifi, leve: aj.leve}, cfg);
     // posição, ângulo, altura da lente e módulo de pé do robô montado (config.h); cfg.geoAntiga imita o firmware de antes
@@ -60,6 +65,7 @@ export function iniciaRoboFalso(porta = 0) {
     manda("E,ESPERA,CONTAGEM,BUSCA,MIRA,ATAQUE,FLANCO,ATAQUE_RE,DESTRAVA,RECUO,GIRO_BORDA,AVANCO_BORDA,SAIDA_LATERAL,LEQUE");
     manda("K,600,0,1,2,3,4,0,0,0,0");
     manda("X,1,152,550,0.25,80,200");
+    if (!f.semTc) linhaT();                           // cfg.semTc imita o firmware sem o progresso da calibração (antes de 10/11)
     // cfg.semLeve imita o firmware sem o Wi-Fi leve (F com 10 campos), cfg.semFim o sem o fim de luta pela borda (11 campos) e
     // cfg.semToft o sem a escolha 5t (12 campos)
     manda(`F,${f.motores},${f.wifi},${f.auto},${f.borda},${f.tof},${f.bancada},${f.radio},${f.linha},${f.alinhaC},${f.wifiLuta}${f.semLeve ? "" : "," + f.leve}${f.semLeve || f.semFim ? "" : "," + aj.fim}${f.semLeve || f.semFim || f.semToft ? "" : "," + (f.tof === 5 && f.toft ? 1 : 0)}`);
@@ -157,22 +163,46 @@ export function iniciaRoboFalso(porta = 0) {
         else if (ajc[1] === "tof") { mostra(); cabecalho(servidor.cfg); }
         else { aj[ajc[1]] = +ajc[2]; if (ajc[1] === "auto") manda(+ajc[2] ? "# modo autonomo gravado: vale quando o robo for ligado de novo (para largar agora, use go)" : "# modo autonomo desligado: o robo fica em ESPERA ate mandarem"); mostra(); cabecalho(servidor.cfg); }
       }
-      // calibração dos ToF no dojô: responde como o debug.cpp, uns 300 ms depois; cfg.tcNaoVe = "FE" imita o sensor que não vê
-      const tc = /^tofcal (vazio|perto|longe)(?: (\w+))?$/.exec(c);
+      // calibração dos ToF no dojô: responde como o debug.cpp, uns 300 ms depois (servidor.tcDemora); cfg.tcNaoVe = "FE" imita
+      // o sensor que não vê. A linha T sai no começo e no fim de cada medida, como no firmware
+      const tc = /^tofcal (vazio|perto|longe)(?: (\w+))?$/i.exec(c);
       if (tc) {
+        const n = (tc[2] || "").toUpperCase(), k = tcNomes().indexOf(n), est = servidor.tc;
         if (servidor.estado !== 0) manda("! pare o robo antes (stop): os ToF so sao calibrados parados");
-        else setTimeout(() => {
-          const n = tc[2] || "";
-          if (tc[1] === "vazio") { manda("# tofcal vazio: ok (agora, sensor por sensor: tofcal perto NOME e tofcal longe NOME)"); cabecalho(servidor.cfg); }
-          else if (servidor.cfg.tcNaoVe === n) manda(`! tofcal ${tc[1]} ${n}: o ${n} nao viu o adversario (3 leituras na janela); confira a posicao e repita`);
-          else if (tc[1] === "perto") manda(`# tofcal perto ${n}: ok, le 51 mm (esperado 50), sinal 18.20 MCPS`);
-          else {
-            servidor.tcAlvo[n] = 480;
-            manda(`# tofcal longe ${n}: ok, le 166 mm (esperado 165), sinal 4.10 MCPS, ruido 0.40 MCPS -> exige 0.50 MCPS (sinal minimo mantido); ve este adversario ate ~480 mm (alcance do sensor 516)`);
-            if (servidor.cfg.tcAviso) manda(`! tofcal longe ${n}: a distancia lida difere da esperada em mais de 15%: confira se o robo esta no centro e o adversario no lugar`);
+        else if (n && k < 0) manda(`! tofcal: sensor ${n} nao esta em uso`);
+        else if (est.med) manda("! espere a medida em curso terminar");
+        else {
+          est.med = tc[1] === "vazio" ? 1 : tc[1] === "perto" ? 2 : 3; est.mi = n ? k : -1;
+          manda(`# tofcal ${tc[1]}${n ? " " + n : ""}: medindo`); linhaT();
+          setTimeout(() => {
+            est.med = 0; est.mi = -1;
+            if (tc[1] === "vazio") {
+              tcNomes().forEach((m, j) => { if (!n || j === k) est.p[j] |= 1; });
+              manda(n ? `# tofcal vazio ${n}: ok (agora: tofcal perto ${n} e tofcal longe ${n})` : "# tofcal vazio: ok (agora, sensor por sensor: tofcal perto NOME e tofcal longe NOME)");
+            }
+            else if (servidor.cfg.tcNaoVe === n) manda(`! tofcal ${tc[1]} ${n}: o ${n} nao viu o adversario (3 leituras na janela); confira a posicao e repita`);
+            else if (tc[1] === "perto") { est.p[k] |= 2; manda(`# tofcal perto ${n}: ok, le 51 mm (esperado 50), sinal 18.20 MCPS`); }
+            else {
+              est.p[k] |= 4; servidor.tcAlvo[n] = 480;
+              manda(`# tofcal longe ${n}: ok, le 166 mm (esperado 165), sinal 4.10 MCPS, ruido 0.40 MCPS -> exige 0.50 MCPS (sinal minimo mantido); ve este adversario ate ~480 mm (alcance do sensor 516)`);
+              if (servidor.cfg.tcAviso) manda(`! tofcal longe ${n}: a distancia lida difere da esperada em mais de 15%: confira se o robo esta no centro e o adversario no lugar`);
+            }
             cabecalho(servidor.cfg);
-          }
-        }, 300);
+          }, servidor.tcDemora);
+        }
+      }
+      const tcr = /^tofcal recomeca(?: (\w+))?$/i.exec(c);
+      if (tcr) {
+        const n = (tcr[1] || "").toUpperCase(), k = tcNomes().indexOf(n), est = servidor.tc;
+        if (n && k < 0) manda(`! tofcal: sensor ${n} nao esta em uso`);
+        else if (est.med) manda("! espere a medida em curso terminar");
+        else { est.alvo = n ? k : -1; est.p = est.p.map((q, j) => !n || j === k ? 0 : q); manda(`# tofcal: rodada nova ${n ? "so do " + n : "de todos os sensores"}`); linhaT(); }
+      }
+      const tcp = /^tofcal pula (\w+)(?: (vazio|perto|longe))?$/i.exec(c);
+      if (tcp) {
+        const k = tcNomes().indexOf(tcp[1].toUpperCase()), bits = !tcp[2] ? 16 | 32 : {vazio: 8, perto: 16, longe: 32}[tcp[2]];
+        if (k < 0) manda(`! tofcal: sensor ${tcp[1]} nao esta em uso`);
+        else { servidor.tc.p[k] |= bits; manda(`# tofcal: ${tcp[2] || ""} ${tcp[1]} pulado nesta rodada`); linhaT(); }
       }
       if (c === "calpista on") { pista = true; manda("# calpista ON: linhas J com minimo, maximo e media de cada sensor de borda"); }
       if (c === "calpista off") { pista = false; manda("# calpista OFF"); }
@@ -199,6 +229,7 @@ export function iniciaRoboFalso(porta = 0) {
   });
   const servidor = {
     recebidos, cfg: {}, srv, bordas, estado: 0, aj, reinicios: 0, tcAlvo: {}, perdeCab: 0,
+    tc: {alvo: -1, med: 0, mi: -1, p: []}, tcDemora: 300,
     cena: {faixa: []},
     perfil: {pretoMv: 2800, brancoMv: 300, ruidoMv: 40, arranhaoProb: 0, arranhaoMv: 1700, sujeiraProb: 0, sujeiraMv: 900, invertido: false, digital: false},
     pistaLigada: () => pista,

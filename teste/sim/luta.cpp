@@ -36,6 +36,9 @@
 //               e, para cada sensor em uso, o oponente posto a ALVO_PERTO_MM da lente (tofcal perto) e com a face de
 //               fora onde começa a faixa branca (tofcal longe); depois os dois voltam para a largada. Uma linha
 //               "tofcal:" por sensor diz o que ele leu, o sinal exigido e até onde ele vê o oponente
+//   -1 NOME     com -A, depois da calibração inteira: confere o progresso gravado (todos os passos feitos), começa uma
+//               rodada só do NOME (tofcal recomeca NOME) e refaz o passo 1 só dele (tofcal vazio NOME) com o chão firme a
+//               126 mm aparecendo no NOME e num outro sensor; só o NOME pode gravar. Uma linha "tofcal so:" diz o resultado
 //   -C          com -W, o aprendizado é o tofcal vazio: o robô fica com o centro do corpo no centro do dojô enquanto
 //               aprende e volta para a largada dele antes do start
 //   -g F        chão no cone dos ToF: em F das medidas sem alvo, leitura falsa fraca do chão (hal.h)
@@ -61,7 +64,9 @@
 #include <string>
 #include <vector>
 #include <cmath>
+#include <map>
 #include "Arduino.h"
+#include "Preferences.h"
 #include "config.h"
 #include "percepcao.h"
 #include "estados.h"
@@ -194,6 +199,9 @@ int main(int argc, char** argv) {
   int dip = 0;
   bool pessoas = false, diag = false, vazio = false, preFase = false, aprendeFundo = false, aprendeVazio = false, semFiltro = false;
   bool calCentro = false, calAlvo = false;
+  std::string calSoNome;                // -1
+  int calSoFase = 0, calSoI = -1, calSoOutro = -1;
+  std::map<std::string, double> nvsAntes;
   double tRound = 90, vBat = -1, posVitoria = 0;
   bool caidoInvisivel = false;
   double pesMin = -1, pesMax = -1;      // -P: distância das pessoas à borda (m)
@@ -223,6 +231,7 @@ int main(int argc, char** argv) {
     else if (a == "-V") aprendeVazio = true;
     else if (a == "-C") calCentro = true;
     else if (a == "-A") { calAlvo = true; calCentro = true; preFase = true; aprendeFundo = true; aprendeVazio = true; }
+    else if (a == "-1") calSoNome = prox();
     else if (a == "-g") H.chaoFrac = atof(prox());
     else if (a == "-F") semFiltro = true;
     else if (a == "-R") H.realista = true;
@@ -340,6 +349,24 @@ int main(int argc, char** argv) {
                tof_alvo_longe_sinal(i), tof_alvo_leituras(i), tof_sinal_limiar(i), tof_alvo_resultado(i), tof_alvo_alcance(i), tof_alcance(i));
       if (!calLonge) { calLonge = true; poeOponente(i, tof_alvo_longe_mm(TOF[i])); tof_alvo_mede(i, true); }
       else if (++calSensor < N_TOF) { calLonge = false; poeOponente(calSensor, ALVO_PERTO_MM); tof_alvo_mede(calSensor, false); }
+      else if (!calSoNome.empty() && calSoFase == 0) {
+        // -1 NOME: o progresso gravado da rodada inteira e o passo 1 refeito só para o NOME, com o chão firme a 126 mm
+        // aparecendo nele e em outro sensor
+        int8_t s; const uint8_t prox = tof_tc_proximo(&s);
+        printf("tofcal progresso: alvo %d", tof_tc_alvo());
+        for (uint8_t k = 0; k < N_TOF; k++) printf(" %s=%u", TOF[k].nome, tof_tc_prog(k));
+        printf(" | proximo %u\n", prox);
+        calSoI = tof_indice(calSoNome.c_str());
+        calSoOutro = calSoI == 1 ? 2 : 1;          // outro sensor da frente (FE ou FC), que também vê o chão firme
+        tof_tc_recomeca(calSoI);
+        nvsAntes = Preferences::copia();
+        H.chaoFirmeMm = 126; H.chaoFirmeVar = 3; H.chaoFirmeMcps = 0.6;
+        snprintf(H.chaoFirmeNomes, sizeof(H.chaoFirmeNomes), "%s,%s", TOF[calSoI].nome, TOF[calSoOutro].nome);
+        M.nosso.x = xCen; M.nosso.y = yCen; M.nosso.th = thLarg; M.nosso.vx = M.nosso.vy = M.nosso.w = 0;
+        M.opOculto = true;
+        tof_fundo_aprende(true, calSoI);
+        calSoFase = 1; calSensor = -3;
+      }
       else {                               // fim: os dois voltam para a largada e o start sai daqui a 0,4 s
         M.nosso.x = xLarg; M.nosso.y = yLarg; M.nosso.th = thLarg; M.op.x = xOp; M.op.y = yOp; M.op.th = thOp;
         M.nosso.vx = M.nosso.vy = M.nosso.w = 0; M.op.vx = M.op.vy = M.op.w = 0;
@@ -349,7 +376,33 @@ int main(int argc, char** argv) {
     }
     if (tof_fundo_terminou()) {
       M.opOculto = false;
-      if (calAlvo) { calSensor = 0; calLonge = false; poeOponente(0, ALVO_PERTO_MM); tof_alvo_mede(0, false); }
+      if (calSoFase == 1) {                // -1: só o NOME podia gravar
+        const std::map<std::string, double> depois = Preferences::copia();
+        int outros = 0, doNome = 0;
+        const std::string pre = std::string("tofcal/") + TOF[calSoI].nome + "_";
+        std::map<std::string, double> todas = nvsAntes;
+        for (auto& kv : depois) todas[kv.first];
+        for (auto& kv : todas) {
+          const auto a = nvsAntes.find(kv.first);
+          const auto b = depois.find(kv.first);
+          const bool igual = (a == nvsAntes.end()) == (b == depois.end()) && (a == nvsAntes.end() || a->second == b->second);
+          if (igual) continue;
+          if (kv.first.rfind(pre, 0) == 0) doNome++;
+          else if (kv.first != "tofcal/tc_alvo") { outros++; printf("tofcal so: mudou %s\n", kv.first.c_str()); }
+        }
+        printf("tofcal so: %s | chaves mudadas: %d do %s, %d dos outros sensores | fundo do %s %d a %d mm, do %s %d a %d mm | progresso",
+               TOF[calSoI].nome, doNome, TOF[calSoI].nome, outros, TOF[calSoI].nome, tof_fundo_min(calSoI), tof_fundo_max(calSoI),
+               TOF[calSoOutro].nome, tof_fundo_min(calSoOutro), tof_fundo_max(calSoOutro));
+        for (uint8_t k = 0; k < N_TOF; k++) printf(" %s=%u", TOF[k].nome, tof_tc_prog(k));
+        int8_t s; const uint8_t prox = tof_tc_proximo(&s);
+        printf(" | alvo %d proximo %u %s\n", tof_tc_alvo(), prox, s >= 0 ? TOF[s].nome : "-");
+        H.chaoFirmeMm = 0; H.chaoFirmeNomes[0] = 0;
+        M.nosso.x = xLarg; M.nosso.y = yLarg; M.nosso.th = thLarg; M.op.x = xOp; M.op.y = yOp; M.op.th = thOp;
+        M.nosso.vx = M.nosso.vy = M.nosso.w = 0; M.op.vx = M.op.vy = M.op.w = 0;
+        tStart = estatico ? UINT64_MAX / 2 : H.us + 400000;
+        calSoFase = 2; calSensor = -2;
+      }
+      else if (calAlvo) { calSensor = 0; calLonge = false; poeOponente(0, ALVO_PERTO_MM); tof_alvo_mede(0, false); }
       else if (calCentro) { M.nosso.x = xLarg; M.nosso.y = yLarg; M.nosso.th = thLarg; }
       if (H.verboso)
         for (uint8_t i = 0; i < N_TOF; i++)

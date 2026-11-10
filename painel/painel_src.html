@@ -50,6 +50,8 @@ td.n{font-family:var(--mono);text-align:right} th.n{text-align:right}
 #tcBox{border:1px solid #2a3a44;border-radius:8px;padding:8px 10px;margin:8px 0}
 #tcBox h3{margin:0 0 4px;font-size:13px} #tcTexto{font-size:13px;margin:4px 0} #tcTexto b{color:var(--acc)}
 #tcPasso{font-size:12px;color:var(--mut)} #tcErro{font-size:12px;color:var(--err)}
+#tcSel button{padding:3px 8px;font:12px var(--mono)} #tcSel button.sel{border-color:var(--acc);color:var(--acc)} #tcSel .m{margin-left:4px;color:var(--mut)}
+#tcSel button.pronto .m{color:var(--acc)} #tcVer{font-size:12px;margin:4px 0;color:var(--mut)} #tcVer b{color:var(--txt)}
 .tag{font:11px var(--mono);padding:1px 6px;border-radius:5px;border:1px solid var(--line)}
 #bordaAviso{border-radius:10px;padding:10px 12px;font-weight:700;font-size:18px;text-align:center;margin-bottom:8px;border:1px solid var(--line);background:var(--panel2);color:var(--mut)}
 #bordaAviso.alerta{background:#3a0f12;border-color:var(--err);color:#ffc2c2;animation:pisca .5s steps(2) infinite}
@@ -178,13 +180,15 @@ code{font:12px var(--mono);background:#0d1418;padding:0 4px;border-radius:4px}
     </div>
     <div id="tcBox">
       <h3>Calibração dos ToF no dojô (passo a passo)</h3>
+      <div class="row" id="tcSelLinha" style="margin-top:0;display:none"><span class="mut">ver e calibrar:</span><span id="tcSel"></span></div>
+      <div id="tcVer"></div>
       <div id="tcPasso">Robô com o centro no centro do dojô, parado em ESPERA.</div>
       <div id="tcTexto">Elimina o que os sensores veem sem nada no dojô (chão, peças, leitura firme) e mede o adversário perto e longe em cada sensor, para o limiar ficar entre o ruído e o adversário.</div>
       <div id="tcErro"></div>
       <div class="row">
         <button id="tcVai" class="pri">Começar</button>
         <button id="tcPula" title="passa para o próximo sensor sem medir este">Pular sensor</button>
-        <button id="tcRecomeca" title="volta ao primeiro passo">Recomeçar</button>
+        <button id="tcRecomeca" title="rodada nova: volta ao primeiro passo (a calibração gravada vale até cada passo ser medido de novo)">Recomeçar</button>
       </div>
     </div>
     <div class="row">
@@ -336,11 +340,17 @@ code{font:12px var(--mono);background:#0d1418;padding:0 4px;border-radius:4px}
     <div class="row"><button id="calBtnPreto" disabled>Gravar o preto</button><span class="mut" id="calNPreto"></span></div>
   </div>
   <div class="calpasso" id="calS2">
-    <b>3. Faixa branca</b> <span class="mut">dois sensores por vez sobre a faixa, os outros no preto; uma ou mais voltas pelo dojô</span>
+    <b>3. Faixa branca</b> <span class="mut">um sensor por vez sobre a faixa (mais preciso: dá para ver onde ele está na linha) ou um par, os outros no preto; uma ou mais voltas pelo dojô</span>
     <div class="row">
-      <select id="calPar" title="par de sensores que fica sobre a faixa neste passe">
-        <option value="tras">traseiros (BTE + BTD)</option><option value="frente">frontais (BFE + BFD)</option>
-        <option value="esq">esquerdos (BFE + BTE)</option><option value="dir">direitos (BFD + BTD)</option><option value="todos">os quatro juntos</option>
+      <select id="calPar" title="sensor ou par de sensores que fica sobre a faixa neste passe">
+        <optgroup label="um sensor por vez (mais preciso)">
+          <option value="so_BFE">só o BFE (frente esquerda)</option><option value="so_BFD">só o BFD (frente direita)</option>
+          <option value="so_BTE">só o BTE (trás esquerda)</option><option value="so_BTD">só o BTD (trás direita)</option>
+        </optgroup>
+        <optgroup label="pares">
+          <option value="tras">traseiros (BTE + BTD)</option><option value="frente">frontais (BFE + BFD)</option>
+          <option value="esq">esquerdos (BFE + BTE)</option><option value="dir">direitos (BFD + BTD)</option><option value="todos">os quatro juntos</option>
+        </optgroup>
       </select>
       <button id="calBtnPasse" disabled>Gravar um passe</button><span class="mut" id="calNPasse"></span>
     </div>
@@ -434,7 +444,7 @@ function cabTamanho(lista, tot, vazio) {          // a lista fica com "tot" iten
 }
 function cabLinha(tipo, i, tot) {
   if (CAB.aberto && tipo === "G" && i === 0) { clearTimeout(CAB.timer); cabConfere(); }   // o G,0 abre sempre um cabeçalho novo
-  if (!CAB.aberto) { CAB.aberto = true; CAB.vistos.clear(); CAB.nT = 0; CAB.nR = 0; CAB.borda = null; }
+  if (!CAB.aberto) { CAB.aberto = true; CAB.vistos.clear(); CAB.nT = 0; CAB.nR = 0; CAB.borda = null; CAB.temT = false; }
   CAB.vistos.add(i == null ? tipo : tipo + i);
   if (tipo === "G" && tot > 0) CAB.nT = tot;
   if (tipo === "R" && tot > 0) CAB.nR = tot;
@@ -443,6 +453,8 @@ function cabLinha(tipo, i, tot) {
 }
 function cabConfere() {
   CAB.aberto = false;
+  // cabeçalho inteiro sem a linha T: firmware de antes de 10/11, sem o progresso da calibração gravado no robô
+  if (CAB.vistos.has("F") && !CAB.temT && S.tc) { S.tc = null; TC.alvo = -1; TC.ver = -1; tcUi(); }
   const nT = CAB.nT || N(), nR = CAB.nR || (CAB.borda ? S.bg.length : 0), falta = [];
   for (let i = 0; i < nT; i++) for (const t of "GIC") if (!CAB.vistos.has(t + i)) falta.push(t + "," + i);
   for (let i = 0; i < nR; i++) if (!CAB.vistos.has("R" + i)) falta.push("R," + i);
@@ -487,6 +499,7 @@ function linha(l) {
     case "X": S.bayes = p[1] === "1"; S.opLado = +p[2] || 152; S.alcPreto = +p[3] || 550; S.alcLat = +p[5] || 80; S.alcTras = +p[6] || 200; cabLinha("X"); return;
     case "M": return dadosMapa(p);
     case "F": CAB.borda = p[4] === "1"; cabLinha("F"); return cfgFirmware(p.slice(1));
+    case "T": return tcLinhaT(p.slice(1).map(Number));
     case "H": return;
   }
   if (l.startsWith("> ")) { log(l, "a"); acao(l.slice(2)); }
@@ -620,7 +633,7 @@ function cpHist(pRaw, bRaw, nb) {
 function cpSensor(jp, jb, frac) {
   const r = {ok: false, motivo: "", avisos: [], nPreto: jp.md.length, nBranco: jb.md.length, nFaixa: 0, digital: false, nivel: "ruim"};
   if (r.nPreto < CP.MIN_JANELAS) { r.motivo = `poucos dados no preto (${r.nPreto} janelas, mínimo ${CP.MIN_JANELAS})`; return r; }
-  if (r.nBranco === 0) { r.motivo = "nenhum passe na faixa branca com este sensor no par"; return r; }
+  if (r.nBranco === 0) { r.motivo = "nenhum passe na faixa branca com este sensor"; return r; }
   if (r.nBranco < CP.MIN_JANELAS) { r.motivo = `poucos dados no branco (${r.nBranco} janelas, mínimo ${CP.MIN_JANELAS})`; return r; }
   // sentido: o branco fica do lado para onde os passes mais se afastam da mediana do preto
   const Bmed = cpQuantil(jp.md, 0.5), lo = cpQuantil(jb.md, 0.05), hi = cpQuantil(jb.md, 0.95);
@@ -631,7 +644,7 @@ function cpSensor(jp, jb, frac) {
   const Bu = cpQuantil(P.md, 0.5), Wref = cpQuantil(W.md, 0.1), corte = Wref + CP.CORTE_FAIXA * (Bu - Wref);
   const na = []; W.md.forEach((m, k) => { if (m <= corte) na.push(k); });
   r.nFaixa = na.length; r.fracFaixa = na.length / W.md.length;
-  if (na.length < CP.MIN_JANELAS) { r.motivo = `só ${na.length} janelas sobre a faixa (mínimo ${CP.MIN_JANELAS}): refaça o passe com o par sobre a faixa por mais tempo`; return r; }
+  if (na.length < CP.MIN_JANELAS) { r.motivo = `só ${na.length} janelas sobre a faixa (mínimo ${CP.MIN_JANELAS}): refaça o passe com o sensor sobre a faixa por mais tempo`; return r; }
   const Wmd = na.map(k => W.md[k]), Wmx = na.map(k => W.mx[k]), Wmn = na.map(k => W.mn[k]);
   const Wt = cpQuantil(Wmd, 0.5);
   r.pretoTip = Math.round(raw(Bu)); r.brancoTip = Math.round(raw(Wt)); r.contraste = Bu - Wt;
@@ -661,7 +674,7 @@ function cpSensor(jp, jb, frac) {
   if (r.fpJanelas) av.push(`${r.fpEventos} trecho(s) do preto ainda leem como branco com este limiar (${r.fpJanelas} janelas): arranhão ou sujeira; a confirmação por tempo do firmware ignora trechos curtos`);
   if (r.fnPct > 1) av.push(`${r.fnJanelas} janela(s) sobre a faixa nunca leram branco com este limiar: diminua a fração`);
   if (r.separavel && r.folga < 0.35 * r.contraste) av.push(`folga de ${Math.round(r.folga)} mV entre o pior branco e o pior preto, pequena frente ao contraste de ${Math.round(r.contraste)} mV: arranhões ou sujeira estreitam a margem`);
-  if (r.fracFaixa < CP.MIN_FRACAO_FAIXA) av.push(`o par ficou só ${(100 * r.fracFaixa).toFixed(0)}% do tempo sobre a faixa; vale mais dados com o par centrado na faixa`);
+  if (r.fracFaixa < CP.MIN_FRACAO_FAIXA) av.push(`o sensor ficou só ${(100 * r.fracFaixa).toFixed(0)}% do tempo sobre a faixa nos passes dele; vale mais dados com ele centrado na faixa`);
   if (lim !== r.limiar) av.push(`limiar de ${lim} mV fora do que o comando aceita (${CP.LIM_MIN_MV} a ${CP.LIM_MAX_MV} mV): ajustado para ${r.limiar} mV`);
   if (!r.separavel || r.contraste < CP.MIN_CONTRASTE_MV) r.nivel = "ruim";
   else if (r.digital || r.fpJanelas > 0 || r.fnPct > 1 || r.contraste < CP.BOM_CONTRASTE_MV || r.folga < 0.35 * r.contraste) r.nivel = "aceitável";
@@ -686,7 +699,9 @@ function cpAnalisa(preto, passes, nSens, frac) {
 // Assistente: preto do dojô, depois passes de pares de sensores sobre a faixa branca. O firmware manda as janelas
 // de 20 ms (linha J, comando calpista on); a conta fica no bloco CAL_PISTA_MATEMATICA e o resultado vai ao robô
 // por meio do comando bordalim, que grava o limiar na memória (NVS) e vale depois de desligar.
-const PARES = {tras: ["BTE", "BTD"], frente: ["BFE", "BFD"], esq: ["BFE", "BTE"], dir: ["BFD", "BTD"], todos: ["BFE", "BFD", "BTE", "BTD"]};
+// so_NOME: um sensor só sobre a faixa (10/11, pedido do Felipe: um por vez fica mais fácil de controlar onde ele está na linha)
+const PARES = {so_BFE: ["BFE"], so_BFD: ["BFD"], so_BTE: ["BTE"], so_BTD: ["BTD"],
+               tras: ["BTE", "BTD"], frente: ["BFE", "BFD"], esq: ["BFE", "BTE"], dir: ["BFD", "BTD"], todos: ["BFE", "BFD", "BTE", "BTD"]};
 const CAL = {fase: "ocioso", gravando: "", preto: [], passes: [], atual: null, frac: 0.5, res: null, seqAnt: null, perdidas: 0, vivo: [], bmed: [], tJ: 0, nJ: 0, hz: 0, gravado: ""};
 const esc = t => String(t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 function calZera() { Object.assign(CAL, {gravando: "", preto: [], passes: [], atual: null, res: null, seqAnt: null, perdidas: 0, vivo: [], bmed: [], gravado: ""}); }
@@ -694,6 +709,7 @@ function calIniciar() {
   if (!demo && !conectado) { log("[painel] conecte ao robô antes de calibrar a pista", "e"); return; }
   if (!S.bg.length) { log("[painel] sem sensores de borda (USAR_BORDA 0 no config.h)", "e"); return; }
   calZera(); CAL.fase = "pronto"; CAL.tJ = 0;
+  $("calPar").selectedIndex = 0;                         // calibração nova começa no primeiro sensor sozinho
   enviar("calpista on");
   calUi();
 }
@@ -714,6 +730,14 @@ function calPasseBtn() {
     if (a.janelas.length >= 25) CAL.passes.push(a);
     else log(`[calibração] passe descartado: só ${a.janelas.length} janelas (menos de 0,5 s)`, "e");
     calAnalisa();
+    // um sensor por vez: a escolha passa sozinha para o próximo sensor ainda sem passe
+    if (a.chave.startsWith("so_")) {
+      const prox = Object.keys(PARES).filter(k => k.startsWith("so_")).find(k => {
+        const i = S.bg.findIndex(g => g.n === PARES[k][0]);
+        return i >= 0 && !CAL.passes.some(p => p.par.includes(i));
+      });
+      if (prox) $("calPar").value = prox;
+    }
   } else if (CAL.fase === "pronto" && !CAL.gravando && CAL.preto.length >= CP.MIN_JANELAS) {
     const chave = $("calPar").value, idx = PARES[chave].map(n => S.bg.findIndex(g => g.n === n)).filter(i => i >= 0);
     if (!idx.length) { log("[calibração] esse par não existe neste robô", "e"); return; }
@@ -817,8 +841,8 @@ function calUi() {
   $("calFracV").textContent = `limiar a ${(CAL.frac * 100).toFixed(0)}% do caminho entre o pior branco e o pior preto`;
   $("calMsg").textContent = f === "gravado" ? `Gravado no robô: ${CAL.gravado}. Confira a coluna Limiar da tabela de borda (●) e teste com o robô na pista.`
     : (pronto && !CAL.preto.length && !rec) ? "Passo 2: ponha o robô sobre o preto, clique em Gravar o preto e desloque o robô por todo o preto do dojô (arranhões incluídos) por uns 5 s."
-    : (pronto && CAL.preto.length >= CP.MIN_JANELAS && !CAL.passes.length && !rec) ? "Passo 3: escolha um par, ponha esses dois sensores sobre a faixa branca (os outros ficam no preto), clique em Gravar um passe e dê uma ou mais voltas pela faixa. Depois clique em Fechar o passe."
-    : (pronto && CAL.passes.length && !rec) ? "Passo 4: confira a tabela. Faltando sensor (sem dados), grave outro passe com um par que o inclua. Ajuste a fração se precisar e grave no robô."
+    : (pronto && CAL.preto.length >= CP.MIN_JANELAS && !CAL.passes.length && !rec) ? "Passo 3: escolha um sensor (ou um par), ponha só ele sobre a faixa branca (os outros ficam no preto), clique em Gravar um passe e dê uma ou mais voltas pela faixa com ele em cima dela. Depois clique em Fechar o passe; um sensor por vez, a escolha passa sozinha para o próximo."
+    : (pronto && CAL.passes.length && !rec) ? "Passo 4: confira a tabela. Faltando sensor (sem dados), grave outro passe com ele (sozinho ou num par). Ajuste a fração se precisar e grave no robô."
     : "";
   calUiLeve();
 }
@@ -968,7 +992,46 @@ setInterval(alUi, 500);
 // branca). O painel passa ao próximo passo quando o firmware responde "# tofcal ...: ok" e fica no passo com "! tofcal".
 // No radar aparecem o dojô em volta do robô e, tracejado, onde pôr o adversário.
 const DOJO_R = 385, DOJO_FAIXA = 25, TC_PERTO = 50, TC_ESPERA_MS = 9000;
-const TC = {etapa: "inicio", i: 0, esperando: false, t0: 0, ult: ""};
+// alvo: rodada de todos os sensores (-1) ou de um só; ver: sensor cuja calibração aparece no cartão (-1 = todos)
+const TC = {etapa: "inicio", i: 0, alvo: -1, ver: -1, esperando: false, t0: 0, ult: "", caiu: false};
+// Progresso gravado no robô (linha T, desde 10/11): T,alvo,medida,sensor,p0,p1,... (alvo -1 = todos os sensores; medida
+// em curso 0 nenhuma, 1 vazio, 2 perto, 3 longe; p = passos de cada sensor: 1 vazio, 2 perto, 4 longe feitos; 8, 16,
+// 32 pulados). Com ele o passo a passo continua de onde parou depois de uma queda do Wi-Fi, de um refresh da página ou
+// de reiniciar o robô, em qualquer aparelho. Firmware antigo não manda a T: o passo a passo fica só no painel.
+const TCB = {V: 1, P: 2, L: 4, XV: 8, XP: 16, XL: 32};
+const tcRes = (p, f, x) => (p & (f | x)) !== 0;
+function tcDeriva() {
+  const t = S.tc; if (!t) return;
+  TC.alvo = t.alvo < N() ? t.alvo : -1;
+  if (t.med) {                                   // medida em curso no robô (o painel pode ter caído no meio dela)
+    TC.etapa = t.med === 1 ? "inicio" : t.med === 2 ? "perto" : "longe";
+    TC.i = t.med === 1 ? Math.max(0, t.mi) : t.mi;
+    if (!TC.esperando) { TC.esperando = true; TC.t0 = performance.now(); }
+    return;
+  }
+  if (TC.esperando && performance.now() - TC.t0 < 1500) return;   // T de antes do comando que acabou de sair
+  TC.esperando = false;
+  if (TC.caiu) { TC.caiu = false; $("tcErro").textContent = ""; }
+  const n = N(), p = k => t.p[k] || 0;
+  if (TC.alvo >= 0) {
+    const q = p(TC.alvo); TC.i = TC.alvo;
+    TC.etapa = !tcRes(q, TCB.V, TCB.XV) ? "inicio" : !tcRes(q, TCB.P, TCB.XP) ? "perto" : !tcRes(q, TCB.L, TCB.XL) ? "longe" : "fim";
+    return;
+  }
+  for (let k = 0; k < n; k++) if (!tcRes(p(k), TCB.V, TCB.XV)) { TC.etapa = "inicio"; TC.i = 0; return; }
+  for (let k = 0; k < n; k++) {
+    if (!tcRes(p(k), TCB.P, TCB.XP)) { TC.etapa = "perto"; TC.i = k; return; }
+    if (!tcRes(p(k), TCB.L, TCB.XL)) { TC.etapa = "longe"; TC.i = k; return; }
+  }
+  TC.etapa = "fim";
+}
+function tcLinhaT(v) {                           // linha T do robô
+  CAB.temT = true;
+  const novo = !S.tc;
+  S.tc = {alvo: v[0], med: v[1], mi: v[2], p: v.slice(3)};
+  if (novo) TC.ver = S.tc.alvo;                  // ao conectar, o cartão abre na rodada em curso
+  tcDeriva(); tcUi();
+}
 function tcCentro() { const c = S.corpo; return {x: (c.f - c.t) / 2, y: (c.e - c.d) / 2}; }
 function tcAteCirculo(g, r) {          // a mesma conta do tof_ate_circulo do config.h
   const c0 = tcCentro(), px = g.x - c0.x, py = g.y - c0.y, a = rad(g.a), ux = Math.cos(a), uy = Math.sin(a);
@@ -978,46 +1041,114 @@ function tcAteCirculo(g, r) {          // a mesma conta do tof_ate_circulo do co
 function tcLonge(g) { return tcAteCirculo(g, DOJO_R - DOJO_FAIXA) - (S.opLado || 152); }
 const tcMedindo = () => TC.etapa === "perto" || TC.etapa === "longe";
 const cm = (mm) => (mm / 10).toFixed(1).replace(".", ",");
+const tcPassoTxt = (p, f, x) => p & f ? "feito" : p & x ? "pulado" : "falta";
+// Botões dos sensores (ver a calibração de um e recalibrar só ele) e o resumo do que está gravado no robô.
+function tcSelUi() {
+  const n = N(), lin = $("tcSelLinha"), sel = $("tcSel"), t = S.tc;
+  lin.style.display = t ? "" : "none";
+  if (!t) { $("tcVer").innerHTML = ""; return; }
+  if (TC.ver >= n) TC.ver = -1;
+  const pronto = k => { const q = t.p[k] || 0; return tcRes(q, TCB.V, TCB.XV) && tcRes(q, TCB.P, TCB.XP) && tcRes(q, TCB.L, TCB.XL); };
+  const naRodada = k => t.alvo < 0 || t.alvo === k;
+  const marca = k => !naRodada(k) ? "" : pronto(k) ? "✓" : (TC.i === k && TC.etapa !== "fim" && (TC.alvo >= 0 || TC.etapa !== "inicio")) ? "•" : "";
+  const chave = `${n}|${TC.ver}|${t.alvo}|${t.p.join(".")}|${TC.i}|${TC.etapa}`;
+  if (sel.dataset.chave !== chave) {
+    sel.dataset.chave = chave;
+    let h = `<button data-v="-1" class="${TC.ver < 0 ? "sel" : ""}" title="ver a rodada de todos os sensores">Todos</button> `;
+    for (let k = 0; k < n; k++)
+      h += `<button data-v="${k}" class="${TC.ver === k ? "sel" : ""} ${naRodada(k) && pronto(k) ? "pronto" : ""}" title="ver a calibração do ${esc(S.geo[k].n)} e recalibrar só ele">${esc(S.geo[k].n)}<span class="m">${marca(k)}</span></button> `;
+    sel.innerHTML = h;
+    sel.querySelectorAll("button").forEach(b => b.onclick = () => { TC.ver = +b.dataset.v; tcUi(); });
+  }
+  let v;
+  if (TC.ver < 0) {
+    const nP = Array.from({length: n}, (_, k) => k).filter(k => naRodada(k) && pronto(k)).length;
+    v = t.alvo < 0 ? `Rodada de todos os sensores: <b>${nP} de ${n}</b> prontos (vazio, perto e longe). Cada passo grava no robô na hora.`
+                   : `Rodada em curso só do <b>${esc(S.geo[t.alvo] ? S.geo[t.alvo].n : "?")}</b>. Clique em Recomeçar todos para uma rodada de todos os sensores.`;
+  } else {
+    const k = TC.ver, g = S.geo[k], c = S.cal[k] || {}, q = t.p[k] || 0, partes = [];
+    partes.push(c.f1 > 0 ? `fundo ignorado de ${cm(c.f0)} a ${cm(c.f1)} cm` : "sem fundo");
+    partes.push(c.s > 0 ? `sinal mínimo ${c.s.toFixed(2).replace(".", ",")} MCPS` : "sinal mínimo do config.h");
+    partes.push(c.a > 0 ? `vê o adversário até ${(c.a / 10).toFixed(0)} cm` : "adversário ainda não medido (longe)");
+    partes.push(c.nvs ? "distância calibrada (cal)" : "distância sem calibração de 2 pontos");
+    const rod = naRodada(k) ? `Nesta rodada: vazio ${tcPassoTxt(q, TCB.V, TCB.XV)}, perto ${tcPassoTxt(q, TCB.P, TCB.XP)}, longe ${tcPassoTxt(q, TCB.L, TCB.XL)}.`
+                            : `Fora da rodada em curso (só do ${esc(S.geo[t.alvo].n)}).`;
+    v = `<b>${esc(g.n)}</b> gravado no robô: ${partes.join(" · ")}. ${rod}`;
+  }
+  $("tcVer").innerHTML = v;
+}
 function tcUi() {
-  const n = N(), g = S.geo[TC.i], vai = $("tcVai"), pode = conectado && !(S.estado > 0) && !TC.esperando;
+  const n = N(), g = S.geo[TC.i], vai = $("tcVai"), pode = conectado && !(S.estado > 0) && !TC.esperando, um = TC.alvo >= 0;
+  const so = um && S.geo[TC.alvo] ? S.geo[TC.alvo].n : "";
   let passo, texto;
   if (TC.etapa === "inicio") {
-    passo = "Passo 1: sem nada no dojô";
-    texto = "Ponha o robô com o <b>centro do corpo no centro do dojô</b> (a frente para qualquer lado), em ESPERA. Todo mundo para fora do dojô e nada dentro dele. Em 3 s o robô aprende o que cada sensor vê assim (chão, peças, fios, leitura firme) e passa a ignorar; o que fica além da borda do dojô não atrapalha.";
-    vai.textContent = "Medir sem nada no dojô (3 s)";
+    passo = um ? `Passo 1 do ${so}: sem nada no dojô` : "Passo 1: sem nada no dojô";
+    texto = "Ponha o robô com o <b>centro do corpo no centro do dojô</b> (a frente para qualquer lado), em ESPERA. Todo mundo para fora do dojô e nada dentro dele. Em 3 s o robô aprende o que cada sensor vê assim (chão, peças, fios, leitura firme) e passa a ignorar; o que fica além da borda do dojô não atrapalha."
+      + (um ? ` Só o <b>${so}</b> grava; os outros sensores ficam como estavam.` : "");
+    vai.textContent = um ? `Medir o ${so} sem nada no dojô (3 s)` : "Medir sem nada no dojô (3 s)";
   } else if (tcMedindo() && g) {
-    passo = `Passo 2: sensor ${TC.i + 1} de ${n}, ${g.n}, ${TC.etapa}`;
+    passo = um ? `Passo ${TC.etapa === "perto" ? 2 : 3} do ${g.n}: ${TC.etapa}` : `Passo 2: sensor ${TC.i + 1} de ${n}, ${g.n}, ${TC.etapa}`;
     texto = TC.etapa === "perto"
       ? `Coloque o adversário <b>de frente para o quadradinho preto do ${g.n}</b>, a <b>5 cm</b> dele, centralizado no eixo do sensor (o quadrado tracejado no radar). Não mexa no robô.`
       : `Agora na mesma direção, de frente para o <b>${g.n}</b>, com a <b>face de fora do adversário na linha onde começa a faixa branca</b>: a face que olha para o robô fica a <b>${cm(tcLonge(g))} cm</b> da lente do ${g.n} (confira com a régua).`;
     vai.textContent = `Medir o ${g.n} ${TC.etapa} (2 s)`;
   } else {
-    passo = "Pronto";
-    texto = "Calibração terminada e gravada no robô: a tabela de sensores mostra, em cada um, o fundo ignorado, o sinal mínimo e até onde ele vê o adversário. Refaça se mexer num sensor ou trocar de dojô.";
-    vai.textContent = "Calibrar de novo";
+    passo = um ? `Pronto: ${so}` : "Pronto";
+    texto = um ? `Calibração do ${so} terminada e gravada no robô; os outros sensores ficaram como estavam. Refaça se mexer nele.`
+               : "Calibração terminada e gravada no robô: a tabela de sensores mostra, em cada um, o fundo ignorado, o sinal mínimo e até onde ele vê o adversário. Refaça se mexer num sensor ou trocar de dojô.";
+    vai.textContent = um ? `Calibrar o ${so} de novo` : "Calibrar de novo";
   }
   if (TC.esperando) vai.textContent = "Medindo...";
   $("tcPasso").textContent = passo; $("tcTexto").innerHTML = texto;
-  vai.disabled = !pode; $("tcPula").disabled = !pode || !tcMedindo(); $("tcRecomeca").disabled = TC.esperando;
+  vai.disabled = !pode;
+  const pula = $("tcPula");
+  pula.textContent = um ? "Pular este passo" : "Pular sensor";
+  pula.title = um ? "passa ao próximo passo deste sensor sem medir este" : "passa para o próximo sensor sem medir este";
+  pula.disabled = !pode || (um ? TC.etapa === "fim" : !tcMedindo());
+  const rc = $("tcRecomeca"), alvoRc = S.tc ? TC.ver : -1;
+  rc.textContent = alvoRc >= 0 && S.geo[alvoRc] ? `Recomeçar só o ${S.geo[alvoRc].n}` : (S.tc ? "Recomeçar todos" : "Recomeçar");
+  rc.disabled = TC.esperando;
+  tcSelUi();
 }
 function tcVai() {
   if (!conectado) { log("[painel] conecte ao robô para calibrar", "e"); return; }
   if (S.estado > 0) { log("[painel] o robô não está em ESPERA: envie stop antes de calibrar", "e"); return; }
-  $("tcErro").textContent = "";
-  if (!tcMedindo()) { TC.etapa = "inicio"; TC.i = 0; enviar("tofcal vazio"); }
+  $("tcErro").textContent = ""; TC.caiu = false;
+  if (TC.etapa === "fim") { tcRecomeca(TC.alvo); return; }
+  if (TC.etapa === "inicio") { if (TC.alvo < 0) TC.i = 0; enviar(TC.alvo >= 0 ? `tofcal vazio ${S.geo[TC.alvo].n}` : "tofcal vazio"); }
   else enviar(`tofcal ${TC.etapa} ${S.geo[TC.i].n}`);
   TC.esperando = true; TC.t0 = performance.now();
   tcUi();
 }
+// Sem a linha T (firmware antigo), o painel anda sozinho; com ela, a T de depois de cada passo confirma
 function tcAvanca(pula) {
+  if (TC.alvo >= 0) { TC.i = TC.alvo; TC.etapa = TC.etapa === "inicio" ? "perto" : TC.etapa === "perto" ? "longe" : "fim"; return; }
   if (TC.etapa === "inicio") { TC.etapa = "perto"; TC.i = 0; }
   else if (TC.etapa === "perto" && !pula) TC.etapa = "longe";
   else { TC.i++; TC.etapa = "perto"; }
   if (tcMedindo() && !S.geo[TC.i]) TC.etapa = "fim";
 }
+function tcMarca(k, bits) { if (S.tc && k >= 0) { S.tc.p[k] = (S.tc.p[k] || 0) | bits; tcDeriva(); } }
+function tcRecomeca(alvo) {
+  if (TC.esperando) return;
+  TC.alvo = alvo; TC.ver = alvo; TC.etapa = "inicio"; TC.i = alvo >= 0 ? alvo : 0; $("tcErro").textContent = "";
+  if (S.tc) { S.tc.alvo = alvo; S.tc.med = 0; S.tc.p = S.tc.p.map((q, k) => alvo < 0 || k === alvo ? 0 : q); }   // a T confirma
+  if (conectado && S.tc) enviar(alvo >= 0 ? `tofcal recomeca ${S.geo[alvo].n}` : "tofcal recomeca");
+  tcUi();
+}
+function tcPula() {
+  if (TC.esperando || TC.etapa === "fim") return;
+  const um = TC.alvo >= 0, k = um ? TC.alvo : TC.i, g = S.geo[k];
+  if (!g || (!um && !tcMedindo())) return;
+  const passo = TC.etapa === "inicio" ? "vazio" : TC.etapa;
+  if (conectado && S.tc) enviar(um ? `tofcal pula ${g.n} ${passo}` : `tofcal pula ${g.n}`);
+  if (S.tc) tcMarca(k, um ? {vazio: TCB.XV, perto: TCB.XP, longe: TCB.XL}[passo] : TCB.XP | TCB.XL);
+  else tcAvanca(true);
+  $("tcErro").textContent = ""; tcUi();
+}
 function tcLinha(l) {
   // o robô recusou o comando do passo (parado, outra medida, memória): o motivo aparece na hora, sem esperar os 9 s
-  if (TC.esperando && /^! (pare o robo antes|espere a medida em curso|sem memoria livre)/.test(l)) {
+  if (TC.esperando && /^! (pare o robo antes|espere a medida em curso|sem memoria livre|tofcal: sensor)/.test(l)) {
     TC.esperando = false; $("tcErro").textContent = l.slice(2); tcUi(); return;
   }
   const m = /^([#!]) tofcal (vazio|perto|longe)(?: (\w+))?: (.*)$/.exec(l);
@@ -1029,17 +1160,24 @@ function tcLinha(l) {
   }
   const esperada = TC.etapa === "inicio" ? "vazio" : TC.etapa;
   if (m[2] !== esperada || (m[2] !== "vazio" && (!S.geo[TC.i] || m[3] !== S.geo[TC.i].n))) return;
-  if (m[1] === "#" && /^ok/.test(m[4])) { TC.esperando = false; TC.ult = chave; tcAvanca(false); }
-  else if (m[1] === "!") { TC.esperando = false; $("tcErro").textContent = l.slice(2); }
+  if (m[1] === "#" && /^ok/.test(m[4])) {
+    TC.esperando = false; TC.ult = chave;
+    if (!S.tc) tcAvanca(false);
+    else if (m[2] === "vazio") { if (S.tc) S.tc.med = 0; for (let k = 0; k < N(); k++) if (!m[3] || S.geo[k].n === m[3]) S.tc.p[k] = (S.tc.p[k] || 0) | TCB.V; tcDeriva(); }
+    else { S.tc.med = 0; tcMarca(TC.i, m[2] === "perto" ? TCB.P : TCB.L); }
+  }
+  else if (m[1] === "!") { TC.esperando = false; if (S.tc) S.tc.med = 0; $("tcErro").textContent = l.slice(2); }
   tcUi();
 }
 $("tcVai").onclick = tcVai;
-$("tcPula").onclick = () => { if (tcMedindo()) { tcAvanca(true); $("tcErro").textContent = ""; tcUi(); } };
-$("tcRecomeca").onclick = () => { TC.etapa = "inicio"; TC.i = 0; TC.esperando = false; $("tcErro").textContent = ""; tcUi(); };
+$("tcPula").onclick = tcPula;
+$("tcRecomeca").onclick = () => tcRecomeca(S.tc ? TC.ver : -1);
 setInterval(() => {
   if (TC.esperando && (!conectado || performance.now() - TC.t0 > TC_ESPERA_MS)) {
     TC.esperando = false;
-    $("tcErro").textContent = conectado ? "O robô não respondeu a medida: confira a conexão e tente de novo." : "Desconectado: conecte e repita o passo.";
+    if (S.tc) { TC.caiu = true; $("tcErro").textContent = conectado ? "O robô não respondeu a medida: confira a conexão; ao reconectar, o painel continua do passo em que o robô está."
+                                                                     : "Conexão perdida: o robô termina a medida e grava sozinho; ao reconectar, o painel continua do passo em que ele está."; }
+    else $("tcErro").textContent = conectado ? "O robô não respondeu a medida: confira a conexão e tente de novo." : "Desconectado: conecte e repita o passo.";
   }
   tcUi();
 }, 500);

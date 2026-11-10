@@ -126,6 +126,70 @@ const s1Cal = robo.recebidos.filter((c) => c === "s1").length;   // o cabeçalho
 await pagina.evaluate(() => enviar("s1", true));
 confere(await ate(() => robo.recebidos.filter((c) => c === "s1").length === s1Cal + 1), "o painel pede o cabeçalho de novo depois da calibração");
 
+// recalibrar um sensor só (10/11): o botão do sensor mostra o que está gravado nele, e Recomeçar só dele faz os três
+// passos só nele; o progresso fica no robô (linha T) e sobrevive ao refresh da página e à queda do fluxo no meio da medida
+const geo2 = await pagina.evaluate(() => S.geo[2].n);
+confere(await pagina.isVisible("#tcSel"), "com a linha T do robô, aparecem os botões dos sensores");
+await pagina.click('#tcSel button[data-v="2"]');
+confere(await ate(async () => new RegExp(`${geo2} gravado no robô`).test(await pagina.textContent("#tcVer"))), `o botão do ${geo2} mostra a calibração gravada dele`);
+confere((await pagina.textContent("#tcRecomeca")) === `Recomeçar só o ${geo2}`, "o Recomeçar vira só desse sensor", await pagina.textContent("#tcRecomeca"));
+const pAntes = robo.tc.p.slice();
+robo.recebidos.length = 0;
+await pagina.click("#tcRecomeca");
+confere(await ate(() => robo.recebidos.includes(`tofcal recomeca ${geo2}`)), `manda tofcal recomeca ${geo2}`);
+confere(await ate(async () => new RegExp(`Passo 1 do ${geo2}`).test(await pagina.textContent("#tcPasso"))), "e volta ao passo 1 só desse sensor", await pagina.textContent("#tcPasso"));
+await pagina.click("#tcVai");
+confere(await ate(() => robo.recebidos.includes(`tofcal vazio ${geo2}`)), `o passo 1 manda tofcal vazio ${geo2}`);
+confere(await ate(async () => new RegExp(`Passo 2 do ${geo2}: perto`).test(await pagina.textContent("#tcPasso"))), "depois, o perto do mesmo sensor", await pagina.textContent("#tcPasso"));
+// refresh da página no meio da rodada
+await pagina.reload();
+await pagina.selectOption("#selCon", "wifi");
+await pagina.fill("#ip", "127.0.0.1:" + robo.porta());
+await pagina.click("#bConn");
+confere(await ate(async () => (await pagina.textContent("#status")) === "Wi-Fi conectado"), "depois do refresh, conecta de novo");
+confere(await ate(async () => new RegExp(`Passo 2 do ${geo2}: perto`).test(await pagina.textContent("#tcPasso"))), "e continua no perto do mesmo sensor (progresso gravado no robô)", await pagina.textContent("#tcPasso"));
+confere(await pagina.evaluate((n) => TC.ver === 2 && document.querySelector('#tcSel button.sel').textContent.startsWith(n), geo2), "com o sensor da rodada escolhido nos botões");
+// o fluxo cai no meio da medida: o robô termina e grava; ao reconectar, o painel segue para o longe
+robo.tcDemora = 1500;
+await pagina.click("#tcVai");
+confere(await ate(() => robo.recebidos.includes(`tofcal perto ${geo2}`)), `manda tofcal perto ${geo2}`);
+await espera(200);
+robo.derrubaFluxos();
+confere(await ate(async () => new RegExp(`Passo 3 do ${geo2}: longe`).test(await pagina.textContent("#tcPasso")), 8000), "a conexão caiu no meio da medida: ao reconectar, o painel segue para o longe", await pagina.textContent("#tcPasso"));
+robo.tcDemora = 300;
+await pagina.click("#tcVai");
+confere(await ate(async () => new RegExp(`Pronto: ${geo2}`).test(await pagina.textContent("#tcPasso"))), `e termina a rodada só do ${geo2}`, await pagina.textContent("#tcPasso"));
+confere(robo.tc.p.every((q, k) => k === 2 ? q === 7 : q === pAntes[k]), "os outros sensores ficaram como estavam", JSON.stringify(robo.tc.p));
+// Recomeçar todos volta à rodada de todos os sensores
+await pagina.click('#tcSel button[data-v="-1"]');
+confere((await pagina.textContent("#tcRecomeca")) === "Recomeçar todos", "o botão Todos volta o Recomeçar para todos");
+await pagina.click("#tcRecomeca");
+confere(await ate(() => robo.recebidos.includes("tofcal recomeca")), "manda tofcal recomeca");
+confere(await ate(async () => /^Passo 1: sem nada no dojô/.test(await pagina.textContent("#tcPasso"))), "e volta ao passo 1 de todos");
+// pular um passo na rodada de um sensor
+await pagina.click('#tcSel button[data-v="1"]');
+await pagina.click("#tcRecomeca");
+const geo1b = await pagina.evaluate(() => S.geo[1].n);
+confere(await ate(async () => new RegExp(`Passo 1 do ${geo1b}`).test(await pagina.textContent("#tcPasso"))), `rodada só do ${geo1b}`);
+confere((await pagina.textContent("#tcPula")) === "Pular este passo", "na rodada de um sensor, o botão pula só o passo");
+await pagina.click("#tcPula");
+confere(await ate(() => robo.recebidos.includes(`tofcal pula ${geo1b} vazio`)), `manda tofcal pula ${geo1b} vazio`);
+confere(await ate(async () => new RegExp(`Passo 2 do ${geo1b}: perto`).test(await pagina.textContent("#tcPasso"))), "e passa ao perto");
+// firmware antigo, sem a linha T: os botões dos sensores somem e o passo a passo continua só no painel
+await pagina.click('#tcSel button[data-v="-1"]');
+await pagina.click("#tcRecomeca");
+confere(await ate(async () => /^Passo 1: sem nada no dojô/.test(await pagina.textContent("#tcPasso"))), "Recomeçar todos de novo");
+robo.cfg = {semTc: true};
+await pagina.evaluate(() => enviar("s1", true));
+confere(await ate(async () => !(await pagina.isVisible("#tcSel"))), "firmware sem a linha T: os botões dos sensores somem");
+robo.recebidos.length = 0;
+await pagina.click("#tcVai");
+confere(await ate(() => robo.recebidos.includes("tofcal vazio")), "e o passo a passo continua: manda tofcal vazio");
+confere(await ate(async () => new RegExp(`${geo0}, perto`).test(await pagina.textContent("#tcPasso"))), "e anda sozinho no painel", await pagina.textContent("#tcPasso"));
+robo.cfg = {};
+await pagina.evaluate(() => enviar("s1", true));
+confere(await ate(async () => await pagina.isVisible("#tcSel")), "com a linha T de volta, os botões voltam");
+
 // o fluxo cai e o navegador reconecta; o painel pede o cabeçalho de novo
 const s1Antes = robo.recebidos.filter((c) => c === "s1").length;
 robo.derrubaFluxos();

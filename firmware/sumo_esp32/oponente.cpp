@@ -85,6 +85,9 @@ static bool fundoForte(uint8_t i, float sinal) {
 static volatile bool     aprendendo = false;
 static volatile uint8_t  apModo = 0;               // 1: com nada na frente; 2 e 3: adversário perto e longe (tofcal)
 static bool              apCentro = false;         // modo 1 com o robô no centro do dojô (tofcal vazio)
+static int8_t            apSo = -1;                // modo 1 só para um sensor (tofcal vazio NOME); -1: todos
+static uint8_t           tcProg[TOF_MAX];          // progresso da calibração no dojô, por sensor (TC_*)
+static int8_t            tcAlvo = -1;              // sensor da rodada da calibração no dojô (-1: todos)
 static volatile uint8_t  alvoI = 0;                // sensor medido nos modos 2 e 3
 static volatile int16_t  alvoJan0 = 0, alvoJan1 = 0;   // janela de distância aceita nessa medida
 static uint32_t          aprendeFim = 0;
@@ -262,7 +265,59 @@ static void calCarrega() {
     kAlvo[i] = prefs.isKey(kk) ? prefs.getFloat(kk, 0.0f) : 0.0f;
   }
   filtroLigado = !prefs.isKey("filtro") || prefs.getUChar("filtro", 1) != 0;
+  for (uint8_t i = 0; i < TOF_MAX; i++) {
+    char kp[12];
+    snprintf(kp, sizeof(kp), "%s_p", TOF[i].nome);
+    tcProg[i] = i < N_TOF && prefs.isKey(kp) ? prefs.getUChar(kp, 0) : 0;
+  }
+  uint8_t a = prefs.isKey("tc_alvo") ? prefs.getUChar("tc_alvo", 0) : 0;   // 0: todos; 1 + índice: um sensor
+  tcAlvo = a >= 1 && a <= N_TOF ? (int8_t)(a - 1) : -1;
   prefs.end();
+}
+
+// ==================== progresso da calibração no dojô (tofcal) ====================
+// Chaves "<NOME>_p" (passos feitos e pulados) e "tc_alvo" (0 ou ausente: todos os sensores; 1 + índice: um sensor).
+static void tcGrava(uint8_t i) {                  // com o prefs aberto
+  char kp[12];
+  snprintf(kp, sizeof(kp), "%s_p", TOF[i].nome);
+  if (tcProg[i]) prefs.putUChar(kp, tcProg[i]); else prefs.remove(kp);
+}
+int8_t  tof_tc_alvo()          { return tcAlvo; }
+uint8_t tof_tc_prog(uint8_t i) { return i < N_TOF ? tcProg[i] : 0; }
+void tof_tc_recomeca(int8_t alvo) {
+  if (alvo >= (int8_t)N_TOF) alvo = -1;
+  prefs.begin("tofcal", false);
+  tcAlvo = alvo < 0 ? -1 : alvo;
+  if (tcAlvo < 0) prefs.remove("tc_alvo"); else prefs.putUChar("tc_alvo", (uint8_t)(tcAlvo + 1));
+  for (uint8_t i = 0; i < N_TOF; i++) if (tcAlvo < 0 || i == tcAlvo) { tcProg[i] = 0; tcGrava(i); }
+  prefs.end();
+}
+void tof_tc_marca(uint8_t i, uint8_t bits) {
+  if (i >= N_TOF || (tcProg[i] & bits) == bits) return;
+  tcProg[i] |= bits;
+  prefs.begin("tofcal", false);
+  tcGrava(i);
+  prefs.end();
+}
+static bool tcResolvido(uint8_t p, uint8_t feito, uint8_t pulado) { return (p & (feito | pulado)) != 0; }
+uint8_t tof_tc_proximo(int8_t* sensor) {
+  if (tcAlvo >= 0) {
+    const uint8_t p = tcProg[tcAlvo];
+    *sensor = tcAlvo;
+    if (!tcResolvido(p, TC_VAZIO, TC_PULA_VAZIO)) return 0;
+    if (!tcResolvido(p, TC_PERTO, TC_PULA_PERTO)) return 1;
+    if (!tcResolvido(p, TC_LONGE, TC_PULA_LONGE)) return 2;
+    return 3;
+  }
+  *sensor = -1;
+  for (uint8_t i = 0; i < N_TOF; i++) if (!tcResolvido(tcProg[i], TC_VAZIO, TC_PULA_VAZIO)) return 0;
+  for (uint8_t i = 0; i < N_TOF; i++) {
+    *sensor = i;
+    if (!tcResolvido(tcProg[i], TC_PERTO, TC_PULA_PERTO)) return 1;
+    if (!tcResolvido(tcProg[i], TC_LONGE, TC_PULA_LONGE)) return 2;
+  }
+  *sensor = -1;
+  return 3;
 }
 
 // ==================== filtro de leitura falsa ====================
@@ -332,11 +387,15 @@ static bool aprendeComeca(uint8_t modo, uint32_t ms) {
   aprendendo = true;
   return true;
 }
-bool tof_fundo_aprende(bool centro) {
+bool tof_fundo_aprende(bool centro, int8_t so) {
+  if (so >= (int8_t)N_TOF) return false;
   if (!aprendeComeca(1, FUNDO_APRENDE_MS)) return false;
   apCentro = centro;
+  apSo = so < 0 ? -1 : so;
   return true;
 }
+int8_t tof_fundo_so()       { return apSo; }
+bool   tof_aprende_centro() { return apCentro; }
 // Medida do adversário perto (a ALVO_PERTO_MM) ou longe (face de fora na linha onde começa a faixa branca) num sensor.
 bool tof_alvo_mede(uint8_t i, bool longe) {
   if (i >= N_TOF || aprendendo) return false;
@@ -388,6 +447,7 @@ bool tof_fundo_terminou() {
   int16_t tmp[AP_AMOSTRAS];
   prefs.begin("tofcal", false);
   for (uint8_t i = 0; i < N_TOF; i++) {
+    if (apSo >= 0 && i != apSo) continue;          // tofcal vazio NOME: só esse sensor grava
     char k0[12], k1[12], ks[12];
     snprintf(k0, sizeof(k0), "%s_f0", TOF[i].nome);
     snprintf(k1, sizeof(k1), "%s_f1", TOF[i].nome);
@@ -477,9 +537,15 @@ bool tof_fundo_terminou() {
       apCopiado[i] = nLonge * 4 >= apT[i] && nLonge > 0;   // decidido depois de todos os sensores
     }                                                  // objeto fixo na frente: o sinal aprendido antes continua
   }
+  // sensor sem leitura falsa que via algo além do alcance: usa o maior sinal aprendido pelos outros (nesta medida; só
+  // para um sensor, o gravado nos outros)
   float sGeral = 0;
-  for (uint8_t i = 0; i < N_TOF; i++) if (!apCopiado[i] && sinalMin[i] > sGeral && apFalsas[i] >= 3) sGeral = sinalMin[i];
   for (uint8_t i = 0; i < N_TOF; i++) {
+    if (apSo >= 0) { if (i != apSo && sinalMin[i] > sGeral) sGeral = sinalMin[i]; }
+    else if (!apCopiado[i] && sinalMin[i] > sGeral && apFalsas[i] >= 3) sGeral = sinalMin[i];
+  }
+  for (uint8_t i = 0; i < N_TOF; i++) {
+    if (apSo >= 0 && i != apSo) continue;
     if (!apCopiado[i]) continue;
     if (sGeral <= 0) { apCopiado[i] = false; continue; }
     char ks[12];
@@ -487,6 +553,11 @@ bool tof_fundo_terminou() {
     sinalMin[i] = sGeral;
     prefs.putFloat(ks, sGeral);
   }
+  // progresso da calibração no dojô: o tofcal vazio marca o passo feito nos sensores da rodada
+  if (apCentro)
+    for (uint8_t i = 0; i < N_TOF; i++)
+      if ((apSo < 0 || i == apSo) && !(tcProg[i] & TC_VAZIO)) { tcProg[i] |= TC_VAZIO; tcGrava(i); }   // sem resposta também:
+                                                                     // o passo foi feito e o perto mostra o problema
   prefs.end();
   for (uint8_t i = 0; i < N_TOF; i++) { cAnt[i] = cAnt2[i] = -1; nSeg[i] = 0; }
   liberaAmostras();
@@ -502,11 +573,15 @@ void tof_fundo_zera() {
     snprintf(k, sizeof(k), "%s_fs", TOF[i].nome); prefs.remove(k);
     snprintf(k, sizeof(k), "%s_s", TOF[i].nome);  prefs.remove(k);
     snprintf(k, sizeof(k), "%s_k", TOF[i].nome);  prefs.remove(k);
+    snprintf(k, sizeof(k), "%s_p", TOF[i].nome);  prefs.remove(k);   // sem calibração, a rodada recomeça
+    tcProg[i] = 0;
     fundoMin[i] = fundoMax[i] = 0;
     fundoSinal[i] = 0;
     sinalMin[i] = 0;
     kAlvo[i] = 0;
   }
+  prefs.remove("tc_alvo");
+  tcAlvo = -1;
   prefs.end();
 }
 uint16_t tof_fundo_falsas(uint8_t i)    { return i < N_TOF ? apFalsas[i] : 0; }
@@ -563,6 +638,9 @@ bool tof_alvo_terminou() {
         if (novo < sinalMin[i]) { sinalMin[i] = novo; prefs.putFloat(ks, novo); }
       }
     }
+    // progresso da calibração no dojô: o passo deste sensor fica feito
+    const uint8_t bit = longe ? TC_LONGE : TC_PERTO;
+    if (!(tcProg[i] & bit)) { tcProg[i] |= bit; tcGrava(i); }
     prefs.end();
   } else if (longe) alvoRes[i] = adFundo > 0 && 2 * adFundo >= adVal ? 4 : 0;
   for (uint8_t k = 0; k < N_TOF; k++) { cAnt[k] = cAnt2[k] = -1; nSeg[k] = 0; }

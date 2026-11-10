@@ -97,6 +97,35 @@ confere(await ate(async () => (await pagina.textContent("#calPill")) === "gravad
 confere(await ate(async () => (await pagina.textContent("#blm0")).includes("●")), "a tabela de borda marca o limiar vindo da pista (●)");
 confere(await pagina.evaluate(() => S.bg.every((g) => g.pista && g.nvs)), "o painel leu o 11º campo do R (limiar de pista) dos quatro sensores");
 
+// 5b. um sensor por vez (10/11): um passe para cada sensor, e a escolha passa sozinha para o próximo sem passe
+await pagina.click("#calIni");
+confere(await ate(async () => (await pagina.textContent("#calPill")) === "pronta"), "um sensor por vez: calibração nova");
+robo.cena.faixa = [];
+await pagina.click("#calBtnPreto");
+await ate(() => pagina.evaluate(() => CAL.preto.length >= 120));
+await pagina.click("#calBtnPreto");
+confere((await pagina.inputValue("#calPar")) === "so_BFE", "a escolha começa no BFE sozinho");
+for (const n of ["BFE", "BFD", "BTE", "BTD"]) {
+  confere((await pagina.inputValue("#calPar")) === "so_" + n, `a escolha está no ${n}`, await pagina.inputValue("#calPar"));
+  robo.cena.faixa = [n];
+  const v0 = await pagina.evaluate(() => S.bg.map((g, k) => CAL.vivo[k] || 0));
+  await pagina.click("#calBtnPasse");
+  await ate(() => pagina.evaluate(() => CAL.atual && CAL.atual.janelas.length >= 120));
+  const vivo = await pagina.evaluate(([m, a]) => { const i = S.bg.findIndex((g) => g.n === m);
+    return S.bg.map((g, k) => (CAL.vivo[k] || 0) - a[k]).every((d, k) => k === i ? d > 100 : d === 0); }, [n, v0]);
+  confere(vivo, `passe do ${n}: o contador ao vivo conta a faixa só nele`);
+  await pagina.click("#calBtnPasse");
+  await ate(() => pagina.evaluate(() => !CAL.gravando));
+}
+robo.cena.faixa = [];
+confere(await ate(() => pagina.evaluate(() => CAL.passes.length === 4 && CAL.passes.every((p) => p.par.length === 1) && CAL.res && CAL.res.every((r) => r.ok))), "quatro passes de um sensor: os quatro calculam");
+const lims1 = await pagina.evaluate(() => CAL.res.map((r) => r.limiar));
+confere(lims1.every((l) => l > 500 && l < 2300), "limiares entre o branco e o preto", lims1.join(" "));
+confere(/um sensor por vez/.test(await pagina.textContent("#calMsg")) || /Passo 4/.test(await pagina.textContent("#calMsg")), "o texto do passo fala de um sensor por vez");
+robo.recebidos.length = 0;
+await pagina.click("#calGrava");
+confere(await ate(() => robo.recebidos.filter((c) => c.startsWith("bordalim ")).length === 4), "um sensor por vez: grava os 4 limiares");
+
 // 6. sinal digital (fio no D0)
 robo.perfil.digital = true;
 await pagina.click("#calIni");

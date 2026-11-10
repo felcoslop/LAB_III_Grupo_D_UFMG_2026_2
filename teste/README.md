@@ -35,11 +35,11 @@ Cada teste compila os módulos do firmware de que precisa com o g++ e um `Arduin
 | Teste | O que confere |
 |---|---|
 | `teste_cinematica.cpp` | números do modelo, prioridade para o giro, limitador, PWM de -255 na primeira volta da fuga da borda e giro de recuperação |
-| `teste_estados.cpp` | máquina de estados com a cinemática, a localização e a chave: trocas de estado com a borda aparecendo no meio do ataque e do giro, estratégia pela chave e fuga em cada combinação de sensores de borda |
+| `teste_estados.cpp` | máquina de estados com a cinemática, a localização e a chave: trocas de estado com a borda aparecendo no meio do ataque e do giro, estratégia pela chave, fuga em cada combinação de sensores de borda e o zigue-zague do Fan out (pernas, viradas, saídas e a trava da frente: leitura de trás, desde a contagem, não acaba com o zigue-zague, não vira mira nem ataque de ré, e o robô nunca anda de ré nele) |
 | `teste_autostart.cpp` | modo autônomo: o robô só parte com os sensores prontos, depois do tempo de espera, uma vez por ligada e nunca depois do `stop` |
 | `teste_arena.cpp` | localização no dojô nas duas geometrias: erro, coerência da incerteza e descarte (tabela abaixo) |
 | `teste_motores.cpp` | duty certo em cada pino IN, com o PWM configurado uma vez só, na API do LEDC dos cores 2.x e 3.x |
-| `teste_wifi.cpp` | o `telemetria.cpp` de verdade sobre sockets reais: `/ping`, `/cmd`, `/stream`, rede cheia, envio parcial, desligamento sem painel, Wi-Fi leve, painel entregue em `/` (gzip inteiro, sem segurar o loop, 503 fora da ESPERA), comandos fora de ordem ou atrasados e a gravação pelo Wi-Fi (só com a partição certa, só em ESPERA, motores parados no começo e no erro) |
+| `teste_wifi.cpp` | o `telemetria.cpp` de verdade sobre sockets reais: `/ping`, `/cmd`, `/stream`, rede cheia, envio parcial, rajada de texto com a rede devagar ou cheia (o cabeçalho do `s1` chega inteiro e na ordem, com o `G` do último ToF; até 10/11 ele não chegava), desligamento sem painel, Wi-Fi leve, painel entregue em `/` (gzip inteiro, sem segurar o loop, 503 fora da ESPERA), comandos fora de ordem ou atrasados e a gravação pelo Wi-Fi (só com a partição certa, só em ESPERA, motores parados no começo e no erro) |
 | `teste_alinha.cpp` | alinhamento com a máquina de estados de verdade e um mundo mínimo: oponente de lado e atrás (robô parado), oponente dando a volta com o giro limitado, rodas girando demais ou de menos, linha marcando, tempo esgotado, `go` e `stop` |
 | `teste_ajustes.cpp` | opções do robô: validação, NVS de mentira, reinício da quantidade de ToF e valor de fábrica |
 | `teste_contagem.cpp` | contagem de 5 s: botão de início na contagem e na luta, giro sem andar, modo autônomo ligado e desligado |
@@ -64,11 +64,11 @@ Os três descartes errados aconteceram com o filtro confiante e errado por mais 
 
 | Arquivo | O que faz |
 |---|---|
-| `robo_falso.mjs` | robô de mentira que imita `/ping`, `/stream` e `/cmd` do firmware |
+| `robo_falso.mjs` | robô de mentira que imita `/ping`, `/stream` e `/cmd` do firmware, com o progresso da calibração dos ToF guardado nele (linha `T`), e que pode perder o fim do cabeçalho de propósito |
 | `robo_real.cpp` | o `telemetria.cpp` de verdade compilado no computador, que entrega o painel em `http://127.0.0.1:8080/` |
-| `smoke_wifi.mjs` | conexão, quadros, comandos em ordem, reconexão e o passo a passo da calibração dos ToF no dojô (vazio, perto e longe, aviso, sensor que não vê o adversário, pular e recomeçar) |
+| `smoke_wifi.mjs` | conexão, quadros, comandos em ordem, reconexão, cabeçalho incompleto (a lista de ToF não encolhe e o painel pede o `s1` de novo, no máximo 3 vezes seguidas) e o passo a passo da calibração dos ToF no dojô: vazio, perto e longe, aviso, sensor que não vê o adversário, pular e recomeçar, rodada de um sensor só, continuação depois do refresh da página e da queda do fluxo no meio da medida, e firmware sem a linha `T` |
 | `teste_calibracao.mjs` | conta da calibração de pista (pior preto, pior branco, limiar, polaridade, D0, dados de menos), sem navegador |
-| `smoke_calibracao.mjs` | assistente da calibração da pista: preto, passes, tabela, histogramas, `bordalim`, D0, cancelar e desconectar |
+| `smoke_calibracao.mjs` | assistente da calibração da pista: preto, passes de pares e de um sensor só (a escolha passa sozinha para o próximo sensor sem passe), tabela, histogramas, `bordalim`, D0, cancelar e desconectar |
 | `smoke_demo.mjs` | cartões Alinhar com o oponente, Controle remoto (WASD) e Chaves do config.h |
 | `smoke_opcoes.mjs` | cartão Opções do robô: cada botão, o reinício do ToF, os avisos do regulamento, o padrão de fábrica e o Wi-Fi leve cortando o stream para uns 10 quadros por segundo |
 | `smoke_robo_real.mjs` | o painel entregue pelo `robo_real`: conecta sozinho, recebe o cabeçalho e os quadros, manda comandos e reconecta |
@@ -96,6 +96,8 @@ O `luta` compila o firmware de verdade (percepção, ToF, rastreador, localizaç
 | `-w MM[:F]`, `-e NOME`, `-y MM` | leitura firme a MM mm (±8 mm, ou ±`-y`) num sensor (o LE, ou o `-e`) em F das medidas: um fio na frente; `-w 126 -e FE -y 3` imita o FE do robô em 29/10 |
 | `-p`, `-W`, `-V` | 3,4 s parado antes do start, aprendizado do `fundo` nesse tempo e o oponente escondido enquanto o robô aprende |
 | `-A`, `-C` | calibração no dojô inteira antes da luta (o robô no centro, o `tofcal vazio` com o oponente escondido, e o oponente perto e longe de cada sensor; uma linha `tofcal:` por sensor), ou só o `tofcal vazio` no centro |
+| `-1 NOME` | com `-A`: depois da rodada inteira, confere o progresso gravado (linha `tofcal progresso:`), abre uma rodada só do NOME e refaz o vazio só dele, com um chão firme a 126 mm aparecendo no NOME e em outro sensor da frente; a linha `tofcal so:` diz quantas chaves da NVS mudaram no NOME e nos outros sensores (o certo é nenhuma nos outros) |
+| `TOF_MUDO=MASC,T0`, `TOF_CAI=MASC,T0,T1` | variáveis de ambiente: os ToF da máscara (bit 0 = LE, bit 6 = TD) param de medir a partir de T0 s respondendo no I2C (chip travado, só volta com o XSHUT), ou saem do I2C de T0 a T1 s; com `-v`, o terminal mostra o religamento |
 | `-g F` | chão no cone dos ToF: em F das medidas sem alvo, leitura falsa fraca do chão, com status de fase inválida em 30% delas |
 | `-F` | filtro de leitura falsa dos ToF desligado |
 | `-R` | modelo medido no robô (29/10): o sinal do ToF sai em MCPS físicos (0,42 MCPS.m² vezes a refletância, dividido pela distância ao quadrado) e o limite do chip decide se há leitura; o adversário escuro tem 0,07 de refletância (o retorno de 0,03 MCPS.m² do `tofcal` no robô), o furtivo 0,035 e o chão do `-g` vem com o sinal do `tofcal vazio` de cada sensor |
@@ -306,6 +308,8 @@ Varredura de 30/10 (`varre.py --estrategias fanout --largada frente --n 300 --te
 
 No dojô de 77 cm o adversário chega em uns 0,45 s, no meio do primeiro pivô, e pega a lateral do robô: quanto mais tempo a frente fica longe do oponente, mais derrotas. Com as largadas sorteadas (300 lutas de 20 s), o padrão fez 119 vitórias e 12 derrotas, contra 112 e 19 do anterior (14 lutas melhores, 1 pior), sem queda própria. O comprimento da perna (40 a 160 mm), a velocidade (60% a 100%), o lado da primeira perna e o zigue-zague no meio da luta quase não mudaram o placar.
 
+Desde 09/11 o padrão é o zigue-zague do livro (`ZIG_MODO 3`, pedido da equipe): diagonais de 45° em volta da linha da largada, 10 cm para cada lado. Contra o firmware atual com o zigue-zague anterior, largando de frente (240 lutas de 90 s com o Fan out, `varre.py --estrategias fanout --n 240`), ele fez 130 vitórias e 108 derrotas, contra 149 e 91 do `ZIG_MODO 2`; o adversário do simulador é o próprio firmware, que acompanha o robô sem perder o rumo, então o ganho do zigue-zague contra sensores simples só aparece no dojô. A trava da frente de 10/11 (`ZIG_FRENTE_ANG_DEG 90`) não mudou nenhuma dessas 240 lutas; a espera de 60 ms pelo oponente da frente (`ZIG_CONFIRMA_MS 60`) deu 115 vitórias e 122 derrotas e ficou desligada. Com o dojô vazio e o chão nos cones (`-x -R -g 0.3 -B`, 16 rounds), 12 zigue-zagues acabavam por leitura falsa antes da trava, alguns girando para trás; com a trava, 9, todos com a leitura na frente da linha.
+
 ### Manobras do empurrão travado
 
 | N | Manobra | Contra o robô igual (319 rpm, 60 lutas) | Contra o de 1000 rpm (60 lutas) |
@@ -365,7 +369,7 @@ O `.github/workflows/compilacao.yml` é o mesmo nos dois branches. Na `main`, e 
 |---|---|
 | Firmware | compila para o ESP32 Dev Module nos cores 2.0.17 e 3.3.0, com a VL53L0X 1.3.1, com 5 e 7 sensores, com e sem motores e com o Wi-Fi (partição Minimal SPIFFS), e mostra o uso de flash e RAM |
 | Testes no computador | os testes de `unidade/` |
-| Lutas simuladas | 288 lutas com pessoas em volta, com 7 ToF e com o 5t; o dojô vazio; o fio no LE com o fundo; a calibração no dojô em cada sensor (falha se um sensor não vê o oponente perto ou longe ou se o longe fica a mais de 15% do esperado); 144 lutas com o FE lendo 126 mm firme e a calibração antes; o caso depois de empurrar o oponente para fora; o chão no cone com o aprendizado e o dojô vazio com o chão. Falha com queda própria ou mais de 3 s mirando algo fora do dojô numa luta |
+| Lutas simuladas | 288 lutas com pessoas em volta, com 7 ToF e com o 5t; o dojô vazio; o religamento dos ToF (chip travado e chip fora do I2C, parado, na contagem e na luta, precisam voltar sozinhos, e em lutas normais nenhum sensor bom pode ser religado); o fio no LE com o fundo; a calibração no dojô em cada sensor (falha se um sensor não vê o oponente perto ou longe ou se o longe fica a mais de 15% do esperado); a calibração de um sensor só (o vazio dele não pode mudar nada nos outros); 144 lutas com o FE lendo 126 mm firme e a calibração antes; o caso depois de empurrar o oponente para fora; o chão no cone com o aprendizado e o dojô vazio com o chão. Falha com queda própria ou mais de 3 s mirando algo fora do dojô numa luta |
 | Combate com dois firmwares | 48 lutas, falha com queda própria, e confere os arquivos gerados com o firmware |
 | Combate com a física do MuJoCo | 40 empurrões por motor e 54 lutas, com limites para a decisão, o equilíbrio entre robôs iguais e o robô levantado |
 | Painel no navegador | os testes de `painel/` num Chrome sem tela |
