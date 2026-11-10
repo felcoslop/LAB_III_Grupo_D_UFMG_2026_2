@@ -682,8 +682,8 @@ int main() {
     const int cabem = ZIG_PERNAS;
     confere(pernas >= cabem, "LEQUE: oponente longe e visto nao interrompe as ZIG_PERNAS pernas (pernas)", pernas);
     const float paraLado = ZIG_LADO > 0 ? yMax : -yMin, outroLado = ZIG_LADO > 0 ? -yMin : yMax;
-    confere(fabsf(extremos[0] - ZIG_LADO * ZIG_LATERAL_MM) <= 20 && fabsf(paraLado - ZIG_LATERAL_MM) <= 20,
-            "LEQUE: primeira perna vai ZIG_LATERAL_MM para o lado da ZIG_LADO (mm)", extremos[0]);
+    confere(fabsf(extremos[0] - ZIG_LADO * ZIG_LATERAL1_MM) <= 12 && fabsf(paraLado - ZIG_LATERAL_MM) <= 20,
+            "LEQUE: primeira perna vai ZIG_LATERAL1_MM para o lado da ZIG_LADO (mm)", extremos[0]);
     confere(fabsf(outroLado - ZIG_LATERAL_MM) <= 20, "LEQUE: segunda perna cruza a linha e vai ZIG_LATERAL_MM para o outro lado (mm)", outroLado);
     confere(voltou, "LEQUE: o robo passa pela linha de largada entre as pernas", voltou);
     confere(rumoMax <= ZIG_DIAG_DEG + 8, "LEQUE: o rumo fica nas diagonais da linha, sem seguir o oponente (graus)", rumoMax);
