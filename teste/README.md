@@ -24,6 +24,7 @@ teste/combate/combate -s 7 -a rush -c preto -m 1000 -v   # uma luta, com o Log d
 
 # painel no navegador (Chromium sem tela)
 npm install --no-save --no-package-lock --prefix teste/painel playwright-core@1.56.1
+export CHROME_PATH=/caminho/do/chrome                    # o playwright-core não traz navegador
 python ferramentas/gera_painel.py                        # gera o painel_sumo.html do painel_src.html
 node teste/painel/smoke_wifi.mjs
 ```
@@ -58,7 +59,7 @@ O `teste_arena.cpp` roda 150 lutas de um robô de mentira que larga como manda a
 | Leitura do oponente a 6 cm da borda descartada como fora | 3 em 9000 (0,03%) |
 | Pessoa a 12 cm além da borda descartada | 45% a 51% |
 
-Os três descartes errados aconteceram com o filtro confiante e errado por mais de 30 cm, caso que o motor sem encoder não permite eliminar. O descarte das pessoas não precisa ser completo: o que escapa bate no alcance de 600 mm, na regra da borda de trás e no rastreador.
+Os três descartes errados aconteceram com o filtro confiante e errado por mais de 30 cm, caso que o motor sem encoder não permite eliminar. O descarte das pessoas não precisa ser completo: o que escapa bate no alcance dos ToF (650 mm na frente, 200 e 220 mm nos lados e atrás), na regra da borda de trás e no rastreador.
 
 ## Painel no navegador (`painel/`)
 
@@ -321,7 +322,7 @@ Varredura de 30/10 (`varre.py --estrategias fanout --largada frente --n 300 --te
 | a mesma, virando de frente para a investida a 400 mm | 93 | 51 | |
 | pivô de 25°, retas de 40 e 100 mm, ataque a 200 mm e virando de frente para a investida (`ZIG_MODO 1`) | 111 | 4 | 10 / 24 |
 | pernas fechadas de 70 mm, desvio de 30° / 20° / 15° / 10° | 123 / 134 / 143 / 149 | 0 | |
-| pernas fechadas, desvio de 15° e ataque a 200 mm (`ZIG_MODO 2`, padrão) | 148 | 0 | 23 / 0 |
+| pernas fechadas, desvio de 15° e ataque a 200 mm (`ZIG_MODO 2`, padrão em 30/10; hoje o padrão é o `ZIG_MODO 3`) | 148 | 0 | 23 / 0 |
 | Rush, para comparar | 156 | 0 | |
 | Flank, para comparar | 89 | 52 | |
 
@@ -333,7 +334,7 @@ Desde 09/11 o padrão é o zigue-zague do livro (`ZIG_MODO 3`, pedido da equipe)
 
 | N | Manobra | Contra o robô igual (319 rpm, 60 lutas) | Contra o de 1000 rpm (60 lutas) |
 |---|---|---|---|
-| 0 | nenhuma (padrão) | 12 vitórias, 19 derrotas, 29 empates | 44, 14, 2 |
+| 0 | nenhuma (padrão até 31/10; hoje o padrão é a 6, recua) | 12 vitórias, 19 derrotas, 29 empates | 44, 14, 2 |
 | 1 | lateral | 12, 29, 19 | 45, 14, 1 |
 | 2 | torque | 12, 19, 29 | 45, 14, 1 |
 | 3 | zigue | 12, 19, 29 | 45, 14, 1 |
@@ -389,7 +390,7 @@ O `.github/workflows/compilacao.yml` é o mesmo nos dois branches. Na `main`, e 
 | Firmware | compila para o ESP32 Dev Module nos cores 2.0.17 e 3.3.0, com a VL53L0X 1.3.1, com 5 e 7 sensores, com e sem motores e com o Wi-Fi (partição Minimal SPIFFS), e mostra o uso de flash e RAM |
 | Testes no computador | os testes de `unidade/` |
 | Lutas simuladas | 288 lutas com pessoas em volta, com 7 ToF e com o 5t; o dojô vazio; o religamento dos ToF (chip travado e chip fora do I2C, parado, na contagem e na luta, precisam voltar sozinhos, e em lutas normais nenhum sensor bom pode ser religado); o I2C rápido (o teste sem erro liga o modo rápido, o teste com leitura errada mantém os 100 kHz, um sensor caído devolve o barramento aos 100 kHz, o passo do mapa sai logo depois da medida do sensor central e 144 lutas com o modo rápido); o fio no LE com o fundo; a calibração no dojô em cada sensor (falha se um sensor não vê o oponente perto ou longe ou se o longe fica a mais de 15% do esperado); a calibração de um sensor só (o vazio dele não pode mudar nada nos outros); 144 lutas com o FE lendo 126 mm firme e a calibração antes; o caso depois de empurrar o oponente para fora; o chão no cone com o aprendizado e o dojô vazio com o chão. Falha com queda própria ou mais de 3 s mirando algo fora do dojô numa luta |
-| Combate com dois firmwares | 48 lutas, falha com queda própria, e confere os arquivos gerados com o firmware |
+| Combate com dois firmwares | 72 lutas (3 estratégias, 2 cores, 3 motores e 4 sementes), falha com queda própria, e confere os arquivos gerados com o firmware |
 | Combate com a física do MuJoCo | 40 empurrões por motor e 54 lutas, com limites para a decisão, o equilíbrio entre robôs iguais e o robô levantado |
 | Painel no navegador | os testes de `painel/` num Chrome sem tela |
 | Painel e conferências | gera o painel de novo a partir do `painel/painel_src.html` e falha se o versionado estiver diferente, e confere os outros arquivos gerados com o `config.h` |
