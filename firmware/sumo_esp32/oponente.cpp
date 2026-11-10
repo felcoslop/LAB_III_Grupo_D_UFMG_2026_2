@@ -56,6 +56,8 @@ static volatile uint16_t seq[TOF_MAX];  // contador de medidas novas
 static uint8_t  errI2C[TOF_MAX];        // erros de I2C seguidos (sensor que sumiu do barramento)
 static uint32_t hashUlt[TOF_MAX];       // resultado anterior do chip (12 bytes), para achar o chip congelado
 static uint8_t  nIgual[TOF_MAX];        // resultados seguidos iguais byte a byte
+static uint8_t  nSemMedida[TOF_MAX];    // consultas seguidas em que o chip respondeu no I2C sem medida nova
+static uint32_t tChute[TOF_MAX];        // reinício da medida contínua de um chip travado (0 = nenhum em curso)
 static uint8_t  nFalhaRetry[TOF_MAX];   // tentativas seguidas sem religar (espera dobrada na luta)
 static uint32_t tProxRetry[TOF_MAX];    // próxima tentativa na luta deste sensor
 static uint8_t  ordemRetry[TOF_MAX];    // sensores na ordem das tentativas: os da frente primeiro
@@ -160,6 +162,8 @@ static uint32_t          tRetry = 0;
 static volatile uint32_t tTrasBranco = 0;          // última vez em que a borda de trás estava no branco
 static volatile bool     trasBrancoJa = false;
 static uint16_t          evCaiu = 0, evVoltou = 0, evTravou = 0;  // sensores que caíram, voltaram ou travaram (Log)
+static uint16_t          evChute = 0, evMediu = 0;   // medida reiniciada num chip travado e chip que voltou a medir com isso
+static volatile uint16_t msChute[TOF_MAX];          // tempo sem medida quando a medida foi reiniciada, para o Log
 static volatile uint16_t msVolta[TOF_MAX];          // duração do último religamento, para o Log
 static volatile bool     evBarramento = false;      // barramento I2C reiniciado (Log)
 static bool              barramentoAvisado = false; // aviso só no primeiro reinício, até algum sensor voltar
@@ -184,6 +188,7 @@ static void zeraLeitura(uint8_t i) {
   hist[i][0] = hist[i][1] = hist[i][2] = -1;
   cAnt[i] = cAnt2[i] = -1; nSeg[i] = 0;
   hashUlt[i] = 0; nIgual[i] = 0;
+  nSemMedida[i] = 0; tChute[i] = 0;
   tUlt[i] = millis();
 }
 
@@ -645,6 +650,16 @@ void tof_i2c_solta() {
 static void avisaCaiu(uint8_t i)   { TRAVA_EV(); evCaiu |= (1u << i); evVoltou &= ~(1u << i); DESTRAVA_EV(); }
 static void avisaTravou(uint8_t i) { TRAVA_EV(); evTravou |= (1u << i); evVoltou &= ~(1u << i); DESTRAVA_EV(); }
 static void avisaVoltou(uint8_t i) { TRAVA_EV(); evVoltou |= (1u << i); evCaiu &= ~(1u << i); evTravou &= ~(1u << i); DESTRAVA_EV(); }
+static void avisaChute(uint8_t i)  { TRAVA_EV(); evChute |= (1u << i); evMediu &= ~(1u << i); DESTRAVA_EV(); }
+static void avisaMediu(uint8_t i)  { TRAVA_EV(); evMediu |= (1u << i); DESTRAVA_EV(); }
+
+// Chip que responde no I2C e parou de medir: primeiro passo, só a medida contínua recomeça (uns 2 ms de barramento; o
+// endereço, o perfil e a calibração ficam). O segundo passo, se ele seguir sem medir, é o XSHUT (derruba).
+static void reiniciaMedida(uint8_t i) {
+  sensor[i].writeReg(VL53L0X::SYSTEM_INTERRUPT_CLEAR, 0x01);
+  sensor[i].stopContinuous();
+  sensor[i].startContinuous(0);
+}
 
 // Sensor fora: XSHUT em LOW (ele volta para o 0x29 e larga o barramento) e marcado como FALHOU, para a nova tentativa
 // religar. travou: respondia no I2C, mas parou de medir ou congelou no mesmo resultado.
@@ -855,11 +870,26 @@ static void leSensores() {
     errI2C[i] = 0;
     if ((st & 0x07) == 0) {                         // o sensor respondeu, mas a medida nova ainda não saiu
       if (desde > TOF_TIMEOUT_MS) { bruto[i] = -1; filtrado[i] = -1; ultZ[i] = -2; }
-      // responde no I2C e não mede há TOF_PERDIDO_MS: chip travado, que só volta religado (até 05/11 ficava cego
-      // até o fim da luta, porque a nova tentativa só pegava quem parava de responder)
-      if (TOF_TRAVADO_RELIGA && desde > TOF_PERDIDO_MS) derruba(i, true);
+      if (nSemMedida[i] < 255) nSemMedida[i]++;
+#if TOF_TRAVADO_RELIGA
+      // Chip travado: responde no I2C e não mede há TOF_TRAVADO_MS, com a tarefa consultando de verdade nesse tempo
+      // (TOF_TRAVADO_CONSULTAS vezes; uma pausa longa da tarefa não conta). Primeiro a medida recomeça; se ele seguir
+      // sem medir por mais TOF_TRAVADO_MS, o XSHUT desliga e a nova tentativa religa, como um sensor caído.
+      if (nSemMedida[i] >= TOF_TRAVADO_CONSULTAS) {
+        if (!tChute[i] && desde > TOF_TRAVADO_MS) {
+          msChute[i] = (uint16_t)(desde > 65535 ? 65535 : desde);
+          reiniciaMedida(i);
+          tChute[i] = agora ? agora : 1; nSemMedida[i] = 0;
+          avisaChute(i);
+        } else if (tChute[i] && agora - tChute[i] > TOF_TRAVADO_MS) {
+          derruba(i, true);
+        }
+      }
+#endif
       continue;
     }
+    nSemMedida[i] = 0;
+    if (tChute[i]) { tChute[i] = 0; avisaMediu(i); }   // voltou a medir com a medida reiniciada
     // O resultado sai em 12 bytes a partir de RESULT_RANGE_STATUS, numa leitura só: status do chip (bits 3 a 6 do
     // primeiro byte), sinal do alvo e luz ambiente (MCPS em ponto fixo 9.7, bytes 6-7 e 8-9) e a distância (bytes
     // 10-11, o mesmo registrador que a biblioteca da Pololu lê). Depois a interrupção é limpa.
@@ -1168,14 +1198,16 @@ int8_t tof_indice(const char* nome) {
 // Mensagens da tarefa, impressas pelo loop (núcleo 1).
 static void imprimeAvisos() {
   TRAVA_EV();
-  uint16_t c = evCaiu, v = evVoltou, tr = evTravou;
+  uint16_t c = evCaiu, v = evVoltou, tr = evTravou, ch = evChute, me = evMediu;
   bool bar = evBarramento;
-  evCaiu = evVoltou = evTravou = 0; evBarramento = false;
+  evCaiu = evVoltou = evTravou = evChute = evMediu = 0; evBarramento = false;
   DESTRAVA_EV();
   if (bar) Log.println(F("! nenhum ToF voltou: barramento I2C reiniciado"));
   for (uint8_t i = 0; i < N_TOF; i++) {
     if (c & (1u << i))  Log.printf("! %s parou de responder\n", TOF[i].nome);
-    if (tr & (1u << i)) Log.printf("! %s travou (responde no I2C, mas parou de medir ou congelou): religando\n", TOF[i].nome);
+    if (ch & (1u << i)) Log.printf("! %s responde no I2C, mas esta sem medida nova ha %u ms: medida reiniciada\n", TOF[i].nome, (unsigned)msChute[i]);
+    if (me & (1u << i)) Log.printf("# %s voltou a medir (medida reiniciada, sem desligar o sensor)\n", TOF[i].nome);
+    if (tr & (1u << i)) Log.printf("! %s travou (responde no I2C, mas parou de medir ou congelou): religando pelo XSHUT\n", TOF[i].nome);
     if (v & (1u << i))  Log.printf("# %s recuperado (0x%02X) em %u ms\n", TOF[i].nome, TOF[i].endereco, (unsigned)msVolta[i]);
   }
 }

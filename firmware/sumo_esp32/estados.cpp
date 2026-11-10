@@ -100,6 +100,8 @@ static float       z3Ref = 0, z3X = 0, z3Y = 0, z3YMax = 0, z3DistAnt = 0, z3Rum
 static int8_t      z3Perna = 1;
 static uint8_t     z3Pernas = 0, z3Viradas = 0;   // pernas acabadas e viradas completas (pivô feito)
 static const char* z3Fim = nullptr;
+static float       z3FimAng = 0, z3FimDist = -1;  // oponente no fim (ângulo na linha de largada e distância), para o Log
+static uint32_t    tZ3Frente = 0;                 // começo do oponente visto na frente da linha sem interrupção (0 = não)
 #endif
 static int8_t   fanSentido = 1, buscaSentido0 = 1;   // sentido atual da varredura da BUSCA e o do começo dela
 static uint8_t  buscaVoltas = 0;      // pontas da varredura da BUSCA desde o último avanço
@@ -951,6 +953,7 @@ static void zigInicia() {
   bool usaOp = P.op.visto && fabsf(P.op.angulo) <= ZIG_REF_MAX_DEG;
   z3Ref = cinematica_giro() + (usaOp ? P.op.angulo : 0);
   z3X = z3Y = z3YMax = 0; z3DistAnt = cinematica_dist(); z3Pernas = z3Viradas = 0; z3Fim = nullptr;
+  z3FimDist = -1; tZ3Frente = 0;
   z3Perna = zigLado;
   z3Rumo = z3Ref + z3Perna * ZIG_DIAG_DEG;
   zigFase = Z3_GIRO; zigSentido = z3Rumo >= cinematica_giro() ? 1 : -1; tZigFase = tZig0 = P.t_ms;
@@ -1095,8 +1098,10 @@ static bool z3Passo(float dt) {
 // Uma linha por zigue-zague, para conferir as primitivas com a régua e o transferidor (como o comando mov).
 static void zigResumo() {
 #if ZIG_MODO == 3
-  Log.printf("# zigue-zague: %u ms, %u virada(s), ate %.0f mm do lado da linha, %.0f mm a frente da largada, fim: %s\n",
+  Log.printf("# zigue-zague: %u ms, %u virada(s), ate %.0f mm do lado da linha, %.0f mm a frente da largada, fim: %s",
              (unsigned)(P.t_ms - tZig0), (unsigned)z3Viradas, z3YMax, z3X, z3Fim ? z3Fim : "borda");
+  if (z3FimDist >= 0) Log.printf(" (oponente a %+.0f graus da linha de largada, %.0f mm)", z3FimAng, z3FimDist);
+  Log.println();
   return;
 #elif ZIG_MODO == 2
   Log.printf("# zigue-zague: %u ms, %.0f trocas de lado\n", (unsigned)(P.t_ms - tZig0), zigFeito[1]);
@@ -1113,7 +1118,9 @@ static void zigResumo() {
 }
 
 static void leque(float dt) {
+#if ZIG_MODO != 3
   if (atrasColado()) { entra(ATAQUE_RE); return; }
+#endif
 #if ZIG_MODO == 3
   // Nas primeiras ZIG_VIRADAS_CEGO viradas o oponente visto longe não muda nada (a frente não fica girando atrás da
   // medida, que oscila); só o contato, um ToF colado na frente, o oponente a menos de ZIG_PERTO_MM ou vindo rápido a
@@ -1121,21 +1128,35 @@ static void leque(float dt) {
   // zigue-zague. Depois delas, o oponente visto leva à mira e ao ataque. Sem ele, o zigue-zague segue até ZIG3_T_MAX_MS,
   // até ZIG_FRENTE_MAX_MM à frente da largada (a faixa do outro lado fica a uns 40 cm na largada mais perto do centro) ou
   // até a borda ficar perto na frente (com a localização confiável); a borda vista é a fuga normal, antes do switch.
+  // Trava da frente (ZIG_FRENTE_ANG_DEG e ZIG_CONFIRMA_MS): o oponente só conta na metade da frente da linha de largada,
+  // visto sem interrupção por ZIG_CONFIRMA_MS; nada de trás acaba com o zigue-zague nem vira mira ou ataque de ré.
   z3Acompanha();
+  float aLinha = P.op.angulo + (cinematica_giro() - z3Ref);
+  while (aLinha > 180) aLinha -= 360;
+  while (aLinha < -180) aLinha += 360;
+  bool naFrente = P.op.visto && fabsf(aLinha) <= ZIG_FRENTE_ANG_DEG;
+  if (!naFrente) tZ3Frente = 0;
+  else if (!tZ3Frente) tZ3Frente = marca_ms(P.t_ms);
+#if ZIG_CONFIRMA_MS > 0
+  bool firme = naFrente && P.t_ms - tZ3Frente >= (uint32_t)ZIG_CONFIRMA_MS;
+#else
+  bool firme = naFrente;
+#endif
   bool encostado = P.op.contato || colados(true);
   z3Fim = encostado ? "contato"
-        : (P.op.visto && distOponente() <= ZIG_PERTO_MM) ? "oponente perto"
+        : (firme && distOponente() <= ZIG_PERTO_MM) ? "oponente perto"
 #if ZIG_INVESTIDA_MM > 0
-        : (P.op.visto && P.op.aproximacao > APROX_RAPIDA_MMS && distOponente() <= ZIG_INVESTIDA_MM) ? "oponente vindo rapido"
+        : (firme && P.op.aproximacao > APROX_RAPIDA_MMS && distOponente() <= ZIG_INVESTIDA_MM) ? "oponente vindo rapido"
 #endif
-        : (P.op.visto && z3Viradas >= ZIG_VIRADAS_CEGO) ? "oponente visto"
+        : (firme && z3Viradas >= ZIG_VIRADAS_CEGO) ? "oponente visto"
         : (P.t_ms - tZig0 >= ZIG3_T_MAX_MS) ? "tempo maximo"
         : (z3X >= ZIG_FRENTE_MAX_MM) ? "frente maxima"
         : (zigFase == Z3_RETA && arenaOk() && arena_livre(0) < ZIG_LIVRE_MIN_MM) ? "borda perto na frente" : nullptr;
   if (z3Fim) {
-    if (encostado || P.op.centrado) entra(ATAQUE);
-    else if (P.op.visto)            entra(MIRA);
-    else                            entra(BUSCA);
+    if (P.op.visto) { z3FimAng = aLinha; z3FimDist = distOponente(); }
+    if (encostado || (naFrente && P.op.centrado)) entra(ATAQUE);
+    else if (naFrente)                            entra(MIRA);
+    else                                          entra(BUSCA);
     return;
   }
   for (uint8_t k = 0; k < 3 && z3Passo(dt); k++) {}
@@ -1375,7 +1396,7 @@ void estados_passo() {
 #endif
 #if ZIG_MODO == 3
         // Fan out: zigue-zague em volta da linha de largada, esteja o oponente visto ou não (o robô larga de frente para ele)
-        if (estrategia == FAN_OUT && !atrasColado()) entra(LEQUE); else
+        if (estrategia == FAN_OUT) entra(LEQUE); else
 #endif
         if (estrategia == RUSH && arrancadaLigada) {
           // Rush: arrancada reta, sem olhar a busca nem a mira (RUSH_ARRANCADA, config.h)

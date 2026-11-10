@@ -422,30 +422,71 @@ function log(t, c) {
 function acao(t) { const a = $("action"); if (t) { a.className = ""; a.textContent = t; } else { a.className = "idle"; a.textContent = "Nenhuma ação pendente."; } }
 
 // ============================== PROTOCOLO ==============================
+// Cabeçalho conferido (10/11). O cabeçalho (G, I e C de cada ToF, R de cada sensor de borda, B, E, K, X e F) chega de uma vez
+// depois do s1 e de cada calibração, e pelo Wi-Fi uma linha pode se perder. Até 10/11 o painel refazia a lista de sensores
+// a cada G,0: com o G do último ToF perdido, o TD sumia e ficava "ToF 6/6" até o robô reiniciar. Agora o G e o R dizem
+// quantos sensores existem, a lista nunca encolhe por linha perdida, e o painel confere o cabeçalho e pede o s1 de novo
+// quando falta alguma linha (até 3 vezes seguidas).
+const CAB = {aberto: false, vistos: new Set(), nT: 0, nR: 0, borda: null, timer: null, repete: 0};
+function cabTamanho(lista, tot, vazio) {          // a lista fica com "tot" itens; os que ainda não chegaram ficam marcados (falta)
+  if (lista.length > tot) lista.length = tot;
+  for (let k = 0; k < tot; k++) if (!lista[k]) lista[k] = vazio(k);
+}
+function cabLinha(tipo, i, tot) {
+  if (CAB.aberto && tipo === "G" && i === 0) { clearTimeout(CAB.timer); cabConfere(); }   // o G,0 abre sempre um cabeçalho novo
+  if (!CAB.aberto) { CAB.aberto = true; CAB.vistos.clear(); CAB.nT = 0; CAB.nR = 0; CAB.borda = null; }
+  CAB.vistos.add(i == null ? tipo : tipo + i);
+  if (tipo === "G" && tot > 0) CAB.nT = tot;
+  if (tipo === "R" && tot > 0) CAB.nR = tot;
+  clearTimeout(CAB.timer);
+  CAB.timer = setTimeout(cabConfere, tipo === "F" ? 50 : 800);   // o F fecha o cabeçalho; sem ele, 0,8 s depois da última linha
+}
+function cabConfere() {
+  CAB.aberto = false;
+  const nT = CAB.nT || N(), nR = CAB.nR || (CAB.borda ? S.bg.length : 0), falta = [];
+  for (let i = 0; i < nT; i++) for (const t of "GIC") if (!CAB.vistos.has(t + i)) falta.push(t + "," + i);
+  for (let i = 0; i < nR; i++) if (!CAB.vistos.has("R" + i)) falta.push("R," + i);
+  for (const t of "BEKXF") if (!CAB.vistos.has(t)) falta.push(t);
+  if (!falta.length) { CAB.repete = 0; return; }
+  if (!conectado || demo) return;
+  if (CAB.repete >= 3) {
+    log(`[painel] o cabeçalho do robô chegou incompleto ${CAB.repete + 1} vezes seguidas (faltou ${falta.join(" ")}): a rede está perdendo linhas; aproxime o computador do robô ou clique Conectar de novo`, "e");
+    CAB.repete = 0; return;
+  }
+  CAB.repete++;
+  log(`[painel] cabeçalho do robô chegou incompleto (faltou ${falta.join(" ")}): pedindo de novo (s1)`, "u");
+  enviar("s1", true);
+}
 function linha(l) {
   l = l.replace(/\r$/, ""); if (!l) return;
   const p = l.split(",");
   switch (p[0]) {
     case "D": return dados(p.slice(1).map(Number));
-    case "G": { const i = +p[1]; if (i === 0) S.geo.length = 0;
+    case "G": { const i = +p[1], tot = p.length > 8 ? +p[8] : 0;    // tot: quantos ToF estão em uso (firmware antigo não manda)
+      if (tot > 0) cabTamanho(S.geo, tot, k => ({n: "S" + k, x: 0, y: 0, a: 0, z: null, pe: false, falta: true}));
+      else if (i === 0) S.geo.length = 0;
       S.geo[i] = {n: p[2], x: +p[3], y: +p[4], a: +p[5], z: p.length > 6 ? +p[6] : null, pe: p[7] === "1"};   // firmware antigo: sem z (vale a lente do B)
-      S.geo.length = Math.max(S.geo.length, i + 1); montaTabela(); cena3d(); return; }
-    case "I": S.ok[+p[1]] = p[2] === "1"; return;
-    case "C": S.cal[+p[1]] = {g: +p[2], o: +p[3], nvs: p[4] === "1", f0: +p[5] || 0, f1: +p[6] || 0, s: +p[7] || 0, a: +p[8] || 0}; return;   // f0 e f1: faixa do fundo; s: sinal mínimo aprendido; a: até onde vê o adversário do tofcal (firmware antigo não manda)
+      if (!tot) S.geo.length = Math.max(S.geo.length, i + 1);
+      cabLinha("G", i, tot); montaTabela(); cena3d(); return; }
+    case "I": S.ok[+p[1]] = p[2] === "1"; cabLinha("I", +p[1]); return;
+    case "C": S.cal[+p[1]] = {g: +p[2], o: +p[3], nvs: p[4] === "1", f0: +p[5] || 0, f1: +p[6] || 0, s: +p[7] || 0, a: +p[8] || 0}; cabLinha("C", +p[1]); return;   // f0 e f1: faixa do fundo; s: sinal mínimo aprendido; a: até onde vê o adversário do tofcal (firmware antigo não manda)
     case "B": S.corpo = {f:+p[1], t:+p[2], e:+p[3], d:+p[4], h:+p[5], lente:+p[6], nome:p[7] || "",
                          bitola: p.length > 10 ? +p[8] : 0, roda: p.length > 10 ? +p[9] : 0, rodaL: p.length > 10 ? +p[10] : 0};   // firmware antigo: sem as rodas
-              $("pGeo").textContent = "geometria: " + S.corpo.nome; cena3d(); return;
-    case "E": S.estados = p.slice(1); return;
-    case "R": { const i = +p[1]; S.bg[i] = {n: p[2], x: +p[3], y: +p[4], alt: +p[5], lim: +p[6], preto: +p[7], branco: +p[8], nvs: p[9] === "1", abaixo: p[10] !== "0", pista: p[11] === "1"};
-                if (i === 0) S.bg.length = 1; montaBorda(); cena3d(); return; }
+              $("pGeo").textContent = "geometria: " + S.corpo.nome; cabLinha("B"); cena3d(); return;
+    case "E": S.estados = p.slice(1); cabLinha("E"); return;
+    case "R": { const i = +p[1], tot = p.length > 12 ? +p[12] : 0;
+                if (tot > 0) cabTamanho(S.bg, tot, k => ({n: "B" + k, x: 0, y: 0, alt: 0, lim: 0, preto: 0, branco: 0, nvs: false, abaixo: true, pista: false, falta: true}));
+                S.bg[i] = {n: p[2], x: +p[3], y: +p[4], alt: +p[5], lim: +p[6], preto: +p[7], branco: +p[8], nvs: p[9] === "1", abaixo: p[10] !== "0", pista: p[11] === "1"};
+                if (!tot && i === 0) S.bg.length = 1;
+                cabLinha("R", i, tot); montaBorda(); cena3d(); return; }
     case "Q": return dadosBorda(p.slice(1).map(Number));
     case "J": return janelaPista(p.slice(1).map(Number));
     case "Z": return zAlinha(p.slice(1).map(Number));
-    case "K": S.alcance = +p[1] || 600; return;
+    case "K": S.alcance = +p[1] || 600; cabLinha("K"); return;
     case "A": return dadosLuta(p.slice(1).map(Number));
-    case "X": S.bayes = p[1] === "1"; S.opLado = +p[2] || 152; S.alcPreto = +p[3] || 550; S.alcLat = +p[5] || 80; S.alcTras = +p[6] || 200; return;
+    case "X": S.bayes = p[1] === "1"; S.opLado = +p[2] || 152; S.alcPreto = +p[3] || 550; S.alcLat = +p[5] || 80; S.alcTras = +p[6] || 200; cabLinha("X"); return;
     case "M": return dadosMapa(p);
-    case "F": return cfgFirmware(p.slice(1));
+    case "F": CAB.borda = p[4] === "1"; cabLinha("F"); return cfgFirmware(p.slice(1));
     case "H": return;
   }
   if (l.startsWith("> ")) { log(l, "a"); acao(l.slice(2)); }
