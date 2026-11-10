@@ -1045,7 +1045,7 @@ inline Ajustes& ajustes() {
 // para o robô parar na faixa do outro lado. Largando atrás da linha Shikiri, de frente para o centro, a faixa do outro
 // lado fica a uns 43 a 55 cm de andar; 30 cm com tudo deixam folga para a frenagem. Com o oponente visto, segue com tudo.
 #ifndef RUSH_LIVRE_MM
-#define RUSH_LIVRE_MM         300
+#define RUSH_LIVRE_MM         90    // 90 (eram 300 até 10/11): no dojô, com 300 o robô chegava na faixa com tudo
 #endif
 #define RUSH_VEL_FIM          0.5f
 #define ABERTURA_FLANCO_DEG   25
@@ -1118,6 +1118,10 @@ inline Ajustes& ajustes() {
 #define ZIG_LATERAL_MM        40    // modo 3: quanto o robô sai para cada lado da linha (a primeira perna só sai dela).
                                     // 40 (eram 100 até 10/11): as 4 pernas a 45 graus andam 7 x 40 = 28 cm para a
                                     // frente, e cabem antes da faixa do outro lado
+#endif
+#ifndef ZIG_LATERAL1_MM
+#define ZIG_LATERAL1_MM       15    // modo 3: quanto a primeira perna sai da linha. 15 (era ZIG_LATERAL_MM até 10/11): no
+                                    // dojô a primeira perna andava uns 15 cm para a frente, bem mais que os 6 cm do modelo
 #endif
 #ifndef ZIG_PERNAS
 #define ZIG_PERNAS            4     // modo 3: pernas do zigue-zague, 2 para cada lado, feitas sem olhar o oponente

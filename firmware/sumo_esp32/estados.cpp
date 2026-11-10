@@ -1096,7 +1096,7 @@ static bool z3Freio(float dt) {
 // reta com tudo no rumo da perna até o robô chegar a ZIG_LATERAL_MM do lado da perna, descontado o que ele ainda anda
 // no contrapulso; uma correção pequena de giro segura o rumo da perna (o rumo não olha o oponente)
 static bool z3Reta() {
-  float falta = ZIG_LATERAL_MM - z3Perna * z3Y, v = cinematica_v_mms();
+  float falta = (z3Pernas == 0 ? ZIG_LATERAL1_MM : ZIG_LATERAL_MM) - z3Perna * z3Y, v = cinematica_v_mms();
   float sobra = v > 0 ? sobraFreio(v) * sinf(ZIG_DIAG_DEG * (float)DEG_TO_RAD) : 0;
   if (falta <= sobra || P.t_ms - tZigFase >= ZIG3_RETA_MAX_MS) return true;
   float w = constrain(K_MIRA * (z3Rumo - cinematica_giro()), -ZIG3_CORRIGE_DPS, (float)ZIG3_CORRIGE_DPS);
