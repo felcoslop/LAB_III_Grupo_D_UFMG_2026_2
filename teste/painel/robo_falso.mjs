@@ -40,8 +40,13 @@ export function iniciaRoboFalso(porta = 0) {
     // cfg.fundo = {LE: [27, 63]} imita o fundo gravado pelo comando "fundo" (C com 7 campos) e cfg.sinal = {FE: 0.49} o sinal
     // mínimo aprendido junto (C com 8 campos); sem eles, a C antiga (5 campos). Depois de um "tofcal longe NOME" a C sai
     // com 9 campos, o último até onde o sensor vê o adversário (servidor.tcAlvo)
+    // servidor.perdeCab = N: nos próximos N cabeçalhos as linhas G, I e C do último ToF se perdem, como na rede cheia do
+    // firmware antes de 10/11 (o G e o R levam a quantidade de sensores desde 10/11; cfg.semTotal imita o firmware de antes)
+    const perde = servidor.perdeCab > 0 ? (servidor.perdeCab--, true) : false;
+    const nS = Math.min(f.tof, sens.length);
     sens.slice(0, f.tof).forEach(([n, x, y, a, z, pe], i) => {
-      manda(`G,${i},${n},${x},${y},${a}` + (f.geoAntiga ? "" : `,${z},${pe}`)); manda(`I,${i},1`);
+      if (perde && i === nS - 1) return;
+      manda(`G,${i},${n},${x},${y},${a}` + (f.geoAntiga ? "" : `,${z},${pe}` + (f.semTotal ? "" : `,${nS}`))); manda(`I,${i},1`);
       const alvo = Object.keys(servidor.tcAlvo).length > 0;
       manda(`C,${i},1.0000,0.00,0` + (f.fundo || f.sinal || alvo ? `,${((f.fundo || {})[n] || [0, 0]).join(",")}` : "")
             + (f.sinal || alvo ? `,${(((f.sinal || {})[n] || 0)).toFixed(2)}` : "") + (alvo ? `,${servidor.tcAlvo[n] || 0}` : ""));
@@ -49,7 +54,7 @@ export function iniciaRoboFalso(porta = 0) {
     const frente = f.linha ? [83, 93] : [71, 62];       // BORDA_LATERAL_X_MM/Y_MM ou a tabela BORDA do config.h
     [["BFE", frente[0], frente[1]], ["BFD", frente[0], -frente[1]], ["BTE", -24, 71], ["BTD", -24, -71]].forEach(([n, x, y], i) => {
       const b = bordas[i];
-      manda(`R,${i},${n},${x},${y},2.7,${b.lim},${b.preto},${b.branco},${b.grav},${b.preto > b.branco ? 1 : 0},${b.pista}`);
+      manda(`R,${i},${n},${x},${y},2.7,${b.lim},${b.preto},${b.branco},${b.grav},${b.preto > b.branco ? 1 : 0},${b.pista}` + (f.geoAntiga || f.semTotal ? "" : ",4"));
     });
     manda("B,118.00,31.00,74.50,74.50,55.0,18.7,ROBO" + (f.geoAntiga ? "" : ",126.8,32.0,20.0"));
     manda("E,ESPERA,CONTAGEM,BUSCA,MIRA,ATAQUE,FLANCO,ATAQUE_RE,DESTRAVA,RECUO,GIRO_BORDA,AVANCO_BORDA,SAIDA_LATERAL,LEQUE");
@@ -193,7 +198,7 @@ export function iniciaRoboFalso(porta = 0) {
     res.writeHead(404, cors); res.end("nao existe");
   });
   const servidor = {
-    recebidos, cfg: {}, srv, bordas, estado: 0, aj, reinicios: 0, tcAlvo: {},
+    recebidos, cfg: {}, srv, bordas, estado: 0, aj, reinicios: 0, tcAlvo: {}, perdeCab: 0,
     cena: {faixa: []},
     perfil: {pretoMv: 2800, brancoMv: 300, ruidoMv: 40, arranhaoProb: 0, arranhaoMv: 1700, sujeiraProb: 0, sujeiraMv: 900, invertido: false, digital: false},
     pistaLigada: () => pista,

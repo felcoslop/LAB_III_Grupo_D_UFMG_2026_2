@@ -115,12 +115,16 @@ bool entrada_da_usb() { return daUsb; }
 #define MAX_PAINEIS   2
 #define WIFI_PASSO_MS 3                  // intervalo mínimo entre duas atendidas da rede
 
-// Um painel conectado no /stream. Se a rede aceita só parte de uma linha, o resto fica em "resto" e
-// sai primeiro na próxima chamada; sem isso o quadro seguinte começaria no meio de outro.
+// Um painel conectado no /stream. As linhas de texto (cabeçalho do s1, respostas de comando, avisos) que a rede não
+// aceita na hora esperam na fila do painel, inteiras e na ordem, e saem nas voltas seguintes. As linhas de dados nunca
+// esperam: com a fila ocupada ou a rede cheia, a linha de dados some (a próxima vem 20 ms depois). Até 10/11 só cabia o
+// resto de uma linha e as seguintes eram descartadas: no cabeçalho, o G do último ToF (TD) se perdia e o painel ficava
+// com "ToF 6/6". A fila (WIFI_FILA_TEXTO) é criada quando o painel conecta e devolvida quando o rádio desliga.
 struct Painel {
   WiFiClient c;
-  uint16_t   nResto;
-  char       resto[sizeof(lbuf) + 16];
+  uint16_t   nFila;        // bytes esperando a rede (quadros SSE inteiros; o primeiro pode já ter saído em parte)
+  uint16_t   capFila;      // tamanho da fila (0 = sem fila)
+  char*      fila;
 };
 static WiFiServer srv(80);
 static Painel     painel[MAX_PAINEIS];
@@ -140,7 +144,8 @@ struct Req {
 };
 static Req        reqs[MAX_REQ];
 static bool algumaReq() { for (uint8_t k = 0; k < MAX_REQ; k++) if (reqs[k].c) return true; return false; }
-static uint32_t   descartes = 0;         // linhas de dados descartadas no WiFi por causa da rede cheia
+static uint32_t   descartes = 0;         // linhas descartadas no WiFi por causa da rede cheia
+static uint32_t   textoPerdido = 0;      // linhas de texto que nem a fila do painel comportou
 static uint32_t   tPasso = 0;
 static bool       ligado = false;        // rádio ligado
 static bool       desligouNaLuta = false; // rádio desligado pela luta (volta na ESPERA)
@@ -183,14 +188,26 @@ uint8_t  telemetria_paineis() {
 static int manda(Painel& p, const char* b, int n) {
   int r = send(p.c.fd(), b, n, MSG_DONTWAIT);        // send do lwip direto no socket, sem bloquear
   if (r >= 0) return r;
-  if (errno == EAGAIN || errno == EWOULDBLOCK) return 0;
+  // rede ocupada (buffer cheio ou falta momentânea de memória do lwIP) não derruba o painel
+  if (errno == EAGAIN || errno == EWOULDBLOCK || errno == ENOMEM || errno == ENOBUFS) return 0;
   return -1;
+}
+
+static void fechaPainel(Painel& p) { p.c.stop(); p.nFila = 0; }
+
+// Envio do que está na fila do painel. Devolve false se o painel caiu.
+static bool esvazia(Painel& p) {
+  if (!p.nFila) return true;
+  int r = manda(p, p.fila, p.nFila);
+  if (r < 0) { fechaPainel(p); return false; }
+  if (r > 0) { memmove(p.fila, p.fila + r, p.nFila - r); p.nFila -= r; }
+  return true;
 }
 
 // Saída para os painéis.
 // A linha ganha o formato do SSE ("data: ...\n\n") e vai para cada painel sem esperar. Linha de
-// dados que não cabe agora é descartada; linha de texto (resultado de comando, aviso) que só coube
-// em parte guarda o resto para a próxima volta, porque perder o meio de uma linha embaralharia o painel.
+// dados que não cabe agora é descartada; linha de texto (resultado de comando, aviso, cabeçalho) que não coube
+// inteira vai para a fila do painel e sai na ordem, porque perder o meio de uma linha embaralharia o painel.
 // Wi-Fi leve: true quando a linha de dados deste tipo não vai para o rádio agora. A D sai no máximo uma vez por WIFI_LEVE_D_MS,
 // a Q e a A uma vez por WIFI_LEVE_QA_MS e o mapa (M) uma vez por WIFI_LEVE_M_MS (0 = nunca). As outras linhas de dados (Z do alinhamento e J da
 // calibração da pista, que só aparecem quando o painel pede) passam como antes.
@@ -223,25 +240,26 @@ static void enviaPaineis(const char* s, uint16_t n, bool dado) {
   for (uint8_t k = 0; k < MAX_PAINEIS; k++) {
     Painel& p = painel[k];
     if (!p.c) continue;
-    if (p.nResto) { descartes++; continue; }         // ainda devendo parte da linha anterior: esta fica de fora
+    if (!esvazia(p)) continue;                       // painel desconectado
+    if (p.nFila) {                                   // a fila ainda não esvaziou: dado sai fora, texto entra no fim dela
+      if (dado) { descartes++; continue; }
+      if (p.nFila + tot <= p.capFila) { memcpy(p.fila + p.nFila, msg, tot); p.nFila += tot; }
+      else { descartes++; textoPerdido++; }
+      continue;
+    }
     int r = manda(p, msg, tot);
-    if (r < 0) { p.c.stop(); continue; }             // painel desconectado
+    if (r < 0) { fechaPainel(p); continue; }         // painel desconectado
     if (r == tot) continue;
     if (dado && r == 0) { descartes++; continue; }   // rede cheia e linha de dados: descartada inteira
-    memcpy(p.resto, msg + r, tot - r);               // coube só parte (ou é texto importante): guarda o resto
-    p.nResto = tot - r;
+    if (tot - r > p.capFila) { fechaPainel(p); continue; }   // sem fila para o resto: o navegador reconecta limpo
+    memcpy(p.fila, msg + r, tot - r);                // coube só parte (ou é texto): o resto abre a fila
+    p.nFila = tot - r;
   }
 }
 
-// Envio do que ficou pendente de uma linha anterior.
+// Envio do que ficou na fila dos painéis.
 static void descarrega() {
-  for (uint8_t k = 0; k < MAX_PAINEIS; k++) {
-    Painel& p = painel[k];
-    if (!p.c || !p.nResto) continue;
-    int r = manda(p, p.resto, p.nResto);
-    if (r < 0) { p.c.stop(); p.nResto = 0; continue; }
-    if (r > 0) { memmove(p.resto, p.resto + r, p.nResto - r); p.nResto -= r; }
-  }
+  for (uint8_t k = 0; k < MAX_PAINEIS; k++) if (painel[k].c) esvazia(painel[k]);
 }
 
 // Servidor HTTP mínimo, só com o necessário para o painel. O navegador abre o painel_sumo.html
@@ -442,14 +460,26 @@ static void atende(Req& r) {
 
   // "/stream" mantém a conexão aberta e passa a receber todas as linhas do Log
   if (!strcmp(caminho, "/stream")) {
+    uint8_t k = 0;
+    while (k < MAX_PAINEIS && painel[k].c) k++;                    // busca de uma vaga livre
+    if (k == MAX_PAINEIS) { fechaPainel(painel[0]); k = 0; }       // sem vaga: o painel mais antigo sai
+    Painel& pn = painel[k];
+    if (!pn.fila) {                                                // a fila fica com a vaga até o rádio desligar
+      pn.fila = (char*)malloc(WIFI_FILA_TEXTO);
+      pn.capFila = pn.fila ? WIFI_FILA_TEXTO : 0;
+      if (!pn.fila) { pn.fila = (char*)malloc(sizeof(lbuf) + 16); pn.capFila = pn.fila ? sizeof(lbuf) + 16 : 0; }
+    }
+    if (!pn.fila) {
+      responde(cli, "503 Service Unavailable", "text/plain", "sem memoria para o fluxo");
+      cli.stop();
+      Log.println(F("! WiFi: sem memoria para a fila do painel (fluxo recusado)"));
+      return;
+    }
     cli.setNoDelay(true);
     cli.print("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\n"
               "Connection: keep-alive\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Private-Network: true\r\n\r\nretry: 1000\n\n");
-    uint8_t k = 0;
-    while (k < MAX_PAINEIS && painel[k].c) k++;                    // busca de uma vaga livre
-    if (k == MAX_PAINEIS) { painel[0].c.stop(); k = 0; }           // sem vaga: o painel mais antigo sai
-    painel[k].c = cli;
-    painel[k].nResto = 0;
+    pn.c = cli;
+    pn.nFila = 0;
     Log.printf("# WiFi: painel conectado de %s\n", cli.remoteIP().toString().c_str());
     r.c = WiFiClient();
     return;
@@ -759,7 +789,10 @@ void telemetria_wifi_desliga(const char* motivo) {
 #if OTA_WIFI
   if (otaPronto) { ArduinoOTA.end(); otaPronto = false; }
 #endif
-  for (uint8_t k = 0; k < MAX_PAINEIS; k++) { painel[k].c.stop(); painel[k].nResto = 0; }
+  for (uint8_t k = 0; k < MAX_PAINEIS; k++) {         // as filas voltam para a memória livre (o mapa usa logo depois)
+    fechaPainel(painel[k]);
+    free(painel[k].fila); painel[k].fila = nullptr; painel[k].capFila = 0;
+  }
   for (uint8_t k = 0; k < MAX_REQ; k++) reqs[k].c.stop();
 #if WIFI_SERVE_PAINEL
   pag.stop();
@@ -788,10 +821,10 @@ int telemetria_aparelhos() { return ligado ? nEstacoes : 0; }
 void telemetria_wifi_info() {
   if (!ligado) { Log.println(F("# WiFi desligado (USAR_WIFI 1, mas o radio foi desligado; \"wifi on\" liga de novo, com o robo parado)")); return; }
   IPAddress ip = modoSta ? WiFi.localIP() : WiFi.softAPIP();
-  Log.printf("# WiFi: %s | rede \"%s\" | IP %s | %u painel(is) conectado(s) | %s | linhas descartadas %lu\n",
+  Log.printf("# WiFi: %s | rede \"%s\" | IP %s | %u painel(is) conectado(s) | %s | linhas descartadas %lu (de texto %lu)\n",
              modoSta ? "roteador" : "rede propria (AP)", modoSta ? WIFI_STA_SSID : WIFI_AP_SSID, ip.toString().c_str(),
              telemetria_paineis(), ajustes().wifi_leve ? "Wi-Fi leve (D a 100 ms, Q e A a 250 ms, mapa a 500 ms)" : "stream completo a 20 ms",
-             (unsigned long)descartes);
+             (unsigned long)descartes, (unsigned long)textoPerdido);
   if (!modoSta) Log.printf("# WiFi: %d aparelho(s) na rede | servidor DHCP %s\n", WiFi.softAPgetStationNum(), dhcpEstado());
 #if WIFI_LIBERA_MAPA
   Log.printf("# WiFi: mapa do rastreador %s\n", tof_mapa_ativo() ? "montado (a rede pode ficar sem memoria)"

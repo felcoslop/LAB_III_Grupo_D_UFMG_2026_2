@@ -297,7 +297,7 @@ inline const CfgToF* tof_em_uso() {
 #define TOF_SALTO_FRAC       0.10f
 #define TOF_TIMEOUT_MS    150     // sem medida nova por esse tempo, a leitura é descartada
 #define TOF_PERDIDO_MS    500     // sem responder por esse tempo, o sensor fica marcado como FALHOU
-#define TOF_RETRY_MS      2000    // com o robô parado, nova tentativa de religar a cada 2 s
+#define TOF_RETRY_MS      500     // com o robô parado, nova tentativa de religar a cada 0,5 s (até 10/11, 2 s)
 // Na luta, um sensor que cai (ruído dos motores travados no I2C, queda de tensão) volta sem esperar a ESPERA: uma
 // tentativa a cada TOF_RETRY_LUTA_MS, um sensor por vez, com o barramento parado só durante o religamento (no núcleo dos
 // sensores; a borda e os motores seguem no outro; o log "recuperado ... em N ms" mostra quanto). Até 04/11, o sensor
@@ -306,14 +306,22 @@ inline const CfgToF* tof_em_uso() {
 // Quem não volta espera o dobro a cada tentativa, até TOF_RETRY_MAX_MS, para um fio solto não ocupar o barramento. Com
 // TOF_RETRY_TODOS_ATE sensores ou menos funcionando, a tentativa pega todos os caídos de uma vez (com quase nada para
 // ler, o barramento parado não custa nada); com todos fora por TOF_BARRAMENTO_TENTATIVAS rodadas, o I2C recomeça do zero.
-// Sensor que responde no I2C mas para de medir por TOF_PERDIDO_MS, ou congela no mesmo resultado (byte a byte) por
-// TOF_CONGELADO_N medidas seguidas com distância, também é desligado e religado (até 05/11 ficava cego até o fim da luta).
 #define TOF_RETRY_MAX_MS  2000
 #define TOF_RETRY_TODOS_ATE 2
 #define TOF_BARRAMENTO_TENTATIVAS 3
-// Desligados de fábrica desde 05/11 à noite: no robô, com eles, os ToF da frente pararam de ver o oponente colado.
+// Chip travado (TOF_TRAVADO_RELIGA, de volta desde 10/11): responde no I2C, mas fica sem medida nova por TOF_TRAVADO_MS,
+// com a tarefa consultando o sensor pelo menos TOF_TRAVADO_CONSULTAS vezes nesse tempo (uma pausa longa da tarefa não
+// conta). Primeiro só a medida contínua recomeça, sem desligar o sensor (uns 2 ms de barramento; endereço, perfil e
+// calibração ficam). Se ele seguir sem medir por mais TOF_TRAVADO_MS, o XSHUT desliga e a nova tentativa religa, como um
+// sensor caído. Sem isso, um chip travado ficava cego até o robô reiniciar. Um oponente colado não dispara o travado:
+// colado, o chip continua entregando medida (distância mínima ou status de erro).
+// Chip congelado (TOF_CONGELADO_N): o mesmo resultado, byte a byte, por N medidas seguidas com distância. Desligado desde
+// 05/11: com o oponente colado o resultado pode sair idêntico várias vezes, e no robô os ToF da frente pararam de ver o oponente
+// colado com as duas detecções ligadas (na época o travado religava direto pelo XSHUT, sem o primeiro passo).
 #define TOF_CONGELADO_N   0
-#define TOF_TRAVADO_RELIGA 0
+#define TOF_TRAVADO_RELIGA 1
+#define TOF_TRAVADO_MS    600
+#define TOF_TRAVADO_CONSULTAS 8
 #define TOF_MINIMO_PARA_LUTAR 3   // com menos ToF funcionando o robô não inicia (segurança)
 
 // Calibração de 2 pontos (comando "cal NOME"): distâncias padrão do alvo em mm, medidas
@@ -629,6 +637,12 @@ inline float tof_alvo_longe_mm(const CfgToF& s) {
 // WIFI_HEAP_MIN bytes livres, para a pilha do Wi-Fi não ficar sem memória no meio (a rede caía ao abrir o painel)
 #define WIFI_PAINEL_PEDACOS 2
 #define WIFI_HEAP_MIN     20000
+// Fila de cada painel do /stream para as linhas de texto que a rede não aceitou na hora (o cabeçalho do s1, com os 7 ToF,
+// tem uns 2 KB e sai de uma vez). Ela é criada quando o painel conecta, só com o rádio ligado (o mapa do rastreador
+// está guardado nessa hora), e devolvida quando o rádio desliga.
+#ifndef WIFI_FILA_TEXTO
+#define WIFI_FILA_TEXTO   6144
+#endif
 #define WIFI_DESLIGA_SEM_PAINEL 1        // 1: a luta desliga o rádio (com WIFI_NA_LUTA 1, só sem painel conectado)
 // Na luta o rádio sai sempre (Felipe, 05/11: nada de perder processamento nem precisão por causa do Wi-Fi): no fim da
 // contagem ele desliga com painel conectado ou não e com qualquer opção gravada, e o núcleo 0 fica só com os ToF e o
@@ -1070,6 +1084,20 @@ inline Ajustes& ajustes() {
                                     // e ataca (a 480 mm/s, 25 cm é o tempo de virar de frente antes de ele bater na lateral)
 #endif
 #define ZIG_REF_MAX_DEG       30    // modo 3: oponente visto na largada a até isso da frente: a linha vai até ele
+// Trava da frente do zigue-zague (10/11, pedido do Felipe: o robô sempre larga de frente para o adversário). No LEQUE só
+// conta o oponente visto na metade da frente da linha de largada (até ZIG_FRENTE_ANG_DEG dela, medido na linha e não na
+// frente do robô, que está na diagonal); leitura de trás (o chão ou a faixa nos ToF de trás, a mão de quem apertou o
+// botão) não acaba com o zigue-zague, não leva à mira nem ao ataque de ré. Os ToF de trás ficam a 115 graus ou mais da
+// linha nas duas diagonais. Até 10/11, uma leitura falsa de trás a menos de 25 cm acabava com o zigue-zague logo na
+// largada e a mira girava o robô para trás. ZIG_CONFIRMA_MS > 0 exige o oponente da frente visto sem interrupção por esse
+// tempo; no simulador de combate, 60 ms deram 115 vitórias e 122 derrotas em 240 lutas, contra 130 e 108 sem a espera
+// (o adversário de verdade chega antes), e por isso fica 0.
+#ifndef ZIG_FRENTE_ANG_DEG
+#define ZIG_FRENTE_ANG_DEG    90
+#endif
+#ifndef ZIG_CONFIRMA_MS
+#define ZIG_CONFIRMA_MS       0
+#endif
 #ifndef ZIG_FRENTE_MAX_MM
 #define ZIG_FRENTE_MAX_MM     350   // modo 3: o zigue-zague acaba depois de andar isso para a frente da largada (a faixa
 #endif                              // do outro lado fica a uns 40 cm na largada mais perto do centro)

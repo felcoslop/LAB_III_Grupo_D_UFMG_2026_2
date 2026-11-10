@@ -133,6 +133,29 @@ confere(await ate(async () => /reconectando/.test(await pagina.textContent("#sta
 confere(await ate(async () => (await pagina.textContent("#status")) === "Wi-Fi conectado", 6000), "o navegador reconecta sozinho");
 confere(await ate(() => robo.recebidos.filter((c) => c === "s1").length === s1Antes + 1), "depois de reconectar pede s1 de novo");
 
+// cabeçalho que chega sem as linhas do último ToF (a rede perdeu): a lista não encolhe e o painel pede o s1 de novo sozinho.
+// Até 10/11 o painel refazia a lista a cada G,0 e o último sensor (o TD, com 7 ToF) sumia: "ToF 6/6" até o robô reiniciar
+const nTof = await pagina.evaluate(() => S.geo.length), nomeUlt = await pagina.evaluate(() => S.geo[S.geo.length - 1].n);
+const s1Perde = robo.recebidos.filter((c) => c === "s1").length;
+await ate(() => pagina.evaluate(() => !CAB.aberto));
+robo.perdeCab = 1;
+await pagina.evaluate(() => enviar("s1", true));
+confere(await ate(() => robo.recebidos.filter((c) => c === "s1").length === s1Perde + 2), "cabeçalho sem o último ToF: o painel pede o s1 de novo sozinho");
+confere(await ate(async () => /cabeçalho do robô chegou incompleto \(faltou G,\d I,\d C,\d\)/.test(await pagina.textContent("#term"))), "e diz no terminal o que faltou");
+await espera(400);
+confere(await pagina.evaluate((n) => S.geo.length === n && S.geo.every((g) => !g.falta), nTof), "a lista de ToF não encolheu", `${nTof} ToF`);
+confere(await pagina.evaluate((n) => S.geo[S.geo.length - 1].n === n, nomeUlt), `o último ToF (${nomeUlt}) continua na tabela`);
+confere(await ate(async () => (await pagina.textContent("#pSaude")) === `ToF ${nTof}/${nTof}`), `o indicador mostra ToF ${nTof}/${nTof}`, await pagina.textContent("#pSaude"));
+// rede que perde sempre: no máximo 3 pedidos seguidos e um aviso, sem laço infinito
+const s1Sempre = robo.recebidos.filter((c) => c === "s1").length;
+robo.perdeCab = 99;
+await pagina.evaluate(() => enviar("s1", true));
+confere(await ate(async () => /chegou incompleto 4 vezes seguidas/.test(await pagina.textContent("#term")), 8000), "cabeçalho sempre incompleto: o painel desiste depois de 3 pedidos e explica");
+await espera(1500);
+confere(robo.recebidos.filter((c) => c === "s1").length === s1Sempre + 4, "e não fica pedindo sem parar", `${robo.recebidos.filter((c) => c === "s1").length - s1Sempre} s1`);
+robo.perdeCab = 0;
+confere(await pagina.evaluate((n) => S.geo.length === n, nTof), "mesmo assim a lista de ToF continua inteira");
+
 // desconectar manda s0 e solta a escolha
 robo.recebidos.length = 0;
 await pagina.click("#bDisc");

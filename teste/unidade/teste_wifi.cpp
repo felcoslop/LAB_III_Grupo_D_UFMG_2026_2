@@ -351,6 +351,53 @@ int main() {
     confere(p.tem("data: # fim do parcial\n\n"), "envio parcial: o fluxo continua depois");
   }
 
+  // ---- rajada de texto (o cabeçalho do s1) com a rede devagar: nenhuma linha some. Até 10/11 só a primeira linha que
+  // coube em parte era guardada e as seguintes eram descartadas; o G do último ToF (TD) se perdia e o painel ficava com
+  // "ToF 6/6" até o robô reiniciar
+  {
+    p.rx.clear();
+    g_envio_max = 7;
+    for (int i = 0; i < 7; i++) {
+      Log.printf("G,%d,S%d,10,20,30,18.7,0\n", i, i);
+      Log.printf("I,%d,1\n", i);
+      Log.printf("C,%d,1.0000,0.00,0,0,0,0.00,0\n", i);
+      Log.println("D,1,dado no meio do cabecalho");                // dado pode faltar; texto não
+    }
+    Log.println("F,1,1,0,1,7,0,1,0,0,0,0,0,0");
+    drena(p, 3000);
+    g_envio_max = 0;
+    std::vector<std::string> linhas;
+    bool inteiros = quadrosInteiros("retry: 1000\n\n" + p.rx, linhas);
+    confere(inteiros, "rajada com envio parcial: quadros inteiros");
+    std::string ordem;
+    for (auto& l : linhas) if (l[0] == 'G' || l[0] == 'I' || l[0] == 'C' || l[0] == 'F') ordem += l.substr(0, 3) + " ";
+    confere(ordem == "G,0 I,0 C,0 G,1 I,1 C,1 G,2 I,2 C,2 G,3 I,3 C,3 G,4 I,4 C,4 G,5 I,5 C,5 G,6 I,6 C,6 F,1 ",
+            "rajada com envio parcial: todas as linhas de texto chegam, na ordem (o G,6 do TD inclusive)");
+    if (ordem.size() < 80) printf("    chegou: %s\n", ordem.c_str());
+  }
+  {
+    // a mesma rajada com o socket cheio de dados antes (o stream completo a 20 ms rodando quando o painel pede o s1)
+    p.rx.clear();
+    uint32_t desc0 = telemetria_descartes_wifi();
+    for (int i = 0; i < 4000 && telemetria_descartes_wifi() == desc0; i++) {
+      char l[500]; int k = snprintf(l, sizeof(l), "D,%d,", i);
+      for (; k < 380; k++) l[k] = 'a' + (k % 26);
+      l[k] = 0; Log.println(l);
+    }
+    for (int i = 0; i < 7; i++) {
+      Log.printf("G,%d,S%d,10,20,30,18.7,0\n", i, i);
+      Log.printf("I,%d,1\n", i);
+      Log.printf("C,%d,1.0000,0.00,0,0,0,0.00,0\n", i);
+    }
+    Log.println("F,1,1,0,1,7,0,1,0,0,0,0,0,0");
+    drena(p, 3000);
+    std::vector<std::string> linhas;
+    confere(quadrosInteiros("retry: 1000\n\n" + p.rx.substr(p.rx.find("data: ")), linhas), "rajada com socket cheio: quadros inteiros");
+    int g = 0, ii = 0, c = 0, f = 0;
+    for (auto& l : linhas) { g += l[0] == 'G'; ii += l[0] == 'I'; c += l[0] == 'C'; f += l[0] == 'F'; }
+    confere(g == 7 && ii == 7 && c == 7 && f == 1, "rajada com socket cheio: os 7 G, 7 I, 7 C e o F chegam", g * 1000 + ii * 100 + c * 10 + f);
+  }
+
   // ---- desligar o rádio fecha tudo
   usb.clear();
   telemetria_wifi_desliga("teste");

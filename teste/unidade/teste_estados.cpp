@@ -646,10 +646,44 @@ int main() {
   confere(estado_atual() == LEQUE, "Fan out sem oponente visto na largada: zigue-zague", estado_atual());
   passo(300);
   confere(estado_atual() == LEQUE, "Fan out sem oponente visto: o zigue-zague segue", estado_atual());
-  // oponente perto (de lado) no meio das viradas cegas: mira na hora
-  largadaComOponente(0x04, 0); passo(100);
-  oponente(true, 50, ZIG_PERTO_MM - 20); P.op.aproximacao = 0; passo(4);
-  confere(estado_atual() == MIRA, "LEQUE com o oponente perto de lado nas viradas cegas: mira", estado_atual());
+  // oponente perto de lado (60 graus da linha de largada, na metade da frente) no meio das viradas cegas: mira, depois
+  // de ZIG_CONFIRMA_MS visto sem interrupção
+  largadaComOponente(0x04, 0);
+  {
+    const float ref = cinematica_giro() + 3;     // linha de largada: até o oponente visto a +3 graus
+    passo(100);
+    oponente(true, 60 - (cinematica_giro() - ref), ZIG_PERTO_MM - 20); P.op.aproximacao = 0; passo(ZIG_CONFIRMA_MS + 6);
+    confere(estado_atual() == MIRA, "LEQUE com o oponente perto de lado, na frente da linha: mira", estado_atual());
+  }
+  // Trava da frente (10/11): leitura de trás, perto, desde a contagem (o chão ou a faixa nos ToF de trás, a mão de quem
+  // apertou o botão). A largada é o zigue-zague assim mesmo, e nada de trás acaba com ele, nem depois da trava da largada
+  {
+    dip = 0x04; estados_parar(); semBorda(); oponente(false, 0); P.arena = Arena{}; passo(40);
+    oponente(true, 170, 120);
+    P.saude.pronto = true; P.start = true; passo(); passo(T_CONTAGEM_MS + 10);
+    confere(estado_atual() == LEQUE, "Fan out com leitura de tras perto na largada: zigue-zague mesmo assim", estado_atual());
+    const float ref = cinematica_giro();
+    bool sempre = true; float giroMax = 0, vMin = 0;
+    for (int k = 0; k < (LARGADA_SEM_RE_MS + 400) / 2 && estado_atual() == LEQUE; k++) {
+      // o oponente falso fica atrás do ponto de largada: 170 graus da linha, no referencial do robô que gira
+      oponente(true, 170 - (cinematica_giro() - ref), 120); P.op.aproximacao = 0; passo();
+      if (estado_atual() != LEQUE) sempre = false;
+      if (cinematica_v_mms() < vMin) vMin = cinematica_v_mms();   // o contrapulso só freia: velocidade nunca para trás
+      if (fabsf(cinematica_giro() - ref) > giroMax) giroMax = fabsf(cinematica_giro() - ref);
+    }
+    confere(sempre && estado_atual() == LEQUE, "LEQUE com leitura de tras perto: o zigue-zague segue (sem mira e sem ataque de re)", estado_atual());
+    confere(vMin > -30, "LEQUE com leitura de tras perto: nunca de re (mm/s)", vMin);
+    confere(giroMax <= ZIG_DIAG_DEG + 10, "LEQUE com leitura de tras perto: a frente fica nas diagonais da linha (graus)", giroMax);
+#if ZIG_CONFIRMA_MS > 0
+    // leitura curta na frente (menos de ZIG_CONFIRMA_MS): o zigue-zague segue; firme, ataque
+    oponente(true, 0, 150); P.op.aproximacao = 0; passo(ZIG_CONFIRMA_MS / 2);
+    oponente(false, 0); passo(4);
+    confere(estado_atual() == LEQUE, "LEQUE com o oponente perto na frente por menos de ZIG_CONFIRMA_MS: segue", estado_atual());
+#endif
+    // o oponente perto e centrado na frente da linha acaba com o zigue-zague na hora
+    oponente(true, 0, 150); P.op.aproximacao = 0; passo(ZIG_CONFIRMA_MS + 6);
+    confere(estado_atual() == ATAQUE, "LEQUE com o oponente perto e centrado na frente, firme: ataque", estado_atual());
+  }
   // contato na frente: ataque na hora
   largadaComOponente(0x04, 0); passo(100);
   oponente(true, 10, 500); P.op.contato = true; passo(4);

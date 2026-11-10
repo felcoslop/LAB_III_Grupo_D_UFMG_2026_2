@@ -235,6 +235,28 @@ jobs:
         run: |
           python teste/sim/roda_lutas.py teste/sim/luta --sementes 8 --dips 1,2,4 --fora --perfil-pela-cor \
             --exige --fantasma-max 3 --csv lutas.csv | tee lutas.txt
+      # religamento dos ToF (hal.cpp): TOF_MUDO deixa o chip respondendo no I2C sem medir (travado) e TOF_CAI tira o
+      # chip do barramento; parado (ESPERA) e na luta, o sensor precisa voltar sozinho, sem reiniciar o robô. Em lutas
+      # normais nenhum sensor bom pode ser religado
+      - name: Religamento dos ToF (travado e caído)
+        run: |
+          falhou=0
+          exige() { if echo "$2" | grep -q "$3"; then echo "ok    $1"; else echo "::error::$1: faltou \"$3\""; echo "$2" | tail -20; falhou=1; fi; }
+          s=$(TOF_MUDO=40,1.0 teste/sim/luta -s 3 -o rapido -p -v -t 6 2>&1)
+          exige "TD travado parado: medida reiniciada" "$s" "TD responde no I2C, mas esta sem medida nova"
+          exige "TD travado parado: XSHUT" "$s" "TD travou"
+          exige "TD travado parado: volta sozinho" "$s" "TD recuperado"
+          s=$(TOF_MUDO=7f,4.2 teste/sim/luta -s 3 -o parado -p -v -t 8 2>&1)
+          for n in FE FC FD LE LD TE TD; do exige "$n travado na contagem: volta sozinho" "$s" "$n recuperado"; done
+          s=$(TOF_MUDO=2,5.0 teste/sim/luta -s 3 -o rapido -v -t 12 2>&1)
+          exige "FE travado na luta: volta sozinho" "$s" "FE recuperado"
+          s=$(TOF_CAI=40,4.0,4.3 teste/sim/luta -s 3 -o parado -p -v -t 8 2>&1)
+          exige "TD fora do I2C: volta sozinho" "$s" "TD recuperado"
+          for o in parado pesado rapido; do for sd in 1 2 3; do
+            r=$(teste/sim/luta -s $sd -o $o -t 30 -v 2>&1 | grep -c "medida reiniciada\|travou\|parou de responder" || true)
+            if [ "$r" != "0" ]; then echo "::error::luta normal ($o, semente $sd): sensor bom religado ($r avisos)"; falhou=1; fi
+          done; done
+          exit $falhou
       # dojô vazio (oponente sumido), com pessoas em volta: a vigia precisa começar e o robô não pode cair
       - name: Dojô vazio (vigia)
         run: |
