@@ -338,6 +338,41 @@ float arena_limite(const Arena& a, float ux, float uy) {
   return maior[ARENA_DISCORDA];
 }
 
+// O mesmo limite em n direções de uma vez (o rastreador pede as 120 direções do mapa a cada passo), com resultado
+// igual ao do arena_limite em cada uma. O ESP32 calcula a raiz em software, e as 64 raízes por direção eram a maior
+// parte do passo do mapa com a localização em uso. Aqui a raiz só sai para a hipótese que pode entrar na lista das
+// maiores: t = uc + raiz(disc) só passa do menor valor m da lista quando disc > (m - uc)^2 (ou quando uc já passa de
+// m). A ordem das hipóteses não muda o resultado, então cada direção começa pela hipótese que deu o maior t na
+// direção vizinha, e quase todas as outras ficam sem raiz.
+void arena_limites(const Arena& a, const float* ux, const float* uy, int n, float* lim) {
+  if (!a.valida || a.sigma > ARENA_SIGMA_DESCARTE) { for (int b = 0; b < n; b++) lim[b] = 1e9f; return; }
+  const float rm = R_DOJO + ARENA_MARGEM_MM, rm2 = rm * rm;
+  float c2[ARENA_AMOSTRA];
+  for (int k = 0; k < ARENA_AMOSTRA; k++) c2[k] = a.ax[k] * a.ax[k] + a.ay[k] * a.ay[k];
+  int k0 = 0;
+  for (int b = 0; b < n; b++) {
+    float maior[ARENA_DISCORDA + 1];
+    for (int q = 0; q <= ARENA_DISCORDA; q++) maior[q] = 0;
+    const float x = ux[b], y = uy[b];
+    int kMaior = k0;
+    for (int j = 0; j < ARENA_AMOSTRA; j++) {
+      int k = j + k0;
+      if (k >= ARENA_AMOSTRA) k -= ARENA_AMOSTRA;
+      float uc = x * a.ax[k] + y * a.ay[k];
+      float disc = uc * uc - c2[k] + rm2;
+      if (!(disc > 0)) continue;
+      float d = maior[ARENA_DISCORDA] - uc;
+      if (d > 0 && disc * 1.0001f < d * d) continue;        // não entra na lista (a folga cobre o arredondamento)
+      float t = uc + sqrtf(disc);
+      if (t > maior[0]) kMaior = k;
+      for (int q = 0; q <= ARENA_DISCORDA; q++)            // os maiores, em ordem decrescente
+        if (t > maior[q]) { float v = maior[q]; maior[q] = t; t = v; }
+    }
+    lim[b] = maior[ARENA_DISCORDA];
+    k0 = kMaior;
+  }
+}
+
 bool arena_fora(const Arena& a, float x, float y) {
   float d = sqrtf(x * x + y * y);
   if (d < 1.0f) return false;

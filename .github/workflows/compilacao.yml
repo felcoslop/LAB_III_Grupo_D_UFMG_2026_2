@@ -257,6 +257,27 @@ jobs:
             if [ "$r" != "0" ]; then echo "::error::luta normal ($o, semente $sd): sensor bom religado ($r avisos)"; falhou=1; fi
           done; done
           exit $falhou
+      # velocidade do I2C escolhida no robô (comando i2c, opção -I do simulador): o modo rápido só entra com o teste de
+      # leitura sem erro e sai sozinho quando um sensor para de responder; o passo do mapa sai logo depois da medida do
+      # sensor central (TEMPOS=1 mostra os tempos da tarefa dos sensores, como o comando tempo do robô)
+      - name: I2C rápido dos ToF e passo do mapa preso ao sensor central
+        run: |
+          falhou=0
+          exige() { if echo "$2" | grep -q "$3"; then echo "ok    $1"; else echo "::error::$1: faltou \"$3\""; echo "$2" | tail -20; falhou=1; fi; }
+          s=$(teste/sim/luta -s 3 -o rapido -I -v -t 8 2>&1)
+          exige "i2c 400 com o teste sem erro: modo rapido ligado" "$s" "I2C dos ToF a 400 kHz: teste sem erro"
+          s=$(I2C_RUIM=50 teste/sim/luta -s 3 -o rapido -I -v -t 8 2>&1)
+          exige "i2c 400 com leitura errada no teste: continua a 100 kHz" "$s" "O barramento continua a 100 kHz"
+          s=$(TEMPOS=1 TOF_CAI=4,5.0,5.4 teste/sim/luta -s 3 -o parado -p -I -v -t 14 2>&1)
+          exige "sensor caido com o modo rapido: o barramento volta para 100 kHz" "$s" "tempos: I2C a 100 kHz"
+          exige "sensor caido com o modo rapido: o sensor volta" "$s" "FC recuperado"
+          s=$(TEMPOS=1 teste/sim/luta -s 5 -o espelho -c claro -d 1 -f -t 30 2>&1)
+          exige "passo do mapa logo depois da medida do sensor central (claro)" "$s" "medida do sensor central lida 0 ms antes do passo"
+          s=$(TEMPOS=1 teste/sim/luta -s 5 -o espelho -c escuro -d 9 -f -t 30 2>&1)
+          exige "passo do mapa logo depois da medida do sensor central (escuro)" "$s" "medida do sensor central lida 0 ms antes do passo"
+          python3 teste/sim/roda_lutas.py teste/sim/luta --sementes 4 --dips 1,2,4 --fora --perfil-pela-cor --extra="-I" \
+            --exige --fantasma-max 3 --csv lutas_i2c.csv | tee lutas_i2c.txt || falhou=1
+          exit $falhou
       # dojô vazio (oponente sumido), com pessoas em volta: a vigia precisa começar e o robô não pode cair
       - name: Dojô vazio (vigia)
         run: |

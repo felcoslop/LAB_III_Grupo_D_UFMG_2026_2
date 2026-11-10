@@ -35,6 +35,10 @@ static float    distToque1 = 0, distToque2 = 0, distLimpa = 0;
 static bool     frenteLimpa = false;
 // fim de luta pela borda (FIM_LUTA_NA_BORDA): oponente na frente na hora da batida e fuga que termina parada
 static bool     opNaBatida = false, fimLuta = false;
+// Saída para dentro (BORDA_SAIDA_MM): fase do AVANCO_BORDA depois da fuga, com o oponente fora de vista
+static bool     saidaDentro = false;
+static float    distSaida0 = 0;        // distância da cinemática no começo do avanço
+static uint32_t tSaida = 0;
 static float    alvoGiro = 0;          // tamanho do GIRO_BORDA em graus (positivo é esquerda)
 static bool     pedidoStart = false;   // start pedido pelo comando "go" (debug ou painel)
 static bool     pedidoAuto = false;    // o pedido de start veio da partida automática (modo autônomo), não do "go"
@@ -175,6 +179,7 @@ static void entra(Estado novo) {
   if (est == ATAQUE) arrancada = false;
   if (est == LEQUE) { tFimLeque = P.t_ms; zigResumo(); }
   if (est == BUSCA) { vigiaLigada = false; vigiaPulso = false; }   // fora da BUSCA não há vigia; ao voltar, ela recomeça parada
+  saidaDentro = false;                                             // a saída para dentro acaba em qualquer troca de estado
   est = novo;
   tEntrada = P.t_ms;
   if (novo == BUSCA) { buscaAvanca = false; tBusca = P.t_ms; buscaNova = true; }
@@ -608,6 +613,22 @@ static void fimDaFuga() {
   } else entra(BUSCA);
 }
 
+// Saída para dentro (pedido do Felipe, 10/11): fuga feita e oponente fora de vista. O robô estava começando a busca a
+// poucos centímetros da faixa, e a varredura girando no eixo levava os sensores de linha de volta ao branco. Antes de
+// procurar, ele avança BORDA_SAIDA_MM de frente: depois do giro da fuga a frente aponta para dentro do dojô, o lado com
+// mais pista livre. O avanço é uma fase do AVANCO_BORDA (saidaDentro), nas três estratégias.
+static void saiParaDentro() {
+#if BORDA_SAIDA_MM > 0
+  if (!fimLuta) {
+    entra(AVANCO_BORDA);
+    saidaDentro = true; distSaida0 = cinematica_dist(); tSaida = P.t_ms;
+    Log.printf("# borda: fuga feita sem o oponente a vista: avanco de %d mm para dentro do dojo antes da busca\n", (int)BORDA_SAIDA_MM);
+    return;
+  }
+#endif
+  fimDaFuga();
+}
+
 // Posição dos sensores de linha da frente (esquerda e direita), para a reta da faixa na memória da borda.
 static void sensoresFrente(float& xl, float& yl, float& xr, float& yr) {
   xl = xr = 90; yl = 60; yr = -60;
@@ -654,6 +675,7 @@ static uint8_t frenteNoBranco() {
 //     roda de dentro parada, que é o movimento que menos joga o canto de trás para fora;
 //   - frente e trás em lados opostos (robô atravessado na faixa): giro direto para o centro.
 static void decideFuga() {
+  saidaDentro = false;                   // borda no meio da saída para dentro: fuga normal
   bool fe = false, fd = false, te = false, td = false;
   for (uint8_t i = 0; i < N_BORDA; i++) {
     if (!(P.borda.mascara & (1u << i))) continue;
@@ -799,10 +821,20 @@ static float    flAlvo = 0;             // giro que põe a frente para o centro 
 static int8_t   flVarreSentido = 1;     // primeiro lado da varredura, de frente para o centro
 static uint8_t  flVarreEtapa = 0;       // 0: indo para o primeiro lado; 1: voltando para o outro
 static bool     flViu = false;          // oponente já visto no giro da linha (Log)
-static void flancoNaoAchou(const char* motivo) {
-  Log.printf("# flanco: oponente nao achado (%s): busca no lugar\n", motivo);
+// voltaCentro: giro que põe a frente de novo para o centro do dojô (graus, positivo para a esquerda)
+static void flancoNaoAchou(const char* motivo, float voltaCentro) {
   tBuscaSemCaixa = marca_ms(P.t_ms);
+#if BORDA_SAIDA_MM > 0
+  // o robô está na faixa: a frente volta para o centro do dojô e ele sai para dentro antes de procurar
+  Log.printf("# flanco: oponente nao achado (%s): frente para o centro (%+.0f graus) e avanco para dentro antes da busca\n",
+             motivo, voltaCentro);
+  if (fabsf(voltaCentro) > BORDA_SAIDA_ALINHA_DEG) { entra(GIRO_BORDA); alvoGiro = voltaCentro; }
+  else saiParaDentro();
+#else
+  (void)voltaCentro;
+  Log.printf("# flanco: oponente nao achado (%s): busca no lugar\n", motivo);
   entra(BUSCA);
+#endif
 }
 // Primeiro lado da varredura: o do mapa, com o oponente na metade da frente (os dois lados são varridos de qualquer
 // jeito, e o mapa só muda a ordem); sem isso, o lado de dentro da curva de saída.
@@ -864,7 +896,11 @@ static void flancoLinha() {
     cinematica_comanda(0, constrain(K_MIRA * P.op.angulo, -(float)GIRO_MIRA_MAX_DPS, (float)GIRO_MIRA_MAX_DPS));
     return;
   }
-  if (tf >= FLANCO_MIRA_MAX_MS) { flancoNaoAchou("tempo maximo do giro na linha"); return; }
+  if (tf >= FLANCO_MIRA_MAX_MS) {
+    float rel = cinematica_giro() - flMarco;
+    flancoNaoAchou("tempo maximo do giro na linha", flFase == FL_ALINHA ? flAlvo - rel : -rel);
+    return;
+  }
   if (flFase == FL_ALINHA) {
     float falta = flAlvo - (cinematica_giro() - flMarco);
     if (fabsf(falta) > FLANCO_ALINHA_TOL_DEG) {
@@ -880,7 +916,7 @@ static void flancoLinha() {
   float rel = cinematica_giro() - flMarco;
   int8_t sentido = flVarreEtapa == 0 ? flVarreSentido : -flVarreSentido;
   if (sentido * rel >= FLANCO_VARRE_LADO_DEG) {
-    if (++flVarreEtapa >= 2) { flancoNaoAchou("varredura de frente para o centro"); return; }
+    if (++flVarreEtapa >= 2) { flancoNaoAchou("varredura de frente para o centro", -rel); return; }
     sentido = -sentido;
   }
   cinematica_comanda(0, sentido * (float)GIRO_MIRA_MAX_DPS);
@@ -1255,7 +1291,7 @@ void estados_passo() {
   // A borda tem prioridade máxima em qualquer estado de luta (decideFuga). Durante a fuga a
   // borda continua vigiada: uma quina que volta ao branco no meio do giro (ou um empurrão do
   // oponente) leva de novo à fuga.
-  bool emFuga = est == RECUO || est == AVANCO_BORDA || est == SAIDA_LATERAL ||
+  bool emFuga = est == RECUO || (est == AVANCO_BORDA && !saidaDentro) || est == SAIDA_LATERAL ||
                 (est == GIRO_BORDA && P.borda.frente && P.borda.tras);
 #if ANTI_TRAVA
   // a manobra recua (ré até a borda de trás) cuida dessa borda: a saída dela já é para a frente
@@ -1553,10 +1589,19 @@ void estados_passo() {
     }
 
     case AVANCO_BORDA:                               // o robô avança enquanto a traseira vê branco
+      if (saidaDentro) {
+        // saída para dentro: reto com a frente para dentro do dojô, vigiando o oponente; a borda leva à fuga normal
+        // (regra da borda acima, que vale nesta fase)
+        if (P.op.visto)   { decideComOponente(); break; }
+        if (P.op.contato) { entra(ATAQUE); break; }
+        cinematica_comanda(BORDA_SAIDA_VEL_MMS, 0);
+        if (cinematica_dist() - distSaida0 >= BORDA_SAIDA_MM || P.t_ms - tSaida >= T_BORDA_SAIDA_MAX_MS) fimDaFuga();
+        break;
+      }
       cinematica_comanda(VEL_MAX_MMS, 0, PERFIL_BORDA);
       if (P.borda.frente) { entra(GIRO_BORDA); preparaGiro(); break; } // a frente também chegou: hora de girar
       if (P.borda.tras) tBordaLimpa = P.t_ms;
-      else if (P.t_ms - tBordaLimpa >= T_RECUO_EXTRA_MS) fimDaFuga();   // já de frente para dentro do dojô
+      else if (P.t_ms - tBordaLimpa >= T_RECUO_EXTRA_MS) saiParaDentro();   // já de frente para dentro do dojô
       break;
 
     case SAIDA_LATERAL: {                            // borda em um lado: curva para dentro, roda de dentro parada
@@ -1580,7 +1625,7 @@ void estados_passo() {
       cinematica_comanda(0, sentido * GIRO_BORDA_DPS);
       // no fim de luta o giro vai até o fim: o oponente já caiu, e o que os ToF virem agora é gente em volta
       if (P.op.visto && !fimLuta)                              decideComOponente();
-      else if (fabsf(cinematica_giro()) >= fabsf(alvoGiro) - 10 || t >= T_GIRO_BORDA_MAX_MS) fimDaFuga();
+      else if (fabsf(cinematica_giro()) >= fabsf(alvoGiro) - 10 || t >= T_GIRO_BORDA_MAX_MS) saiParaDentro();
       break;
     }
 

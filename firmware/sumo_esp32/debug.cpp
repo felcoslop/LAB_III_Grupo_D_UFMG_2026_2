@@ -80,7 +80,8 @@ static void ajuda() {
   Log.println(F("# calpista on|off    janelas de minimo/maximo da borda para a calibracao de pista do painel"));
   Log.println(F("# bordalim NOME LIM [PRETO BRANCO]  grava o limiar da borda (mV) calculado pelo painel"));
   Log.println(F("# init               tenta religar sensores que falharam (robo parado)"));
-  Log.println(F("# tempo              duracao do ciclo (atual e pior caso)"));
+  Log.println(F("# tempo              duracao do ciclo, tempos dos ToF e do mapa (robo parado e ultima luta)"));
+  Log.println(F("# i2c [400|100]      velocidade do I2C dos ToF: 400 testa e liga o modo rapido, 100 volta (gravado no robo)"));
   Log.println(F("# cin                modelo das rodas: velocidade, giro, feed-forward e parada"));
   Log.println(F("# mov V W MS [F]     teste parado: V mm/s e W graus/s por MS ms (ate 3000); F: 1 ignora a linha, 2 sem texto, 3 os dois"));
   Log.println(F("# giro | giro real G escala do giro: depois de mov 0 360 1000, G = graus que o robo girou de verdade (grava)"));
@@ -145,6 +146,29 @@ static void lista() {
 
 // Comando scan: busca de dispositivos no barramento I2C. O laço testa todos os endereços e, quando algum
 // responde, tenta achar o nome dele na tabela TOF.
+// Tempos da tarefa dos sensores (comando tempo): robô parado, desde o último comando, e a última luta
+static void tempoToF(bool luta) {
+  TofTempos t;
+  const char* onde = luta ? "ultima luta" : "robo parado";
+  if (!tof_tempos(luta, t)) {
+    if (luta) Log.println(F("# ToF na ultima luta: nenhuma luta desde o boot"));
+    return;
+  }
+  Log.printf("# ToF, %s (%.1f s, I2C a %lu kHz agora): leitura dos sensores em %u%% do tempo | %lu us de I2C por medida (pior %lu) | medidas/s:",
+             onde, t.ms * 0.001f, (unsigned long)(tof_i2c_hz() / 1000), (unsigned)t.i2cPct,
+             (unsigned long)t.usMedida, (unsigned long)t.usMedidaMax);
+  uint16_t pior = 0;
+  for (uint8_t i = 0; i < N_TOF; i++) {
+    Log.printf(" %s %.0f", TOF[i].nome, t.hz[i]);
+    if (t.intMaxMs[i] > pior) pior = t.intMaxMs[i];
+  }
+  Log.printf(" | maior intervalo sem medida de um sensor: %u ms\n", (unsigned)pior);
+  if (t.passos)
+    Log.printf("# mapa, %s: passo a cada %u ms (pior %u), custo %lu us (pior %lu) | medida do sensor central lida %u ms antes do passo (pior %u)\n",
+               onde, (unsigned)t.passoMs, (unsigned)t.passoMaxMs, (unsigned long)t.usPasso, (unsigned long)t.usPassoMax,
+               (unsigned)t.idadeMs, (unsigned)t.idadeMaxMs);
+}
+
 static void scan() {
   Log.println(F("# varrendo I2C..."));
   uint8_t n = 0;
@@ -858,8 +882,24 @@ static void executa(char* c) {
     Log.printf(" | no WiFi: %lu", (unsigned long)telemetria_descartes_wifi());
 #endif
     Log.println();
+    tempoToF(false);
+    tempoToF(true);
     P.saude.ciclo_us_max = 0;
     rastreador_us_zera();
+    tof_tempos_zera();
+  }
+  else if (!strcmp(c, "i2c")) {
+    Log.printf("# I2C dos ToF a %lu kHz | gravado no robo: %s%s | i2c 400 testa e liga o modo rapido (%lu kHz), i2c 100 volta\n",
+               (unsigned long)(tof_i2c_hz() / 1000), tof_i2c_rapido_gravado() ? "modo rapido" : "normal",
+               tof_i2c_caiu() ? " | o modo rapido saiu por erro de I2C com o robo em uso" : "", (unsigned long)(I2C_RAPIDO_HZ / 1000));
+  }
+  else if (!strcmp(c, "i2c 400") || !strcmp(c, "i2c 100")) {
+    if (estado_atual() != ESPERA) Log.println(F("! pare o robo antes (stop)"));
+    else {
+      bool rapido = c[4] == '4';
+      tof_i2c_pede(rapido);
+      if (rapido) Log.println(F("# I2C: teste do modo rapido em todos os ToF ligados..."));
+    }
   }
   else if (!strcmp(c, "cin"))    cin();
   else if (!strcmp(c, "arena"))  arena();
