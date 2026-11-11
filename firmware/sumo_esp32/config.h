@@ -1017,11 +1017,14 @@ inline Ajustes& ajustes() {
 #define MANOBRA_PERDE_MS     500
 // Fan out: a busca oscila o rumo de um lado para o outro e avança devagar, varrendo com os
 // sensores da frente uma faixa larga; a chegada no oponente é em zigue-zague (abaixo).
-#define FAN_AMPL_DEG         45
+#define FAN_AMPL_DEG         45     // sem uso: a amplitude da oscilação vem de BUSCA_VARRE_DEG
 #define FAN_GIRO_DPS         260
 #define FAN_VEL_MMS          140
 #define FAN_LIVRE_MIN_MM     200    // com menos espaço que isso à frente, o leque não avança
-// Aberturas: quando os 5 s acabam com o oponente à vista, cada estratégia chega nele de um jeito.
+// Aberturas: quando os 5 s acabam com o oponente à vista, cada estratégia chega nele de um jeito. De fábrica, as três têm
+// largada própria, mais abaixo (RUSH_FRENTE no Rush, FLANCO_LARGADA_LINHA no Flank, ZIG_MODO 3 no Fan out). As aberturas
+// descritas aqui (abertura() em estados.cpp) só valem com essas largadas desligadas: o arco do Flank, por exemplo, só com
+// FLANCO_LARGADA_LINHA 0.
 // O Rush vai direto. O Flank sai num arco em velocidade alta, mirando ABERTURA_FLANCO_DEG ao lado do oponente,
 // mesmo com ele vindo rápido, e fecha pela lateral dele a FLANCO_FECHA_MM. Até 03/11 o arco mirava 75 graus ao
 // lado: com o rumo tão aberto, a velocidade caía para 35% e o giro ia no máximo, o robô praticamente girava no lugar,
@@ -1030,8 +1033,9 @@ inline Ajustes& ajustes() {
 // O Fan out abre em zigue-zague (estado LEQUE, abaixo). No dojô de 77 cm os dois robôs se veem logo na largada,
 // então sem as aberturas as três estratégias faziam a mesma coisa.
 #define ABERTURA_ANG_MAX_DEG  60    // oponente além deste ângulo na largada: a mira vem antes
-// Arrancada do Rush (pedido do Felipe, 04/11): o robô sempre larga de frente para o adversário, então no Rush, quando
-// os 5 s acabam, ele vai reto com tudo, sem girar e sem parar, até encostar no oponente, até a borda (a fuga normal) ou
+// Arrancada do Rush (pedido do Felipe, 04/11), desligada desde 10/11: no lugar dela vale a largada pela frente, abaixo.
+// Com RUSH_ARRANCADA 1, como o robô sempre larga de frente para o adversário, no Rush, quando os 5 s acabam, ele vai
+// reto com tudo, sem girar e sem parar, até encostar no oponente, até a borda (a fuga normal) ou
 // até um oponente ficar confirmado sem interrupção por RUSH_CONFIRMA_MS (qualquer sensor; leitura solta de lado ou de
 // trás não vira giro). A correção de giro só vale com o sensor central vendo o oponente centrado (até 7 graus). Depois de
 // qualquer uma dessas, a luta segue normal. Antes, um oponente não visto nos 5 s levava à busca (giro no eixo) e uma
@@ -1043,7 +1047,7 @@ inline Ajustes& ajustes() {
 // primeiro acha o adversário, acerta a frente nele (a mira) e vai reto. O adversário larga sempre na frente: só conta o
 // oponente visto a até RUSH_FRENTE_ANG_DEG da linha de largada, e leitura de trás não vira giro para trás. Sem ele à
 // vista, a procura é uma varredura parada, sem sair do lugar, de RUSH_VARRE_DEG para cada lado da linha de largada: com
-// os ToF da frente a 17 graus e o cone de 25, os 60 graus cobrem uns 180 graus de visão na frente. Depois de
+// os ToF da frente a 20 graus e o cone de 25, os 60 graus cobrem uns 180 graus de visão na frente. Depois de
 // RUSH_FRENTE_MAX_MS sem achar ninguém na frente, a busca normal assume. 0 desliga.
 #ifndef RUSH_FRENTE
 #define RUSH_FRENTE           1
@@ -1055,7 +1059,7 @@ inline Ajustes& ajustes() {
 #define RUSH_ARRANCADA_MAX_MS 2000   // segurança: a arrancada acaba nesse tempo (o dojô de 77 cm cruza em uns 1,6 s)
 // Fim da arrancada sem oponente à frente: depois de RUSH_LIVRE_MM sem ver o oponente, a fração RUSH_VEL_FIM da velocidade,
 // para o robô parar na faixa do outro lado. Largando atrás da linha Shikiri, de frente para o centro, a faixa do outro
-// lado fica a uns 43 a 55 cm de andar; 30 cm com tudo deixam folga para a frenagem. Com o oponente visto, segue com tudo.
+// lado fica a uns 43 a 55 cm de andar; 20 cm com tudo deixam folga para a frenagem. Com o oponente visto, segue com tudo.
 #ifndef RUSH_LIVRE_MM
 #define RUSH_LIVRE_MM         200   // 200 (eram 300 até 10/11, 30% a menos): no dojô, com 300 o robô chegava na faixa com tudo
 #endif
@@ -1094,11 +1098,11 @@ inline Ajustes& ajustes() {
                                         // o arco do meio da luta só volta depois do primeiro contato (Felipe, 10/11)
 #define FLANCO_SEM_CAIXA_MS      1500
 // Zigue-zague do Fan out (estado LEQUE): a abertura preferida do autor do Sumo Robot Blackbook (capítulo 11), feita de
-// primitivas medidas, com os sensores lidos o tempo todo (capítulo 10). O lado da primeira perna é sorteado na largada,
-// para o caminho não ser previsível. Dois jeitos (ZIG_MODO), comparados no simulador de combate contra o firmware
-// anterior, 300 lutas largando de frente (teste/README.md, 30/10):
-//   2 (padrão) pernas fechadas: em cada perna o rumo pedido é o oponente mais ZIG_DESVIO_DEG para um lado, corrigido a
-//     cada volta do loop, e a perna acaba pela distância andada (a primeira tem meia perna, para o caminho ficar
+// primitivas medidas, com os sensores lidos o tempo todo (capítulo 10). O lado da primeira perna vem de ZIG_LADO (esquerda
+// de fábrica; 0 sorteia na largada, para o caminho não ser previsível). Três jeitos (ZIG_MODO); os modos 1 e 2 foram
+// comparados no simulador de combate contra o firmware anterior, 300 lutas largando de frente (teste/README.md, 30/10):
+//   2 (padrão até 09/11) pernas fechadas: em cada perna o rumo pedido é o oponente mais ZIG_DESVIO_DEG para um lado,
+//     corrigido a cada volta do loop, e a perna acaba pela distância andada (a primeira tem meia perna, para o caminho ficar
 //     simétrico em volta da linha até o oponente). A frente nunca abre mais que o desvio, e perto dele o ataque é
 //     direto. Com 15 graus e ataque a 200 mm: 148 vitórias e nenhuma derrota (o Fan out anterior, de 30 graus trocando
 //     a cada 200 ms: 125 e 1; o Rush: 156 e 0). Quanto menor o desvio, mais perto do Rush: 30 graus, 123 vitórias;
@@ -1115,16 +1119,20 @@ inline Ajustes& ajustes() {
 //     77 derrotas; com estes valores (pivô de 25 graus, retas de 40 e 100 mm e virando de frente para a investida),
 //     111 e 4. Fica para o teste no dojô de verdade (#define ZIG_MODO 1, ou -DZIG_MODO=1 na compilação).
 //   3 (padrão desde 09/11, pedido do Felipe) zigue-zague em volta da linha de largada, como o livro descreve: o robô larga
-//     mais ou menos no centro, de frente para o adversário, e a linha da largada é a referência. Pivô para a diagonal da
-//     frente de um lado (ZIG_DIAG_DEG da linha), reta até ficar ZIG_LATERAL_MM para esse lado, contrapulso, pivô para a
-//     diagonal do outro lado, reta que volta à linha e passa ZIG_LATERAL_MM para o outro lado, e assim por diante, sempre
-//     com as rodas em 100%. O rumo de cada perna é fixo (a linha mais ou menos a diagonal): no modo 2 ele seguia o
-//     ângulo medido do oponente a cada volta, e no robô a oscilação dessa medida deixava a frente virando sem parar. As
-//     ZIG_PERNAS pernas saem inteiras, sem olhar o oponente visto nem a caixa do mapa (10/11, pedido do Felipe: o
-//     zigue-zague independente, completo); só o contato, um ToF colado na frente ou uma medida de sensor a até
-//     ZIG_PERTO_MM na frente levam ao ataque antes. Com as pernas feitas, o oponente visto leva à mira e ao ataque e,
-//     sem ele, à busca. Seguranças: ZIG3_T_MAX_MS, ZIG_FRENTE_MAX_MM à frente da largada e a borda a menos de
-//     ZIG_LIVRE_MIN_MM na frente. No modo 3 não há zigue-zague no meio da luta (ZIG_NA_LUTA vale só para os modos 1 e 2).
+//     mais ou menos no centro, de frente para o adversário, e a linha da largada é a referência. Se o oponente é visto na
+//     largada a até ZIG_REF_MAX_DEG da frente, a linha de referência aponta para ele (o zigue-zague se fecha em volta do
+//     caminho até o adversário); sem oponente visto, a linha é o rumo da largada e o zigue-zague sai igual, para a frente.
+//     Pivô para a diagonal da frente de um lado (ZIG_DIAG_DEG da linha), reta até ficar ZIG_LATERAL1_MM (a primeira perna)
+//     ou ZIG_LATERAL_MM para esse lado, contrapulso, pivô para a diagonal do outro lado, reta que volta à linha e passa
+//     ZIG_LATERAL_MM para o outro lado, e assim por diante, sempre com as rodas em 100%. O rumo de cada perna é fixo (a
+//     linha mais ou menos a diagonal, medida uma vez só, na largada): no modo 2 ele seguia o ângulo medido do oponente a
+//     cada volta, e no robô a oscilação dessa medida deixava a frente virando sem parar. As ZIG_PERNAS pernas saem
+//     inteiras, sem olhar o oponente visto nem a caixa do mapa (10/11, pedido do Felipe: o zigue-zague completo, sem
+//     depender do oponente durante as pernas; ele só entra na linha de referência, na largada); só o contato, um ToF
+//     colado na frente ou uma medida de sensor a até ZIG_PERTO_MM na frente levam ao ataque antes. Com as pernas feitas,
+//     o oponente visto leva à mira e ao ataque e, sem ele, à busca. Seguranças: ZIG3_T_MAX_MS, ZIG_FRENTE_MAX_MM à frente
+//     da largada e a borda a menos de ZIG_LIVRE_MIN_MM na frente. No modo 3 não há zigue-zague no meio da luta
+//     (ZIG_NA_LUTA vale só para os modos 1 e 2).
 #ifndef ZIG_MODO
 #define ZIG_MODO              3
 #endif
@@ -1133,8 +1141,8 @@ inline Ajustes& ajustes() {
 #endif
 #ifndef ZIG_LATERAL_MM
 #define ZIG_LATERAL_MM        40    // modo 3: quanto o robô sai para cada lado da linha (a primeira perna só sai dela).
-                                    // 40 (eram 100 até 10/11): as 4 pernas a 45 graus andam 7 x 40 = 28 cm para a
-                                    // frente, e cabem antes da faixa do outro lado
+                                    // 40 (eram 100 até 10/11): as 4 pernas a 45 graus andam 15 + 55 + 80 + 80 = 230 mm
+                                    // para a frente, e cabem antes da faixa do outro lado
 #endif
 #ifndef ZIG_LATERAL1_MM
 #define ZIG_LATERAL1_MM       15    // modo 3: quanto a primeira perna sai da linha. 15 (era ZIG_LATERAL_MM até 10/11): no
@@ -1169,7 +1177,7 @@ inline Ajustes& ajustes() {
 #define ZIG_LIVRE_MIN_MM      180   // modo 3: borda (pela localização) mais perto que isso na frente: fim do zigue-zague
 #define ZIG3_T_MAX_MS         4000  // modo 3: segurança, o zigue-zague inteiro não passa disso
 #define ZIG3_PIVO_MAX_MS      500   // modo 3: segurança de cada pivô (90 graus levam uns 0,25 s)
-#define ZIG3_RETA_MAX_MS      1200  // modo 3: segurança de cada reta (a perna de 28 cm leva uns 0,7 s)
+#define ZIG3_RETA_MAX_MS      1200  // modo 3: segurança de cada reta (a maior perna, 80 mm para o lado, anda uns 113 mm em uns 0,3 s)
 #define ZIG3_CORRIGE_DPS      60    // modo 3: correção máxima de giro na reta, para manter o rumo da perna
 #define ZIG_DESVIO_DEG        30    // modo 2: rumo de cada perna, para um lado do oponente
 #define ZIG_PERNA_MM          100   // modo 2: comprimento de cada perna (a primeira tem a metade)

@@ -1,6 +1,6 @@
 # CAD final do robô: STEP dividido em um STL por objeto
 
-O projeto mecânico entregou o STEP final da montagem (`LAB3-Modelagem_2.step`, 48,5 MB). A árvore dele tem 25 objetos no primeiro nível, na mesma ordem e com os mesmos nomes da árvore do FreeCAD: Base, Frente1, Frente2, Lateral_R, Lateral_L, Roda_Motor_D, Roda_Motor_L, Haste_L, Haste_R, Topo, Suporte_R, Suporte_L, os quatro Linha_*, os sete suportes de sensor SS_*, a extensora do ESP32 e o ESP32. Esta pasta guarda um STL para cada um desses objetos (9.7 MB no total). O FreeCAD mostra `Linha_L011` e parecidos porque acrescenta um número ao abrir o STEP; os arquivos usam o nome que o objeto tem no STEP.
+O projeto mecânico entregou o STEP final da montagem (`LAB3-Modelagem_2.step`, 48,5 MB). A árvore dele tem 25 objetos no primeiro nível, na mesma ordem e com os mesmos nomes da árvore do FreeCAD: Base, Frente1, Frente2, Lateral_R, Lateral_L, Roda_Motor_D, Roda_Motor_L, Haste_L, Haste_R, Topo, Suporte_R, Suporte_L, os quatro Linha_*, os sete suportes de sensor SS_*, a extensora do ESP32 e o ESP32. Esta pasta guarda um STL para cada um desses objetos (9,7 MB no total). O FreeCAD mostra `Linha_L011` e parecidos porque acrescenta um número ao abrir o STEP; os arquivos usam o nome que o objeto tem no STEP.
 
 Uma montagem (`Roda_Motor_D`, a extensora, o ESP32) ou uma peça de vários sólidos (`Linha_L`, com 11) sai em um arquivo só, como aparece na árvore. O `ferramentas/step_para_stl.py` faz o contrário e abre a montagem em todas as peças soltas, até os parafusos.
 
@@ -17,11 +17,11 @@ Cada STL fica na posição e no referencial do próprio CAD: frente do robô em 
 
 ## Dimensões do conjunto
 
-Com os 25 STL juntos, no referencial do robô, o conjunto vai de x = -31,0 a 118,0 mm (149 mm de comprimento, com a ponta da rampa em 118 mm), de y = -74,5 a 74,5 mm (149 mm de largura) e de z = 0 a 55 mm. Cabe no quadrado de 152 mm da classe com 3 mm de folga em cada eixo; no editor 3D v11 a largura era de 151 mm, com 1 mm de folga.
+Com os 25 STL juntos, no referencial do robô, o conjunto vai de x = -31,0 a 118,0 mm (149 mm de comprimento, com a ponta da rampa em 118 mm), de y = -74,5 a 74,5 mm (149 mm de largura) e de z = 0 a 55 mm. O conjunto cabe no quadrado de 152 mm da classe com 3 mm de folga em cada eixo; no editor 3D v11 a largura era de 151 mm, com 1 mm de folga.
 
 ## Peças para impressão 3D (17)
 
-O STEP não diz o material. As dez primeiras seguem o PLA do chassi do grupo, e os sete suportes SS_* são os suportes de sensor do projeto mecânico. O volume somado é de 189.5 cm³ (cerca de 235 g de PLA maciço, com 1,24 g/cm³; a massa real depende do preenchimento), o que ajuda a fechar o limite de 1000 g do robô.
+O STEP não diz o material. As dez primeiras seguem o PLA do chassi do grupo, e os sete suportes SS_* são os suportes de sensor do projeto mecânico. O volume somado é de 189,5 cm³ (cerca de 235 g de PLA maciço, com 1,24 g/cm³; a massa real depende do preenchimento), o que ajuda a fechar o limite de 1000 g do robô.
 
 | Arquivo | O que é | Caixa no referencial do CAD (mm) | Triângulos | Volume (cm³) |
 |---|---|---|---|---|
