@@ -27,6 +27,7 @@ void        estados_passo();          // uma chamada por volta do loop, depois d
 void        estados_iniciar();        // mesmo efeito do botão de start (comando "go")
 void        estados_parar();          // retorno para ESPERA (comando "stop")
 bool        estados_largada_sem_re(); // trava da largada: primeiros LARGADA_SEM_RE_MS da luta, só para a frente ou girando
+void        estados_rush_frente(bool liga); // liga ou desliga a largada do Rush pela frente (RUSH_FRENTE), sem gravar (testes)
 void        estados_arrancada(bool liga);  // liga ou desliga a arrancada do Rush (RUSH_ARRANCADA), sem gravar (testes)
 bool        estados_em_arrancada();   // true durante a arrancada do Rush
 void        estados_flanco_linha(bool liga);  // liga ou desliga a abertura do Flank até a linha (FLANCO_LARGADA_LINHA), sem gravar

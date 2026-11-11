@@ -1037,8 +1037,20 @@ inline Ajustes& ajustes() {
 // qualquer uma dessas, a luta segue normal. Antes, um oponente não visto nos 5 s levava à busca (giro no eixo) e uma
 // leitura falsa de lado levava à mira (giro), e o ataque que perdia o oponente parava para procurar. 0 desliga.
 #ifndef RUSH_ARRANCADA
-#define RUSH_ARRANCADA        1
+#define RUSH_ARRANCADA        0     // 0 desde 10/11 (pedido do Felipe): no lugar da arrancada cega, a largada pela frente, abaixo
 #endif
+// Largada do Rush pela frente (RUSH_FRENTE, pedido do Felipe em 10/11, com os 7 sensores): quando os 5 s acabam, o robô
+// primeiro acha o adversário, acerta a frente nele (a mira) e vai reto. O adversário larga sempre na frente: só conta o
+// oponente visto a até RUSH_FRENTE_ANG_DEG da linha de largada, e leitura de trás não vira giro para trás. Sem ele à
+// vista, a procura é uma varredura parada, sem sair do lugar, de RUSH_VARRE_DEG para cada lado da linha de largada: com
+// os ToF da frente a 17 graus e o cone de 25, os 60 graus cobrem uns 180 graus de visão na frente. Depois de
+// RUSH_FRENTE_MAX_MS sem achar ninguém na frente, a busca normal assume. 0 desliga.
+#ifndef RUSH_FRENTE
+#define RUSH_FRENTE           1
+#endif
+#define RUSH_VARRE_DEG        60
+#define RUSH_FRENTE_ANG_DEG   90
+#define RUSH_FRENTE_MAX_MS    8000
 #define RUSH_CONFIRMA_MS      250
 #define RUSH_ARRANCADA_MAX_MS 2000   // segurança: a arrancada acaba nesse tempo (o dojô de 77 cm cruza em uns 1,6 s)
 // Fim da arrancada sem oponente à frente: depois de RUSH_LIVRE_MM sem ver o oponente, a fração RUSH_VEL_FIM da velocidade,
