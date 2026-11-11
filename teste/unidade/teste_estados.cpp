@@ -700,7 +700,7 @@ int main() {
       oponente(true, (k % 2 ? 15.0f : -15.0f), 500); P.op.aproximacao = 0;
       passo();
       float d = cinematica_dist(), a = (cinematica_giro() - ref) * (float)DEG_TO_RAD;
-      x += (d - dAnt) * cosf(a); y += (d - dAnt) * sinf(a); dAnt = d;
+      x += (d - dAnt) * ZIG_DIST_ESCALA * cosf(a); y += (d - dAnt) * ZIG_DIST_ESCALA * sinf(a); dAnt = d;   // em mm de verdade (ZIG_DIST_ESCALA)
       float rumo = fabsf(cinematica_giro() - ref);
       if (rumo > rumoMax) rumoMax = rumo;
       // perna: as duas rodas para a frente; o lado da perna é o sinal do rumo em relação à linha
