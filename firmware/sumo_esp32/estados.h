@@ -8,7 +8,8 @@
 enum Estado : uint8_t {
   ESPERA,        // parado, aguardando o start
   CONTAGEM,      // 5 s parado, como manda a regra
-  BUSCA,         // ninguém à vista: volta ao centro do dojô e procura (giro ou leque, conforme a estratégia)
+  BUSCA,         // ninguém à vista: volta ao centro do dojô e procura (giro ou leque, conforme a estratégia); a largada do Rush
+                 // pela frente (RUSH_FRENTE) também roda aqui, como varredura parada no lugar até achar o oponente na frente
   MIRA,          // oponente visto fora do centro: correção do ângulo
   ATAQUE,        // oponente centrado: o robô empurra com o torque todo
   FLANCO,        // estratégia Flank: curva para chegar pela lateral do oponente
@@ -18,7 +19,8 @@ enum Estado : uint8_t {
   GIRO_BORDA,    // giro para o centro do dojô sem deixar de vigiar o oponente
   AVANCO_BORDA,  // borda atrás (robô sendo empurrado): o robô avança enquanto vê branco e mais uma folga
   SAIDA_LATERAL, // borda em um lado inteiro: curva para dentro apoiada na roda de dentro
-  LEQUE,         // estratégia Fan out: chegada no oponente em zigue-zague (config.h ZIG_*), de um lado para o outro dele
+  LEQUE,         // estratégia Fan out: chegada no oponente em zigue-zague (config.h ZIG_*): no modo 3 (padrão), em volta da
+                 // linha de largada, que aponta para o oponente se ele é visto na largada; nos modos 1 e 2, de um lado para o outro dele
   N_ESTADOS      // quantidade de estados, usada no tamanho do vetor de nomes
 };
 
@@ -52,8 +54,8 @@ float       estados_alinha_erro();    // graus até o oponente na última decis�
 uint16_t    estados_alinha_restante_s();
 uint16_t    estados_alinha_pulsos();  // pulsos de giro dados desde que ligou
 float       estados_alinha_giro();    // giro estimado desde que ligou, graus (positivo é esquerda)
-uint16_t    estados_alinha_limite();
-bool        estados_vigia();          // true com a BUSCA em vigia (dojô vazio: parado, varrendo o setor da frente)  // limite do giro de cada lado na demonstração (ALINHA_GIRO_MAX_DEG); 0 na contagem (que busca)
+uint16_t    estados_alinha_limite();  // limite do giro de cada lado na demonstração (ALINHA_GIRO_MAX_DEG); 0 na contagem (que busca)
+bool        estados_vigia();          // true com a BUSCA em vigia (dojô vazio: parado, varrendo o setor da frente)
 // Localização do dojô em uso: confiável e sem contradição recente com a borda (ARENA_DUVIDA_MS no config.h)
 bool        estados_arena_ok();
 Estado      estado_atual();

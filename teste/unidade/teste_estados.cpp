@@ -546,8 +546,10 @@ int main() {
   confere(trocou, "FAN_OUT: o sentido do giro troca (leque de um lado para o outro)", trocou);
   confere(avancou, "FAN_OUT: o robo avanca devagar durante o leque", avancou);
 
-  // Aberturas: com o oponente à vista quando os 5 s acabam, vindo rápido de frente, cada estratégia
-  // chega de um jeito. Rush vai direto, Flank sai em arco largo, Fan out vai em zigue-zague.
+  // Aberturas (abertura() em estados.cpp, com a largada do Rush pela frente e a abertura do Flank até a linha desligadas
+  // neste ponto; as duas têm blocos próprios, antes e depois deste): com o oponente à vista quando os 5 s acabam, vindo
+  // rápido de frente, cada estratégia chega de um jeito. Rush vai direto, Flank sai em arco largo, Fan out vai em
+  // zigue-zague.
   auto largadaComOponente = [&](uint8_t chave, float aprox = 600) {
     dip = chave; estados_parar(); semBorda(); oponente(false, 0); P.arena = Arena{};
     passo(40);

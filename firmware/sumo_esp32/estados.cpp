@@ -876,9 +876,8 @@ static void flancoLinha() {
       return;
     }
     // Giro sempre para dentro, o lado contrário ao da curva de saída (Felipe, 05/11), até a frente ficar para o centro do
-    // dojô: o tamanho vem da localização quando ela concorda com o lado; sem isso, ANG_GIRO_BORDA (135 graus). Largando
-    // a 30 cm do centro, de frente para o oponente, a curva de 50 graus e a reta chegam na faixa com o centro a uns 127
-    // graus para o lado de dentro.
+    // dojô: o tamanho vem da localização quando ela concorda com o lado; sem ela, ANG_GIRO_BORDA (135 graus). Com a
+    // localização, o giro é a direção do centro do dojô (P.arena.ang), que depende da largada e de FLANCO_LARGADA_ABRE_DEG.
     bool loc = arenaOk() && P.arena.ang * -ladoFlanco > 45;
     float tam = loc ? constrain(fabsf(P.arena.ang), 45.0f, 180.0f) : (float)ANG_GIRO_BORDA;
     flAlvo = -ladoFlanco * tam;
@@ -962,6 +961,10 @@ static void flanco(uint32_t t) {
 // a partir de onde o oponente está agora (ele pode ter andado). Os sensores são lidos o tempo todo (capítulo 10):
 // oponente encostado ou centrado perto vira ataque na hora, colado atrás vira ataque de ré, e a borda (decideFuga)
 // vem antes de tudo, como em qualquer estado. No fim, a escolha normal: sensor de lado gira, sensor da frente avança.
+// Este texto descreve os modos 1 e 2 (ZIG_MODO, config.h; o 2 usa pernas fechadas no lugar das primitivas). O modo 3, o
+// padrão, faz o zigue-zague em volta da linha de largada (ela vai até o oponente visto na largada a até ZIG_REF_MAX_DEG
+// da frente) com as pernas inteiras, sem olhar o oponente: só o contato, um ToF colado na frente ou uma medida a até
+// ZIG_PERTO_MM encerram antes (z3Acompanha e leque, abaixo).
 enum : uint8_t { ZIG_GIRO1, ZIG_FREIO1, ZIG_RETA1, ZIG_FREIO2, ZIG_GIRO2, ZIG_FREIO3, ZIG_RETA2, ZIG_FREIO4, ZIG_FIM };
 // fases do ZIG_MODO 3, repetidas a cada perna: pivô para a diagonal, contrapulso, reta até o lado, contrapulso
 enum : uint8_t { Z3_GIRO, Z3_FREIO_G, Z3_RETA, Z3_FREIO_R };
