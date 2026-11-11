@@ -1045,7 +1045,7 @@ inline Ajustes& ajustes() {
 // para o robô parar na faixa do outro lado. Largando atrás da linha Shikiri, de frente para o centro, a faixa do outro
 // lado fica a uns 43 a 55 cm de andar; 30 cm com tudo deixam folga para a frenagem. Com o oponente visto, segue com tudo.
 #ifndef RUSH_LIVRE_MM
-#define RUSH_LIVRE_MM         90    // 90 (eram 300 até 10/11): no dojô, com 300 o robô chegava na faixa com tudo
+#define RUSH_LIVRE_MM         200   // 200 (eram 300 até 10/11, 30% a menos): no dojô, com 300 o robô chegava na faixa com tudo
 #endif
 #define RUSH_VEL_FIM          0.5f
 #define ABERTURA_FLANCO_DEG   25
