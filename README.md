@@ -573,7 +573,7 @@ Os ajustes ficam no `config.h`, comentados um por um. Os principais:
 | `BORDA_MEM_*` | | memória da borda da frente |
 | `FIM_LUTA_NA_BORDA` e `FIM_DOIS_SENSORES` | 0 e 0 | valor de fábrica do fim de luta pela borda |
 | `RUSH_ARRANCADA` e `RUSH_CONFIRMA_MS` | 1 e 250 | arrancada reta do Rush na largada, até o contato, a borda ou o oponente confirmado por 250 ms (0 desliga) |
-| `RUSH_LIVRE_MM` e `RUSH_VEL_FIM` | 90 e 0,5 | arrancada sem ver o oponente: depois de 9 cm pelo modelo (eram 30 cm até 10/11, e no dojô o robô chegava na faixa com tudo), metade da velocidade até a faixa do outro lado, para o robô conseguir parar nela (05/11: largando na ponta, com o oponente fora do caminho, ele chegava na faixa com tudo e saía) |
+| `RUSH_LIVRE_MM` e `RUSH_VEL_FIM` | 200 e 0,5 | arrancada sem ver o oponente: depois de 20 cm pelo modelo (eram 30 cm até 10/11, e no dojô o robô chegava na faixa com tudo), metade da velocidade até a faixa do outro lado, para o robô conseguir parar nela (05/11: largando na ponta, com o oponente fora do caminho, ele chegava na faixa com tudo e saía) |
 | `LARGADA_SEM_RE_MS` | 1000 | trava da largada: no primeiro segundo da luta, sem ré fora da fuga da borda (0 desliga) |
 | `TOF_RETRY_LUTA_MS` | 250 | na luta, nova tentativa de religar um ToF que caiu, um sensor por vez (0 desliga) |
 | `TOF_RETRY_MAX_MS`, `TOF_RETRY_TODOS_ATE` e `TOF_BARRAMENTO_TENTATIVAS` | 2000, 2 e 3 | espera dobrada de quem não volta, tentativa em todos com até 2 sensores funcionando e I2C do zero depois de 3 rodadas com todos fora |
