@@ -1073,8 +1073,8 @@ inline Ajustes& ajustes() {
 #define FLANCO_LARGADA_LINHA     1
 #endif
 #define FLANCO_LARGADA_LADO      1      // 1 esquerda (pedido do Felipe), -1 direita, 0 o lado com mais espaço
-#define FLANCO_LARGADA_ABRE_DEG  70     // 70 (eram 50 até 10/11): no dojô, com 50 a reta ia quase até o outro lado
-#define FLANCO_LARGADA_ABRE_MS   600    // segurança da curva (70 graus levam uns 0,35 s com a roda de dentro parada)
+#define FLANCO_LARGADA_ABRE_DEG  85     // 85 (50 até 10/11, depois 70): no dojô, com 70 a reta ainda chegava numa borda longe
+#define FLANCO_LARGADA_ABRE_MS   600    // segurança da curva (85 graus levam uns 0,42 s com a roda de dentro parada)
 #define FLANCO_LARGADA_RETA_MS   1200   // segurança: a reta acaba nesse tempo mesmo sem ver a linha
 #define FLANCO_LINHA_RE_MM       0      // ré a mais depois de a frente sair da faixa (até 05/11, 50: atrapalhava o giro)
 #define FLANCO_LINHA_RE_MAX_MS   400    // segurança da ré curta
@@ -1139,13 +1139,25 @@ inline Ajustes& ajustes() {
 #ifndef ZIG_LATERAL1_MM
 #define ZIG_LATERAL1_MM       40    // modo 3: quanto a primeira perna sai da linha
 #endif
-// Escala da distância no zigue-zague: quanto o robô anda de verdade para cada mm do modelo das rodas, nas retas curtas
-// com 100% (sem encoder, o modelo não vê a arrancada nem o que o robô ainda desliza depois do contrapulso). Medida no
-// dojô em 10/11: a perna que o modelo dava com 4 cm para a frente andou uns 15 cm, e as 4 pernas chegavam na faixa do
-// outro lado. Com a escala, ZIG_LATERAL_MM e ZIG_FRENTE_MAX_MM valem em mm de verdade, e cada perna vira um pulso
-// curto. COMO AJUSTAR: zigue-zague comprido demais, aumente; curto demais, diminua.
-#ifndef ZIG_DIST_ESCALA
-#define ZIG_DIST_ESCALA       3.5f
+// Pernas por tempo (10/11, pedido do Felipe): sem encoder, a distância estimada nas retas curtas com 100% errava muito
+// (a perna de 4 cm do modelo andava uns 15 cm no dojô, e o zigue-zague parecia a abertura do Flank). Cada perna agora é
+// um pulso de tempo fixo, que o ESP32 mede certo: ZIG_PERNA_MS na primeira (do centro até a diagonal da esquerda) e, nas
+// outras, o tempo que pelo modelo do motor anda o dobro dela (volta ao centro e vai o mesmo tanto para o outro lado; a
+// arrancada de cada perna sai do parado, então o dobro da distância leva menos que o dobro do tempo). O comando zig
+// troca o tempo no terminal, sem gravar, para acertar no dojô. COMO AJUSTAR: zigue-zague comprido, diminua; curto,
+// aumente. 0 volta às pernas pela distância estimada (ZIG_LATERAL1_MM e ZIG_LATERAL_MM).
+#ifndef ZIG_PERNA_MS
+#define ZIG_PERNA_MS          100
+#endif
+// Oponente perto que acaba com o zigue-zague: a medida a até ZIG_PERTO_MM tem de durar ZIG_PERTO_CONFIRMA_MS (duas
+// medidas), para uma leitura falsa solta (chão no cone com o robô inclinado na arrancada) não virar ataque reto até a borda
+#define ZIG_PERTO_CONFIRMA_MS 40
+// Zigue-zague em direção ao oponente (10/11, pedido do Felipe): no fim de cada perna, com o oponente visto por um sensor
+// na metade da frente da linha, a linha do zigue-zague passa a apontar para ele, e as diagonais seguintes saem em volta
+// dele. A linha só muda nas viradas (e não a cada medida, que oscila) e só com sensor vendo (a caixa do mapa não conta).
+// Sem oponente visto, a linha continua a da largada: o zigue-zague sai inteiro, para a frente. 0 desliga.
+#ifndef ZIG_SEGUE
+#define ZIG_SEGUE             1
 #endif
 #ifndef ZIG_PERNAS
 #define ZIG_PERNAS            4     // modo 3: pernas do zigue-zague, 2 para cada lado, feitas sem olhar o oponente
