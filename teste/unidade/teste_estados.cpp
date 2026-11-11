@@ -102,6 +102,7 @@ int main() {
   confere(ANTI_TRAVA_MANOBRA == MT_RECUA, "de fabrica, o empurrao travado sai com a recua (manobra 6)", ANTI_TRAVA_MANOBRA);
   antitrava_define(MT_NENHUMA);                  // os testes de cada manobra escolhem a deles
   estados_arrancada(false);                      // a arrancada do Rush tem o bloco dela, mais abaixo
+  estados_rush_frente(false);                    // a largada do Rush pela frente também
   estados_flanco_linha(false);                   // a abertura do Flank até a linha também
 #endif
 
@@ -321,11 +322,42 @@ int main() {
   confere(estado_atual() == MIRA, "oponente a 140 graus visto so por um ToF de tras: MIRA", estado_atual());
   P.op.mascara = 0;
 
-#if RUSH_ARRANCADA
+#if RUSH_FRENTE
+  {
+    // largada do Rush pela frente: sem o oponente à vista, varredura parada de RUSH_VARRE_DEG para cada lado da linha
+    estados_rush_frente(true); estados_arrancada(false);
+    oponente(false, 0); dip = 0; luta();
+    const float ref = cinematica_giro(), d0 = cinematica_dist();
+    float relMin = 0, relMax = 0; bool parado = true, busca = true;
+    for (int k = 0; k < 1500; k++) {
+      passo(2);
+      float rel = cinematica_giro() - ref;
+      if (rel > relMax) relMax = rel;
+      if (rel < relMin) relMin = rel;
+      if (pwmE * pwmD > 0) parado = false;       // as duas rodas no mesmo sentido: andando
+      if (estado_atual() != BUSCA) busca = false;
+    }
+    confere(busca, "Rush pela frente sem oponente: fica na BUSCA", estado_atual());
+    confere(parado && fabsf(cinematica_dist() - d0) < 15, "Rush pela frente: a varredura nao tira o robo do lugar (mm)", cinematica_dist() - d0);
+    confere(relMax >= RUSH_VARRE_DEG - 5 && relMax <= RUSH_VARRE_DEG + 15 && relMin <= -(RUSH_VARRE_DEG - 5) && relMin >= -(RUSH_VARRE_DEG + 15),
+            "Rush pela frente: varredura de RUSH_VARRE_DEG para cada lado da linha de largada (graus)", relMax - relMin);
+    // leitura de trás (170 graus da linha de largada): não conta, a varredura segue sem girar para trás
+    bool segue = true;
+    for (int k = 0; k < 300; k++) { oponente(true, 170 - (cinematica_giro() - ref), 150); P.op.aproximacao = 0; passo(2); if (estado_atual() != BUSCA) segue = false; }
+    confere(segue && fabsf(cinematica_giro() - ref) <= RUSH_VARRE_DEG + 15, "Rush pela frente: leitura de tras nao vira giro para tras", cinematica_giro() - ref);
+    // oponente na frente, de lado: mira; centrado: ataque
+    oponente(true, 25, 300); P.op.aproximacao = 0; passo(6);
+    confere(estado_atual() == MIRA, "Rush pela frente: oponente visto a 25 graus, mira", estado_atual());
+    oponente(false, 0); luta(); oponente(true, 2, 300); P.op.centrado = true; passo(6);
+    confere(estado_atual() == ATAQUE, "Rush pela frente: oponente centrado na largada, ataque direto", estado_atual());
+    estados_rush_frente(false); oponente(false, 0);
+  }
+#endif
+#if 1
   // arrancada do Rush: reto com tudo na largada, sem girar com leitura solta de lado e sem parar para procurar
   estados_arrancada(true);
   dip = 0; luta();
-  confere(estado_atual() == ATAQUE && estados_em_arrancada(), "Rush: arrancada na largada, mesmo sem ver o oponente", estado_atual());
+  confere(estado_atual() == ATAQUE && estados_em_arrancada(), "Rush com a arrancada ligada: arrancada na largada, mesmo sem ver o oponente", estado_atual());
   passo(100);
   confere(pwmE > 200 && pwmD > 200 && abs(pwmE - pwmD) < 10, "arrancada: reto com tudo, sem giro", pwmE - pwmD);
 #if RUSH_LIVRE_MM > 0

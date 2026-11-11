@@ -96,6 +96,7 @@ int main() {
   cinematica_init(); estados_init(); chave_init(); arena_init();
   P.saude.pronto = true;
   estados_arrancada(false);   // a arrancada do Rush (RUSH_ARRANCADA) tem os testes dela no teste_estados.cpp
+  estados_rush_frente(false); // e a largada do Rush pela frente (RUSH_FRENTE) também: aqui vale a busca normal
   passo(50);
 
   // 1. dojô vazio: nos primeiros segundos, a BUSCA de sempre (gira e dá avanços curtos)

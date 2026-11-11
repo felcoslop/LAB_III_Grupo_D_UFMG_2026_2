@@ -83,6 +83,13 @@ static float    dArrancada = 0;         // distância (cinemática) no começo d
 static bool     arrancadaLenta = false; // arrancada já na velocidade do fim (Log)
 static uint32_t tVistoSeguido = 0;      // começo do oponente visto sem interrupção (0 sem ver)
 void estados_arrancada(bool liga) { arrancadaLigada = liga; if (!liga) arrancada = false; }
+// Largada do Rush pela frente (RUSH_FRENTE): varredura parada em volta da linha de largada até achar o oponente na frente
+static bool     rushFrenteLigada = RUSH_FRENTE;
+static bool     rushFrente = false;     // a procura da largada está em curso (dentro da BUSCA)
+static float    rushRef = 0;            // giro da linha de largada
+static int8_t   rushSentido = 1;        // sentido atual da varredura
+static uint32_t tRushFrente = 0;
+void estados_rush_frente(bool liga) { rushFrenteLigada = liga; if (!liga) rushFrente = false; }
 static bool     flancoLinhaLigada = FLANCO_LARGADA_LINHA;   // abertura do Flank até a linha (testes podem desligar)
 void estados_flanco_linha(bool liga) { flancoLinhaLigada = liga; }
 bool estados_em_arrancada() { return arrancada; }
@@ -178,7 +185,7 @@ static void entra(Estado novo) {
   if (est == FLANCO) { tFimFlanco = P.t_ms; aberturaFlanco = false; }
   if (est == ATAQUE) arrancada = false;
   if (est == LEQUE) { tFimLeque = P.t_ms; zigResumo(); }
-  if (est == BUSCA) { vigiaLigada = false; vigiaPulso = false; }   // fora da BUSCA não há vigia; ao voltar, ela recomeça parada
+  if (est == BUSCA) { vigiaLigada = false; vigiaPulso = false; rushFrente = false; }   // fora da BUSCA não há vigia; ao voltar, ela recomeça parada
   saidaDentro = false;                                             // a saída para dentro acaba em qualquer troca de estado
   est = novo;
   tEntrada = P.t_ms;
@@ -1442,12 +1449,37 @@ void estados_passo() {
           entra(ATAQUE);
           arrancada = true; tArrancada = P.t_ms; tVistoSeguido = 0; dArrancada = cinematica_dist(); arrancadaLenta = false;
           Log.printf("# rush: arrancada reta%s\n", P.op.visto ? "" : " (oponente nao visto na contagem)");
+        } else if (estrategia == RUSH && rushFrenteLigada) {
+          // Rush: acha o oponente na frente, acerta a frente nele e vai reto (RUSH_FRENTE, config.h)
+          rushFrente = true; rushRef = cinematica_giro(); rushSentido = 1; tRushFrente = P.t_ms;
+          Log.printf("# rush: largada pela frente%s\n", P.op.visto ? "" : " (oponente nao visto na contagem: varredura parada)");
         } else if (P.op.visto) abertura();            // quem já está à vista recebe a abertura da estratégia
       }
       break;
 
     case BUSCA:
       led(false);                                    // em luta o LED fica apagado
+      if (rushFrente) {
+        // largada do Rush: só o oponente na metade da frente da linha de largada conta; sem ele, varredura parada
+        float rel = cinematica_giro() - rushRef, aLinha = P.op.angulo + rel;
+        while (aLinha > 180) aLinha -= 360;
+        while (aLinha < -180) aLinha += 360;
+        if (P.op.contato || (P.op.visto && fabsf(aLinha) <= RUSH_FRENTE_ANG_DEG)) {
+          rushFrente = false;
+          Log.printf("# rush: oponente a %+.0f graus da linha de largada, %u ms depois da largada: mira e ataque\n", aLinha,
+                     (unsigned)(P.t_ms - tRushFrente));
+          if (P.op.contato || P.op.centrado) entra(ATAQUE); else entra(MIRA);
+          break;
+        }
+        if (P.t_ms - tRushFrente >= RUSH_FRENTE_MAX_MS) {
+          rushFrente = false;
+          Log.println(F("# rush: ninguem na frente no tempo maximo: busca normal"));
+        } else {
+          if (rel * rushSentido >= RUSH_VARRE_DEG) rushSentido = -rushSentido;
+          cinematica_comanda(0, rushSentido * (float)GIRO_BUSCA_DPS);
+          break;
+        }
+      }
       if (P.op.visto) { decideComOponente(); break; }
       busca();
       break;
