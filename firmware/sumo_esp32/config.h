@@ -1137,8 +1137,15 @@ inline Ajustes& ajustes() {
                                     // frente, e cabem antes da faixa do outro lado
 #endif
 #ifndef ZIG_LATERAL1_MM
-#define ZIG_LATERAL1_MM       15    // modo 3: quanto a primeira perna sai da linha. 15 (era ZIG_LATERAL_MM até 10/11): no
-                                    // dojô a primeira perna andava uns 15 cm para a frente, bem mais que os 6 cm do modelo
+#define ZIG_LATERAL1_MM       40    // modo 3: quanto a primeira perna sai da linha
+#endif
+// Escala da distância no zigue-zague: quanto o robô anda de verdade para cada mm do modelo das rodas, nas retas curtas
+// com 100% (sem encoder, o modelo não vê a arrancada nem o que o robô ainda desliza depois do contrapulso). Medida no
+// dojô em 10/11: a perna que o modelo dava com 4 cm para a frente andou uns 15 cm, e as 4 pernas chegavam na faixa do
+// outro lado. Com a escala, ZIG_LATERAL_MM e ZIG_FRENTE_MAX_MM valem em mm de verdade, e cada perna vira um pulso
+// curto. COMO AJUSTAR: zigue-zague comprido demais, aumente; curto demais, diminua.
+#ifndef ZIG_DIST_ESCALA
+#define ZIG_DIST_ESCALA       3.5f
 #endif
 #ifndef ZIG_PERNAS
 #define ZIG_PERNAS            4     // modo 3: pernas do zigue-zague, 2 para cada lado, feitas sem olhar o oponente

@@ -1078,7 +1078,7 @@ static bool zigPasso(float dt) {
 // linha, então tem a metade), cada uma feita de primitivas com as rodas em 100%: pivô até a diagonal, contrapulso, reta
 // até o lado, contrapulso. A posição vem da cinemática, projetada na linha de largada a cada volta.
 static void z3Acompanha() {
-  float d = cinematica_dist(), dd = d - z3DistAnt, a = (cinematica_giro() - z3Ref) * (float)DEG_TO_RAD;
+  float d = cinematica_dist(), dd = (d - z3DistAnt) * ZIG_DIST_ESCALA, a = (cinematica_giro() - z3Ref) * (float)DEG_TO_RAD;
   z3DistAnt = d;
   z3X += dd * cosf(a); z3Y += dd * sinf(a);
   if (fabsf(z3Y) > z3YMax) z3YMax = fabsf(z3Y);
@@ -1106,7 +1106,7 @@ static bool z3Freio(float dt) {
 // no contrapulso; uma correção pequena de giro segura o rumo da perna (o rumo não olha o oponente)
 static bool z3Reta() {
   float falta = (z3Pernas == 0 ? ZIG_LATERAL1_MM : ZIG_LATERAL_MM) - z3Perna * z3Y, v = cinematica_v_mms();
-  float sobra = v > 0 ? sobraFreio(v) * sinf(ZIG_DIAG_DEG * (float)DEG_TO_RAD) : 0;
+  float sobra = v > 0 ? sobraFreio(v) * ZIG_DIST_ESCALA * sinf(ZIG_DIAG_DEG * (float)DEG_TO_RAD) : 0;
   if (falta <= sobra || P.t_ms - tZigFase >= ZIG3_RETA_MAX_MS) return true;
   float w = constrain(K_MIRA * (z3Rumo - cinematica_giro()), -ZIG3_CORRIGE_DPS, (float)ZIG3_CORRIGE_DPS);
   cinematica_comanda(VEL_MAX_MMS, w, PERFIL_BORDA);
