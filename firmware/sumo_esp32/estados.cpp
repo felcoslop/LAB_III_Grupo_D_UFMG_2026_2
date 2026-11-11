@@ -463,8 +463,10 @@ static bool escolheLadoFlanco() {
   return true;
 }
 static uint32_t tUltContato = 0;       // última vez com o oponente encostado na luta
+static bool flancoDireto = false;      // Flank depois da abertura até a linha: sem arco até o primeiro contato
 static bool podeFlanquear() {
   if (estrategia != FLANK || !P.op.visto || investida()) return false;
+  if (flancoDireto) return false;
   // depois de encostar no oponente o Flank termina o empurrão como o Rush: um flanco novo só depois de
   // FLANCO_POS_CONTATO_MS sem contato (no robô, em 30/10, ele batia, recuava um pouco e saía girando para o lado)
   if (tUltContato && P.t_ms - tUltContato < FLANCO_POS_CONTATO_MS) return false;
@@ -846,7 +848,7 @@ static void flancoLinha() {
   uint32_t tf = P.t_ms - tFl;
   if (P.op.contato && flFase != FL_RECUA) { entra(ATAQUE); return; }   // o oponente encostou na frente: empurrão
   if (flFase == FL_ABRE) {
-    if (fabsf(cinematica_giro() - flMarco) < FLANCO_LARGADA_ABRE_DEG && tf < 400) {
+    if (fabsf(cinematica_giro() - flMarco) < FLANCO_LARGADA_ABRE_DEG && tf < FLANCO_LARGADA_ABRE_MS) {
       cinematica_comanda(VEL_MAX_MMS / 2, ladoFlanco * VEL_MAX_MMS / BITOLA_MM * (float)RAD_TO_DEG);
       return;
     }
@@ -919,7 +921,7 @@ static void flancoLinha() {
     if (++flVarreEtapa >= 2) { flancoNaoAchou("varredura de frente para o centro", -rel); return; }
     sentido = -sentido;
   }
-  cinematica_comanda(0, sentido * (float)GIRO_MIRA_MAX_DPS);
+  cinematica_comanda(0, sentido * (float)FLANCO_VARRE_DPS);
 }
 #endif
 
@@ -1239,7 +1241,7 @@ static void leque(float dt) {
 // Começo da luta: estratégia e perfil travados e localização iniciada com o oponente visto
 // durante a contagem (ele está parado na outra metade do dojô).
 static void comecaLuta() {
-  destravas = 0; tEmpurra = 0; tGiroRef = 0; avisouEmpurrao = false; tUltContato = 0; tArenaDuvida = 0;
+  destravas = 0; tEmpurra = 0; tGiroRef = 0; avisouEmpurrao = false; tUltContato = 0; tArenaDuvida = 0; flancoDireto = false;
   tLargada = marca_ms(P.t_ms);
 #if ANTI_TRAVA
   antitrava_inicia_luta();
@@ -1259,7 +1261,7 @@ void estados_passo() {
 
   // dojô vazio: tempo e giro desde a última vez que o oponente foi visto (a vigia da BUSCA usa os dois)
   if (emLuta()) {
-    if (P.op.contato || colados(true)) tUltContato = marca_ms(P.t_ms);
+    if (P.op.contato || colados(true)) { tUltContato = marca_ms(P.t_ms); flancoDireto = false; }
     if (P.op.visto) { tUltVistoLuta = P.t_ms; giroSemVer = 0; saiVigia("oponente visto"); }
     else giroSemVer += fabsf(cinematica_w_dps()) * dt;
   }
@@ -1425,7 +1427,7 @@ void estados_passo() {
           // Flank: arco até a linha, esteja o oponente onde estiver (FLANCO_LARGADA_LINHA, config.h)
           if (FLANCO_LARGADA_LADO != 0) ladoFlanco = FLANCO_LARGADA_LADO;
           else if (!escolheLadoFlanco()) ladoFlanco = 1;
-          entra(FLANCO); aberturaFlanco = true;
+          entra(FLANCO); aberturaFlanco = true; flancoDireto = FLANCO_DIRETO;
           flFase = FL_ABRE; tFl = P.t_ms; flMarco = cinematica_giro();
           Log.printf("# flanco: arco ate a linha pela %s, oponente a %+.0f graus%s\n", ladoFlanco > 0 ? "esquerda" : "direita",
                      P.op.angulo, P.op.visto ? "" : " (nao visto)");

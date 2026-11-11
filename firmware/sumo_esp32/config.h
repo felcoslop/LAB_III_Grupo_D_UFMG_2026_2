@@ -1061,7 +1061,8 @@ inline Ajustes& ajustes() {
 #define FLANCO_LARGADA_LINHA     1
 #endif
 #define FLANCO_LARGADA_LADO      1      // 1 esquerda (pedido do Felipe), -1 direita, 0 o lado com mais espaço
-#define FLANCO_LARGADA_ABRE_DEG  50
+#define FLANCO_LARGADA_ABRE_DEG  70     // 70 (eram 50 até 10/11): no dojô, com 50 a reta ia quase até o outro lado
+#define FLANCO_LARGADA_ABRE_MS   600    // segurança da curva (70 graus levam uns 0,35 s com a roda de dentro parada)
 #define FLANCO_LARGADA_RETA_MS   1200   // segurança: a reta acaba nesse tempo mesmo sem ver a linha
 #define FLANCO_LINHA_RE_MM       0      // ré a mais depois de a frente sair da faixa (até 05/11, 50: atrapalhava o giro)
 #define FLANCO_LINHA_RE_MAX_MS   400    // segurança da ré curta
@@ -1074,7 +1075,11 @@ inline Ajustes& ajustes() {
 // foi procurar lá). Sem achar, a busca começa no lugar, sem ir até a caixa do mapa por FLANCO_SEM_CAIXA_MS.
 #define FLANCO_ALINHA_TOL_DEG    10     // fim do giro para o centro
 #define FLANCO_VARRE_LADO_DEG    60     // varredura para cada lado da direção do centro
-#define FLANCO_MIRA_MAX_MS       2000   // segurança do giro e da varredura (meia volta e os dois lados levam uns 1,1 s)
+#define FLANCO_MIRA_MAX_MS       3000   // segurança do giro e da varredura (meia volta e os dois lados levam uns 1,4 s)
+#define FLANCO_VARRE_DPS         200    // giro da varredura (até 10/11, GIRO_MIRA_MAX_DPS: a 370 graus/s o cone de um ToF
+                                        // passava pelo oponente em 3 medidas, e no dojô ele não era confirmado)
+#define FLANCO_DIRETO            1      // depois da abertura até a linha, o oponente visto leva à mira e ao ataque reto;
+                                        // o arco do meio da luta só volta depois do primeiro contato (Felipe, 10/11)
 #define FLANCO_SEM_CAIXA_MS      1500
 // Zigue-zague do Fan out (estado LEQUE): a abertura preferida do autor do Sumo Robot Blackbook (capítulo 11), feita de
 // primitivas medidas, com os sensores lidos o tempo todo (capítulo 10). O lado da primeira perna é sorteado na largada,

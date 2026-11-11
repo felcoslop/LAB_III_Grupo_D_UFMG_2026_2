@@ -566,10 +566,15 @@ int main() {
   largadaComOponente(0x02, 0); passo(300);
   bordaFrente(0); passo(4); semBorda(); sumido(MANOBRA_PERDE_MS + 100); P.op.angulo = 4; passo(400);
   confere(estado_atual() == FLANCO && pwmE > 0 && pwmD < 0, "Flank depois da re com o mapa velho: giro para dentro, e nao para o mapa", pwmE - pwmD);
-  passo(FLANCO_MIRA_MAX_MS);
+  for (int k = 0; k < (FLANCO_MIRA_MAX_MS + 2000) / 2 && estado_atual() != BUSCA; k++) passo(2);
   confere(estado_atual() == BUSCA, "Flank: oponente nao achado no giro da linha, BUSCA", estado_atual());
   passo(60);
   confere(estado_atual() == BUSCA && pwmE * pwmD < 0, "busca depois do Flank: no lugar, sem ir ate a caixa velha", pwmE * pwmD);
+#if FLANCO_DIRETO
+  // depois da abertura até a linha, o oponente visto longe e de lado leva à mira (reto), e não ao arco do Flank
+  oponente(true, 20, 400); P.op.aproximacao = 0; passo(6);
+  confere(estado_atual() == MIRA, "Flank depois da linha: oponente visto de lado e longe, mira reta e nao o arco", estado_atual());
+#endif
   // com a localização: giro para dentro (direita) até o centro do dojô, 100 graus pela localização, depois a varredura de
   // FLANCO_VARRE_LADO_DEG para cada lado e, sem achar, a busca antes da segurança de tempo; a localização que põe o
   // centro do lado de fora da curva não vale, e o giro fica nos 135 graus para dentro
