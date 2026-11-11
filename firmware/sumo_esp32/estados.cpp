@@ -103,9 +103,6 @@ static uint32_t tZigFase = 0, tZig0 = 0;
 static float    zigMarco = 0;          // giro ou distância no fim da primitiva anterior
 static float    zigFeito[4] = {0};     // o que cada primitiva fez na estimativa da cinemática: pivô 1, reta 1, pivô 2, reta 2
 static void zigResumo();               // linha do terminal com o que o zigue-zague fez (mais abaixo)
-static uint16_t zigPernaMs = ZIG_PERNA_MS;   // tempo da primeira perna do modo 3 (comando zig)
-void estados_zig_ms(uint16_t ms) { zigPernaMs = ms; }
-uint16_t estados_zig_ms_atual() { return zigPernaMs; }
 #if ZIG_MODO == 3
 // zigue-zague em volta da linha de largada (ZIG_MODO 3): rumo da linha no referencial da odometria, posição do robô
 // medida a partir do ponto de largada (para a frente na linha e para o lado dela, + esquerda), perna atual (+1 na
@@ -115,7 +112,6 @@ static int8_t      z3Perna = 1;
 static uint8_t     z3Pernas = 0, z3Viradas = 0;   // pernas acabadas e viradas completas (pivô feito)
 static const char* z3Fim = nullptr;
 static float       z3FimAng = 0, z3FimDist = -1;  // oponente no fim (ângulo na linha de largada e distância), para o Log
-static uint32_t    tZ3Perto = 0;                  // começo da medida perto na frente sem interrupção (0 = não)
 static uint32_t    tZ3Frente = 0;                 // começo do oponente visto na frente da linha sem interrupção (0 = não)
 #endif
 static int8_t   fanSentido = 1, buscaSentido0 = 1;   // sentido atual da varredura da BUSCA e o do começo dela
@@ -1002,7 +998,7 @@ static void zigInicia() {
   bool usaOp = P.op.visto && fabsf(P.op.angulo) <= ZIG_REF_MAX_DEG;
   z3Ref = cinematica_giro() + (usaOp ? P.op.angulo : 0);
   z3X = z3Y = z3YMax = 0; z3DistAnt = cinematica_dist(); z3Pernas = z3Viradas = 0; z3Fim = nullptr;
-  z3FimDist = -1; tZ3Frente = 0; tZ3Perto = 0;
+  z3FimDist = -1; tZ3Frente = 0;
   z3Perna = zigLado;
   z3Rumo = z3Ref + z3Perna * ZIG_DIAG_DEG;
   zigFase = Z3_GIRO; zigSentido = z3Rumo >= cinematica_giro() ? 1 : -1; tZigFase = tZig0 = P.t_ms;
@@ -1106,30 +1102,12 @@ static bool z3Freio(float dt) {
   cinematica_comanda((ae + ad) / 2, (ad - ae) / BITOLA_MM * (float)RAD_TO_DEG, PERFIL_BORDA);
   return false;
 }
-// Distância andada saindo do parado com a tensão toda por t ms, no modelo do motor (atraso MOTOR_TAU_MS): só a forma da
-// curva importa, porque a conta é a razão entre duas pernas.
-static float zigDistModelo(float t) { const float tau = MOTOR_TAU_MS; return t - tau * (1.0f - expf(-t / tau)); }
-// Tempo da perna que anda o dobro da primeira (bisseção; t1 de 20 a 1000 ms)
-static uint32_t zigTempoDobro(uint16_t t1) {
-  static uint16_t t1Ant = 0; static uint32_t t2Ant = 0;   // a conta só refaz quando o tempo muda
-  if (t1 == t1Ant) return t2Ant;
-  float alvo = 2.0f * zigDistModelo(t1), lo = t1, hi = 2.0f * t1;
-  for (uint8_t k = 0; k < 20; k++) { float m = (lo + hi) / 2; if (zigDistModelo(m) < alvo) lo = m; else hi = m; }
-  t1Ant = t1; t2Ant = (uint32_t)lroundf(hi);
-  return t2Ant;
-}
-// reta com tudo no rumo da perna (pelo tempo, ou até o robô chegar a ZIG_LATERAL_MM do lado da perna, descontado o que ele ainda anda
+// reta com tudo no rumo da perna até o robô chegar a ZIG_LATERAL_MM do lado da perna, descontado o que ele ainda anda
 // no contrapulso; uma correção pequena de giro segura o rumo da perna (o rumo não olha o oponente)
 static bool z3Reta() {
-  if (zigPernaMs > 0) {
-    // perna por tempo: a primeira dura zigPernaMs; as outras, o tempo que pelo modelo anda o dobro (zigTempoDobro)
-    if (P.t_ms - tZigFase >= (z3Pernas == 0 ? zigPernaMs : zigTempoDobro(zigPernaMs))) return true;
-  } else {
-    float falta = (z3Pernas == 0 ? ZIG_LATERAL1_MM : ZIG_LATERAL_MM) - z3Perna * z3Y, v = cinematica_v_mms();
-    float sobra = v > 0 ? sobraFreio(v) * sinf(ZIG_DIAG_DEG * (float)DEG_TO_RAD) : 0;
-    if (falta <= sobra) return true;
-  }
-  if (P.t_ms - tZigFase >= ZIG3_RETA_MAX_MS) return true;
+  float falta = (z3Pernas == 0 ? ZIG_LATERAL1_MM : ZIG_LATERAL_MM) - z3Perna * z3Y, v = cinematica_v_mms();
+  float sobra = v > 0 ? sobraFreio(v) * sinf(ZIG_DIAG_DEG * (float)DEG_TO_RAD) : 0;
+  if (falta <= sobra || P.t_ms - tZigFase >= ZIG3_RETA_MAX_MS) return true;
   float w = constrain(K_MIRA * (z3Rumo - cinematica_giro()), -ZIG3_CORRIGE_DPS, (float)ZIG3_CORRIGE_DPS);
   cinematica_comanda(VEL_MAX_MMS, w, PERFIL_BORDA);
   return false;
@@ -1148,17 +1126,6 @@ static bool z3Passo(float dt) {
   if (zigFase == Z3_FREIO_R) {                     // fim da perna: virada para a diagonal do outro lado
     z3Pernas++;
     z3Perna = -z3Perna;
-#if ZIG_SEGUE
-    if (P.op.visto) {                              // a linha do zigue-zague passa a apontar para o oponente visto
-      float a = P.op.angulo + (cinematica_giro() - z3Ref);
-      while (a > 180) a -= 360;
-      while (a < -180) a += 360;
-      if (fabsf(a) <= ZIG_FRENTE_ANG_DEG) {
-        z3Ref += a;
-        Log.printf("# zigue-zague: linha virada %+.0f graus, para o oponente visto\n", a);
-      }
-    }
-#endif
     z3Rumo = z3Ref + z3Perna * ZIG_DIAG_DEG;
     zigSentido = z3Rumo >= cinematica_giro() ? 1 : -1;
     Log.printf("# zigue-zague: virada %u para a diagonal da %s, robo %+.0f mm do lado da linha e %.0f mm a frente da largada\n",
@@ -1220,15 +1187,12 @@ static void leque(float dt) {
 #else
   bool firme = naFrente;
 #endif
-  // perto: medida de um sensor (e não a caixa do mapa) a até ZIG_PERTO_MM, a até 30 graus da frente do robô, sem
-  // interrupção por ZIG_PERTO_CONFIRMA_MS. O contato e o ToF colado sozinhos não contam no zigue-zague: uma leitura
-  // falsa de um instante (o chão no cone com o robô inclinado na arrancada) levava ao ataque reto, até a borda
-  bool pertoAgora = P.op.visto && P.op.dist_mm >= 0 && P.op.dist_mm <= ZIG_PERTO_MM && fabsf(P.op.angulo) <= 30;
-  if (!pertoAgora) tZ3Perto = 0;
-  else if (!tZ3Perto) tZ3Perto = marca_ms(P.t_ms);
-  bool perto = pertoAgora && P.t_ms - tZ3Perto >= ZIG_PERTO_CONFIRMA_MS;
+  bool encostado = P.op.contato || colados(true);
+  // perto: medida de um sensor (e não a caixa do mapa) a até ZIG_PERTO_MM, a até 30 graus da frente do robô
+  bool perto = P.op.visto && P.op.dist_mm >= 0 && P.op.dist_mm <= ZIG_PERTO_MM && fabsf(P.op.angulo) <= 30;
   bool completo = z3Pernas >= ZIG_PERNAS;
-  z3Fim = perto ? "oponente perto"
+  z3Fim = encostado ? "contato"
+        : perto ? "oponente perto"
         : (completo && firme) ? "zigue-zague completo, oponente visto"
         : completo ? "zigue-zague completo"
         : (P.t_ms - tZig0 >= ZIG3_T_MAX_MS) ? "tempo maximo"
@@ -1236,7 +1200,7 @@ static void leque(float dt) {
         : (zigFase == Z3_RETA && arenaOk() && arena_livre(0) < ZIG_LIVRE_MIN_MM) ? "borda perto na frente" : nullptr;
   if (z3Fim) {
     if (P.op.visto) { z3FimAng = aLinha; z3FimDist = distOponente(); }
-    if (perto || (firme && P.op.centrado))        entra(ATAQUE);
+    if (encostado || perto || (firme && P.op.centrado)) entra(ATAQUE);
     else if (firme)                               entra(MIRA);
     else                                          entra(BUSCA);
     return;

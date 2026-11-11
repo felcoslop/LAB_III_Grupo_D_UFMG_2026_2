@@ -85,7 +85,6 @@ static void ajuda() {
   Log.println(F("# cin                modelo das rodas: velocidade, giro, feed-forward e parada"));
   Log.println(F("# mov V W MS [F]     teste parado: V mm/s e W graus/s por MS ms (ate 3000); F: 1 ignora a linha, 2 sem texto, 3 os dois"));
   Log.println(F("# giro | giro real G escala do giro: depois de mov 0 360 1000, G = graus que o robo girou de verdade (grava)"));
-  Log.println(F("# zig [MS]           tempo da primeira perna do zigue-zague do Fan out, sem gravar (comprido: menos; curto: mais)"));
   Log.println(F("# pwm E D MS [F]     teste dos fios: E% e D% de PWM (-100 a 100) por MS ms; F como no mov"));
   Log.println(F("# alinha on [S]      demo: gira no lugar, em pulsos, ate alinhar com o oponente da frente (sem busca, gira no maximo ALINHA_GIRO_MAX_DEG de cada lado; S segundos, padrao 60); alinha off para"));
   Log.println(F("# ajuste             opcoes do painel gravadas no robo: auto, linha, tof, alinha, wifi, leve, fim (ajuste NOME VALOR | ajuste padrao)"));
@@ -917,16 +916,6 @@ static void executa(char* c) {
       if (e < 0 && strcmp(v, "chave")) Log.println(F("! uso: perfil claro|escuro|chave"));
       else { chave_forca_escuro(e); Log.printf("# perfil do oponente: %s%s\n", chave_escuro() ? "ESCURO" : "CLARO", e < 0 ? " (chave DIP 4)" : " (comando)"); }
     }
-  }
-  else if (!strcmp(c, "zig") || !strncmp(c, "zig ", 4)) {
-    // tempo da primeira perna do zigue-zague do Fan out, sem gravar (volta a ZIG_PERNA_MS no próximo boot)
-    if (c[3]) {
-      int ms = atoi(c + 4);
-      if (ms < 0 || ms > 600) { Log.println(F("! uso: zig MS (0 a 600; 0 usa a distancia estimada) ou zig")); return; }
-      estados_zig_ms((uint16_t)ms);
-    }
-    Log.printf("# zig: primeira perna %u ms, as outras o dobro da distancia (sem gravar; ZIG_PERNA_MS %d no config.h)\n",
-               (unsigned)estados_zig_ms_atual(), ZIG_PERNA_MS);
   }
   else if (!strcmp(c, "giro")) {
     Log.printf("# giro: escala %.2f (giro real / giro do modelo). Para medir: robo no dojo, mov 0 360 1000, veja quanto ele girou de "
