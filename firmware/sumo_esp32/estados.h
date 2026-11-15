@@ -32,6 +32,8 @@ bool        estados_largada_sem_re(); // trava da largada: primeiros LARGADA_SEM
 void        estados_rush_frente(bool liga); // liga ou desliga a largada do Rush pela frente (RUSH_FRENTE), sem gravar (testes)
 void        estados_arrancada(bool liga);  // liga ou desliga a arrancada do Rush (RUSH_ARRANCADA), sem gravar (testes)
 bool        estados_em_arrancada();   // true durante a arrancada do Rush
+void        estados_zig_escala(float e);  // Fan out (ZIG_MODO 4): distância real / do modelo nas pernas, de 0,3 a 5 (comando zig)
+float       estados_zig_escala_atual();
 void        estados_flanco_linha(bool liga);  // liga ou desliga a abertura do Flank até a linha (FLANCO_LARGADA_LINHA), sem gravar
 // flags dos testes mov e pwm (4º número do comando): TESTE_IGNORA_BORDA 1 não encerra o teste ao ver a linha branca
 // (controle remoto do painel, que vale com a linha marcando ou não); TESTE_QUIETO 2 não escreve as linhas "# mov" e

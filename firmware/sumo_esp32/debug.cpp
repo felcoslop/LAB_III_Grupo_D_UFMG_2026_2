@@ -27,10 +27,21 @@ static float fundoLimite(uint8_t i) {
   float l = FUNDO_SINAL_FATOR * tof_fundo_sinal(i);
   return l > FUNDO_SINAL_MIN_MCPS ? l : FUNDO_SINAL_MIN_MCPS;
 }
-// Escala do giro (comando "giro"): gravada na NVS, vale desde o boot
+// Escala do giro (comando "giro") e do zigue-zague do Fan out (comando "zig"): gravadas na NVS, valem desde o boot
 static void giroCarrega() {
   Preferences pr;
-  if (pr.begin("cinem", true)) { if (pr.isKey("giro")) cinematica_giro_escala(pr.getFloat("giro", GIRO_ESCALA)); pr.end(); }
+  if (pr.begin("cinem", true)) {
+    if (pr.isKey("giro")) cinematica_giro_escala(pr.getFloat("giro", GIRO_ESCALA));
+    if (pr.isKey("zig")) estados_zig_escala(pr.getFloat("zig", ZIG4_ESCALA));
+    pr.end();
+  }
+}
+static void zigGrava(float e) {
+  estados_zig_escala(e);
+  Preferences pr;
+  if (pr.begin("cinem", false)) { pr.putFloat("zig", estados_zig_escala_atual()); pr.end(); }
+  Log.printf("# zig: escala %.2f gravada (nas pernas do zigue-zague, o robo anda %.2f vezes o que o modelo das rodas calcula)\n",
+             estados_zig_escala_atual(), estados_zig_escala_atual());
 }
 static void giroGrava(float e) {
   cinematica_giro_escala(e);
@@ -85,6 +96,7 @@ static void ajuda() {
   Log.println(F("# cin                modelo das rodas: velocidade, giro, feed-forward e parada"));
   Log.println(F("# mov V W MS [F]     teste parado: V mm/s e W graus/s por MS ms (ate 3000); F: 1 ignora a linha, 2 sem texto, 3 os dois"));
   Log.println(F("# giro | giro real G escala do giro: depois de mov 0 360 1000, G = graus que o robo girou de verdade (grava)"));
+  Log.println(F("# zig | zig real CM  escala das pernas do Fan out: CM = comprimento medido de uma perna inteira (a 2a em diante, 10 cm pedidos) (grava)"));
   Log.println(F("# pwm E D MS [F]     teste dos fios: E% e D% de PWM (-100 a 100) por MS ms; F como no mov"));
   Log.println(F("# alinha on [S]      demo: gira no lugar, em pulsos, ate alinhar com o oponente da frente (sem busca, gira no maximo ALINHA_GIRO_MAX_DEG de cada lado; S segundos, padrao 60); alinha off para"));
   Log.println(F("# ajuste             opcoes do painel gravadas no robo: auto, linha, tof, alinha, wifi, leve, fim (ajuste NOME VALOR | ajuste padrao)"));
@@ -929,6 +941,22 @@ static void executa(char* c) {
       if (e < 0.2f || e > 2.0f) Log.printf("! giro real: escala %.2f fora de 0,2 a 2; confira a medida\n", e);
       else giroGrava(e);
     }
+  }
+  else if (!strcmp(c, "zig")) {
+    Log.printf("# zig: pernas de %d mm na diagonal (a primeira com a metade), escala %.2f (real / modelo). Para medir: Fan out sem "
+               "oponente, meca uma perna inteira (da 2a em diante) e mande zig real CM. Para trocar direto: zig 2.5\n",
+               (int)ZIG4_PERNA_MM, estados_zig_escala_atual());
+  }
+  else if (!strncmp(c, "zig real ", 9)) {
+    float cm = atof(c + 9), e = estados_zig_escala_atual() * cm * 10.0f / ZIG4_PERNA_MM;
+    if (cm <= 0) Log.println(F("! zig real: mande o comprimento medido de uma perna inteira, em cm (ex.: zig real 14)"));
+    else if (e < 0.3f || e > 5.0f) Log.printf("! zig real: escala %.2f fora de 0,3 a 5; confira a medida\n", e);
+    else zigGrava(e);
+  }
+  else if (!strncmp(c, "zig ", 4)) {
+    float e = atof(c + 4);
+    if (e < 0.3f || e > 5.0f) Log.println(F("! uso: zig 2.5 (de 0.3 a 5), zig real CM ou zig"));
+    else zigGrava(e);
   }
   else if (!strncmp(c, "giro ", 5)) {
     float e = atof(c + 5);
