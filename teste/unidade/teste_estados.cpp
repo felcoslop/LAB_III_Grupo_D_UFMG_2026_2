@@ -722,14 +722,14 @@ int main() {
     auto posLado = [&](const Mundo& m) { float h = m.h0 * (float)DEG_TO_RAD; return -m.x * sinf(h) + m.y * cosf(h); };
     estados_zig_escala(1.0f);
 
-    // 1. Sem oponente: 45 graus para a esquerda e meia perna, 90 para a direita e perna inteira (de volta à linha e o mesmo
-    // tanto para o outro lado), e assim por diante, ZIG_PERNAS pernas para a frente; depois, a busca
+    // 1. Sem oponente: ZIG4_DIAG_DEG para a esquerda e meia perna, a diagonal da direita e perna inteira (de volta à linha e o mesmo
+    // tanto para o outro lado), e assim por diante, ZIG4_PERNAS pernas para a frente; depois, a busca
     {
       Mundo m{}; m.ve = false; comeca(m, 0, 0);
       confere(estado_atual() == LEQUE, "Fan out sem oponente: zigue-zague", estado_atual());
       float dAnt = cinematica_dist(), vMin = 0, rumoMax = 0, ext[8] = {0}, rumo1 = 0;
       int pernas = 0, ladoAnt = 0; bool cheio = true;
-      for (int k = 0; k < 5000 && estado_atual() == LEQUE; k++) {
+      for (int k = 0; k < 8000 && estado_atual() == LEQUE; k++) {
         passo(); anda(m, dAnt);
         float r = cinematica_giro() - m.h0;
         if (fabsf(r) > rumoMax) rumoMax = fabsf(r);
@@ -743,20 +743,21 @@ int main() {
       }
       printf("        sem oponente: %d pernas, lados %.0f %.0f %.0f %.0f mm, %.0f mm para a frente, primeira perna a %+.0f graus\n",
              pernas, ext[0], ext[1], ext[2], ext[3], posFrente(m), rumo1);
-      const float meia = ZIG4_PERNA_MM / 2.0f * sinf(ZIG_DIAG_DEG * (float)DEG_TO_RAD);
-      confere(fabsf(rumo1 - ZIG_LADO * ZIG_DIAG_DEG) <= 6, "LEQUE sem oponente: primeiro giro de ZIG_DIAG_DEG para o lado ZIG_LADO (graus)", rumo1);
-      confere(pernas == ZIG_PERNAS, "LEQUE sem oponente: ZIG_PERNAS pernas", pernas);
+      const float meia = ZIG4_PERNA_MM / 2.0f * sinf(ZIG4_DIAG_DEG * (float)DEG_TO_RAD);
+      confere(fabsf(rumo1 - ZIG_LADO * ZIG4_DIAG_DEG) <= 6, "LEQUE sem oponente: primeiro giro de ZIG4_DIAG_DEG para o lado ZIG_LADO (graus)", rumo1);
+      confere(pernas == ZIG4_PERNAS, "LEQUE sem oponente: ZIG4_PERNAS pernas", pernas);
       confere(fabsf(ext[0] - ZIG_LADO * meia) <= 8, "LEQUE sem oponente: a primeira (meia) perna sai meia perna na diagonal (mm de lado)", ext[0]);
-      confere(fabsf(ext[1] + ZIG_LADO * meia) <= 10 && fabsf(ext[2] - ZIG_LADO * meia) <= 10,
+      confere(fabsf(ext[1] + ZIG_LADO * meia) <= 14 && fabsf(ext[2] - ZIG_LADO * meia) <= 14,
               "LEQUE sem oponente: as outras cruzam a linha e saem o mesmo tanto do outro lado (mm)", ext[1]);
-      confere(rumoMax <= ZIG_DIAG_DEG + 8, "LEQUE sem oponente: o rumo fica nas diagonais da largada (graus)", rumoMax);
+      confere(rumoMax <= ZIG4_DIAG_DEG + 8, "LEQUE sem oponente: o rumo fica nas diagonais da largada (graus)", rumoMax);
       confere(cheio, "LEQUE sem oponente: retas com as duas rodas quase em 100%", cheio);
       confere(vMin > -30, "LEQUE sem oponente: nunca de re (mm/s)", vMin);
-      confere(posFrente(m) > 150 && posFrente(m) < 300, "LEQUE sem oponente: o robo avanca uns 25 cm (mm)", posFrente(m));
+      const float avanco = ZIG4_PERNA_MM * cosf(ZIG4_DIAG_DEG * (float)DEG_TO_RAD) * (ZIG4_PERNAS - 0.5f);
+      confere(fabsf(posFrente(m) - avanco) <= 0.2f * avanco, "LEQUE sem oponente: o robo avanca o que as pernas somam (mm)", posFrente(m));
       confere(estado_atual() == BUSCA, "LEQUE sem oponente: depois das pernas, a busca", estado_atual());
     }
-    // 2. Oponente parado, 20 graus para a esquerda e a 600 mm: giro parado até ele, e o zigue-zague vai até ele, mais que
-    // ZIG_PERNAS pernas, até ele ficar a menos de ZIG4_ATACA_MM; então a mira e o ataque
+    // 2. Oponente parado, 20 graus para a esquerda e a 600 mm: giro parado até ele, e o zigue-zague vai até ele, em várias
+    // pernas, até ele ficar a menos de ZIG4_ATACA_MM; então o giro parado até ele e o ataque
     {
       Mundo m{}; m.ve = true; comeca(m, 20, 600);
       confere(estado_atual() == LEQUE, "Fan out com o oponente a 20 graus: zigue-zague", estado_atual());
@@ -779,9 +780,9 @@ int main() {
       printf("        oponente a 20 graus: %d ms de frente para ele antes das pernas, primeira perna a %+.0f, %d pernas, ate %.0f mm da linha, fim a %.0f mm\n",
              2 * perto20, rumo1, pernas, desvioMax, dFim);
       confere(perto20 >= 10, "LEQUE com o oponente: primeiro gira parado e para de frente para ele (ms a 20 graus / 2)", perto20);
-      confere(fabsf(rumo1 - (20 + ZIG_LADO * ZIG_DIAG_DEG)) <= 8, "LEQUE com o oponente: primeira perna na diagonal da linha ate ele (graus)", rumo1);
-      confere(pernas > ZIG_PERNAS, "LEQUE com o oponente: o zigue-zague continua ate ele (pernas)", pernas);
-      confere(desvioMax <= ZIG4_PERNA_MM / 2.0f + 15, "LEQUE com o oponente: o robo fica em volta da linha ate ele (mm)", desvioMax);
+      confere(fabsf(rumo1 - (20 + ZIG_LADO * ZIG4_DIAG_DEG)) <= 8, "LEQUE com o oponente: primeira perna na diagonal da linha ate ele (graus)", rumo1);
+      confere(pernas >= 6, "LEQUE com o oponente a 600 mm: zigue-zague de varias pernas ate ele (pernas)", pernas);
+      confere(desvioMax <= ZIG4_PERNA_MM / 2.0f * sinf(ZIG4_DIAG_DEG * (float)DEG_TO_RAD) + 20, "LEQUE com o oponente: o robo fica em volta da linha ate ele (mm)", desvioMax);
       confere(dFim <= ZIG4_ATACA_MM + 30, "LEQUE com o oponente: so acaba perto dele (mm)", dFim);
       confere(estado_atual() == ATAQUE, "LEQUE com o oponente perto: gira parado ate ele e ataca", estado_atual());
       confere(fabsf(P.op.angulo) <= 10, "LEQUE com o oponente perto: ataque de frente para ele (graus)", P.op.angulo);
@@ -813,7 +814,7 @@ int main() {
         if (fabsf(cinematica_giro() - ref) > giroMax) giroMax = fabsf(cinematica_giro() - ref);
       }
       confere(sempre, "LEQUE com leitura de tras na largada: o zigue-zague segue", sempre);
-      confere(giroMax <= ZIG_DIAG_DEG + 8, "LEQUE com leitura de tras: sem giro para tras (graus)", giroMax);
+      confere(giroMax <= ZIG4_DIAG_DEG + 8, "LEQUE com leitura de tras: sem giro para tras (graus)", giroMax);
     }
     // 5. Contato e medida a até ZIG_PERTO_MM na frente do robô: ataque na hora; perto de lado (60 graus), segue
     {
@@ -840,7 +841,7 @@ int main() {
         if (pwmE > 0 && pwmD > 0) { int lado = r > 0 ? 1 : -1; if (lado != ladoAnt) { pernas++; ladoAnt = lado; } }
         if (pernas == 1 && fabsf(posLado(m)) > yMax) yMax = fabsf(posLado(m));
       }
-      const float meia = ZIG4_PERNA_MM / 2.0f * sinf(ZIG_DIAG_DEG * (float)DEG_TO_RAD) / 2;
+      const float meia = ZIG4_PERNA_MM / 2.0f * sinf(ZIG4_DIAG_DEG * (float)DEG_TO_RAD) / 2;
       confere(fabsf(yMax - meia) <= 6, "LEQUE com escala 2: a meia perna anda metade no modelo (mm de lado)", yMax);
       estados_zig_escala(0.1f);                  // fora da faixa: não muda
       confere(fabsf(estados_zig_escala_atual() - 2.0f) < 0.01f, "zig: escala fora de 0,3 a 5 nao muda", estados_zig_escala_atual());

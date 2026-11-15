@@ -1134,14 +1134,14 @@ inline Ajustes& ajustes() {
 //     da largada e a borda a menos de ZIG_LIVRE_MIN_MM na frente. No modo 3 não há zigue-zague no meio da luta
 //     (ZIG_NA_LUTA vale só para os modos 1 e 2).
 //   4 (padrão desde 15/11, pedido do Felipe) o zigue-zague do modo 3 com pernas medidas na diagonal e seguindo o
-//     adversário. Sem oponente visto, o robô (largando mais ou menos no centro) gira 45 graus para a esquerda e anda meia
-//     perna (ZIG4_PERNA_MM / 2, uns 5 cm), gira 90 graus para a direita e anda uma perna inteira (uns 10 cm: 5 cm de volta
-//     à linha e mais 5 cm para o outro lado), gira 90 graus para a esquerda e anda outra perna inteira, e assim por diante,
-//     ZIG_PERNAS pernas, sempre para a frente; depois, a busca. Com o oponente visto na largada (a até ZIG4_ALINHA_MAX_DEG
+//     adversário. Sem oponente visto, o robô (largando no centro do dojô, o mais atrás possível) gira ZIG4_DIAG_DEG graus
+//     para a esquerda e anda meia perna (ZIG4_PERNA_MM / 2), gira para a diagonal da direita e anda uma perna inteira (de
+//     volta à linha e o mesmo tanto para o outro lado), gira para a diagonal da esquerda e anda outra perna inteira, e assim
+//     por diante, ZIG4_PERNAS pernas, sempre para a frente; depois, a busca. Com o oponente visto na largada (a até ZIG4_ALINHA_MAX_DEG
 //     da frente), o robô primeiro gira parado até ficar de frente para ele (o rastreador já acompanha o oponente durante
 //     os 5 s da contagem) e faz o mesmo zigue-zague em volta da linha até ele; no fim de cada perna, com o oponente firme
 //     na frente, a linha volta a apontar para ele (o centro do zigue-zague até o oponente), e o zigue-zague continua até
-//     o oponente ficar a menos de ZIG4_ATACA_MM, quando vêm a mira e o ataque. Um oponente que aparece no meio do
+//     o oponente ficar a menos de ZIG4_ATACA_MM, quando vêm o giro parado até ele e o ataque. Um oponente que aparece no meio do
 //     zigue-zague sem oponente também passa a ser seguido. As pernas acabam pela distância do modelo das rodas corrigida
 //     pela escala do zigue-zague (ZIG4_ESCALA, comando zig no terminal ou no painel, gravada no robô): no dojô, em retas
 //     curtas com as rodas em 100%, o robô anda bem mais que o modelo calcula. O modo 3 continua no código (#define
@@ -1192,11 +1192,20 @@ inline Ajustes& ajustes() {
 #define ZIG3_PIVO_MAX_MS      500   // modo 3: segurança de cada pivô (90 graus levam uns 0,25 s)
 #define ZIG3_RETA_MAX_MS      1200  // modo 3: segurança de cada reta (a maior perna, 80 mm para o lado, anda uns 113 mm em uns 0,3 s)
 #define ZIG3_CORRIGE_DPS      60    // modo 3: correção máxima de giro na reta, para manter o rumo da perna
-// Modo 4 (usa também ZIG_DIAG_DEG, ZIG_PERNAS, ZIG_PERTO_MM, ZIG_FRENTE_ANG_DEG, ZIG_FRENTE_MAX_MM, ZIG_LIVRE_MIN_MM,
-// ZIG3_T_MAX_MS, ZIG3_PIVO_MAX_MS, ZIG3_RETA_MAX_MS e ZIG3_CORRIGE_DPS)
+// Modo 4 (usa também ZIG_LADO, ZIG_PERTO_MM, ZIG_FRENTE_ANG_DEG, ZIG_LIVRE_MIN_MM, ZIG3_RETA_MAX_MS e ZIG3_CORRIGE_DPS)
 #ifndef ZIG4_PERNA_MM
-#define ZIG4_PERNA_MM         100   // modo 4: perna inteira na diagonal, de 5 cm de um lado da linha a 5 cm do outro (a
-#endif                              // primeira perna sai da linha e tem a metade)
+#define ZIG4_PERNA_MM         160   // modo 4: perna inteira na diagonal, de 7 cm de um lado da linha a 7 cm do outro (a
+#endif                              // primeira perna sai da linha e tem a metade). 160 (eram 100 até 15/11, com 45 graus:
+                                    // no dojô, curto demais, quase só virando)
+#ifndef ZIG4_DIAG_DEG
+#define ZIG4_DIAG_DEG         60    // modo 4: ângulo de cada perna com a linha (60: zigue-zague aberto, cada perna anda
+#endif                              // 8 cm para a frente e 14 cm de um lado ao outro; eram 45 até 15/11)
+#ifndef ZIG4_PERNAS
+#define ZIG4_PERNAS           8     // modo 4: pernas sem oponente, 4 para cada lado (eram 4 até 15/11); para a frente,
+#endif                              // 4 + 7 x 8 = 60 cm, o que cabe largando do centro, o mais atrás possível
+#define ZIG4_FRENTE_MAX_MM    750   // modo 4: segurança sem oponente, o máximo para a frente da largada
+#define ZIG4_PIVO_MAX_MS      700   // modo 4: segurança de cada pivô (120 graus levam uns 0,35 s)
+#define ZIG4_T_SEM_OP_MS      9000  // modo 4: segurança do zigue-zague sem oponente (8 pernas levam uns 6 s)
 #ifndef ZIG4_ESCALA
 #define ZIG4_ESCALA           2.5f  // modo 4: distância real / distância do modelo nas pernas, até o comando zig gravar a
 #endif                              // medida do robô. 2,5: em 10/11 a primeira perna andou uns 15 cm, e o modelo dava uns 6
@@ -1205,9 +1214,9 @@ inline Ajustes& ajustes() {
 #define ZIG4_ATACA_MM         150   // modo 4: oponente firme na frente da linha a menos disso: fim do zigue-zague, mira e ataque
 #define ZIG4_FIRME_MS         60    // modo 4: oponente visto sem interrupção por isso antes de a linha ir até ele ou do ataque
 #define ZIG4_SEGUE_MAX_DEG    45    // modo 4: no fim de cada perna, a linha gira no máximo isso para apontar para o oponente
-#define ZIG4_PERDE_MS         1500  // modo 4: oponente seguido e sumido por mais que isso, com as ZIG_PERNAS feitas: busca
-#define ZIG4_PERNAS_MAX       16    // modo 4: segurança, pernas seguindo o oponente
-#define ZIG4_T_MAX_MS         10000 // modo 4: segurança do zigue-zague seguindo o oponente (sem ele, ZIG3_T_MAX_MS)
+#define ZIG4_PERDE_MS         1500  // modo 4: oponente seguido e sumido por mais que isso, com as ZIG4_PERNAS feitas: busca
+#define ZIG4_PERNAS_MAX       24    // modo 4: segurança, pernas seguindo o oponente
+#define ZIG4_T_MAX_MS         15000 // modo 4: segurança do zigue-zague seguindo o oponente (sem ele, ZIG4_T_SEM_OP_MS)
 #define ZIG_DESVIO_DEG        30    // modo 2: rumo de cada perna, para um lado do oponente
 #define ZIG_PERNA_MM          100   // modo 2: comprimento de cada perna (a primeira tem a metade)
 #define ZIG_VEL               1.0f  // modo 2: fração da velocidade máxima
