@@ -96,7 +96,7 @@ static void ajuda() {
   Log.println(F("# cin                modelo das rodas: velocidade, giro, feed-forward e parada"));
   Log.println(F("# mov V W MS [F]     teste parado: V mm/s e W graus/s por MS ms (ate 3000); F: 1 ignora a linha, 2 sem texto, 3 os dois"));
   Log.println(F("# giro | giro real G escala do giro: depois de mov 0 360 1000, G = graus que o robo girou de verdade (grava)"));
-  Log.println(F("# zig | zig real CM  escala das pernas do Fan out: CM = comprimento medido de uma perna inteira (a 2a em diante, 10 cm pedidos) (grava)"));
+  Log.println(F("# zig | zig real CM  escala das pernas do Fan out: CM = comprimento medido de uma perna inteira, a 2a em diante (grava)"));
   Log.println(F("# pwm E D MS [F]     teste dos fios: E% e D% de PWM (-100 a 100) por MS ms; F como no mov"));
   Log.println(F("# alinha on [S]      demo: gira no lugar, em pulsos, ate alinhar com o oponente da frente (sem busca, gira no maximo ALINHA_GIRO_MAX_DEG de cada lado; S segundos, padrao 60); alinha off para"));
   Log.println(F("# ajuste             opcoes do painel gravadas no robo: auto, linha, tof, alinha, wifi, leve, fim (ajuste NOME VALOR | ajuste padrao)"));
