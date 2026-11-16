@@ -2,8 +2,9 @@
 
 Esta pasta guarda o modelo 3D do robô montado no chassi de dois andares do editor 3D v11 (STL do
 grupo, outubro de 2026), com cada componente e cada fio, e a conferência de espaço nesse chassi. O
-STEP final do projeto mecânico está dividido em um STL por objeto em `cad/stl/` (veja
-`cad/README.md`), e desde 29/10 o `config.h` usa as posições dele: suportes próprios (`SS_*`), o LE
+CAD do robô fica em `cad/stl/` (veja `cad/README.md`): o chassi LAB3-B de 16/11, com a base, a rampa,
+as laterais e os suportes de sensor, e as demais peças do STEP final de 20/10. Desde 29/10 o
+`config.h` usa as posições do STEP de 20/10: suportes próprios (`SS_*`), o LE
 e o LD 8 mm mais para a frente, o TE e o TD juntos no meio da traseira, de pé, e os TCRT5000 da
 frente a 71 mm do eixo. A conferência de espaço e as pendências abaixo valem para o editor v11.
 

@@ -1,9 +1,10 @@
 [
  {
   "ordem": 1,
-  "nome": "Base",
-  "arquivo": "Base.stl",
-  "tipo": "peça",
+  "nome": "LAB3-B",
+  "arquivo": "LAB3-B.stl",
+  "tipo": "chassi (12 peças)",
+  "origem": "STL do projeto mecânico, 16/11/2026",
   "min": [
    -67.0,
    -74.5,
@@ -12,100 +13,212 @@
   "max": [
    82.0,
    74.5,
-   24.5
+   53.52
   ],
-  "triangulos": 5378,
+  "triangulos": 26426,
+  "triangulos_duplicados": 546,
+  "pedacos_soltos": 1243,
   "malha_fechada": false,
-  "volume_cm3": 98.084,
-  "tamanho_kb": 263,
-  "desvio_caixa_mm": 0.0
+  "volume_cm3": 113.223,
+  "tamanho_kb": 1290,
+  "desvio_caixa_mm": null,
+  "pecas": [
+   {
+    "nome": "Base",
+    "descricao": "base do chassi",
+    "min": [
+     -67.0,
+     -74.5,
+     -0.0
+    ],
+    "max": [
+     82.0,
+     74.5,
+     10.0
+    ],
+    "malha_fechada": false,
+    "volume_cm3": 89.814
+   },
+   {
+    "nome": "Frente1",
+    "descricao": "placa da rampa, lado direito (malha solta no STL; caixa e volume do espelho da Frente2)",
+    "min": [
+     -49.38,
+     -0.0,
+     5.98
+    ],
+    "max": [
+     1.13,
+     74.5,
+     53.52
+    ],
+    "malha_fechada": false,
+    "volume_cm3": 7.042
+   },
+   {
+    "nome": "Frente2",
+    "descricao": "placa da rampa, lado esquerdo",
+    "min": [
+     -49.38,
+     -74.5,
+     5.98
+    ],
+    "max": [
+     1.13,
+     0.0,
+     53.52
+    ],
+    "malha_fechada": true,
+    "volume_cm3": 7.042
+   },
+   {
+    "nome": "Lateral_R",
+    "descricao": "lateral direita",
+    "min": [
+     -23.53,
+     72.5,
+     9.0
+    ],
+    "max": [
+     28.74,
+     74.5,
+     43.9
+    ],
+    "malha_fechada": true,
+    "volume_cm3": 2.376
+   },
+   {
+    "nome": "Lateral_L",
+    "descricao": "lateral esquerda",
+    "min": [
+     -23.25,
+     -74.5,
+     8.93
+    ],
+    "max": [
+     28.74,
+     -72.5,
+     43.9
+    ],
+    "malha_fechada": true,
+    "volume_cm3": 2.364
+   },
+   {
+    "nome": "SS_FM",
+    "descricao": "suporte do FC",
+    "min": [
+     -40.0,
+     -13.0,
+     10.0
+    ],
+    "max": [
+     -36.5,
+     13.0,
+     26.5
+    ],
+    "malha_fechada": true,
+    "volume_cm3": 0.557
+   },
+   {
+    "nome": "SS_FL",
+    "descricao": "suporte do FE",
+    "min": [
+     -36.92,
+     -45.18,
+     10.0
+    ],
+    "max": [
+     -25.91,
+     -19.98,
+     26.5
+    ],
+    "malha_fechada": true,
+    "volume_cm3": 0.557
+   },
+   {
+    "nome": "SS_FR",
+    "descricao": "suporte do FD",
+    "min": [
+     -36.97,
+     20.05,
+     10.0
+    ],
+    "max": [
+     -25.97,
+     45.25,
+     26.5
+    ],
+    "malha_fechada": true,
+    "volume_cm3": 0.557
+   },
+   {
+    "nome": "SS_L",
+    "descricao": "suporte do LE",
+    "min": [
+     -16.4,
+     -72.5,
+     10.0
+    ],
+    "max": [
+     9.6,
+     -69.0,
+     26.5
+    ],
+    "malha_fechada": true,
+    "volume_cm3": 0.557
+   },
+   {
+    "nome": "SS_R",
+    "descricao": "suporte do LD",
+    "min": [
+     -16.4,
+     69.0,
+     10.0
+    ],
+    "max": [
+     9.6,
+     72.5,
+     26.5
+    ],
+    "malha_fechada": true,
+    "volume_cm3": 0.557
+   },
+   {
+    "nome": "SS_TL",
+    "descricao": "suporte do TE",
+    "min": [
+     73.91,
+     -16.71,
+     6.0
+    ],
+    "max": [
+     81.64,
+     -3.3,
+     38.0
+    ],
+    "malha_fechada": true,
+    "volume_cm3": 0.9
+   },
+   {
+    "nome": "SS_TR",
+    "descricao": "suporte do TD",
+    "min": [
+     73.91,
+     2.3,
+     6.0
+    ],
+    "max": [
+     81.64,
+     15.71,
+     38.0
+    ],
+    "malha_fechada": true,
+    "volume_cm3": 0.9
+   }
+  ]
  },
  {
   "ordem": 2,
-  "nome": "Frente1",
-  "arquivo": "Frente1.stl",
-  "tipo": "peça",
-  "min": [
-   -49.38,
-   -0.0,
-   5.98
-  ],
-  "max": [
-   -0.76,
-   74.5,
-   50.0
-  ],
-  "triangulos": 48,
-  "malha_fechada": true,
-  "volume_cm3": 6.783,
-  "tamanho_kb": 2,
-  "desvio_caixa_mm": 0.005
- },
- {
-  "ordem": 3,
-  "nome": "Frente2",
-  "arquivo": "Frente2.stl",
-  "tipo": "peça",
-  "min": [
-   -49.38,
-   -74.5,
-   5.98
-  ],
-  "max": [
-   -0.76,
-   0.0,
-   50.0
-  ],
-  "triangulos": 48,
-  "malha_fechada": true,
-  "volume_cm3": 6.79,
-  "tamanho_kb": 2,
-  "desvio_caixa_mm": 0.005
- },
- {
-  "ordem": 4,
-  "nome": "Lateral_R",
-  "arquivo": "Lateral_R.stl",
-  "tipo": "peça",
-  "min": [
-   -23.53,
-   72.5,
-   9.0
-  ],
-  "max": [
-   76.7,
-   74.5,
-   43.9
-  ],
-  "triangulos": 124,
-  "malha_fechada": true,
-  "volume_cm3": 2.488,
-  "tamanho_kb": 6,
-  "desvio_caixa_mm": 0.002
- },
- {
-  "ordem": 5,
-  "nome": "Lateral_L",
-  "arquivo": "Lateral_L.stl",
-  "tipo": "peça",
-  "min": [
-   -23.25,
-   -74.5,
-   8.93
-  ],
-  "max": [
-   76.7,
-   -72.5,
-   43.9
-  ],
-  "triangulos": 120,
-  "malha_fechada": true,
-  "volume_cm3": 2.477,
-  "tamanho_kb": 6,
-  "desvio_caixa_mm": 0.005
- },
- {
-  "ordem": 6,
   "nome": "Roda_Motor_D",
   "arquivo": "Roda_Motor_D.stl",
   "tipo": "montagem",
@@ -123,10 +236,11 @@
   "malha_fechada": false,
   "volume_cm3": 28.294,
   "tamanho_kb": 1067,
-  "desvio_caixa_mm": 0.024
+  "desvio_caixa_mm": 0.024,
+  "origem": "STEP LAB3-Modelagem_2, 20/10/2026"
  },
  {
-  "ordem": 7,
+  "ordem": 3,
   "nome": "Roda_Motor_L",
   "arquivo": "Roda_Motor_L.stl",
   "tipo": "montagem",
@@ -144,10 +258,11 @@
   "malha_fechada": false,
   "volume_cm3": 28.294,
   "tamanho_kb": 1066,
-  "desvio_caixa_mm": 0.024
+  "desvio_caixa_mm": 0.024,
+  "origem": "STEP LAB3-Modelagem_2, 20/10/2026"
  },
  {
-  "ordem": 8,
+  "ordem": 4,
   "nome": "Haste_L",
   "arquivo": "Haste_L.stl",
   "tipo": "peça",
@@ -165,10 +280,11 @@
   "malha_fechada": true,
   "volume_cm3": 6.306,
   "tamanho_kb": 18,
-  "desvio_caixa_mm": 0.004
+  "desvio_caixa_mm": 0.004,
+  "origem": "STEP LAB3-Modelagem_2, 20/10/2026"
  },
  {
-  "ordem": 9,
+  "ordem": 5,
   "nome": "Haste_R",
   "arquivo": "Haste_R.stl",
   "tipo": "peça",
@@ -186,10 +302,11 @@
   "malha_fechada": true,
   "volume_cm3": 6.306,
   "tamanho_kb": 18,
-  "desvio_caixa_mm": 0.004
+  "desvio_caixa_mm": 0.004,
+  "origem": "STEP LAB3-Modelagem_2, 20/10/2026"
  },
  {
-  "ordem": 10,
+  "ordem": 6,
   "nome": "Topo",
   "arquivo": "Topo.stl",
   "tipo": "peça",
@@ -207,10 +324,11 @@
   "malha_fechada": true,
   "volume_cm3": 28.111,
   "tamanho_kb": 27,
-  "desvio_caixa_mm": 0.004
+  "desvio_caixa_mm": 0.004,
+  "origem": "STEP LAB3-Modelagem_2, 20/10/2026"
  },
  {
-  "ordem": 11,
+  "ordem": 7,
   "nome": "Suporte_R",
   "arquivo": "Suporte_R.stl",
   "tipo": "peça",
@@ -228,10 +346,11 @@
   "malha_fechada": true,
   "volume_cm3": 13.76,
   "tamanho_kb": 38,
-  "desvio_caixa_mm": 0.003
+  "desvio_caixa_mm": 0.003,
+  "origem": "STEP LAB3-Modelagem_2, 20/10/2026"
  },
  {
-  "ordem": 12,
+  "ordem": 8,
   "nome": "Suporte_L",
   "arquivo": "Suporte_L.stl",
   "tipo": "peça",
@@ -249,10 +368,11 @@
   "malha_fechada": true,
   "volume_cm3": 13.76,
   "tamanho_kb": 38,
-  "desvio_caixa_mm": 0.003
+  "desvio_caixa_mm": 0.003,
+  "origem": "STEP LAB3-Modelagem_2, 20/10/2026"
  },
  {
-  "ordem": 13,
+  "ordem": 9,
   "nome": "Linha_L",
   "arquivo": "Linha_L.stl",
   "tipo": "peça",
@@ -270,10 +390,11 @@
   "malha_fechada": true,
   "volume_cm3": 0.978,
   "tamanho_kb": 341,
-  "desvio_caixa_mm": 0.005
+  "desvio_caixa_mm": 0.005,
+  "origem": "STEP LAB3-Modelagem_2, 20/10/2026"
  },
  {
-  "ordem": 14,
+  "ordem": 10,
   "nome": "Linha_R",
   "arquivo": "Linha_R.stl",
   "tipo": "peça",
@@ -291,10 +412,11 @@
   "malha_fechada": true,
   "volume_cm3": 0.978,
   "tamanho_kb": 341,
-  "desvio_caixa_mm": 0.005
+  "desvio_caixa_mm": 0.005,
+  "origem": "STEP LAB3-Modelagem_2, 20/10/2026"
  },
  {
-  "ordem": 15,
+  "ordem": 11,
   "nome": "Linha_LF",
   "arquivo": "Linha_LF.stl",
   "tipo": "peça",
@@ -312,10 +434,11 @@
   "malha_fechada": true,
   "volume_cm3": 0.978,
   "tamanho_kb": 341,
-  "desvio_caixa_mm": 0.005
+  "desvio_caixa_mm": 0.005,
+  "origem": "STEP LAB3-Modelagem_2, 20/10/2026"
  },
  {
-  "ordem": 16,
+  "ordem": 12,
   "nome": "Linha_RF",
   "arquivo": "Linha_RF.stl",
   "tipo": "peça",
@@ -333,157 +456,11 @@
   "malha_fechada": true,
   "volume_cm3": 0.978,
   "tamanho_kb": 341,
-  "desvio_caixa_mm": 0.005
+  "desvio_caixa_mm": 0.005,
+  "origem": "STEP LAB3-Modelagem_2, 20/10/2026"
  },
  {
-  "ordem": 17,
-  "nome": "SS_R",
-  "arquivo": "SS_R.stl",
-  "tipo": "peça",
-  "min": [
-   -16.4,
-   69.0,
-   8.0
-  ],
-  "max": [
-   9.6,
-   72.5,
-   24.5
-  ],
-  "triangulos": 1556,
-  "malha_fechada": true,
-  "volume_cm3": 0.557,
-  "tamanho_kb": 76,
-  "desvio_caixa_mm": 0.001
- },
- {
-  "ordem": 18,
-  "nome": "SS_FR",
-  "arquivo": "SS_FR.stl",
-  "tipo": "peça",
-  "min": [
-   -30.97,
-   20.05,
-   8.0
-  ],
-  "max": [
-   -19.97,
-   45.25,
-   24.5
-  ],
-  "triangulos": 1556,
-  "malha_fechada": true,
-  "volume_cm3": 0.557,
-  "tamanho_kb": 76,
-  "desvio_caixa_mm": 0.004
- },
- {
-  "ordem": 19,
-  "nome": "SS_TR",
-  "arquivo": "SS_TR.stl",
-  "tipo": "peça",
-  "min": [
-   73.91,
-   2.3,
-   6.0
-  ],
-  "max": [
-   81.64,
-   15.71,
-   38.0
-  ],
-  "triangulos": 1556,
-  "malha_fechada": true,
-  "volume_cm3": 0.9,
-  "tamanho_kb": 76,
-  "desvio_caixa_mm": 0.003
- },
- {
-  "ordem": 20,
-  "nome": "SS_TL",
-  "arquivo": "SS_TL.stl",
-  "tipo": "peça",
-  "min": [
-   73.91,
-   -16.71,
-   6.0
-  ],
-  "max": [
-   81.64,
-   -3.3,
-   38.0
-  ],
-  "triangulos": 1556,
-  "malha_fechada": true,
-  "volume_cm3": 0.9,
-  "tamanho_kb": 76,
-  "desvio_caixa_mm": 0.003
- },
- {
-  "ordem": 21,
-  "nome": "SS_L",
-  "arquivo": "SS_L.stl",
-  "tipo": "peça",
-  "min": [
-   -16.4,
-   -72.5,
-   8.0
-  ],
-  "max": [
-   9.6,
-   -69.0,
-   24.5
-  ],
-  "triangulos": 1556,
-  "malha_fechada": true,
-  "volume_cm3": 0.557,
-  "tamanho_kb": 76,
-  "desvio_caixa_mm": 0.001
- },
- {
-  "ordem": 22,
-  "nome": "SS_FL",
-  "arquivo": "SS_FL.stl",
-  "tipo": "peça",
-  "min": [
-   -30.92,
-   -45.18,
-   8.0
-  ],
-  "max": [
-   -19.91,
-   -19.98,
-   24.5
-  ],
-  "triangulos": 1556,
-  "malha_fechada": true,
-  "volume_cm3": 0.557,
-  "tamanho_kb": 76,
-  "desvio_caixa_mm": 0.002
- },
- {
-  "ordem": 23,
-  "nome": "SS_FM",
-  "arquivo": "SS_FM.stl",
-  "tipo": "peça",
-  "min": [
-   -34.5,
-   -13.0,
-   8.0
-  ],
-  "max": [
-   -31.0,
-   13.0,
-   24.5
-  ],
-  "triangulos": 1556,
-  "malha_fechada": true,
-  "volume_cm3": 0.557,
-  "tamanho_kb": 76,
-  "desvio_caixa_mm": 0.001
- },
- {
-  "ordem": 24,
+  "ordem": 13,
   "nome": "expansion board esp 32 shield CAD211",
   "arquivo": "expansion_board_esp_32_shield_CAD211.stl",
   "tipo": "montagem",
@@ -501,10 +478,11 @@
   "malha_fechada": false,
   "volume_cm3": 9.183,
   "tamanho_kb": 2933,
-  "desvio_caixa_mm": 0.004
+  "desvio_caixa_mm": 0.004,
+  "origem": "STEP LAB3-Modelagem_2, 20/10/2026"
  },
  {
-  "ordem": 25,
+  "ordem": 14,
   "nome": "esp32_wroom_32D_kitV1",
   "arquivo": "esp32_wroom_32D_kitV1.stl",
   "tipo": "montagem",
@@ -522,6 +500,7 @@
   "malha_fechada": false,
   "volume_cm3": 2.894,
   "tamanho_kb": 2535,
-  "desvio_caixa_mm": 0.005
+  "desvio_caixa_mm": 0.005,
+  "origem": "STEP LAB3-Modelagem_2, 20/10/2026"
  }
 ]

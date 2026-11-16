@@ -90,7 +90,9 @@ O painel abre no PC e no celular pelo Wi-Fi: na rede `SUMO-ROBO`, abra `http://1
 
 ## Hardware
 
-O robô segue a classe de 1000 g (Lego/Vex Sumô) das regras de sumô da RoboCore [ROBOCORE, s.d.a]: massa de até 1000 g, base de 15,2 x 15,2 cm, dojô (no código, dohyo) preto de 77 cm de diâmetro com borda branca de 2,5 cm, controle autônomo e início obrigatório 5 s depois do comando. Ele fica montado no chassi de dois andares, sem protoboard: a extensora do ESP32 recebe os sete VL53L0X, os quatro TCRT5000, a ponte H, o botão de início e a chave DIP, a bateria 3S alimenta os motores e uma célula 18650 sozinha alimenta a lógica, com uma chave liga e desliga. O CAD final do projeto mecânico está dividido em um STL por peça na pasta [`cad/`](cad/README.md).
+O robô segue a classe de 1000 g (Lego/Vex Sumô) das regras de sumô da RoboCore [ROBOCORE, s.d.a]: massa de até 1000 g, base de 15,2 x 15,2 cm, dojô (no código, dohyo) preto de 77 cm de diâmetro com borda branca de 2,5 cm, controle autônomo e início obrigatório 5 s depois do comando. Ele fica montado no chassi de dois andares, sem protoboard: a extensora do ESP32 recebe os sete VL53L0X, os quatro TCRT5000, a ponte H, o botão de início e a chave DIP, a bateria 3S alimenta os motores e uma célula 18650 sozinha alimenta a lógica, com uma chave liga e desliga. O CAD do robô fica na pasta [`cad/`](cad/README.md): o chassi LAB3-B, entregue pelo projeto mecânico em 16/11/2026 (base, rampa, laterais e os sete suportes de sensor num STL só), e o topo, as hastes e os suportes dos motores do STEP de 20/10. As cinco vistas com cotas estão no [`cad/README.md`](cad/README.md#imagens-com-cotas).
+
+![Robô montado em vista isométrica, com o chassi LAB3-B, as peças do STEP de 20/10, as rodas e as cotas de 149 x 149 x 56,5 mm](doc/img/cad_montado_iso.png)
 
 | Componente | Qtd. | Uso no projeto |
 |---|---|---|
@@ -110,7 +112,7 @@ O robô segue a classe de 1000 g (Lego/Vex Sumô) das regras de sumô da RoboCor
 | Jumper fêmea-fêmea | 38 | sensores, ponte H e emendas do I2C |
 | Fio soldado com ponta fêmea, com termorretrátil nas emendas | 25 | duas emendas do SDA e do SCL, chave DIP, TPS63070 e botão |
 | Fio 22 AWG | 15 | motores, bateria 3S, BMS e alimentação da ponte H, soldados nos bornes e terminais |
-| Peças impressas em PLA | 17 | Base, Frente1 e Frente2, Laterais, Hastes, Topo, suportes dos motores e sete suportes de sensor SS_* ([`cad/`](cad/README.md)) |
+| Peças impressas em PLA | 17 | Base, Frente1 e Frente2, Laterais e sete suportes de sensor SS_* (chassi LAB3-B), Topo, Hastes e suportes dos motores ([`cad/`](cad/README.md)) |
 
 Os interruptores são três: a chave DIP, a chave liga e desliga KCD1 (só a lógica) e o botão de início. O ramo dos motores não tem chave própria.
 
@@ -132,7 +134,7 @@ A DIP 1, no GPIO 12, precisa estar desligada na hora de ligar o ESP32: nível al
 
 ### Posição dos sensores
 
-A origem do referencial fica no meio do eixo das rodas, no chão, com x para a frente e y para a esquerda, em milímetros. As posições saem do STEP final do projeto mecânico (contas em [`cad/README.md`](cad/README.md)): x e y são o centro da janela de 6 x 3 mm do suporte de PLA (SS_*), atrás da qual fica a lente. Todos os suportes são verticais, então os feixes são horizontais.
+A origem do referencial fica no meio do eixo das rodas, no chão, com x para a frente e y para a esquerda, em milímetros. As posições do `config.h` saem do STEP de 20/10 do projeto mecânico (contas em [`cad/README.md`](cad/README.md)): x e y são o centro da janela de 6 x 3 mm do suporte de PLA (SS_*), atrás da qual fica a lente. Todos os suportes são verticais, então os feixes são horizontais.
 
 | Sensor | XSHUT | Endereço | x | y | Ângulo | Lente (altura) | Módulo |
 |---|---|---|---|---|---|---|---|
@@ -144,7 +146,11 @@ A origem do referencial fica no meio do eixo das rodas, no chão, com x para a f
 | TE (7 sensores ou 5t) | 16 | 0x35 | -27 | 12 | 160° | 25 mm | de pé |
 | TD (7 sensores ou 5t) | 4 | 0x36 | -27 | -12 | -160° | 25 mm | de pé |
 
-Os quatro TCRT5000 ficam com a face do par infravermelho a 3 mm do chão: BFE e BFD em (71, ±62) e BTE e BTD em (-24, ±71). O corpo vai de 31 mm atrás do eixo até a ponta da rampa, 118 mm à frente, com 149 mm de largura e 55 mm de altura. O painel recebe tudo isso no cabeçalho e desenha cada sensor no lugar, na altura e com o módulo como no robô. A tabela da bancada do `config.h` (`GEOMETRIA_BANCADA 1`) só alimenta os PDFs de `doc/pdf/`, que são da bancada com protoboard.
+No chassi LAB3-B (16/11/2026), os suportes do FC, do FE e do FD ficam mais à frente (FC em x = 90,3 mm, FE e FD em x = 82,8 mm, de 5,3 a 5,8 mm a mais) e as lentes dos cinco sensores deitados ficam a 20,7 mm do chão. O `config.h` continua com a tabela acima, a do firmware testado no dojô; a comparação sensor por sensor e as trocas para seguir o LAB3-B estão no [`cad/README.md`](cad/README.md#posição-dos-sensores-no-chassi-lab3-b-e-no-configh).
+
+![Chassi LAB3-B visto de cima, com as cotas a partir do eixo das rodas e a posição da janela de cada sensor](doc/img/cad_topo.png)
+
+Os quatro TCRT5000 ficam com a face do par infravermelho a 3 mm do chão: BFE e BFD em (71, ±62) e BTE e BTD em (-24, ±71). O corpo vai de 31 mm atrás do eixo até a ponta da rampa, 118 mm à frente, com 149 mm de largura e 55 mm de altura no `config.h` (56,5 mm no chassi LAB3-B, na quina de cima da rampa). O painel recebe tudo isso no cabeçalho e desenha cada sensor no lugar, na altura e com o módulo como no robô. A tabela da bancada do `config.h` (`GEOMETRIA_BANCADA 1`) só alimenta os PDFs de `doc/pdf/`, que são da bancada com protoboard.
 
 ### 5, 5t ou 7 sensores
 
@@ -469,7 +475,7 @@ A distância do VL53L0X tem um erro fixo de fábrica que a biblioteca não corri
 
 #### Calibração dos ToF no dojô
 
-Com nada na frente, um VL53L0X ainda solta leituras: um fio ou uma quina do chassi no cone, o chão que entra pela borda de baixo do cone (a lente fica a 18,7 mm do chão e o cone tem 25°) ou uma leitura firme sem causa visível, como os 126 mm do FE no robô em 29/10. O rastreador toma essas leituras por oponente. No centro do dojô vazio, tudo o que cada sensor vê antes da borda só pode ser o próprio robô, o chão ou ruído, e a calibração aproveita isso. O comando `tofcal` (cartão Calibração do painel, **Calibração dos ToF no dojô**) faz três medidas, com o robô parado em ESPERA e o centro do corpo (43,5 mm à frente do eixo das rodas, no meio da largura) no centro do dojô, a frente para qualquer lado:
+Com nada na frente, um VL53L0X ainda solta leituras: um fio ou uma quina do chassi no cone, o chão que entra pela borda de baixo do cone (a lente fica a 20,7 mm do chão no chassi LAB3-B, 18,7 mm no `config.h`, e o cone tem 25°) ou uma leitura firme sem causa visível, como os 126 mm do FE no robô em 29/10. O rastreador toma essas leituras por oponente. No centro do dojô vazio, tudo o que cada sensor vê antes da borda só pode ser o próprio robô, o chão ou ruído, e a calibração aproveita isso. O comando `tofcal` (cartão Calibração do painel, **Calibração dos ToF no dojô**) faz três medidas, com o robô parado em ESPERA e o centro do corpo (43,5 mm à frente do eixo das rodas, no meio da largura) no centro do dojô, a frente para qualquer lado:
 
 1. **Sem nada no dojô** (`tofcal vazio`, 3 s): ninguém dentro do dojô e nada perto dele. A faixa de distância das peças fixas no cone (fio, quina, leitura firme a até 250 mm, `FUNDO_FIXO_MAX_MM`) vira fundo, que vale como "sem informação"; o sinal mais forte das leituras falsas que sobram define o sinal mínimo que o sensor passa a exigir. O que cada sensor lê além da borda do dojô (gente em volta) não conta. Dentro da faixa do fundo, uma leitura 5 vezes mais forte que a do fundo (e com pelo menos 1,5 MCPS, `FUNDO_SINAL_*`) é um objeto de verdade e vale: o chão aprendido a 8 a 11 cm do FE escondia o oponente justamente a essa distância. O sinal do fundo é gravado neste passo, então ele precisa ser refeito depois de gravar o firmware de 30/10 à noite; a faixa gravada antes continua escondendo tudo, e o terminal avisa. As amostras dessa medida ficam no rascunho do rastreador, que para durante os 3 s e volta com o mapa zerado: desde os alcances de 650 mm o mapa ocupa uns 78 KB, e com o Wi-Fi não sobrava memória para elas ("sem memoria livre para as amostras", corrigido em 31/10).
 2. **Adversário perto** (`tofcal perto NOME`, 2 s), um sensor por vez: o adversário de frente para o quadradinho preto do sensor, a 5 cm dele e centralizado no eixo. A medida confere que o sensor vê o adversário encostado e avisa se os 5 cm caem dentro do fundo dele. No FE e no FD o adversário encosta na quina da rampa antes dos 5 cm (lê uns 57 a 60 mm), o que é normal; o erro de distância só é mostrado, e a calibração de distância continua sendo a do `cal`.
@@ -1044,9 +1050,9 @@ LAB_III_Grupo_D_UFMG_2026_2/
     painel_sumo.html     painel completo para abrir no computador (gerado)
     painel_src.html      código fonte do painel
     vendor/              three.js r147, OrbitControls e licença MIT
-  cad/                   CAD final do projeto mecânico: um STL por objeto e o README com o referencial e as contas
+  cad/                   CAD do robô: chassi LAB3-B, peças do STEP de 20/10 e o README com o referencial, as cotas e as contas
   doc/
-    img/                 imagens deste README
+    img/                 imagens deste README e vistas do CAD com cotas (cad_*.png)
     pdf/                 gabaritos e guias de montagem da bancada
     combate/, montagem/  dados dos modelos 3D usados pelos simuladores do dev
   .github/workflows/     CI
