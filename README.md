@@ -13,6 +13,8 @@ Este branch (`main`) tem o que serve para montar, gravar e operar o robô: firmw
 
 ![Painel do robô em modo demo, com o robô montado, os 7 sensores, o radar 2D, o ambiente 3D, a tabela de precisão e os sensores de borda](doc/img/painel_demo.jpg)
 
+![Robô montado em vista isométrica, com o chassi LAB3-B, as peças do STEP de 20/10, as rodas e as cotas de 149 x 149 x 56,5 mm](doc/img/cad_montado_iso.png)
+
 ## Sumário
 
 - [Guia rápido](#guia-rápido)

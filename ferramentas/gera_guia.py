@@ -375,7 +375,7 @@ if QTD == 7:
     c.setPageSize(A4); W, H = A4
     txt(W / 2, H - 15 * mm, "PINAGEM COMPLETA DO ESP32 E POSIÇÃO DOS 7 SENSORES", 13, "SB", anchor="c")
     pinos = [
-        ("21 / 22", "I2C SDA / SCL", "barramento comum dos 7 ToF (100 kHz; 400 kHz na placa definitiva)"),
+        ("21 / 22", "I2C SDA / SCL", "barramento dos 7 ToF (100 kHz; 400 kHz com o comando i2c 400)"),
         ("17 / 23 / 19 / 18 / 5", "XSHUT LE / FE / FC / FD / LD", "o 5 é pino de boot e precisa de nível alto, o mesmo do XSHUT ligado"),
         ("16", "XSHUT TE", "novo, sem restrição de boot"),
         ("4", "XSHUT TD", "novo, sem restrição de boot"),
@@ -396,7 +396,7 @@ if QTD == 7:
         destaque = colors.HexColor(COR[f[-2:]]) if f in ("XSHUT TE", "XSHUT TD") else colors.black
         txt(14 * mm, y, g, 7.8, "SB" if i == 0 else "M", destaque); txt(56 * mm, y, f, 7.8, fnt, destaque); txt(104 * mm, y, o, 7.6, fnt)
         y -= 4.6 * mm
-    txt(14 * mm, y - 1 * mm, "Pinagem da placa nova (Lab3-Liga): com 7 sensores e a chave DIP, sobram só o 36 e o 39 (apenas entrada).", 7.8, "SB")
+    txt(14 * mm, y - 1 * mm, "Pinagem da placa nova (Lab3-Liga): com 7 sensores, a borda, a ponte H, o botão e a chave DIP, só o GPIO 33 fica livre.", 7.8, "SB")
 
     # diagramas de cobertura (escala 1:18): hoje, a alternativa descartada e a escolhida
     def alcance(x, y_, a, R=542.0):
