@@ -33,8 +33,6 @@ static int8_t   ladoBorda = 0;         // lado da borda que disparou o desvio (-
 static uint8_t  toqueFrente = 0;
 static float    distToque1 = 0, distToque2 = 0, distLimpa = 0;
 static bool     frenteLimpa = false;
-// fim de luta pela borda (FIM_LUTA_NA_BORDA): oponente na frente na hora da batida e fuga que termina parada
-static bool     opNaBatida = false, fimLuta = false;
 // Saída para dentro (BORDA_SAIDA_MM): fase do AVANCO_BORDA depois da fuga, com o oponente fora de vista
 static bool     saidaDentro = false;
 static float    distSaida0 = 0;        // distância da cinemática no começo do avanço
@@ -209,7 +207,7 @@ static void entra(Estado novo) {
   if (novo == ATAQUE) { tAtqFrente = P.op.visto ? marca_ms(P.t_ms) : 0; tAtqAberto = 0; }
   if (novo == LEQUE) zigInicia();
   tBordaLimpa = P.t_ms;
-  if (novo == ESPERA || novo == CONTAGEM) { fimLuta = false; oponente_borda_frente_apaga(); }
+  if (novo == ESPERA || novo == CONTAGEM) oponente_borda_frente_apaga();
 }
 
 // Os estados de luta são todos os que vêm depois da CONTAGEM na ordem do enum.
@@ -623,21 +621,8 @@ static void preparaGiro() {
   alvoGiro = sentido * (float)ANG_GIRO_BORDA;
 }
 
-// Oponente na frente na hora da batida na borda: encostado, ou visto perto e quase centrado durante o ataque (FIM_*
-// no config.h). Fora do ataque (mirando, procurando) um oponente perto não está sendo empurrado: no simulador, sem essa
-// condição o robô parou 4 vezes em 288 lutas com o oponente ainda no dojô.
-static bool opNaFrente() {
-  return P.op.contato || (est == ATAQUE && P.op.visto && fabsf(P.op.angulo) <= FIM_ANG_DEG && distOponente() <= FIM_DIST_MM);
-}
-
-// Fim da fuga da borda: depois do fim de luta pela borda o robô fica parado esperando o botão; senão, procura.
-static void fimDaFuga() {
-  if (fimLuta) {
-    Log.println(F("# fim de luta: oponente empurrado para fora pela frente; robo parado, aperte o botao de inicio para a proxima"));
-    cinematica_para();
-    entra(ESPERA);
-  } else entra(BUSCA);
-}
+// Fim da fuga da borda: o robô nunca para sozinho (só o botão de início, o stop ou o go o levam à ESPERA); depois da fuga, procura.
+static void fimDaFuga() { entra(BUSCA); }
 
 // Saída para dentro (pedido do Felipe, 10/11): fuga feita e oponente fora de vista. O robô estava começando a busca a
 // poucos centímetros da faixa, e a varredura girando no eixo levava os sensores de linha de volta ao branco. Antes de
@@ -645,14 +630,13 @@ static void fimDaFuga() {
 // mais pista livre. O avanço é uma fase do AVANCO_BORDA (saidaDentro), nas três estratégias.
 static void saiParaDentro() {
 #if BORDA_SAIDA_MM > 0
-  if (!fimLuta) {
-    entra(AVANCO_BORDA);
-    saidaDentro = true; distSaida0 = cinematica_dist(); tSaida = P.t_ms;
-    Log.printf("# borda: fuga feita sem o oponente a vista: avanco de %d mm para dentro do dojo antes da busca\n", (int)BORDA_SAIDA_MM);
-    return;
-  }
-#endif
+  entra(AVANCO_BORDA);
+  saidaDentro = true; distSaida0 = cinematica_dist(); tSaida = P.t_ms;
+  Log.printf("# borda: fuga feita sem o oponente a vista: avanco de %d mm para dentro do dojo antes da busca\n", (int)BORDA_SAIDA_MM);
+  return;
+#else
   fimDaFuga();
+#endif
 }
 
 // Posição dos sensores de linha da frente (esquerda e direita), para a reta da faixa na memória da borda.
@@ -722,7 +706,6 @@ static void decideFuga() {
     if (est != RECUO) {                                        // batida nova: os toques começam a contar aqui
       toqueFrente = 0; frenteLimpa = false;
       distToque1 = distToque2 = cinematica_dist();
-      opNaBatida = opNaFrente();
     }
     uint8_t m = frenteNoBranco();
     if (m == 3 && toqueFrente == 0) ladoBorda = 0;             // os dois juntos: borda de frente
@@ -1717,7 +1700,7 @@ void estados_passo() {
         Log.printf("# empurrao: frente livre %u ms depois do contato (oponente caiu?): recuo\n", (unsigned)(P.t_ms - tUltContato));
         tUltContato = 0;
         if (largadaSemRe()) { cinematica_para(); entra(BUSCA); break; }
-        toqueFrente = 0; frenteLimpa = false; opNaBatida = false; ladoBorda = 0;
+        toqueFrente = 0; frenteLimpa = false; ladoBorda = 0;
         entra(RECUO);
         break;
       }
@@ -1755,23 +1738,16 @@ void estados_passo() {
       uint8_t m = frenteNoBranco();
       if ((m & ~toqueFrente) && toqueFrente) {
         distToque2 = cinematica_dist();
-        if (opNaFrente()) opNaBatida = true;
         if (toqueFrente != 3) memoriaBorda(toqueFrente, distToque2 - distToque1, false);
       }
       toqueFrente |= m;
-      // os dois da frente no branco com o oponente na frente: ele foi empurrado para fora, e esta fuga termina a luta
-      const uint8_t modoFim = ajustes().fim_luta;              // opção do painel: 0 desligado, 1 um sensor, 2 os dois
-      if (modoFim && !fimLuta && ((toqueFrente & 3) == 3 || (modoFim == 1 && toqueFrente)) && opNaBatida) {
-        fimLuta = true;
-        Log.println(F("# fim de luta: sensores da frente no branco com o oponente na frente; fuga e parada"));
-      }
       if (P.borda.tras) { preparaGiro(); entra(GIRO_BORDA); break; }   // a traseira chegou na borda: fim do recuo
       if (P.borda.frente) { tBordaLimpa = P.t_ms; frenteLimpa = false; }   // ainda no branco: o tempo é renovado
       else {
         if (!frenteLimpa) { frenteLimpa = true; distLimpa = cinematica_dist(); }
         // ré mínima depois da faixa (RECUO_MIN_MM), para o giro inteiro caber sem os sensores da frente voltarem ao branco
         bool reFeita = distLimpa - cinematica_dist() >= RECUO_MIN_MM || P.t_ms - tBordaLimpa >= T_RECUO_MIN_MAX_MS;
-        if (atrasColado() && !fimLuta && P.t_ms - tBordaLimpa >= T_RECUO_EXTRA_MS) entra(ATAQUE_RE);   // o recuo já empurra o oponente de trás
+        if (atrasColado() && P.t_ms - tBordaLimpa >= T_RECUO_EXTRA_MS) entra(ATAQUE_RE);   // o recuo já empurra o oponente de trás
         else if (reFeita && P.t_ms - tBordaLimpa >= T_RECUO_EXTRA_MS) { preparaGiro(); entra(GIRO_BORDA); }
       }
       break;
@@ -1812,8 +1788,7 @@ void estados_passo() {
       // T_GIRO_BORDA_MAX_MS é só a segurança para o caso de a estimativa não chegar lá.
       int8_t sentido = alvoGiro >= 0 ? 1 : -1;
       cinematica_comanda(0, sentido * GIRO_BORDA_DPS);
-      // no fim de luta o giro vai até o fim: o oponente já caiu, e o que os ToF virem agora é gente em volta
-      if (P.op.visto && !fimLuta)                              decideComOponente();
+      if (P.op.visto)                                          decideComOponente();
       else if (fabsf(cinematica_giro()) >= fabsf(alvoGiro) - 10 || t >= T_GIRO_BORDA_MAX_MS) saiParaDentro();
       break;
     }

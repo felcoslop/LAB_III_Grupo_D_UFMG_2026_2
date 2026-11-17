@@ -13,6 +13,7 @@
 #include "arena.h"
 #include "chave.h"
 #include "cinematica.h"
+#include "estados.h"
 #include <Wire.h>
 #include "botao.h"
 
@@ -123,7 +124,9 @@ void percepcao_atualiza() {
 
   // Botão de início: com START_ATIVO_ALTO, nível alto significa apertado; o evento P.start sai uma vez por aperto, depois
   // do filtro (botao.h).
-  P.start = botaoStart.atualiza(digitalRead(PINO_START) == (START_ATIVO_ALTO ? HIGH : LOW), P.t_ms, START_SEGURA_MS);
+  // na ESPERA o aperto só larga (START_SEGURA_MS); na contagem e na luta ele para o robô e exige mais (START_PARA_SEGURA_MS)
+  P.start = botaoStart.atualiza(digitalRead(PINO_START) == (START_ATIVO_ALTO ? HIGH : LOW), P.t_ms,
+                                estado_atual() == ESPERA ? START_SEGURA_MS : START_PARA_SEGURA_MS);
   if (!avisouBotao && botaoStart.presoDesdeOBoot() && P.t_ms > 2000) {
     avisouBotao = true;
     Log.printf("! botao de inicio (GPIO %d) lido como apertado desde o boot: %s. "

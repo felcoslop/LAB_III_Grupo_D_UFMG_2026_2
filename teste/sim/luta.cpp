@@ -332,8 +332,8 @@ int main(int argc, char** argv) {
   // depois da vitória (-k): fugas, voltas ao branco durante o giro, rumo ao fim de cada giro, queda
   double tVitoria = -1; int fugasPos = 0, voltasGiro = 0, girosPos = 0; bool caiuPos = false; double tCaidoPos = 0;
   std::vector<double> errGiro, livreGiro;
-  // fim de luta pela borda (FIM_LUTA_NA_BORDA): quando o firmware voltou sozinho para a ESPERA e se o oponente já estava fora
-  double tFimFw = -1; bool opForaNoFim = false;
+  // o robô nunca para sozinho: se o firmware voltar para a ESPERA depois da largada (sem o botão, o stop ou o go), isto marca quando
+  double tFimFw = -1;
   int zFase = 0; double tZ0 = 0, tZDet = -1; bool zPres = false;   // -Z
   M.t = H.us * 1e-6;
   while (true) {
@@ -413,7 +413,7 @@ int main(int argc, char** argv) {
                  tof_sinal_min(i), tof_fundo_falsas(i), tof_fundo_sinal_max(i));
     }
     Estado e = estado_atual();
-    if (tLiberado > 0 && M.t >= tLiberado && e == ESPERA && tFimFw < 0) { tFimFw = M.t - tLiberado; opForaNoFim = M.op.fora; }
+    if (tLiberado > 0 && M.t >= tLiberado && e == ESPERA && tFimFw < 0) { tFimFw = M.t - tLiberado; }
 #if __has_include("arena.h")
     bool fugaAnt = estAnt == RECUO || estAnt == AVANCO_BORDA || estAnt == SAIDA_LATERAL || estAnt == GIRO_BORDA;
     bool fuga = e == RECUO || e == AVANCO_BORDA || e == SAIDA_LATERAL || e == GIRO_BORDA;
@@ -583,7 +583,7 @@ int main(int argc, char** argv) {
 #endif
     fclose(rastro);
   }
-  if (tFimFw >= 0) printf("fim: o firmware parou aos %.2f s (fim de luta pela borda), oponente %s\n", tFimFw, opForaNoFim ? "ja fora" : "AINDA NO DOJO");
+  if (tFimFw >= 0) printf("fim: o firmware PAROU SOZINHO aos %.2f s (so o botao, o stop e o go podem parar o robo)\n", tFimFw);
   if (calAlvo && calSensor != -2) printf("tofcal: INCOMPLETA (a luta acabou antes do fim da calibracao, no sensor %d)\n", calSensor);
   // TEMPOS=1: tempos da tarefa dos sensores na luta, como no comando tempo do robô (no simulador o I2C e o passo do
   // mapa não gastam tempo, então valem os intervalos e a idade da medida do sensor central no passo)

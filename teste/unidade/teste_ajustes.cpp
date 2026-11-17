@@ -37,7 +37,6 @@ int main() {
   confere(ajustes().autonomo == (AUTO_START != 0), "fábrica: modo autônomo igual ao AUTO_START do config.h", ajustes().autonomo);
   confere(!ajustes().borda_lateral && !ajustes().alinha_contagem && !ajustes().wifi_luta, "fábrica: linha no CAD, contagem parada e Wi-Fi desligado na luta", 0);
   confere(ajustes().wifi_leve == (WIFI_LEVE != 0), "fábrica: Wi-Fi leve igual ao WIFI_LEVE do config.h", ajustes().wifi_leve);
-  confere(ajustes().fim_luta == FIM_LUTA_FABRICA && FIM_LUTA_FABRICA == 0, "fábrica: fim de luta pela borda desligado", ajustes().fim_luta);
   confere(!ajustes_gravado(), "fábrica: nada gravado na NVS", 0);
 
   // validação
@@ -45,8 +44,8 @@ int main() {
   confere(ajustes_define("auto", 2) == AJUSTE_INVALIDO, "auto 2 é inválido", 2);
   confere(ajustes_define("linha", -1) == AJUSTE_INVALIDO, "linha -1 é inválido", -1);
   confere(ajustes_define("nada", 1) == AJUSTE_INVALIDO, "nome desconhecido é inválido", 0);
-  confere(ajustes_define("fim", 3) == AJUSTE_INVALIDO && ajustes_define("fim", -1) == AJUSTE_INVALIDO, "fim 3 e fim -1 são inválidos", 3);
-  confere(ajustes_define("leve", 2) == AJUSTE_INVALIDO, "leve 2 é inválido (só o fim aceita 2)", 2);
+  confere(ajustes_define("fim", 0) == AJUSTE_INVALIDO && ajustes_define("fim", 1) == AJUSTE_INVALIDO, "fim não existe mais (o robô nunca para sozinho): ajuste fim é inválido", 0);
+  confere(ajustes_define("leve", 2) == AJUSTE_INVALIDO, "leve 2 é inválido", 2);
   confere(!ajustes_gravado(), "e nenhuma recusa grava alguma coisa", 0);
 
   // opções que valem na hora
@@ -57,13 +56,12 @@ int main() {
   const bool leveFabrica = WIFI_LEVE != 0;
   confere(ajustes_define("leve", leveFabrica ? 0 : 1) == AJUSTE_OK && ajustes().wifi_leve == !leveFabrica, "leve (contrário da fábrica): grava e vale", ajustes().wifi_leve);
   confere(ajustes_gravado(), "agora existe ajuste gravado", 0);
-  confere(ajustes_define("fim", 2) == AJUSTE_OK && ajustes().fim_luta == 2, "fim 2 (os dois sensores): grava e vale", ajustes().fim_luta);
 
   // sobrevive ao boot
-  ajustes() = Ajustes{QTD_TOF, false, false, false, false, leveFabrica, TOF5_FRENTE_TRAS != 0, 0};     // RAM zerada pelo reset
+  ajustes() = Ajustes{QTD_TOF, false, false, false, false, leveFabrica, TOF5_FRENTE_TRAS != 0};     // RAM zerada pelo reset
   boot();
-  confere(ajustes().autonomo && ajustes().borda_lateral && ajustes().alinha_contagem && ajustes().wifi_luta && ajustes().wifi_leve == !leveFabrica &&
-          ajustes().fim_luta == 2, "depois do boot as seis opções voltam da NVS", 0);
+  confere(ajustes().autonomo && ajustes().borda_lateral && ajustes().alinha_contagem && ajustes().wifi_luta && ajustes().wifi_leve == !leveFabrica,
+          "depois do boot as cinco opções voltam da NVS", 0);
   confere(ajustes_define("auto", 0) == AJUSTE_OK && !ajustes().autonomo, "auto 0 desliga", ajustes().autonomo);
   boot();
   confere(!ajustes().autonomo && ajustes().borda_lateral, "e o desligado também fica gravado", ajustes().autonomo);
@@ -128,8 +126,7 @@ int main() {
   // padrão de fábrica
   ajustes_define("auto", 1); ajustes_define("wifi", 1);
   const int8_t r = ajustes_padrao();
-  confere(!ajustes_gravado() && ajustes().autonomo == (AUTO_START != 0) && !ajustes().borda_lateral && !ajustes().wifi_luta && ajustes().wifi_leve == leveFabrica &&
-          ajustes().fim_luta == FIM_LUTA_FABRICA, "ajuste padrao: apaga tudo e volta ao valor de fábrica", 0);
+  confere(!ajustes_gravado() && ajustes().autonomo == (AUTO_START != 0) && !ajustes().borda_lateral && !ajustes().wifi_luta && ajustes().wifi_leve == leveFabrica, "ajuste padrao: apaga tudo e volta ao valor de fábrica", 0);
   const bool fabricaTras = QTD_TOF == 5 && TOF5_FRENTE_TRAS;
   confere(r == (fabricaTras ? AJUSTE_OK : AJUSTE_REINICIA) && ordem() == "FE FC FD TE TD|LE LD",
           "ajuste padrao com 5t em uso: pede reiniciar (se a fábrica for outra) e mantém a em uso", N_TOF);

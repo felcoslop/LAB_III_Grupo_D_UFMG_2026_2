@@ -216,6 +216,8 @@ Com `-k 4` (288 lutas, 3 estratégias, 6 oponentes, claro e escuro, pessoas em v
 
 O firmware anterior voltava para cima da faixa atrás do oponente caído, com o rumo quase oposto ao centro. Sem a condição do ataque (oponente perto só conta no ataque ou encostado), o fim de luta parou 4 vezes com o oponente ainda no dojô; com ela, um sensor parou em 182 de 185 vitórias e os dois em 38, nenhuma vez com o oponente no dojô.
 
+Em 17/11 (pedido da equipe) o fim de luta pela borda foi removido do firmware, do painel e dos testes: o robô nunca para sozinho, e só o botão de início, o `stop` e o `go` o levam à ESPERA. As linhas "Novo" e "Novo com o fim por um sensor" ficam como registro do experimento de 28/10. A conferência do `-k` passou a falhar com `fim: o firmware PAROU SOZINHO` se o firmware voltar à ESPERA depois da largada, e o `teste_estados` confere que a fuga com o oponente encostado termina na BUSCA com um ou com os dois sensores da frente no branco.
+
 ### Tempos da tarefa dos sensores e I2C rápido
 
 A opção `-I` manda o comando `i2c 400` logo depois do boot (teste de leitura e modo rápido do I2C dos ToF), a variável `I2C_RUIM=N` faz uma leitura de identificação em cada N sair errada acima de 100 kHz, e `TEMPOS=1` mostra no fim da luta os tempos da tarefa dos sensores, como o comando `tempo` do robô. No simulador, o I2C e o passo do mapa não gastam tempo, então os tempos de I2C e o custo do passo só valem no robô; valem aqui os intervalos e quanto tempo antes do passo a medida do sensor central foi lida.

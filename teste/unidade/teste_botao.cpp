@@ -59,6 +59,21 @@ int main() {
     l.roda(100, true);
     confere(l.starts == 1, "e logo depois um aperto de verdade ainda funciona", l.starts);
   }
+  // 3b. aperto que PARA o robô (contagem e luta): exige START_PARA_SEGURA_MS, mais que o aperto que larga, então um pulso falso
+  // de até 70 ms de ruído no meio da luta não desliga o robô, e um aperto de dedo (100 ms) ainda para
+  {
+    const uint32_t PARA = START_PARA_SEGURA_MS;
+    confere(PARA > SEGURA && PARA <= 150, "START_PARA_SEGURA_MS é maior que START_SEGURA_MS e continua curto para o dedo", PARA);
+    FiltroBotao f; uint32_t t = 0; int paradas = 0;
+    auto roda = [&](uint32_t ms, bool baixo) { for (uint32_t i = 0; i < ms; i++) { if (f.atualiza(baixo, t, PARA)) paradas++; t++; } };
+    roda(500, false);
+    srand(11);
+    uint32_t fim = t + 600000; int pulsos = 0;
+    while (t < fim) { roda(3 + rand() % 200, false); roda(1 + rand() % 70, true); pulsos++; }
+    confere(paradas == 0, "pulsos falsos de até 70 ms em 10 minutos: o robô nunca para", pulsos);
+    roda(300, false); roda(100, true);
+    confere(paradas == 1, "aperto de dedo de 100 ms: para o robô", paradas);
+  }
   // 4. pino preso em "apertado" desde o boot (botão em curto ou fio errado): nada de largada, e o firmware sabe disso
   {
     Loop l; l.roda(5000, true);

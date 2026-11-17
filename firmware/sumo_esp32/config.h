@@ -91,8 +91,7 @@ struct CfgToF {
 #endif
 
 // Opções que o painel muda sem recompilar (ajustes.cpp grava na NVS e lê no boot). O valor de fábrica de cada
-// uma vem das chaves deste arquivo (QTD_TOF, TOF5_FRENTE_TRAS, AUTO_START, WIFI_LEVE, FIM_LUTA_NA_BORDA e
-// FIM_DOIS_SENSORES); as outras começam desligadas.
+// uma vem das chaves deste arquivo (QTD_TOF, TOF5_FRENTE_TRAS, AUTO_START e WIFI_LEVE); as outras começam desligadas.
 struct Ajustes {
   uint8_t tof;               // sensores de oponente em uso: 5 ou 7
   bool    autonomo;          // partida automática depois de ligar (AUTO_START)
@@ -101,7 +100,6 @@ struct Ajustes {
   bool    wifi_luta;         // o rádio fica ligado depois do start, mesmo sem painel conectado
   bool    wifi_leve;         // Wi-Fi leve: pelo rádio só o essencial (D, Q em taxa baixa, sem mapa); a USB não muda
   bool    tof_tras;          // com 5 sensores, o par de trás (TE e TD) no lugar das laterais (LE e LD)
-  uint8_t fim_luta;          // fim de luta pela borda: 0 desligado, 1 um sensor da frente no branco, 2 os dois
 };
 inline Ajustes& ajustes();
 
@@ -547,7 +545,11 @@ inline float tof_alvo_longe_mm(const CfgToF& s) {
 // valendo.
 #define PINO_START        2      // S do trio do 2; a outra perna no V (3,3 V)
 #define START_ATIVO_ALTO  1      // 1: botão entre o pino e o 3,3 V (pull-down interno); 0: entre o pino e o GND (pull-up)
-#define START_SEGURA_MS   20     // aperto contínuo mínimo para valer
+#define START_SEGURA_MS   20     // aperto contínuo mínimo para valer (na ESPERA, onde o aperto só começa a contagem)
+// Na contagem e na luta o aperto PARA o robô, e um aperto falso (ruído dos fios dos motores no GPIO 2, sem resistor) o
+// desligaria no meio da luta. Por isso o aperto que para exige mais tempo contínuo do que o que larga; um aperto de
+// dedo dura bem mais que isso. O robô nunca para sozinho: só o botão de início, o stop e o go o levam à ESPERA.
+#define START_PARA_SEGURA_MS 80
 
 // Partida automática, para o robô sem botão de início. Com AUTO_START 1, depois de AUTO_START_ESPERA_MS com
 // os sensores de oponente prontos (pelo menos TOF_MINIMO_PARA_LUTAR funcionando) e o perfil do oponente já
@@ -788,24 +790,8 @@ inline float tof_alvo_longe_mm(const CfgToF& s) {
 #define BORDA_SAIDA_VEL_MMS    VEL_MAX_MMS
 #define T_BORDA_SAIDA_MAX_MS   700
 #define BORDA_SAIDA_ALINHA_DEG 15
-// Fim de luta pela borda: o oponente na frente (encostado, ou, no ataque, visto a até FIM_DIST_MM e FIM_ANG_DEG do centro)
-// quando os sensores de linha da frente estão no branco quer dizer que ele foi empurrado para fora (a ponta da rampa já
-// passou da faixa). O robô faz a fuga de sempre (ré mínima e o giro de frente para o centro), sem parar o giro por
-// causa de algo que os ToF vejam, e fica parado em ESPERA até o botão de início (ou o go) ser apertado de novo, que
-// começa outra contagem de 5 s. É uma das opções do painel ("ajuste fim 0|1|2", gravada no robô): 0 desligado (o
-// robô volta a procurar o oponente), 1 basta um sensor da frente no branco, 2 exige os dois. Empurrando torto, o robô
-// já começa a ré quando o primeiro sensor toca e o segundo pode não chegar na faixa: no simulador (288 lutas, oponente
-// caído visível), com um sensor o fim disparou em 182 de 185 vitórias e com os dois em 34, sem nenhuma parada com o
-// oponente ainda no dojô. FIM_LUTA_NA_BORDA e FIM_DOIS_SENSORES dão só o valor de fábrica da opção. No robô (28/10) ele
-// parou na borda com o oponente ainda dentro do dojô (encostado nele na hora em que a frente tocou a faixa): de fábrica
-// fica desligado, e o robô só faz a ré e o giro completo na borda; o painel liga quando quiser.
-#define FIM_LUTA_NA_BORDA 0
-#define FIM_DOIS_SENSORES 0
-#define FIM_LUTA_FABRICA  (FIM_LUTA_NA_BORDA ? (FIM_DOIS_SENSORES ? 2 : 1) : 0)
-#define FIM_ANG_DEG       30
-#define FIM_DIST_MM       150
 inline Ajustes& ajustes() {
-  static Ajustes a = { QTD_TOF, AUTO_START != 0, false, false, false, WIFI_LEVE != 0, TOF5_FRENTE_TRAS != 0, FIM_LUTA_FABRICA };
+  static Ajustes a = { QTD_TOF, AUTO_START != 0, false, false, false, WIFI_LEVE != 0, TOF5_FRENTE_TRAS != 0 };
   return a;
 }
 #define T_BUSCA_GIRO_MS   1500   // BUSCA: tempo girando nos pontos cegos sem achar nada

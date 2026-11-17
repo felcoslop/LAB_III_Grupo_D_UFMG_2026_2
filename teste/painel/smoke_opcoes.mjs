@@ -36,7 +36,7 @@ pagina.on("console", (m) => { if (m.type() === "error" && !/WebGL|GPU|GL_|Failed
 await pagina.goto("file://" + painelHtml);
 
 // sem conexão: tudo travado e o aviso pede a conexão
-confere((await pagina.locator("#cardAj .seg button:disabled").count()) === 16, "sem conexão os 16 botões de opção ficam travados");
+confere((await pagina.locator("#cardAj .seg button:disabled").count()) === 13, "sem conexão os 13 botões de opção ficam travados");
 confere(/Conecte ao robô/.test(await texto(pagina, "#ajNota")) && (await texto(pagina, "#ajPill")) === "sem robô", "e o cartão pede a conexão");
 confere(!/GEOMETRIA_BANCADA|QTD_TOF|AUTO_START/.test(await texto(pagina, "#tbCfg")), "o guia do config.h não lista mais AUTO_START, QTD_TOF nem GEOMETRIA_BANCADA");
 
@@ -47,9 +47,9 @@ confere(await ate(async () => (await texto(pagina, "#status")) === "Wi-Fi conect
 confere(await ate(() => pagina.evaluate(() => S.cfg && S.cfg.opcoes && S.estado === 0)), "recebe a linha F com as opções e o estado ESPERA");
 confere((await pagina.locator("#cardAj .seg button:disabled").count()) === 0 && (await texto(pagina, "#ajPill")) === "no robô", "conectado em ESPERA: os seletores liberam");
 confere((await marcado(pagina, "auto")) === 0 && (await marcado(pagina, "linha")) === 0 && (await marcado(pagina, "tof")) === 5 &&
-        (await marcado(pagina, "alinha")) === 0 && (await marcado(pagina, "wifi")) === 0 && (await marcado(pagina, "leve")) === 0 &&
-        (await marcado(pagina, "fim")) === 0,
-        "valores do robô de mentira marcados: autônomo desligado, linha no CAD, 5 ToF, contagem parada, Wi-Fi desliga ao largar, telemetria completa, fim de luta desligado");
+        (await marcado(pagina, "alinha")) === 0 && (await marcado(pagina, "wifi")) === 0 && (await marcado(pagina, "leve")) === 0,
+        "valores do robô de mentira marcados: autônomo desligado, linha no CAD, 5 ToF, contagem parada, Wi-Fi desliga ao largar, telemetria completa");
+confere((await pagina.locator("#cardAj .seg[data-aj=fim]").count()) === 0, "não existe mais a opção de fim de luta pela borda: o robô nunca para sozinho");
 confere((await pagina.evaluate(() => S.geo.length)) === 5 && (await pagina.evaluate(() => S.bg[0].x + "," + S.bg[0].y)) === "71,62", "tabela com 5 ToF e BFE na posição do CAD");
 
 // modo autônomo
@@ -114,25 +114,6 @@ await pagina.evaluate(() => { enviar("mov 100 0 250 3", true); });
 confere(await ate(() => robo.recebidos.includes("mov 100 0 250 3")), "no leve os comandos de movimento chegam ao robô");
 await clica(pagina, "leve", 0);
 confere(await ate(async () => (await marcado(pagina, "leve")) === 0) && await ate(async () => (await taxa()) > 30, 6000), "Telemetria Completa volta aos 50 quadros por segundo", String(Math.round(await taxa())));
-// fim de luta pela borda: três escolhas, gravadas no robô
-robo.recebidos.length = 0;
-await clica(pagina, "fim", 2);
-confere(await ate(() => robo.recebidos.includes("ajuste fim 2")) && await ate(async () => (await marcado(pagina, "fim")) === 2), "Fim de luta Os dois: manda ajuste fim 2 e marca");
-await clica(pagina, "fim", 0);
-confere(await ate(() => robo.recebidos.includes("ajuste fim 0")) && await ate(async () => (await marcado(pagina, "fim")) === 0), "Fim de luta Desligado: manda ajuste fim 0 e marca");
-await clica(pagina, "fim", 1);
-confere(await ate(() => robo.recebidos.includes("ajuste fim 1")) && await ate(async () => (await marcado(pagina, "fim")) === 1), "Fim de luta Um sensor: manda ajuste fim 1 e marca");
-await clica(pagina, "fim", 0);
-await ate(async () => (await marcado(pagina, "fim")) === 0);
-// firmware sem o fim de luta (linha F de 11 campos): só esse seletor trava, com aviso
-robo.cfg = { semFim: true };
-await clica(pagina, "auto", 1); await clica(pagina, "auto", 0);
-confere(await ate(async () => (await pagina.locator("#cardAj .seg[data-aj=fim] button:disabled").count()) === 3 &&
-                              (await pagina.locator("#cardAj .seg[data-aj=leve] button:disabled").count()) === 0), "firmware sem o fim de luta: só os três botões dele travam");
-confere(await ate(async () => /ainda não tem a opção de fim de luta/.test(await texto(pagina, "#ajNota"))), "e a nota manda gravar o firmware atual");
-robo.cfg = {};
-await clica(pagina, "auto", 1); await clica(pagina, "auto", 0);
-await ate(async () => (await pagina.locator("#cardAj .seg[data-aj=fim] button:disabled").count()) === 0);
 // firmware sem a opção (linha F de 10 campos): o seletor trava e avisa
 robo.cfg = { semLeve: true };
 await clica(pagina, "auto", 1); await clica(pagina, "auto", 0);
@@ -198,7 +179,7 @@ await ate(async () => (await pagina.locator("#cardAj .seg[data-aj=tof] button:di
 // fora de ESPERA os seletores travam
 robo.estado = 2;
 confere(await ate(() => pagina.evaluate(() => S.estado === 2)), "robô em BUSCA");
-confere(await ate(async () => (await pagina.locator("#cardAj .seg button:disabled").count()) === 16), "em luta os 16 botões travam");
+confere(await ate(async () => (await pagina.locator("#cardAj .seg button:disabled").count()) === 13), "em luta os 13 botões travam");
 confere(await ate(async () => /só mudam em ESPERA/.test(await texto(pagina, "#ajNota"))), "e a nota manda enviar stop", (await texto(pagina, "#ajNota")).slice(0, 80));
 robo.estado = 0;
 confere(await ate(async () => (await pagina.locator("#cardAj .seg button:disabled").count()) === 0), "de volta em ESPERA os seletores liberam");
@@ -213,7 +194,7 @@ confere(await ate(async () => (await marcado(pagina, "auto")) === 0 && (await ma
 
 // desconectar trava de novo
 await pagina.click("#bDisc");
-confere(await ate(async () => (await pagina.locator("#cardAj .seg button:disabled").count()) === 16 && (await texto(pagina, "#ajPill")) === "sem robô"), "desconectado: os seletores travam outra vez");
+confere(await ate(async () => (await pagina.locator("#cardAj .seg button:disabled").count()) === 13 && (await texto(pagina, "#ajPill")) === "sem robô"), "desconectado: os seletores travam outra vez");
 
 confere(erros.length === 0, "nenhum erro de JavaScript na página", erros.slice(0, 3).join(" | "));
 await navegador.close();
