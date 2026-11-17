@@ -7,7 +7,7 @@
 static const char* NS = "ajustes";
 
 static Ajustes fabrica() {
-  return Ajustes{QTD_TOF, AUTO_START != 0, false, false, false, WIFI_LEVE != 0, TOF5_FRENTE_TRAS != 0, FIM_LUTA_FABRICA};
+  return Ajustes{QTD_TOF, AUTO_START != 0, false, false, false, WIFI_LEVE != 0, TOF5_FRENTE_TRAS != 0};
 }
 
 void ajustes_carrega() {
@@ -23,7 +23,6 @@ void ajustes_carrega() {
   if (pr.isKey("alin")) a.alinha_contagem = pr.getUShort("alin", 0) != 0;
   if (pr.isKey("wifi")) a.wifi_luta = pr.getUShort("wifi", 0) != 0;
   if (pr.isKey("leve")) a.wifi_leve = pr.getUShort("leve", 0) != 0;
-  if (pr.isKey("fim")) { uint16_t f = pr.getUShort("fim", a.fim_luta); if (f <= 2) a.fim_luta = (uint8_t)f; }
   pr.end();
 }
 
@@ -43,18 +42,13 @@ int8_t ajustes_define(const char* nome, int valor) {
   Ajustes& a = ajustes();
   if (!strcasecmp(nome, "tof")) return ajustes_define_tof(valor < 0 || valor > 255 ? 0 : (uint8_t)valor, false);
   const char* chave = nullptr;
-  if (!strcasecmp(nome, "fim")) {
-    if (valor < 0 || valor > 2) return AJUSTE_INVALIDO;
-    chave = "fim"; a.fim_luta = (uint8_t)valor;
-  } else {
-    if (valor != 0 && valor != 1) return AJUSTE_INVALIDO;
-    if      (!strcasecmp(nome, "auto"))   { chave = "auto"; a.autonomo = valor; }
-    else if (!strcasecmp(nome, "linha"))  { chave = "blat"; a.borda_lateral = valor; }
-    else if (!strcasecmp(nome, "alinha")) { chave = "alin"; a.alinha_contagem = valor; }
-    else if (!strcasecmp(nome, "wifi"))   { chave = "wifi"; a.wifi_luta = valor; }
-    else if (!strcasecmp(nome, "leve"))   { chave = "leve"; a.wifi_leve = valor; }
-    else return AJUSTE_INVALIDO;
-  }
+  if (valor != 0 && valor != 1) return AJUSTE_INVALIDO;
+  if      (!strcasecmp(nome, "auto"))   { chave = "auto"; a.autonomo = valor; }
+  else if (!strcasecmp(nome, "linha"))  { chave = "blat"; a.borda_lateral = valor; }
+  else if (!strcasecmp(nome, "alinha")) { chave = "alin"; a.alinha_contagem = valor; }
+  else if (!strcasecmp(nome, "wifi"))   { chave = "wifi"; a.wifi_luta = valor; }
+  else if (!strcasecmp(nome, "leve"))   { chave = "leve"; a.wifi_leve = valor; }
+  else return AJUSTE_INVALIDO;
   Preferences pr;
   if (pr.begin(NS, false)) { pr.putUShort(chave, (uint16_t)valor); pr.end(); }
   return AJUSTE_OK;
@@ -76,7 +70,7 @@ bool ajustes_gravado() {
   Preferences pr;
   if (!pr.begin(NS, true)) return false;
   bool g = pr.isKey("tof") || pr.isKey("toft") || pr.isKey("auto") || pr.isKey("blat") || pr.isKey("alin") || pr.isKey("wifi") ||
-           pr.isKey("leve") || pr.isKey("fim");
+           pr.isKey("leve");
   pr.end();
   return g;
 }

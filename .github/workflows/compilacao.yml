@@ -353,8 +353,8 @@ jobs:
           python teste/sim/roda_lutas.py teste/sim/luta --sementes 4 --dips 1,2,4 --fora --perfil-pela-cor \
             --extra="-A -w 126 -e FE -y 3" --exige --fantasma-max 3 --csv lutas_fe126.csv | tee lutas_fe126.txt
       # depois de empurrar o oponente para fora (opção -k do simulador): a luta continua 4 s com o oponente caído parado
-      # além da borda e visível para os ToF. O robô não pode cair, nem parar com o oponente ainda no dojô (fim de luta
-      # pela borda, FIM_LUTA_NA_BORDA)
+      # além da borda e visível para os ToF. O robô não pode cair, nem parar sozinho (só o botão de início, o stop e o go
+      # levam à ESPERA)
       - name: Depois de empurrar o oponente para fora
         run: |
           falhou=0
@@ -362,7 +362,7 @@ jobs:
             saida=$(teste/sim/luta -s $s -d $d -o $o -c claro -f -k 4)
             l=$(echo "$saida" | grep '^pos:'); f=$(echo "$saida" | grep '^fim:' || true)
             echo "dip $d $o semente $s | $l ${f:+| $f}" | tee -a pos_vitoria.txt
-            case "$l $f" in *CAIU*|*"AINDA NO DOJO"*) echo "::error::depois da vitória, dip $d $o semente $s: $l $f"; falhou=1;; esac
+            case "$l $f" in *CAIU*|*"PAROU SOZINHO"*) echo "::error::depois da vitória, dip $d $o semente $s: $l $f"; falhou=1;; esac
           done; done; done
           exit $falhou
       # chão no cone dos ToF (opção -g do simulador: leituras falsas fracas que pulam, como as medidas no robô em 28/10)

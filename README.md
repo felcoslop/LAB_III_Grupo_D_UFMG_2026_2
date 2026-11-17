@@ -81,7 +81,7 @@ Para desligar: botão de início, `stop` ou o botão PARAR do painel, depois des
 
 ### Primeira vez com o robô montado
 
-1. No painel, cartão **Opções do robô**: **Sensores de linha da frente** em **"Como no CAD"**, **Sensores de oponente** conforme os ToF montados (5 com as laterais, 5 com o par de trás ou os 7; o robô reinicia) e **Fim de luta pela borda** em "Desligado", o padrão ([Opções do robô](#opções-do-robô)).
+1. No painel, cartão **Opções do robô**: **Sensores de linha da frente** em **"Como no CAD"**, **Sensores de oponente** conforme os ToF montados (5 com as laterais, 5 com o par de trás ou os 7; o robô reinicia) ([Opções do robô](#opções-do-robô)).
 2. **Calibração da pista** no dojô, pela USB ou pelo Wi-Fi, um sensor de linha por vez sobre a faixa branca ([Calibração da pista](#sensores-de-borda-e-calibração-da-pista)). Refaça quando mover um sensor de linha.
 3. **Calibração do giro** no dojô, com o robô parado em ESPERA e no chão, pelo terminal do painel (USB ou Wi-Fi): mande `mov 0 360 1000`, que gira o robô no lugar por 1 s e mostra o giro estimado pelo modelo (uma volta, 360°), veja quanto ele girou de verdade e mande `giro real GRAUS` com esse valor (por exemplo, `giro real 300`). O firmware calcula e grava a escala do giro (de 0,2 a 2), que vale desde o boot e não se perde nas gravações seguintes. A conta é escala nova = escala atual × giro real ÷ giro estimado pelo modelo no `mov`. Exemplo: o modelo estimou 360° com a escala em 1,00 e o robô girou 360° + 90° + 45° = 495° de verdade, então o comando é `giro real 495` e a escala gravada é 1,00 × 495 ÷ 360 = 1,375. Como a escala atual entra na conta, repetir o `mov` e o `giro real` com a escala já gravada só corrige o resto do erro, sem desfazer o acerto anterior. Para conferir, `giro` mostra a escala e um novo `mov 0 360 1000` deve dar uma volta de 360° no chão. `giro` mostra a escala atual e `giro 0.7` grava um valor direto ([Acerto do modelo com o robô montado](#acerto-do-modelo-com-o-robô-montado)). Sempre rode o `mov 0 360 1000` antes do `giro real`, porque a conta compara com o giro acabado de comandar. Refaça quando trocar rodas, motores ou bateria. Depois do giro, vale acertar a escala das pernas do zigue-zague do Fan out (`ZIG_MODO 4`): com o robô no centro e sem adversário, a DIP 3 e o botão de início, o robô faz o zigue-zague para a frente; com uma régua, a medida é o comprimento de uma perna inteira (da segunda em diante, que deveria ter 16 cm), e o comando é `zig real CM` (por exemplo, `zig real 12`). A conta é escala nova = escala atual × CM ÷ 16, gravada no robô (de 0,3 a 5); `zig` mostra a escala atual e `zig 2.5` troca direto.
 4. **Calibração dos ToF no dojô** (cartão Calibração, comando `tofcal`): robô parado com o centro do corpo no centro do dojô, 3 s sem ninguém no dojô e depois, sensor por sensor, o adversário a 5 cm e no limite do preto ([Calibração dos ToF no dojô](#calibração-dos-tof-no-dojô)). Também é possível refazer um sensor só, e o passo a passo continua de onde parou depois de um refresh, de uma queda do Wi-Fi ou de reiniciar o robô. Se algum sensor "vê" oponente sem nada na frente, ou deixa de ver um oponente que está lá (sol forte, lâmpada halógena), o **Diagnóstico dos ToF** (`tofdiag`) mostra o motivo.
@@ -127,7 +127,7 @@ Os interruptores são três: a chave DIP, a chave liga e desliga KCD1 (só a ló
 | Borda BTE / BTD (trás) | 39 (VN) / 36 (VP) | ADC1, pinos só de entrada |
 | Ponte H IN1 / IN2 | 25 / 26 | motor esquerdo, com o PWM de 1 kHz no próprio IN |
 | Ponte H IN3 / IN4 | 27 / 13 | motor direito |
-| Botão de start | 2 | pull-down interno, botão ligado ao 3,3 V (o LED azul do DevKit acende com ele apertado); vale depois de 20 ms seguidos e depois de visto solto desde o boot |
+| Botão de start | 2 | pull-down interno, botão ligado ao 3,3 V (o LED azul do DevKit acende com ele apertado); vale depois de 20 ms seguidos na ESPERA (80 ms para parar na contagem e na luta) e depois de visto solto desde o boot |
 | Chave DIP 1 a 4 | 12 / 14 / 32 / 15 | cada via liga o pino no 3V3 |
 
 A pinagem segue o documento de ligação da placa (Lab3-Liga). Todos os sensores ficam no 3V3 do ESP32. As placas clone do VL53L0X puxam SDA e SCL para 2,8 V, nível que o ESP32 entende como 1, e o firmware nunca põe nível alto no XSHUT: para desligar um sensor o pino vira saída em LOW e, para ligar, entrada com o pull-up interno. Os sensores de borda precisam do fio na saída A0 dos módulos; o D0 só entrega 0 ou 3,3 V e não separa arranhão de linha.
@@ -244,9 +244,11 @@ Depois do recuo, o GIRO_BORDA vira o robô de frente para o centro do dojô, pel
 
 Com a fuga feita e o oponente fora de vista, o robô sai para dentro antes de procurar (`BORDA_SAIDA_MM`, pedido da equipe em 10/11): um avanço reto de 150 mm, de frente e com tudo, que é uma fase do AVANCO_BORDA. Depois do giro a frente aponta para dentro do dojô, o lado com mais pista livre, porque a reta perpendicular à faixa passa pelo centro. Sem esse avanço, a busca começava a poucos centímetros da faixa, e a varredura girando no eixo levava os sensores de linha de volta ao branco: no dojô, o robô ficava agarrado na borda. O avanço acaba antes com o oponente visto (decisão normal), com o contato (ATAQUE), com a borda (fuga normal) ou em 0,7 s. Ele vale nas três estratégias, também na fuga pela traseira, depois que ela sai do branco, e no fim da abertura do Flank sem achar o oponente, em que a frente volta antes para o centro do dojô (GIRO_BORDA). Com `BORDA_SAIDA_MM 0`, a busca começa onde o giro acabou, como até a v2.2.0. No simulador, a mudança não altera o placar nem o número de fugas por luta; no dojô, a equipe testou o robô em 10/11 e aprovou o comportamento.
 
-#### Fim de luta pela borda
+#### O robô nunca para sozinho
 
-Sensor de linha da frente no branco com o oponente na frente (encostado ou, durante o ataque, visto a até 15 cm e 30° do centro) quer dizer que ele foi empurrado para fora. Com a opção ligada (cartão Opções do robô, `ajuste fim 0|1|2`: desligado, um sensor da frente, os dois), o robô faz a fuga, gira de frente para o centro sem parar pelo que os ToF virem e fica parado em ESPERA até o botão de início (ou o `go`), que começa outra contagem de 5 s; o terminal mostra `# fim de luta: ...`. De fábrica fica desligada: no robô, em 28/10, com um sensor ele parou na borda com o oponente ainda dentro do dojô.
+Só três caminhos levam o robô de volta à ESPERA: o botão de início (aperto contínuo de `START_PARA_SEGURA_MS`, 80 ms, na contagem e na luta), o `stop` e, no modo autônomo, o `go`, que recomeça a contagem. Desde 17/11 (pedido da equipe) o fim de luta pela borda não existe mais: ele parava o robô em ESPERA depois da fuga com o oponente na frente, e agora a fuga termina sempre na BUSCA, com o oponente à vista ou não.
+
+Quando o robô para sem ninguém mexer nele, o terminal diz qual foi o caminho. `# botao de inicio: luta interrompida` é um aperto no botão, verdadeiro ou por ruído nos fios (o filtro de 80 ms segura os pulsos curtos). `# parado` é o comando `stop`. No boot seguinte, `# motivo do reinicio: N` ou `! o ESP32 reiniciou por QUEDA DE TENSAO (brownout)` mostram que a ESP32 reiniciou e voltou em ESPERA. Sem nenhuma dessas linhas e com o painel ainda mostrando um estado de luta, as rodas pararam por fora do firmware, por exemplo por proteção térmica ou de corrente do driver da ponte H (o dissipador precisa estar colado) ou da BMS da bateria 3S.
 
 ### Travamento
 
@@ -521,7 +523,7 @@ O limiar fica no meio do vão entre o pior preto (a leitura mais branca que o pr
 
 ### Teste da máquina de estados e modo autônomo
 
-O `go` (ou o botão de início) começa a contagem de 5 s e depois a luta, com a estratégia e o perfil da chave naquele momento; o `stop` volta para ESPERA. O botão de início liga e desliga, em qualquer estado: com o robô lutando (ou na contagem), um aperto para na hora e ele fica em ESPERA (o terminal mostra `# botao de inicio: contagem cancelada` ou `luta interrompida`), e o aperto seguinte começa outra contagem de 5 s. Na luta, um esbarrão no botão para o robô. Com `USAR_MOTORES 0`, nenhum pino de motor muda, mas o `ver` e o painel mostram o estado, a estratégia, o PWM e a velocidade estimada de cada roda, e um objeto movido em volta dos sensores mostra as trocas entre BUSCA, MIRA, FLANCO e ATAQUE.
+O `go` (ou o botão de início) começa a contagem de 5 s e depois a luta, com a estratégia e o perfil da chave naquele momento; o `stop` volta para ESPERA. O botão de início liga e desliga, em qualquer estado: com o robô lutando (ou na contagem), um aperto para na hora e ele fica em ESPERA (o terminal mostra `# botao de inicio: contagem cancelada` ou `luta interrompida`), e o aperto seguinte começa outra contagem de 5 s. Na luta, um aperto de dedo no botão para o robô, e um pulso de ruído de menos de 80 ms não conta. Com `USAR_MOTORES 0`, nenhum pino de motor muda, mas o `ver` e o painel mostram o estado, a estratégia, o PWM e a velocidade estimada de cada roda, e um objeto movido em volta dos sensores mostra as trocas entre BUSCA, MIRA, FLANCO e ATAQUE.
 
 Com o modo autônomo ligado (opção do painel, que vale na próxima ligada, ou `AUTO_START 1` de fábrica), o robô parte sozinho: 1 s depois de os sensores ficarem prontos (pelo menos 3 ToF) ele entra na contagem de 5 s, como se o botão tivesse sido apertado. Só vale uma vez por ligada: depois de um `stop` o robô fica na ESPERA. Sem a chave DIP, valem a estratégia Rush e o oponente claro. O `go` reinicia a contagem de 5 s, também no meio da luta com o modo autônomo ligado; o botão de início para o robô, como sem o modo autônomo, e o aperto seguinte começa a contagem.
 
@@ -551,7 +553,6 @@ O cartão **Opções do robô** muda sete comportamentos sem regravar o firmware
 | Sensores de oponente (ToF) | `ajuste tof 5\|5t\|7` | 5, 5t ou 7 sensores em uso | o robô reinicia sozinho em 1 s e o painel reconecta |
 | Contagem de 5 s | `ajuste alinha 0\|1` | 0 = parado; 1 = "Gira até alinhar": na contagem o robô só gira em pulsos até ficar de frente para o oponente (sem vê-lo, procura em pulsos de 30°) | na hora |
 | Telemetria pelo Wi-Fi | `ajuste leve 0\|1` | completa ou leve | na hora; de fábrica leve |
-| Fim de luta pela borda | `ajuste fim 0\|1\|2` | desligado, um sensor da frente ou os dois ([Fim de luta pela borda](#fim-de-luta-pela-borda)) | na hora; de fábrica desligado |
 | Wi-Fi durante a luta | `ajuste wifi 0\|1` | só num firmware gravado com `WIFI_NA_LUTA 1` (demonstração): 0 = o rádio desliga ao começar a luta sem painel; 1 = continua ligado. Com `WIFI_NA_LUTA 0`, o de fábrica, o rádio sai sempre no aperto do botão de início e a opção não muda nada | na hora; precisa de `USAR_WIFI 1` |
 
 **Regulamento da CoRA.** O robô precisa ficar parado nos 5 s depois do start, e o rádio é proibido durante as lutas. Por isso a contagem girando começa desligada e o painel mostra um aviso em amarelo ao ligá-la; na competição ela fica em "Parado". O rádio sai sempre antes da luta (`WIFI_NA_LUTA 0`), e o Wi-Fi na luta só existe num firmware gravado com `WIFI_NA_LUTA 1`, para demonstração.
@@ -593,7 +594,7 @@ Os ajustes ficam no `config.h`, comentados um por um. Os principais:
 | `RECUO_MIN_MM`, `GIRO_BORDA_DPS` e `T_GIRO_BORDA_MAX_MS` | 60, 370 e 900 | ré depois da borda, giro de recuperação e limite dele |
 | `BORDA_SAIDA_MM`, `BORDA_SAIDA_VEL_MMS`, `T_BORDA_SAIDA_MAX_MS` e `BORDA_SAIDA_ALINHA_DEG` | 150, `VEL_MAX_MMS`, 700 e 15 | saída para dentro depois da fuga, com o oponente fora de vista: avanço reto antes da busca, velocidade dele, limite de tempo e diferença para o centro acima da qual a frente volta antes para ele no fim da abertura do Flank (0 no primeiro desliga a saída) |
 | `BORDA_MEM_*` | | memória da borda da frente |
-| `FIM_LUTA_NA_BORDA` e `FIM_DOIS_SENSORES` | 0 e 0 | valor de fábrica do fim de luta pela borda |
+| `START_SEGURA_MS` e `START_PARA_SEGURA_MS` | 20 e 80 | aperto contínuo do botão de início para largar (na ESPERA) e para parar o robô (na contagem e na luta), em ms |
 | `RUSH_FRENTE`, `RUSH_VARRE_DEG`, `RUSH_FRENTE_ANG_DEG` e `RUSH_FRENTE_MAX_MS` | 1, 60, 90 e 8000 | largada do Rush pela frente (`RUSH_FRENTE 0` desliga): varredura parada, a 200 graus/s (`GIRO_BUSCA_DPS`), de 60° para cada lado da linha de largada, até quanto da linha o oponente conta (90°: leitura de trás nunca vira giro para trás) e o tempo até a busca normal assumir (8 s) |
 | `RUSH_ARRANCADA`, `RUSH_CONFIRMA_MS` e `RUSH_ARRANCADA_MAX_MS` | 0, 250 e 2000 | arrancada reta do Rush na largada (desligada desde 10/11; com `RUSH_ARRANCADA 1`, ela vale no lugar da largada pela frente), até o contato, a borda, o oponente confirmado por 250 ms ou 2 s |
 | `RUSH_LIVRE_MM` e `RUSH_VEL_FIM` | 200 e 0,5 | arrancada sem ver o oponente: depois de 20 cm pelo modelo (eram 30 cm até 10/11, e no dojô o robô chegava na faixa com tudo), metade da velocidade até a faixa do outro lado, para o robô conseguir parar nela (05/11: largando na ponta, com o oponente fora do caminho, ele chegava na faixa com tudo e saía) |
@@ -671,12 +672,12 @@ Q = {ESPERA, CONTAGEM, BUSCA, MIRA, ATAQUE, FLANCO, ATAQUE_RE, DESTRAVA, RECUO, 
 
 ### Σ: alfabeto de símbolos de entrada
 
-Cada símbolo σ ∈ Σ é o vetor das condições abaixo, avaliadas uma vez por volta: 30 condições verdadeiras ou falsas e a classe da borda, com 5 valores. O alfabeto é finito, com |Σ| = 5 · 2³⁰ símbolos (parte deles nunca acontece, como `centro` sem `visto`). Os ângulos são medidos a partir da frente do robô e as distâncias, da lente do sensor até a face do oponente, a não ser quando a linha diz outra coisa.
+Cada símbolo σ ∈ Σ é o vetor das condições abaixo, avaliadas uma vez por volta: 29 condições verdadeiras ou falsas e a classe da borda, com 5 valores. O alfabeto é finito, com |Σ| = 5 · 2²⁹ símbolos (parte deles nunca acontece, como `centro` sem `visto`). Os ângulos são medidos a partir da frente do robô e as distâncias, da lente do sensor até a face do oponente, a não ser quando a linha diz outra coisa.
 
 | Condição | Verdadeira quando |
 |---|---|
 | `desliga` | a KCD1 cortou a alimentação da lógica do robô |
-| `bot` | o botão de início foi apertado nesta volta (aperto filtrado em 20 ms) |
+| `bot` | o botão de início foi apertado nesta volta (aperto filtrado em 20 ms na ESPERA e em 80 ms na contagem e na luta) |
 | `stop` | chegou o comando `stop` |
 | `go` | chegou o comando `go` ou a partida automática; na luta, só com o modo autônomo ligado |
 | `tempo` | o tempo do estado acabou: 5 s na CONTAGEM, 8 s na `procura` da largada do Rush pela frente (BUSCA), 250 ms na DESTRAVA, 3 s no giro e na varredura da linha da abertura do Flank (contados juntos) e 1,5 s no arco do meio da luta, 9 s no LEQUE sem oponente seguido e 15 s com ele, 0,9 s no GIRO_BORDA e 0,7 s na saída para dentro do AVANCO_BORDA |
@@ -697,7 +698,6 @@ Cada símbolo σ ∈ Σ é o vetor das condições abaixo, avaliadas uma vez por
 | `chegou` | no LEQUE, com `adiante`, o oponente está a até 15 cm (`ZIG4_ATACA_MM`) há 40 ms |
 | `preso` | na MIRA, com o oponente visto a mais de 40° (`ANG_MIRA_CURVA`), o giro estimado passou de 90° em 0,6 s e o ângulo do oponente melhorou menos de 15° (quina presa) |
 | `manobra` | a manobra do empurrão travado acabou nesta volta |
-| `fimluta` | o fim de luta pela borda foi marcado (opção do painel, desligada de fábrica) |
 | `largada` | trava da largada: a luta começou há menos de 1 s (`LARGADA_SEM_RE_MS`). Nesse tempo `atras` fica falso, a DESTRAVA avança em vez de dar ré e a manobra do empurrão travado espera |
 | `saiu` | no ATAQUE_RE, o oponente aparece a mais de 15° além da tolerância de `atras` (50° ou 65° da traseira) ou com o centro a mais de 34 cm do eixo |
 | `arrancada` | a arrancada do Rush (`RUSH_ARRANCADA`, desligada de fábrica desde 10/11) está em curso: começa no fim da CONTAGEM, na Rush, e acaba com `contato`, `confirmado`, 2 s de arrancada ou a borda. Com a arrancada ligada, ela vale no lugar da `procura` |
@@ -715,8 +715,8 @@ Investida é o oponente vindo de frente a mais de 300 mm/s, a até 45° da frent
 
 - D(σ), decisão com o oponente: ATAQUE_RE com `atras`; FLANCO com `flanco`; ATAQUE com `centro`; MIRA nos outros casos.
 - B(σ), fuga da borda: SAIDA_LATERAL com β_L; GIRO_BORDA com β_X; RECUO com β_F; AVANCO_BORDA com β_T.
-- E(σ), fim da fuga: ESPERA com `fimluta`; BUSCA sem.
-- S(σ), saída para dentro: ESPERA com `fimluta`; AVANCO_BORDA na fase da saída para dentro sem. Com `BORDA_SAIDA_MM 0`, S(σ) = E(σ).
+- E(σ), fim da fuga: BUSCA.
+- S(σ), saída para dentro: AVANCO_BORDA na fase da saída para dentro. Com `BORDA_SAIDA_MM 0`, S(σ) = E(σ).
 
 Em qualquer estado, `desliga` → DESLIGADO vem antes de tudo, e nenhuma regra sai do DESLIGADO: a ligada seguinte é uma execução nova, que começa em q₀. Nos estados de luta, cinco regras vêm antes das regras de cada estado, nesta ordem:
 
@@ -737,17 +737,17 @@ Em qualquer estado, `desliga` → DESLIGADO vem antes de tudo, e nenhuma regra s
 | LEQUE | `contato` ∨ ToF colado na frente ∨ medida de sensor a até 8 cm, a até 30° da frente → ATAQUE; `chegou` ∧ `centro` → ATAQUE; `chegou` → LEQUE, com freio e giro parado até o oponente; `fim` depois de `chegou` → ATAQUE; (`fecha` ∨ `tempo`) ∧ `adiante` ∧ `centro` → ATAQUE; (`fecha` ∨ `tempo`) ∧ `adiante` → MIRA; `fecha` ∨ `tempo` → BUSCA (sem saída para o ATAQUE_RE desde 10/11: o oponente sempre larga na frente) |
 | ATAQUE_RE | ¬`visto` ∧ `atras` falso há mais de 0,4 s → BUSCA; `visto` ∧ `saiu` → MIRA |
 | DESTRAVA | `tempo` ∧ `visto` → D(σ); `tempo` → BUSCA |
-| RECUO | trás no branco → GIRO_BORDA; `atras` ∧ frente fora do branco há 10 ms ∧ ¬`fimluta` → ATAQUE_RE; `fim` → GIRO_BORDA |
+| RECUO | trás no branco → GIRO_BORDA; `atras` ∧ frente fora do branco há 10 ms → ATAQUE_RE; `fim` → GIRO_BORDA |
 | AVANCO_BORDA | com a traseira no branco: frente no branco → GIRO_BORDA; `fim` → S(σ). Na saída para dentro (fase interna): `visto` → D(σ); `contato` → ATAQUE; `fim` ∨ `tempo` → BUSCA |
 | SAIDA_LATERAL | `fim` → GIRO_BORDA; frente no branco com o lado limpo → RECUO |
-| GIRO_BORDA | `visto` ∧ ¬`fimluta` → D(σ); `fim` ∨ `tempo` → S(σ) |
+| GIRO_BORDA | `visto` → D(σ); `fim` ∨ `tempo` → S(σ) |
 | DESLIGADO | nenhuma: δ(DESLIGADO, σ) = DESLIGADO |
 
 Na CONTAGEM, na DESTRAVA e no fim da manobra, o firmware passa pela BUSCA na mesma volta, sem comando nos motores, e o terminal mostra as duas linhas (`CONTAGEM -> BUSCA` e `BUSCA -> MIRA`, por exemplo). Na largada do Rush, o oponente visto durante a contagem, que o rastreador já tem, vale logo na primeira volta da BUSCA, uns 1 ms depois da largada: com ele em `adiante`, a linha `CONTAGEM -> BUSCA` é seguida de `BUSCA -> MIRA` ou `BUSCA -> ATAQUE`.
 
 ### q₀ e F
 
-q₀ = ESPERA: o robô liga parado, com os motores desligados antes de qualquer outro módulo. F = {DESLIGADO}: na definição formal F é um conjunto, porque um AFD pode ter mais de um estado final, e aqui ele tem um só, o robô desligado. Cada execução começa em ESPERA, logo depois de ligar a KCD1, e termina em DESLIGADO, quando a KCD1 é desligada. A volta à ESPERA, pelo botão de início, pelo `stop` ou pelo fim de luta pela borda, encerra só a luta, e o robô fica pronto para outra contagem; por isso o estado final é diferente do inicial. Uma sequência de símbolos (uma execução, um símbolo por volta) é aceita quando leva M ao DESLIGADO.
+q₀ = ESPERA: o robô liga parado, com os motores desligados antes de qualquer outro módulo. F = {DESLIGADO}: na definição formal F é um conjunto, porque um AFD pode ter mais de um estado final, e aqui ele tem um só, o robô desligado. Cada execução começa em ESPERA, logo depois de ligar a KCD1, e termina em DESLIGADO, quando a KCD1 é desligada. A volta à ESPERA, pelo botão de início ou pelo `stop`, encerra só a luta, e o robô fica pronto para outra contagem; por isso o estado final é diferente do inicial. Uma sequência de símbolos (uma execução, um símbolo por volta) é aceita quando leva M ao DESLIGADO.
 
 ### O que fica dentro dos estados
 
@@ -807,8 +807,6 @@ stateDiagram-v2
     SAIDA_LATERAL --> RECUO: frente no branco
     GIRO_BORDA --> D: visto
     GIRO_BORDA --> AVANCO_BORDA: fim ou tempo (saída para dentro)
-    GIRO_BORDA --> ESPERA: fim com fimluta
-    AVANCO_BORDA --> ESPERA: fim com fimluta
 ```
 
 A caixa D(σ) não é um estado de Q: ela representa a função de decisão e leva a um dos quatro estados da lista. O diagrama mostra a borda saindo só da BUSCA, para não poluir: a regra 3 vale igual na MIRA, no ATAQUE, no FLANCO, no ATAQUE_RE, na DESTRAVA, no LEQUE e no GIRO_BORDA (este, só com β_F ou β_T), e as regras 1 e 2 (`bot`, `stop` e `go`) valem em todos os estados de luta. A seta `desliga` sai só da ESPERA, também para não poluir, mas vale em qualquer estado.
@@ -825,7 +823,7 @@ A chave DIP escolhe a estratégia antes da contagem, e ela fica travada até o f
 | Flank | DIP 2 | M_F = (Σ, Q_F, δ_F, ESPERA, {DESLIGADO}) | Q_F = Q − {LEQUE}, 13 estados | na largada, curva de 70° para a esquerda e reta até a linha, freio, giro para dentro até ficar de frente para o centro, varredura de 60° para cada lado (`alinhado` leva ao ataque reto no oponente achado; sem achar, `varrido`); só depois de chegar na borda o robô vai atrás do oponente, e depois da abertura (`FLANCO_DIRETO`) o oponente visto leva à mira e ao ataque reto; o arco mirando 25° ao lado do oponente só volta no meio da luta, depois do primeiro contato |
 | Fan out | DIP 3 | M_Z = (Σ, Q_Z, δ_Z, ESPERA, {DESLIGADO}) | Q_Z = Q − {FLANCO}, 13 estados | na largada, zigue-zague aberto (LEQUE) em volta da linha de largada, que aponta para o oponente seguido e volta a apontar para ele no fim de cada perna: 8 pernas sem oponente (meia perna de uns 8 cm a 60° da linha e, depois, pernas inteiras de uns 16 cm), sem limite de pernas com ele até ficar a 15 cm (`chegou`), quando o robô freia, gira parado até ficar de frente para ele e ataca reto; só o contato, um ToF colado ou uma medida a até 8 cm na frente encerram antes, e no fim de um zigue-zague sem `chegou` só o oponente na frente da linha (`adiante`) leva à mira, como na Rush |
 
-Em cada uma, δ é a tabela da seção anterior com as condições falsas da estratégia: na Rush e na Fan out, D(σ) só leva a ATAQUE_RE, ATAQUE ou MIRA; na Flank, também a FLANCO. Na Fan out, o LEQUE só entra pela CONTAGEM. A manobra 6 (recua), que tira o robô do empurrão travado, roda dentro do ATAQUE nas três, e o fim dela passa por D(σ), como mostram as setas `manobra` (nos diagramas, D(σ) aparece pela MIRA, o caso mais comum). Os diagramas abaixo mostram o núcleo de luta de cada estratégia com os valores de fábrica (a arrancada do Rush, desligada, fica de fora: com `RUSH_ARRANCADA 1`, a CONTAGEM da Rush leva ao ATAQUE com `arrancada`). A caixa "Fuga da borda" junta os quatro estados da borda, que entram por B(σ) de qualquer estado de luta fora da fuga e terminam em BUSCA, em D(σ) com o oponente visto, no ATAQUE com o contato da saída para dentro, no ATAQUE_RE com `atras` (ou em ESPERA com `fimluta`); `bot` e `stop` levam qualquer estado à ESPERA.
+Em cada uma, δ é a tabela da seção anterior com as condições falsas da estratégia: na Rush e na Fan out, D(σ) só leva a ATAQUE_RE, ATAQUE ou MIRA; na Flank, também a FLANCO. Na Fan out, o LEQUE só entra pela CONTAGEM. A manobra 6 (recua), que tira o robô do empurrão travado, roda dentro do ATAQUE nas três, e o fim dela passa por D(σ), como mostram as setas `manobra` (nos diagramas, D(σ) aparece pela MIRA, o caso mais comum). Os diagramas abaixo mostram o núcleo de luta de cada estratégia com os valores de fábrica (a arrancada do Rush, desligada, fica de fora: com `RUSH_ARRANCADA 1`, a CONTAGEM da Rush leva ao ATAQUE com `arrancada`). A caixa "Fuga da borda" junta os quatro estados da borda, que entram por B(σ) de qualquer estado de luta fora da fuga e terminam em BUSCA, em D(σ) com o oponente visto, no ATAQUE com o contato da saída para dentro, no ATAQUE_RE com `atras`; `bot` e `stop` levam qualquer estado à ESPERA.
 
 **Rush (M_R)**
 
@@ -862,7 +860,6 @@ stateDiagram-v2
     BORDA --> MIRA: visto (D(σ))
     BORDA --> ATAQUE_RE: atras
     BORDA --> ATAQUE: centro ou contato
-    BORDA --> ESPERA: fim com fimluta
 ```
 
 **Flank (M_F)**
@@ -906,7 +903,6 @@ stateDiagram-v2
     BORDA --> MIRA: visto (D(σ))
     BORDA --> ATAQUE_RE: atras
     BORDA --> ATAQUE: centro ou contato
-    BORDA --> ESPERA: fim com fimluta
 ```
 
 **Fan out (M_Z)**
@@ -946,7 +942,6 @@ stateDiagram-v2
     BORDA --> MIRA: visto (D(σ))
     BORDA --> ATAQUE_RE: atras
     BORDA --> ATAQUE: centro ou contato
-    BORDA --> ESPERA: fim com fimluta
 ```
 
 Na Fan out sem o oponente à vista, a BUSCA também é diferente: a varredura de 100° para cada lado é mais rápida (260 graus/s) e o robô avança a 140 mm/s enquanto gira, mas isso é ação do estado BUSCA e não muda as transições. Na Rush, a BUSCA da largada pela frente (`procura`) também é só ação do estado, mas a condição `procura` entra em δ: a varredura parada de 60° para cada lado, sem andar, dura até o oponente aparecer em `adiante` (a até 90° da linha de largada), o contato ou 8 s; sem achar, a BUSCA normal assume, com a varredura de 100°.
@@ -1000,7 +995,7 @@ Todos ficam em `firmware/sumo_esp32/`, sem subpastas, porque a Arduino IDE só m
 | `sumo_esp32.ino` | `setup()` (motores primeiro, para o robô nascer parado; opções da NVS antes de qualquer módulo) e `loop()` |
 | `config.h` | pinos, posição dos sensores (`TOF_TABELA[]` e `BORDA[]`), limiares, velocidades, tempos e a struct `Ajustes`; `TOF[i]` é a tabela na ordem da escolha em uso (`tof_em_uso()`) |
 | `percepcao.h` / `.cpp` | struct `P` (oponente, rumo, borda, localização, saúde e start), rumo e botão de início |
-| `botao.h` | filtro do botão de início (20 ms seguidos, só depois de visto solto desde o boot) |
+| `botao.h` | filtro do botão de início (20 ms seguidos para largar e 80 ms para parar, só depois de visto solto desde o boot) |
 | `oponente.h` / `.cpp` | VL53L0X: endereços pelo XSHUT, leitura contínua no núcleo 0, calibração, mediana de 3, alcance, filtro de leitura falsa, descarte de fora do dojô, `fundo` e `tofcal` |
 | `rastreador.h` / `.cpp` | filtro bayesiano em grade polar (120 direções de 3° por anéis de 20 mm) para um oponente quadrado de 15,2 cm [THRUN; BURGARD; FOX, 2005], com informação negativa dos sensores que não veem nada, probabilidade de existir oponente e o giro de busca que leva os cones aos pontos cegos |
 | `arena.h` / `.cpp` | localização no dojô por filtro de partículas |
@@ -1024,7 +1019,7 @@ Cada linha que o firmware manda para o painel começa com uma letra:
 | `G`, `I`, `C` | geometria, status e calibração de cada ToF (a `G` traz no fim a quantidade de ToF em uso; a `C` traz também o fundo, o sinal mínimo e até onde o sensor vê o adversário medido no `tofcal`) | comando `s1`, enviado pelo painel ao conectar |
 | `R` | posição, limiar, preto, branco e calibração de cada sensor de borda, e no fim a quantidade de sensores de borda | `s1` e depois de cada calibração |
 | `B`, `E`, `K`, `X` | corpo do robô, nomes dos estados, alcance e parâmetros do rastreador | `s1` |
-| `F` | chaves e opções em uso: `F,motores,wifi,auto,borda,tof,bancada,radio,linhaLateral,alinhaContagem,wifiLuta,wifiLeve,fimLuta,tofTras` | `s1` e depois de cada `ajuste` |
+| `F` | chaves e opções em uso: `F,motores,wifi,auto,borda,tof,bancada,radio,linhaLateral,alinhaContagem,wifiLuta,wifiLeve,reservado,tofTras` | `s1` e depois de cada `ajuste` |
 | `T` | progresso da calibração dos ToF no dojô, gravado no robô: `T,alvo,medida,sensor,p0,p1,...` (alvo −1 = rodada de todos os sensores; medida em curso 0, 1 vazio, 2 perto ou 3 longe, com o sensor dela; em cada sensor, 1, 2 e 4 para o vazio, o perto e o longe feitos, e 8, 16 e 32 para os pulados) | no cabeçalho (`s1`) e no começo e no fim de cada passo do `tofcal` |
 | `D` | leituras, oponente, estado, saúde, incerteza, existência e rumo | a cada 20 ms |
 | `Q` | borda confirmada, borda crua e mV de cada sensor | a cada 20 ms |
