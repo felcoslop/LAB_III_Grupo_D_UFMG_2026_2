@@ -101,7 +101,8 @@ static void ajuda() {
   Log.println(F("# alinha on [S]      demo: gira no lugar, em pulsos, ate alinhar com o oponente da frente (sem busca, gira no maximo ALINHA_GIRO_MAX_DEG de cada lado; S segundos, padrao 60); alinha off para"));
   Log.println(F("# ajuste             opcoes do painel gravadas no robo: auto, linha, tof, alinha, wifi, leve (ajuste NOME VALOR | ajuste padrao)"));
   Log.println(F("# estrategia rush|flank|fan|chave   escolhe a estrategia (chave = segue a DIP)"));
-  Log.println(F("# perfil claro|escuro|chave         perfil do oponente (chave = segue a DIP 4)"));
+  Log.println(F("# perfil claro|escuro|chave         perfil do oponente (chave = segue a DIP 4 com DIP4_FUNCAO 0; vale ate desligar)"));
+  Log.println(F("# rastreio 0|1|chave                ataque sem pulso cego, estado RASTREIO (chave = segue a DIP 4 com DIP4_FUNCAO 1)"));
   Log.println(F("# arena              localizacao no dojo: centro, incerteza e espaco livre"));
 #if ANTI_TRAVA
   Log.println(F("# trava [N]          manobra do empurrao travado: 0 nenhuma 1 lateral 2 torque 3 zigue 4 giro 5 pulso 6 recua"));
@@ -138,9 +139,10 @@ static void lista() {
     if (tof_alvo_alcance(i) > 0) Log.printf("# alvo  %-3s ve o adversario medido no tofalvo ate ~%d mm\n", TOF[i].nome, tof_alvo_alcance(i));
   Log.printf("# sensor central (decide ataque): %s\n", tof_centro() >= 0 ? TOF[tof_centro()].nome : "-");
   uint8_t b = chave_bits();
-  Log.printf("# chave DIP: %d%d%d%d -> estrategia %s, oponente %s (sensores no perfil %s)%s\n", b & 1, (b >> 1) & 1,
-             (b >> 2) & 1, (b >> 3) & 1, estrategia_nome(chave_estrategia()), chave_escuro() ? "ESCURO" : "CLARO",
-             tof_perfil_escuro() ? "ESCURO" : "CLARO", chave_conflito() ? " | ! mais de uma estrategia ligada" : "");
+  Log.printf("# chave DIP: %d%d%d%d -> estrategia %s, oponente %s (sensores no perfil %s), rastreio %s (a DIP 4 liga o %s)%s\n",
+             b & 1, (b >> 1) & 1, (b >> 2) & 1, (b >> 3) & 1, estrategia_nome(chave_estrategia()), chave_escuro() ? "ESCURO" : "CLARO",
+             tof_perfil_escuro() ? "ESCURO" : "CLARO", chave_rastreio() ? "LIGADO" : "desligado",
+             DIP4_FUNCAO == 1 ? "rastreio" : "perfil escuro", chave_conflito() ? " | ! mais de uma estrategia ligada" : "");
   Log.printf("# %u de %u OK -> %s\n", P.saude.tof_ok, P.saude.tof_total,
                 P.saude.pronto ? "PRONTO para lutar" : "NAO inicia (minimo TOF_MINIMO_PARA_LUTAR)");
 #if USAR_BORDA
@@ -562,8 +564,8 @@ static void bordaLim(const char* arg) {
 //   J,seq,voltas,min0,max0,med0,min1,max1,med1,...   janela dos sensores de borda em mV, só com calpista ligado
 //     (seq conta as janelas enviadas, então um salto mostra janela perdida; voltas é quantas leituras entraram)
 //   A,estrategia,escuro,dip,arenaValida,arenaConfiavel,cx,cy,sigma,aproximacao,contato,descartes,
-//     travado,destravas,aquecimento (travado: 0 livre, 1 empurrao travado, 2 giro preso, 3 manobra do
-//     empurrao travado; aquecimento em K)
+//     travado,destravas,aquecimento,rastreio,cortes (travado: 0 livre, 1 empurrao travado, 2 giro preso, 3 manobra do
+//     empurrao travado; aquecimento em K; rastreio 1 com a DIP 4 do rastreio; cortes: ataques cortados pelo rastreio)
 //     (estrategia: 0 Rush, 1 Flank, 2 Fan out; cx e cy: centro do dojô no referencial do robô, mm)
 //   M,40,19,140,40,<mapa>       a cada MAPA_MS (formato explicado no rastreador.h)
 static void streamCabecalho() {
@@ -659,11 +661,12 @@ static void streamDados() {
     }
     faseAntZ = fz;
   }
-  Log.printf("A,%u,%u,%u,%u,%u,%d,%d,%d,%d,%u,%u,%u,%u,%d\n", (unsigned)(ativa ? estados_estrategia() : chave_estrategia()),
+  Log.printf("A,%u,%u,%u,%u,%u,%d,%d,%d,%d,%u,%u,%u,%u,%d,%u,%u\n", (unsigned)(ativa ? estados_estrategia() : chave_estrategia()),
              (ativa ? estados_escuro() : chave_escuro()) ? 1 : 0, chave_bits(), P.arena.valida ? 1 : 0, P.arena.confiavel ? 1 : 0,
              (int)lroundf(P.arena.cx), (int)lroundf(P.arena.cy), (int)lroundf(P.arena.sigma), (int)lroundf(P.op.aproximacao),
              P.op.contato ? 1 : 0, tof_descartes(), estados_travado(), estados_destravas(),
-             (int)lroundf(cinematica_aquecimento_k()));
+             (int)lroundf(cinematica_aquecimento_k()), (ativa ? estados_rastreio() : chave_rastreio()) ? 1u : 0u,
+             (unsigned)estados_rastreio_cortes());
 }
 
 // Comando arena: localização no dojô e espaço livre em 8 direções.
@@ -914,11 +917,15 @@ static void executa(char* c) {
   }
   else if (!strcmp(c, "cin"))    cin();
   else if (!strcmp(c, "arena"))  arena();
-  else if (!strncmp(c, "estrategia ", 11) || !strncmp(c, "perfil ", 7)) {
-    bool estr = c[0] == 'e';
-    const char* v = c + (estr ? 11 : 7);
+  else if (!strncmp(c, "estrategia ", 11) || !strncmp(c, "perfil ", 7) || !strncmp(c, "rastreio ", 9)) {
+    bool estr = c[0] == 'e', rast = c[0] == 'r';
+    const char* v = c + (estr ? 11 : rast ? 9 : 7);
     if (estado_atual() != ESPERA) Log.println(F("! pare o robo antes (stop): a escolha fica travada durante a luta"));
-    else if (estr) {
+    else if (rast) {
+      int8_t e = !strcmp(v, "0") ? 0 : !strcmp(v, "1") ? 1 : -1;
+      if (e < 0 && strcmp(v, "chave")) Log.println(F("! uso: rastreio 0|1|chave"));
+      else { chave_forca_rastreio(e); Log.printf("# rastreio: %s%s\n", chave_rastreio() ? "LIGADO" : "desligado", e < 0 ? " (chave DIP)" : " (comando)"); }
+    } else if (estr) {
       int8_t e = !strcmp(v, "rush") ? RUSH : !strcmp(v, "flank") ? FLANK : !strncmp(v, "fan", 3) ? FAN_OUT : -1;
       if (e < 0 && strcmp(v, "chave")) Log.println(F("! uso: estrategia rush|flank|fan|chave"));
       else { chave_forca_estrategia(e); Log.printf("# estrategia: %s%s\n", estrategia_nome(chave_estrategia()), e < 0 ? " (chave DIP)" : " (comando)"); }

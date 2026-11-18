@@ -42,7 +42,7 @@ struct Param {
 };
 
 Param paramNosso();
-Param paramOponente(const std::string& tipo);   // parado, pesado, rapido, lento, errante, espelho
+Param paramOponente(const std::string& tipo);   // parado, pesado, rapido, lento, errante, toureiro, espelho
 
 struct Roda { double w = 0; double v = 0; };    // velocidade angular (rad/s) e tensão aplicada (V)
 

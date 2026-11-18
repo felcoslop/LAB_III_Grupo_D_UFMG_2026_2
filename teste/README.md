@@ -89,7 +89,7 @@ O `luta` compila o firmware de verdade (percepção, ToF, rastreador, localizaç
 
 | Opção | Efeito |
 |---|---|
-| `-s N`, `-o TIPO`, `-c COR`, `-d BITS`, `-t S`, `-b V` | semente, oponente, cor (claro, escuro ou furtivo), chave DIP, duração do round e tensão da bateria |
+| `-s N`, `-o TIPO`, `-c COR`, `-d BITS`, `-t S`, `-b V` | semente, oponente (parado, pesado, rapido, lento, errante, toureiro ou espelho), cor (claro, escuro ou furtivo), chave DIP (1, 2 e 4 as estratégias, 8 a DIP 4 do rastreio e 16 o perfil escuro pelo comando), duração do round e tensão da bateria |
 | `-f` | pessoas paradas a 60 a 120 cm da borda (a regra da equipe desde 30/10), visíveis para os ToF; até 29/10 ficavam a 12 a 80 cm |
 | `-v`, `-a`, `-r ARQ` | Log do firmware, diagnóstico a cada 100 ms (arena e oponente estimados contra os de verdade) e rastro em JSON |
 | `-x` | dojô vazio: o oponente some e o round vai até o fim; a linha `vazio:` diz quando a vigia começou, quanto o robô andou e girou nela e se ele caiu (a vigia só existe no simulador compilado com `bash teste/sim/compila.sh teste/sim/luta_vigia -DVIGIA_DOJO_VAZIO=1`, porque de fábrica ela fica desligada; sem isso a linha traz `vigia aos -1.0 s`) |
@@ -217,6 +217,24 @@ Com `-k 4` (288 lutas, 3 estratégias, 6 oponentes, claro e escuro, pessoas em v
 O firmware anterior voltava para cima da faixa atrás do oponente caído, com o rumo quase oposto ao centro. Sem a condição do ataque (oponente perto só conta no ataque ou encostado), o fim de luta parou 4 vezes com o oponente ainda no dojô; com ela, um sensor parou em 182 de 185 vitórias e os dois em 38, nenhuma vez com o oponente no dojô.
 
 Em 17/11 (pedido da equipe) o fim de luta pela borda foi removido do firmware, do painel e dos testes: o robô nunca para sozinho, e só o botão de início, o `stop` e o `go` o levam à ESPERA. As linhas "Novo" e "Novo com o fim por um sensor" ficam como registro do experimento de 28/10. A conferência do `-k` passou a falhar com `fim: o firmware PAROU SOZINHO` se o firmware voltar à ESPERA depois da largada, e o `teste_estados` confere que a fuga com o oponente encostado termina na BUSCA com um ou com os dois sensores da frente no branco.
+
+### Rastreio da DIP 4
+
+Desde 17/11, a DIP 4 liga o rastreio (`DIP4_FUNCAO 1`, explicado no README principal, em Rastreio na DIP 4), e o perfil escuro do simulador sai pelo comando `perfil escuro`: na opção `-d`, o bit 8 é a DIP 4 (rastreio) e o bit 16, que não é pino, liga o perfil escuro. O `--perfil-pela-cor` do `roda_lutas.py` e o `gera_rastros.py` usam o bit 16, e o simulador de combate é compilado com `DIP4_FUNCAO 0`, então nele a DIP 4 continua sendo o perfil escuro contra o robô preto. O oponente `toureiro` (`-o toureiro`) imita o teste de bancada do rastreio: gira em volta do robô a uns 38 cm, para de frente para ele, desvia de lado quando o robô chega a menos de 55 cm a mais de 0,25 m/s e às vezes ataca.
+
+Com a DIP 4 desligada, o firmware novo deu a saída idêntica, linha por linha, à do firmware anterior em 630 lutas (as três estratégias, os seis oponentes, claro e escuro, com e sem pessoas em volta, e depois de empurrar o oponente para fora). Com `-k` e `--perfil-pela-cor`, 12 sementes, pessoas em volta, 90 s:
+
+| Oponente | Sem rastreio (DIPs 1 a 3) | Com rastreio (DIP 4 junto) |
+|---|---|---|
+| parado e pesado | 144 vitórias de 144 | 144 de 144 |
+| rápido | 53 vitórias e 19 derrotas | 49 e 23 |
+| lento | 72 derrotas | 72 derrotas |
+| errante | 46 vitórias, 24 derrotas e 2 empates | 43, 27 e 2 |
+| toureiro | 71 vitórias e 1 derrota | 72 e 0 |
+| espelho | 54 derrotas e 18 empates | 53 e 19 |
+| total | 314 vitórias, 170 derrotas e 20 empates | 308, 175 e 21, sem queda própria |
+
+Os oponentes do simulador atacam ou ficam parados e quase não desviam, o caso em que o ataque de sempre leva vantagem. Os ajustes saíram de uma varredura: com o ataque sem esperar perto em 150 mm, o rastreio fazia 188 vitórias em 336 lutas contra 208 sem ele; com 250 mm, 201; e com o ataque sem esperar nos primeiros 0,4 s da luta (o oponente estava parado na contagem), 258 em 420 contra 262. Com o perto em 150 mm, a paciência de 1,5 ou 2,5 s, a tolerância do rumo de 10° e o tempo de trava de 150 ms deram entre 125 e 128 vitórias em 240 lutas, sem diferença clara. O CI roda a bateria do rastreio (`--dips 9,10,12` com o toureiro) com as mesmas exigências das outras: nenhuma queda própria e no máximo 3 s mirando algo fora do dojô.
 
 ### Tempos da tarefa dos sensores e I2C rápido
 

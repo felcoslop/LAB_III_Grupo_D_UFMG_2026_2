@@ -166,6 +166,16 @@ confere(await ate(() => pagina.evaluate(() => S.geo.length > 0 && S.geo.every((g
 robo.cfg = {};
 await pagina.evaluate(() => enviar("s1", true));
 await ate(() => pagina.evaluate(() => S.corpo.roda === 32));
+// rastreio (DIP 4, linha A com os campos 15 e 16 desde 17/11): o topo do painel mostra RASTREIO e os ataques cortados
+robo.cfg = { rastreio: true };
+confere(await ate(async () => /RASTREIO · DIP 0001 .*2 cortes/.test(await texto(pagina, "#pLuta"))),
+        "DIP 4 do rastreio ligada: o topo mostra RASTREIO e os ataques cortados", await texto(pagina, "#pLuta"));
+robo.cfg = { semRastreio: true };
+confere(await ate(async () => /^RUSH · claro · DIP 0000/.test(await texto(pagina, "#pLuta"))),
+        "firmware de antes do rastreio (linha A de 14 campos): o topo continua igual", await texto(pagina, "#pLuta"));
+robo.cfg = {};
+confere(await ate(async () => !/RASTREIO/.test(await texto(pagina, "#pLuta")) && /DIP 0000/.test(await texto(pagina, "#pLuta"))),
+        "DIP 4 desligada: sem RASTREIO no topo", await texto(pagina, "#pLuta"));
 // firmware sem a escolha 5t (linha F com 12 campos): o botão trava e os outros continuam
 robo.cfg = { semToft: true };
 await pagina.evaluate(() => enviar("s1", true));

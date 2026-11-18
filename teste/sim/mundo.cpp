@@ -40,6 +40,8 @@ Param paramOponente(const std::string& tipo) {
     p.lamina = 0.7; p.fracRodas = 0.85;
   } else if (tipo == "errante") {         // anda pelo dojô e ataca de perto
     p.raio = 0.018; p.rpmLivre = 400; p.torqueTravado = 0.12; p.lamina = 0.5;
+  } else if (tipo == "toureiro") {        // gira em volta, para, desvia de quem vem e às vezes ataca (rastreio, 17/11)
+    p.raio = 0.018; p.rpmLivre = 400; p.torqueTravado = 0.12; p.lamina = 0.5;
   } else {                                // espelho: mesmo motor e roda do nosso robô
     p = paramNosso(); p.nome = "espelho";
   }

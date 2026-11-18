@@ -19,7 +19,9 @@ ALVO=${1:-nativo}
 DIR=teste/combate
 GEN=$(mktemp -d)
 trap 'rm -rf "$GEN"' EXIT
-FLAGS="-std=c++17 -O2 -DGEOMETRIA_BANCADA=0 -DUSAR_MOTORES=1 -DUSAR_WIFI=0 -DQTD_TOF=7 -I $DIR/stub -I teste/sim/stub -I $DIR -I firmware/sumo_esp32"
+# DIP4_FUNCAO=0: no combate a DIP 4 continua sendo o perfil escuro contra o robô preto (combate.cpp); o rastreio, que o
+# firmware liga pela DIP 4 desde 17/11, fica fora destas baterias
+FLAGS="-std=c++17 -O2 -DGEOMETRIA_BANCADA=0 -DUSAR_MOTORES=1 -DUSAR_WIFI=0 -DQTD_TOF=7 -DDIP4_FUNCAO=0 -I $DIR/stub -I teste/sim/stub -I $DIR -I firmware/sumo_esp32"
 LIGA=""
 EXTRA=()
 if [ "${MUJOCO:-0}" = 1 ] && [ "$ALVO" != wasm ]; then

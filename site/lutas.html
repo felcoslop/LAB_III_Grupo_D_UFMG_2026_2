@@ -104,7 +104,7 @@ td.num { font-family: var(--fonte-dado); font-size: 13px; white-space: nowrap; }
   <div class="escolhas">
     <label>Estratégia (DIP 1 a 3)<select id="sEstr"></select></label>
     <label>Oponente<select id="sOp"></select></label>
-    <label>Cor do oponente (DIP 4)<select id="sCor"></select></label>
+    <label>Cor do oponente (perfil escuro)<select id="sCor"></select></label>
     <label>Largada<select id="sSem"></select></label>
   </div>
 
@@ -328,7 +328,7 @@ async function carregaPlacar() {
   }
   $("placar").innerHTML = h + "</tbody>";
   $("placarTxt").textContent = "Vitórias em " + p.sementes + " largadas sorteadas por combinação, com pessoas em volta do dojô" +
-    " e o perfil escuro (DIP 4) ligado contra o oponente escuro. Queda própria é o robô sair do dojô sem ser empurrado.";
+    " e o perfil escuro (comando perfil escuro) ligado contra o oponente escuro. Queda própria é o robô sair do dojô sem ser empurrado.";
   $("secPlacar").hidden = false;
 }
 

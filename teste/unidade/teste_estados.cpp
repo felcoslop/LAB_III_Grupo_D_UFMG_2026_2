@@ -1190,13 +1190,111 @@ int main() {
   confere(estados_arena_ok(), "depois de ARENA_DUVIDA_MS a localizacao volta a valer", estados_arena_ok());
   P.arena = Arena{};
 
-  // DIP 4: perfil escuro pedido aos sensores e travado no start; duas estratégias ligadas valem a de menor número
+#if DIP4_FUNCAO == 0
+  // DIP 4 (DIP4_FUNCAO 0): perfil escuro pedido aos sensores e travado no start; duas estratégias ligadas valem a de menor número
   dip = 0x08 | 0x06; luta();
-  confere(estados_escuro() && perfilEscuro, "DIP 4 ligada: perfil de oponente escuro", estados_escuro());
+  confere(estados_escuro() && perfilEscuro && !estados_rastreio(), "DIP4_FUNCAO 0, DIP 4 ligada: perfil escuro, sem rastreio", estados_escuro());
   confere(estados_estrategia() == FLANK, "DIP 2 e 3 ligadas juntas: vale a DIP 2 (FLANK)", estados_estrategia());
   dip = 0; passo(100);
   confere(estados_estrategia() == FLANK && estados_escuro(), "chave mexida durante a luta: nada muda", estados_estrategia());
   dip = 0;
+#else
+  // DIP 4 (DIP4_FUNCAO 1, o padrão desde 17/11): rastreio travado no start; o perfil escuro só pelo comando "perfil escuro"
+  dip = 0x08 | 0x06; luta();
+  confere(estados_rastreio() && !estados_escuro() && !perfilEscuro, "DIP 4 ligada: rastreio, perfil claro", estados_rastreio());
+  confere(estados_estrategia() == FLANK, "DIP 2 e 3 ligadas juntas: vale a DIP 2 (FLANK)", estados_estrategia());
+  dip = 0; passo(100);
+  confere(estados_estrategia() == FLANK && estados_rastreio(), "chave mexida durante a luta: nada muda", estados_estrategia());
+  chave_forca_escuro(1); dip = 0; luta();
+  confere(estados_escuro() && perfilEscuro && !estados_rastreio(), "comando perfil escuro com a DIP 4 desligada: escuro, sem rastreio", estados_escuro());
+  chave_forca_escuro(-1); dip = 0;
+
+  // Rastreio (DIP 4): o oponente simulado tem um rumo no dojô; o ângulo visto é esse rumo menos o giro do robô
+  {
+    float rumoOp = 0, distOp = 400;
+    auto mundo = [&](int ms, float giroOp) {            // giroOp: graus/s com que o oponente muda de rumo no dojô
+      for (int k = 0; k < ms; k += 2) {
+        rumoOp += giroOp * 0.002f;
+        float a = rumoOp - cinematica_giro();
+        oponente(true, a, distOp);
+        passo();
+      }
+    };
+    auto vMax = [&](int ms, float giroOp) { float m = 0; for (int k = 0; k < ms; k += 10) { mundo(10, giroOp); m = fmaxf(m, fabsf(cinematica_v_mms())); } return m; };
+    estados_rush_frente(false);
+    // começo da luta: o oponente estava parado na contagem, então alinhado ele é atacado sem esperar a trava
+    dip = 0x08; luta(); rumoOp = cinematica_giro() + 3; distOp = 400; mundo(4, 0);
+    confere(estado_atual() == ATAQUE, "rastreio: na largada, oponente parado e alinhado: ATAQUE sem esperar", estado_atual());
+    // depois da largada (RASTREIO_LARGADA_MS), o oponente que aparece precisa travar o rumo antes do ataque
+    auto lutaRast = [&]() { dip = 0x08; luta(); oponente(false, 0); passo(RASTREIO_LARGADA_MS + 20); };
+    lutaRast(); rumoOp = cinematica_giro() + 2; distOp = 400;
+    mundo(20, 0);
+    confere(estado_atual() == RASTREIO, "rastreio: oponente centrado a 40 cm vira RASTREIO, e nao ATAQUE direto", estado_atual());
+    confere(fabsf(cinematica_v_mms()) < 30, "rastreio: no RASTREIO o robo nao avanca", cinematica_v_mms());
+    { uint32_t t0 = millis(); while (estado_atual() == RASTREIO && millis() - t0 < 1000) mundo(2, 0);
+      confere(estado_atual() == ATAQUE && millis() - t0 >= RASTREIO_TRAVA_MS - 30 && millis() - t0 <= RASTREIO_TRAVA_MS + 150,
+              "rastreio: oponente parado, rumo travado: ATAQUE depois de ~RASTREIO_TRAVA_MS", millis() - t0); }
+
+    // oponente girando em volta a 60 graus/s: o robo acompanha girando parado e nao ataca
+    lutaRast(); rumoOp = cinematica_giro() + 30; distOp = 400;
+    float giro0 = cinematica_giro();
+    float vm = vMax(1500, 60);
+    confere(estado_atual() == RASTREIO && vm < 40, "rastreio: oponente girando em volta por 1,5 s: segue em RASTREIO, sem avancar", vm);
+    confere(cinematica_giro() - giro0 > 50, "rastreio: o robo acompanha o oponente girando no lugar", cinematica_giro() - giro0);
+    confere(fabsf(rumoOp - cinematica_giro()) < 20, "rastreio: o oponente continua perto da frente", rumoOp - cinematica_giro());
+    // o oponente para: o ataque sai
+    { uint32_t t0 = millis(); while (estado_atual() == RASTREIO && millis() - t0 < 1500) mundo(2, 0);
+      confere(estado_atual() == ATAQUE && millis() - t0 <= 700, "rastreio: o oponente parou: ATAQUE em menos de 0,7 s", millis() - t0); }
+    // no ataque, longe, ele volta a andar de lado (salto de 25 graus): o ataque e cortado com contrapulso
+    mundo(100, 0);
+    confere(estado_atual() == ATAQUE && cinematica_v_mms() > 300, "rastreio: atacando, o robo ganha velocidade", cinematica_v_mms());
+    rumoOp += 25;
+    { uint32_t t0 = millis(); while (estado_atual() == ATAQUE && millis() - t0 < 500) mundo(2, 0);
+      confere(estado_atual() == RASTREIO && millis() - t0 <= RASTREIO_CORTA_MS + 30, "rastreio: oponente mudou de rumo no ataque: corte em ~RASTREIO_CORTA_MS", millis() - t0); }
+    confere(pwmE < 0 || pwmD < 0, "rastreio: o corte comeca com contrapulso (PWM para tras)", pwmE + pwmD);
+    mundo(200, 0);
+    confere(fabsf(cinematica_v_mms()) < 120, "rastreio: depois do corte o robo para e mira", cinematica_v_mms());
+    confere(estados_rastreio_cortes() == 1, "rastreio: um corte contado na luta", estados_rastreio_cortes());
+
+    // oponente vindo de frente: ataque na hora, sem esperar a trava
+    lutaRast(); rumoOp = cinematica_giro() + 1; distOp = 450;
+    mundo(4, 0); P.op.aproximacao = 400; passo(10);
+    confere(estado_atual() == ATAQUE, "rastreio: oponente vindo de frente a 400 mm/s: ATAQUE em 14 ms", estado_atual());
+    // longe e sumido de vista no ataque: corta, e sem pista vai para a BUSCA
+    oponente(false, 0); passo(4);
+    confere(estado_atual() == RASTREIO, "rastreio: oponente sumiu longe no meio do ataque: corta", estado_atual());
+    passo(300);
+    confere(estado_atual() == BUSCA, "rastreio: sem pista do oponente, BUSCA", estado_atual());
+
+    // perto (a ate RASTREIO_PERTO_MM) ou encostado: ataque de sempre, sem trava nem corte
+    lutaRast(); rumoOp = cinematica_giro() + 8; distOp = 120;
+    mundo(6, 0);
+    confere(estado_atual() == ATAQUE, "rastreio: oponente a 12 cm e 8 graus: ATAQUE direto", estado_atual());
+    { uint16_t c0 = estados_rastreio_cortes(); rumoOp += 20; mundo(400, 0);
+      confere(estado_atual() == ATAQUE && estados_rastreio_cortes() == c0,
+              "rastreio: perto, oponente a 28 graus: sem corte, mira de novo e volta ao ATAQUE", estado_atual()); }
+    dip = 0x08; luta(); oponente(true, 25, 300); P.op.contato = true; passo(4);
+    confere(estado_atual() == ATAQUE, "rastreio: oponente encostado: ATAQUE direto", estado_atual());
+    P.op.contato = false;
+
+    // a borda continua com prioridade no RASTREIO
+    lutaRast(); rumoOp = cinematica_giro() + 20; distOp = 400; mundo(20, 0);
+    confere(estado_atual() == RASTREIO, "rastreio: oponente a 20 graus: RASTREIO", estado_atual());
+    bordaFrente(-1); passo();
+    confere(estado_atual() == RECUO, "rastreio: borda na frente no RASTREIO: RECUO na mesma volta", estado_atual());
+    semBorda(); oponente(false, 0); passo(1500); passaSaida();
+
+    // DIP 4 desligada: o mesmo oponente parado e centrado vai direto para o ATAQUE, como sempre
+    dip = 0; luta(); oponente(true, 2, 400); passo(4);
+    confere(estado_atual() == ATAQUE && !estados_rastreio(), "DIP 4 desligada: oponente centrado, ATAQUE direto (sem rastreio)", estado_atual());
+    // comando "rastreio 1" liga sem a chave, e "rastreio chave" volta a seguir a DIP
+    chave_forca_rastreio(1); dip = 0; luta();
+    confere(estados_rastreio(), "comando rastreio 1 com a DIP 4 desligada: rastreio ligado", estados_rastreio());
+    chave_forca_rastreio(-1); dip = 0; luta();
+    confere(!estados_rastreio(), "comando rastreio chave: volta a seguir a DIP 4 (desligada)", estados_rastreio());
+    oponente(false, 0); semBorda();
+  }
+#endif
 
   printf("\n%s: %d falha(s)\n", falhas ? "ERRO" : "OK", falhas);
   return falhas ? 1 : 0;

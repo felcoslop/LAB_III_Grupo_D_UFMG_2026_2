@@ -62,7 +62,7 @@ export function iniciaRoboFalso(porta = 0) {
       manda(`R,${i},${n},${x},${y},2.7,${b.lim},${b.preto},${b.branco},${b.grav},${b.preto > b.branco ? 1 : 0},${b.pista}` + (f.geoAntiga || f.semTotal ? "" : ",4"));
     });
     manda("B,118.00,31.00,74.50,74.50,55.0,18.7,ROBO" + (f.geoAntiga ? "" : ",126.8,32.0,20.0"));
-    manda("E,ESPERA,CONTAGEM,BUSCA,MIRA,ATAQUE,FLANCO,ATAQUE_RE,DESTRAVA,RECUO,GIRO_BORDA,AVANCO_BORDA,SAIDA_LATERAL,LEQUE");
+    manda("E,ESPERA,CONTAGEM,BUSCA,MIRA,ATAQUE,FLANCO,ATAQUE_RE,DESTRAVA,RECUO,GIRO_BORDA,AVANCO_BORDA,SAIDA_LATERAL,LEQUE,RASTREIO");
     manda("K,600,0,1,2,3,4,0,0,0,0");
     manda("X,1,152,550,0.25,80,200");
     if (!f.semTc) linhaT();                           // cfg.semTc imita o firmware sem o progresso da calibração (antes de 10/11)
@@ -106,7 +106,9 @@ export function iniciaRoboFalso(porta = 0) {
     if (!aj.leve || agora - ultQA >= 250) {
       ultQA = agora;
       manda("Q,0,0,3000,3000,3000,3000");
-      manda("A,0,0,0,1,1,0,0,20,0,0,0,0,0,0");
+      // cfg.rastreio imita a DIP 4 do rastreio ligada, com 2 ataques cortados; cfg.semRastreio, o firmware de antes de 17/11
+      const fa = servidor.cfg, rt = fa.rastreio ? 1 : 0;
+      manda(`A,0,0,${rt ? 8 : 0},1,1,0,0,20,0,0,0,0,0,0${fa.semRastreio ? "" : `,${rt},${rt ? 2 : 0}`}`);
     }
     if (agora - ultM >= (aj.leve ? 500 : 250)) { ultM = agora; manda("M,4,2,100,100,01234567"); }    // mapa de probabilidade: 4 Hz no completo, 2 Hz no leve
     if (pista) manda(janela());

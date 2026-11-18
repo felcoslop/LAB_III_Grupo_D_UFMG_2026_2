@@ -21,6 +21,7 @@ enum Estado : uint8_t {
   SAIDA_LATERAL, // borda em um lado inteiro: curva para dentro apoiada na roda de dentro
   LEQUE,         // estratégia Fan out: chegada no oponente em zigue-zague (config.h ZIG_*): no modo 3 (padrão), em volta da
                  // linha de largada, que aponta para o oponente se ele é visto na largada; nos modos 1 e 2, de um lado para o outro dele
+  RASTREIO,      // DIP 4 (rastreio): gira parado com o oponente na frente e só ataca quando o rumo dele trava (config.h RASTREIO_*)
   N_ESTADOS      // quantidade de estados, usada no tamanho do vetor de nomes
 };
 
@@ -64,6 +65,8 @@ Estado      estado_atual();
 const char* estado_nome(Estado e);
 Estrategia  estados_estrategia();     // estratégia em uso (travada no start)
 bool        estados_escuro();         // perfil de oponente em uso (travado no start)
+bool        estados_rastreio();       // rastreio da DIP 4 em uso (travado no start)
+uint16_t    estados_rastreio_cortes(); // ataques cortados pelo rastreio nesta luta
 // Travamento: 0 livre, 1 empurrão em contato há mais de T_TRAVA_MS, 2 giro preso (DESTRAVA),
 // 3 manobra do empurrão travado em andamento (antitrava.h)
 uint8_t     estados_travado();

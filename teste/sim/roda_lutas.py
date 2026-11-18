@@ -7,6 +7,9 @@ tempo de contato e tempo mirando objetos fora do dojô. Com --exige, a bateria f
 aparece qualquer queda própria ou quando o robô persegue objetos de fora por mais tempo que o
 limite, o que serve de teste automático no CI.
 
+Os bits de --dips seguem a opção -d do simulador: 1, 2 e 4 são as DIPs 1 a 3 (estratégia), 8 é a DIP 4 (rastreio,
+com DIP4_FUNCAO 1) e 16 liga o perfil de oponente escuro pelo comando "perfil escuro".
+
 Uso: python teste/sim/roda_lutas.py BIN [--sementes N] [--dips 0,1,2,4] [--oponentes a,b]
                                         [--cores claro,escuro] [--fora] [--perfil-pela-cor]
                                         [--exige] [--csv ARQ] [--json ARQ]
@@ -63,13 +66,13 @@ def main():
     ap.add_argument("--csv", default="")
     ap.add_argument("--json", default="", help="resumo por estratégia, oponente e cor (para a página)")
     ap.add_argument("--perfil-pela-cor", action="store_true",
-                    help="liga a DIP 4 (perfil escuro) quando o oponente não é claro, como na luta de verdade")
+                    help="liga o perfil escuro (bit 16, comando perfil escuro) quando o oponente não é claro, como na luta de verdade")
     ap.add_argument("--processos", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--extra", default="", help='opções a mais para cada luta, por exemplo "-p -w 45 -W" (fio no LE e fundo)')
     a = ap.parse_args()
 
     def dip_de(d, cor):
-        return int(d) | (8 if a.perfil_pela_cor and cor != "claro" else 0)
+        return int(d) | (16 if a.perfil_pela_cor and cor != "claro" else 0)
     tarefas = [(a.binario, s, o, c, dip_de(d, c), a.fora, a.tempo, tuple(a.extra.split()))
                for d in a.dips.split(",") for o in a.oponentes.split(",") for c in a.cores.split(",")
                for s in range(a.semente0, a.semente0 + a.sementes)]
@@ -93,12 +96,13 @@ def main():
     for (dip, op, cor), lista in grupos.items():
         c = collections.Counter(r["resultado"] for r in lista)
         tv = [r["tempo"] for r in lista if r["resultado"] == "vitoria"]
-        resumo.append({"estrategia": NOME_DIP.get(dip & 7, str(dip)), "escuro": bool(dip & 8), "oponente": op, "cor": cor,
+        resumo.append({"estrategia": NOME_DIP.get(dip & 7, str(dip)), "escuro": bool(dip & 16), "rastreio": bool(dip & 8),
+                       "oponente": op, "cor": cor,
                        "lutas": len(lista), "vitorias": c["vitoria"], "derrotas": c["derrota"],
                        "quedas": c["queda_propria"], "empates": c["empate"],
                        "tempo_vitoria": round(sum(tv) / len(tv), 2) if tv else None,
                        "fantasma": round(sum(r["fantasma"] for r in lista) / len(lista), 2)})
-        print(f"{NOME_DIP.get(dip & 7, str(dip)) + (' esc' if dip & 8 else ''):10} {op:9} {cor:7} {len(lista):5d}"
+        print(f"{NOME_DIP.get(dip & 7, str(dip)) + (' r' if dip & 8 else '') + (' esc' if dip & 16 else ''):10} {op:9} {cor:7} {len(lista):5d}"
               f" {c['vitoria']:4d} {c['derrota']:4d} {c['queda_propria']:5d} {c['empate']:4d}"
               f" {sum(tv) / len(tv) if tv else 0:9.2f} {sum(r['contato'] for r in lista) / len(lista):8.2f}"
               f" {sum(r['bordas'] for r in lista) / len(lista):6.1f} {sum(r['fantasma'] for r in lista) / len(lista):8.2f}"

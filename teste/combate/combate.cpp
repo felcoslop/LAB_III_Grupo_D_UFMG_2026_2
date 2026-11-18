@@ -135,7 +135,7 @@ void inicia(const Config& c) {
       M->pessoas.push_back({rr * std::cos(a), rr * std::sin(a), 0.11, M->uniforme(0.25, 0.5)});
     }
   }
-  // chave DIP: estratégia (vias 1 a 3) e perfil escuro (via 4) quando o outro robô é preto
+  // chave DIP: estratégia (vias 1 a 3) e perfil escuro (via 4, compilado com DIP4_FUNCAO 0) quando o outro robô é preto
   int eB = c.estrB >= 0 ? c.estrB : (int)M->uniforme(0, 3);
   HR[0].dip = (uint8_t)((1 << c.estrA) | (c.brancoB ? 0 : 8));
   HR[1].dip = (uint8_t)((1 << eB) | (c.brancoA ? 0 : 8));

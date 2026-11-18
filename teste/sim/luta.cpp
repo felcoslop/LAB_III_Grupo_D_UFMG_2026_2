@@ -8,9 +8,11 @@
 //
 // Uso: luta [opções]
 //   -s N        semente (posição inicial, ruído dos sensores)
-//   -o TIPO     oponente: parado, pesado, rapido, lento, errante, espelho
+//   -o TIPO     oponente: parado, pesado, rapido, lento, errante, toureiro, espelho (toureiro: gira em volta do robô a uns
+//               38 cm, para de frente, desvia de quem chega rápido e às vezes ataca, como o teste de bancada do rastreio)
 //   -c COR      claro, escuro ou furtivo (refletância do oponente para o ToF)
-//   -d BITS     chave DIP (bit 0 = DIP 1 ... bit 3 = DIP 4), como número decimal
+//   -d BITS     chave DIP (bit 0 = DIP 1 ... bit 3 = DIP 4), como número decimal; o bit 4 (16) não é pino: liga o perfil
+//               de oponente escuro pelo comando "perfil escuro" (a DIP 4 é o rastreio com DIP4_FUNCAO 1)
 //   -f          coloca pessoas paradas fora do dojô, visíveis para os ToF
 //   -t S        duração do round em segundos (padrão 90)
 //   -b V        tensão da bateria dos motores (padrão: sorteada entre 11,4 e 12,6 V)
@@ -70,6 +72,7 @@
 #include "config.h"
 #include "percepcao.h"
 #include "estados.h"
+#include "chave.h"
 #include "oponente.h"
 #include "cinematica.h"
 #include "motores.h"
@@ -88,6 +91,9 @@ struct IA {
   double rumoErrante = 0, tRumo = 0;
   double vCmd = 0, wCmd = 0;
   std::vector<double> hx, hy;   // histórico da posição do robô do Grupo D (atraso de percepção)
+  int    modoT = 0;             // toureiro: 0 gira em volta, 1 parado de frente, 2 ataque
+  double tModo = 0;
+  int    sentidoT = 1;
 };
 
 static double normaliza(double a) { while (a > M_PI) a -= 2 * M_PI; while (a < -M_PI) a += 2 * M_PI; return a; }
@@ -118,6 +124,29 @@ static void iaPasso(Mundo& M, IA& ia, double dt, bool liberado) {
   } else if (ia.fase == 2) {
     ia.vCmd = 0; ia.wCmd = ia.giroAlvo * 6;
     if (M.t - ia.tFase > 0.35) { ia.fase = 0; ia.tFase = M.t; }
+  } else if (ia.tipo == "toureiro") {
+    // ciclo: gira em volta do robô a ~38 cm (1 a 2,5 s), para de frente para ele (0,5 a 1,2 s) e às vezes ataca (até 1,5 s);
+    // fora do ataque, desvia de lado com tudo quando o robô do Grupo D chega a menos de 55 cm a mais de 0,25 m/s
+    if (M.t >= ia.tModo) {
+      if (ia.modoT == 0) { ia.modoT = 1; ia.tModo = M.t + M.uniforme(0.5, 1.2); }
+      else if (ia.modoT == 1 && M.uniforme(0, 1) < 0.35) { ia.modoT = 2; ia.tModo = M.t + 1.5; }
+      else { ia.modoT = 0; ia.tModo = M.t + M.uniforme(1.0, 2.5); ia.sentidoT = M.uniforme(0, 1) < 0.5 ? 1 : -1; }
+    }
+    double bx = ia.hx.back(), by = ia.hy.back();
+    double distAnt = std::hypot(ax - o.x, ay - o.y), distAgora = std::hypot(bx - o.x, by - o.y);
+    double chega = (distAnt - distAgora) / (0.005 * std::max<size_t>(1, ia.hx.size() - 1));   // m/s com que o robô se aproxima
+    bool desvia = ia.modoT != 2 && dist < 0.55 && chega > 0.25;
+    if (ia.modoT == 0 || desvia) {
+      double raio = desvia ? 0 : (dist - 0.38) * 2.5;        // corrige a distância da órbita
+      double alvo = normaliza(rumo + ia.sentidoT * (M_PI / 2 - std::max(-0.6, std::min(0.6, raio))));
+      ia.wCmd = std::max(-8.0, std::min(8.0, 8 * alvo));
+      ia.vCmd = std::fabs(alvo) < 0.8 ? (desvia ? vm : 0.6 * vm) : 0.2 * vm;
+    } else if (ia.modoT == 1) {
+      ia.vCmd = 0; ia.wCmd = std::max(-6.0, std::min(6.0, 8 * rumo));
+    } else {
+      ia.wCmd = std::max(-8.0, std::min(8.0, 10 * rumo));
+      ia.vCmd = std::fabs(rumo) < 0.35 ? vm : (std::fabs(rumo) < 1.0 ? 0.35 * vm : 0);
+    }
   } else {
     bool ve = dist < 0.65 && (ia.tipo != "errante" || (dist < 0.35 && std::fabs(rumo) < 0.6));
     if (ve) {
@@ -287,6 +316,7 @@ int main(int argc, char** argv) {
   cinematica_init();
   percepcao_init();
   estados_init();
+  if (dip & 16) chave_forca_escuro(1);   // -d com o bit 4: perfil escuro pelo comando (a DIP 4 é o rastreio)
 
   const double dtFis = 0.00025;
   const uint64_t passoLoop = 1000;      // loop do firmware a cada 1 ms
@@ -423,7 +453,7 @@ int main(int argc, char** argv) {
 #endif
     if (e != estAnt && !fugaAnt && fuga) { bordas++; if (tVitoria >= 0) fugasPos++; }
     // depois da vitória, qualquer ataque é contra o oponente caído além da borda (ou gente em volta)
-    if (tVitoria >= 0 && (e == MIRA || e == ATAQUE || e == ATAQUE_RE || e == FLANCO || e == LEQUE)) tCaidoPos += passoLoop * 1e-6;
+    if (tVitoria >= 0 && (e == MIRA || e == ATAQUE || e == ATAQUE_RE || e == FLANCO || e == LEQUE || e == RASTREIO)) tCaidoPos += passoLoop * 1e-6;
     if (tVitoria >= 0 && e != estAnt && estAnt == GIRO_BORDA) {
       if (fuga) voltasGiro++;                // o giro passou um sensor de linha de novo pelo branco
       else {

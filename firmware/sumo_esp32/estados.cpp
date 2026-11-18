@@ -73,6 +73,16 @@ static int8_t   flLadoLinha = 0;        // lado da faixa na batida da frente (-1
 static uint32_t tAtqFrente = 0;        // ataque: última vez com o oponente visto na frente (ATAQUE_SEGURA_MS)
 static uint32_t tAtqAberto = 0;        // ataque: começo do oponente visto fora do centro (ATAQUE_ABERTO_MS)
 static uint32_t tFlLinha = 0;           // batida da frente na linha (Log)
+// Rastreio (DIP 4, config.h RASTREIO_*): ataque sem pulso cego
+static bool     rastreio = false;       // travado no start
+static bool     rastreioLibera = false; // o RASTREIO (ou o contato) liberou a próxima entrada no ATAQUE
+static uint32_t tRtRef = 0;             // começo da janela de rumo parado (0 = recomeça)
+static float    rumoRtRef = 0;          // rumo do oponente no dojô no começo da janela
+static uint32_t tRtCorta = 0;           // ataque: começo do oponente fora de RASTREIO_CORTA_DEG
+static float    dAtqUlt = 0;            // ataque: última distância com o oponente visto
+static bool     rtFreio = false;        // contrapulso do corte do ataque em curso
+static uint32_t tRtFreio = 0;
+static uint16_t rtCortes = 0;           // ataques cortados na luta (painel)
 // Arrancada do Rush (RUSH_ARRANCADA): reto com tudo na largada até o contato, a borda ou o oponente confirmado
 static bool     arrancadaLigada = RUSH_ARRANCADA;
 static bool     arrancada = false;      // a arrancada está em curso (dentro do ATAQUE)
@@ -180,18 +190,24 @@ static uint32_t alinhaTVe = 0;          // última vez que a demonstração viu 
 static uint8_t  alinhaCruzou = 0;       // pulsos de acerto seguidos que passaram do ponto
 
 static const char* NOMES[N_ESTADOS] = {"ESPERA", "CONTAGEM", "BUSCA", "MIRA", "ATAQUE", "FLANCO", "ATAQUE_RE",
-                                       "DESTRAVA", "RECUO", "GIRO_BORDA", "AVANCO_BORDA", "SAIDA_LATERAL", "LEQUE"};
+                                       "DESTRAVA", "RECUO", "GIRO_BORDA", "AVANCO_BORDA", "SAIDA_LATERAL", "LEQUE",
+                                       "RASTREIO"};
 
 const char* estado_nome(Estado e) { return e < N_ESTADOS ? NOMES[e] : "?"; }
 Estado      estado_atual()        { return est; }
 Estrategia  estados_estrategia()  { return estrategia; }
 bool        estados_escuro()      { return escuro; }
+bool        estados_rastreio()    { return rastreio; }
+uint16_t    estados_rastreio_cortes() { return rtCortes; }
 uint16_t    estados_destravas()   { return destravas; }
 
 static void zigInicia();                // começo do zigue-zague do Fan out (mais abaixo)
 
 // Troca de estado. Toda troca aparece no log e reinicia os tempos usados pelos estados.
+static bool rastreioDesvia(Estado novo);   // rastreio: a MIRA e o ATAQUE de longe viram RASTREIO (mais abaixo)
 static void entra(Estado novo) {
+  if (rastreio && (novo == MIRA || novo == ATAQUE) && rastreioDesvia(novo)) novo = RASTREIO;
+  rastreioLibera = false;
   if (novo == est) return;
   Log.printf("# estado: %s -> %s\n", NOMES[est], NOMES[novo]);
   if (est == FLANCO) { tFimFlanco = P.t_ms; aberturaFlanco = false; }
@@ -204,7 +220,8 @@ static void entra(Estado novo) {
   if (novo == BUSCA) { buscaAvanca = false; tBusca = P.t_ms; buscaNova = true; }
   if (novo == GIRO_BORDA) cinematica_zera_odometria();   // o giro de recuperação é medido a partir daqui
   if (novo == ATAQUE_RE) tReVisto = P.t_ms;
-  if (novo == ATAQUE) { tAtqFrente = P.op.visto ? marca_ms(P.t_ms) : 0; tAtqAberto = 0; }
+  if (novo == ATAQUE) { tAtqFrente = P.op.visto ? marca_ms(P.t_ms) : 0; tAtqAberto = 0; tRtCorta = 0; dAtqUlt = 0; }
+  if (novo == RASTREIO) tRtRef = 0;
   if (novo == LEQUE) zigInicia();
   tBordaLimpa = P.t_ms;
   if (novo == ESPERA || novo == CONTAGEM) oponente_borda_frente_apaga();
@@ -560,7 +577,7 @@ static bool empurrando() {
 // giro não acontece; sem contato, o oponente que gira junto (ou foge girando) também aparece
 // assim, e a manobra curta não atrapalha.
 static bool giroPreso() {
-  if (est != MIRA || !P.op.visto || fabsf(P.op.angulo) <= ANG_MIRA_CURVA) { tGiroRef = 0; return false; }
+  if ((est != MIRA && est != RASTREIO) || !P.op.visto || fabsf(P.op.angulo) <= ANG_MIRA_CURVA) { tGiroRef = 0; return false; }
   if (!tGiroRef) { tGiroRef = P.t_ms; angGiroRef = fabsf(P.op.angulo); giroRef = cinematica_giro(); return false; }
   if (P.t_ms - tGiroRef < T_GIRO_TRAVA_MS) return false;
   bool preso = fabsf(cinematica_giro() - giroRef) >= GIRO_TRAVA_DEG && angGiroRef - fabsf(P.op.angulo) < GIRO_TRAVA_GANHO_DEG;
@@ -588,6 +605,34 @@ static void decideComOponente() {
   else if (podeLeque())     entra(LEQUE);
   else if (P.op.centrado)   entra(ATAQUE);
   else                      entra(MIRA);
+}
+
+// Rastreio (DIP 4): a MIRA sempre, e o ATAQUE com o oponente longe, viram RASTREIO. O ataque passa direto quando o
+// RASTREIO o liberou (rumo travado) e quando o oponente está encostado, colado na frente ou perto (RASTREIO_PERTO_MM).
+static bool rastreioPerto() { return P.op.visto && distOponente() <= RASTREIO_PERTO_MM; }
+static bool rastreioDesvia(Estado novo) {
+  if (novo == MIRA) return true;
+  if (rastreioLibera || P.op.contato || colados(true) || rastreioPerto()) return false;
+  return true;
+}
+static bool freioRastreio(float dt) {           // true quando as duas rodas pararam (ou no tempo máximo)
+  const float k = dt / (MOTOR_TAU_MS / 1000.0f + dt) / 2;
+  float e = cinematica_roda_esq(), d = cinematica_roda_dir();
+  bool freiaE = fabsf(e) > (VEL_MAX_MMS + fabsf(e)) * k, freiaD = fabsf(d) > (VEL_MAX_MMS + fabsf(d)) * k;
+  if ((!freiaE && !freiaD) || P.t_ms - tRtFreio >= RASTREIO_FREIO_MAX_MS) return true;
+  float ae = freiaE ? -copysignf(VEL_MAX_MMS / 2, e) : 0;
+  float ad = freiaD ? -copysignf(VEL_MAX_MMS / 2, d) : 0;
+  cinematica_comanda((ae + ad) / 2, (ad - ae) / BITOLA_MM * (float)RAD_TO_DEG, PERFIL_BORDA);
+  return false;
+}
+// Corte do ataque no rastreio: contrapulso em cada roda até ela parar (como no zigue-zague do Fan out), já nesta volta,
+// e volta ao RASTREIO, que mira de novo parado.
+static void cortaAtaque(const char* porque, float dt) {
+  rtCortes++;
+  Log.printf("# rastreio: ataque cortado (%s), oponente a %+.0f graus%s\n", porque, P.op.angulo, P.op.visto ? "" : " (estimado)");
+  rtFreio = true; tRtFreio = marca_ms(P.t_ms);
+  entra(RASTREIO);
+  if (freioRastreio(dt)) rtFreio = false;
 }
 
 // Abertura: o que cada estratégia faz quando os 5 s acabam com o oponente à vista (config.h).
@@ -1393,8 +1438,9 @@ static void comecaLuta() {
   arena_inicia(P.op.visto, P.op.x, P.op.y);
   arena_le(P.arena);
   tUltVistoLuta = P.t_ms; giroSemVer = 0; vigiaLigada = false; vigiaPulso = false;
-  Log.printf("# luta: estrategia %s, oponente %s%s\n", estrategia_nome(estrategia), escuro ? "ESCURO" : "CLARO",
-             P.op.visto ? ", oponente visto na largada" : "");
+  rtCortes = 0; rtFreio = false; rastreioLibera = false;
+  Log.printf("# luta: estrategia %s, oponente %s%s%s\n", estrategia_nome(estrategia), escuro ? "ESCURO" : "CLARO",
+             rastreio ? ", RASTREIO (ataque sem pulso cego)" : "", P.op.visto ? ", oponente visto na largada" : "");
 }
 
 void estados_passo() {
@@ -1498,6 +1544,7 @@ void estados_passo() {
       // parado, a chave manda: estratégia e perfil do oponente seguem a DIP (o perfil vai para os sensores)
       estrategia = chave_estrategia();
       escuro = chave_escuro();
+      rastreio = chave_rastreio();
       tof_perfil(escuro);
       if (movAtivo && ((P.borda.detectada && !movIgnoraBorda) || P.t_ms >= movFim)) {
         movAtivo = false;
@@ -1581,7 +1628,7 @@ void estados_passo() {
         // Fan out: zigue-zague em volta da linha de largada, esteja o oponente visto ou não (o robô larga de frente para ele)
         if (estrategia == FAN_OUT) entra(LEQUE); else
 #endif
-        if (estrategia == RUSH && arrancadaLigada) {
+        if (estrategia == RUSH && arrancadaLigada && !rastreio) {
           // Rush: arrancada reta, sem olhar a busca nem a mira (RUSH_ARRANCADA, config.h)
           entra(ATAQUE);
           arrancada = true; tArrancada = P.t_ms; tVistoSeguido = 0; dArrancada = cinematica_dist(); arrancadaLenta = false;
@@ -1629,6 +1676,44 @@ void estados_passo() {
       if (P.op.centrado)  { entra(ATAQUE); break; }
       mira(P.op.angulo);                             // curva até ANG_MIRA_CURVA, giro no eixo acima disso
       break;
+
+    case RASTREIO: {                                 // DIP 4: gira parado com o oponente na frente; ataca com o rumo travado
+      if (rtFreio) {                                 // corte do ataque: primeiro o contrapulso
+        if (!freioRastreio(dt)) break;
+        rtFreio = false; tRtRef = 0;
+      }
+      if (P.op.contato || colados(true)) { rastreioLibera = true; entra(ATAQUE); break; }
+      if (atrasColado())   { entra(ATAQUE_RE); break; }
+      if (!P.op.visto) {
+        // sumiu: gira parado para a caixa do mapa enquanto ela vale (MANOBRA_PERDE_MS), depois a busca de sempre
+        tRtRef = 0;
+        if (!segueCaixa()) { entra(BUSCA); break; }
+        cinematica_comanda(0, constrain(K_MIRA * P.op.angulo, -(float)GIRO_MIRA_MAX_DPS, (float)GIRO_MIRA_MAX_DPS));
+        break;
+      }
+      if (podeFlanquear()) { entra(FLANCO); break; }
+      if (podeLeque())     { entra(LEQUE); break; }
+      float e = P.op.angulo;
+      float rumo = cinematica_giro() + e;            // rumo do oponente no dojô: giro do robô mais o ângulo medido
+      bool alinhado = fabsf(e) <= RASTREIO_ALINHA_DEG;
+      if (!tRtRef || !alinhado || fabsf(rumo - rumoRtRef) > RASTREIO_RUMO_DEG) { tRtRef = marca_ms(P.t_ms); rumoRtRef = rumo; }
+      bool vindo = P.op.aproximacao >= RASTREIO_VINDO_MMS;    // o oponente vem na direção do robô
+      const char* motivo = rastreioPerto() && fabsf(e) <= RASTREIO_CORTA_DEG          ? "perto"
+                         : vindo && fabsf(e) <= RASTREIO_CORTA_DEG                     ? "vindo de frente"
+                         : tLargada && P.t_ms - tLargada < RASTREIO_LARGADA_MS && fabsf(e) <= RASTREIO_CORTA_DEG ? "largada"
+                         : alinhado && P.t_ms - tRtRef >= RASTREIO_TRAVA_MS            ? "rumo travado"
+                         : RASTREIO_PACIENCIA_MS > 0 && alinhado && t >= RASTREIO_PACIENCIA_MS ? "paciencia"
+                         : nullptr;
+      if (motivo) {
+        Log.printf("# rastreio: ataque (%s), oponente a %+.0f graus e %.0f mm\n", motivo, e, distOponente());
+        rastreioLibera = true; entra(ATAQUE); break;
+      }
+      // vindo na direção do robô, ou perto, e ainda fora da frente: a mira de sempre (curva andando), para receber de frente
+      // e com embalo; longe, parado ou andando de lado: giro parado, sem avançar
+      if ((vindo || rastreioPerto()) && fabsf(e) <= ANG_MIRA_CURVA) { mira(e); break; }
+      cinematica_comanda(0, constrain(K_MIRA * e, -(float)GIRO_MIRA_MAX_DPS, (float)GIRO_MIRA_MAX_DPS));
+      break;
+    }
 
     case FLANCO:
       // na abertura até a linha o robô não reage ao oponente perdido: a posição estimada mira o fim
@@ -1695,6 +1780,18 @@ void estados_passo() {
       if (!aberto) tAtqAberto = 0;
       else if (!tAtqAberto) tAtqAberto = marca_ms(P.t_ms);
       bool abertoFirme = aberto && (fabsf(P.op.angulo) > ATAQUE_ABERTO_DEG || P.t_ms - tAtqAberto >= ATAQUE_ABERTO_MS);
+      // Rastreio (DIP 4): longe do oponente, sem contato e sem empurrão, o ataque não segue às cegas. O oponente fora de
+      // RASTREIO_CORTA_DEG por RASTREIO_CORTA_MS, ou perdido de vista (a última medida longe), corta o ataque.
+      // O oponente vindo na direção do robô (RASTREIO_VINDO_MMS) não corta: ele é recebido de frente.
+      if (rastreio && !arrancada && !P.op.contato && !empurra && !colados(true) && P.op.aproximacao < RASTREIO_VINDO_MMS) {
+        if (P.op.visto) dAtqUlt = distOponente();
+        bool longe = P.op.visto ? dAtqUlt > RASTREIO_PERTO_MM : (dAtqUlt == 0 || dAtqUlt > RASTREIO_PERTO_MM);
+        bool fora = P.op.visto && fabsf(P.op.angulo) > RASTREIO_CORTA_DEG;
+        if (!fora) tRtCorta = 0;
+        else if (!tRtCorta) tRtCorta = marca_ms(P.t_ms);
+        if (longe && !P.op.visto) { cortaAtaque("oponente sumiu", dt); break; }
+        if (longe && fora && P.t_ms - tRtCorta >= RASTREIO_CORTA_MS) { cortaAtaque("oponente mudou de rumo", dt); break; }
+      }
       if (empurra && !P.op.visto && P.op.frente_livre) {
         // o oponente saiu da frente no empurrão (caiu do dojô): recuo da borda, que o robô provavelmente está nela
         Log.printf("# empurrao: frente livre %u ms depois do contato (oponente caiu?): recuo\n", (unsigned)(P.t_ms - tUltContato));

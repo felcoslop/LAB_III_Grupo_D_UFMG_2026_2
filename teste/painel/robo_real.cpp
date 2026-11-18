@@ -54,7 +54,7 @@ static void cabecalho() {
   const char* b[4][3] = {{"BFE","96","62"},{"BFD","96","-62"},{"BTE","-27","69"},{"BTD","-27","-69"}};
   for (int i = 0; i < 4; i++) Log.printf("R,%d,%s,%s,%s,3.0,600,0,0,0,1,0\n", i, b[i][0], b[i][1], b[i][2]);
   Log.println("B,118.00,34.00,75.50,75.50,55.0,24.0,ROBO");
-  Log.println("E,ESPERA,CONTAGEM,BUSCA,MIRA,ATAQUE,FLANCO,ATAQUE_RE,DESTRAVA,RECUO,GIRO_BORDA,AVANCO_BORDA,SAIDA_LATERAL,LEQUE");
+  Log.println("E,ESPERA,CONTAGEM,BUSCA,MIRA,ATAQUE,FLANCO,ATAQUE_RE,DESTRAVA,RECUO,GIRO_BORDA,AVANCO_BORDA,SAIDA_LATERAL,LEQUE,RASTREIO");
   Log.println("K,600,0,1,2,3,4,0,0,0,0");
   Log.println("X,1,152,550,0.25,80,200");
   Log.println("F,1,1,0,1,5,0,1,0,0,0,1");
@@ -84,7 +84,7 @@ int main() {
       ultD = ms;
       Log.printf("D,300,-1,-1,-1,-1,310,-1,-1,-1,-1,1,150,300,2,3,290,80,3,1,0,31,%lu,20,90,100,2,150,0\n", (unsigned long)ms);
       Log.println("Q,0,0,1200,1200,1200,1200");
-      Log.println("A,0,0,0,1,1,0,0,20,0,0,0,0,0,0");
+      Log.println("A,0,0,0,1,1,0,0,20,0,0,0,0,0,0,0,0");
     }
     std::this_thread::sleep_for(std::chrono::microseconds(300));
   }

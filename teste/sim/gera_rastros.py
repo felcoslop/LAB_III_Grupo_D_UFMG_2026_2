@@ -2,8 +2,8 @@
 
 Roda o simulador (teste/sim/luta, o firmware de verdade compilado com o mundo simulado) uma vez
 para cada combinação de estratégia, oponente e cor, sempre com pessoas paradas em volta do dojô,
-e grava um JSON por luta mais o indice.json com a lista. O perfil de oponente escuro (DIP 4)
-acompanha a cor do oponente, como na luta de verdade. O workflow do GitHub Pages roda este
+e grava um JSON por luta mais o indice.json com a lista. O perfil de oponente escuro (comando
+"perfil escuro", bit 16 do -d; a DIP 4 é o rastreio desde 17/11) acompanha a cor do oponente, como na luta de verdade. O workflow do GitHub Pages roda este
 programa a cada publicação, então os rastros sempre saem do firmware da main.
 
 Uso: python teste/sim/gera_rastros.py BIN PASTA [--sementes 3,7,10] [--tempo S]
@@ -22,7 +22,7 @@ CORES = ["claro", "escuro"]
 
 def roda(binario, pasta, semente, tempo, estr, dip, oponente, cor):
     if cor == "escuro":
-        dip |= 8
+        dip |= 16      # perfil escuro pelo comando (o bit 8 é a DIP 4, o rastreio, desde 17/11)
     nome = f"{estr}_{oponente}_{cor}_{semente}.json"
     cmd = [binario, "-s", str(semente), "-o", oponente, "-c", cor, "-d", str(dip), "-t", str(tempo),
            "-f", "-r", str(pasta / nome)]

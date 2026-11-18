@@ -9,6 +9,8 @@ Firmware e painel de telemetria do robô sumô autônomo da classe de 1 kg do **
 
 **Versão estável do firmware: v2.4.0 (15/11/2026)**, a versão final da equipe, testada no robô no Wi-Fi, na calibração e nas lutas no dojô. Em cima da v2.3.0, ela traz o Fan out novo (zigue-zague que segue o adversário, `ZIG_MODO 4`, e o comando `zig`, descritos em [Estratégias e chave DIP](#estratégias-e-chave-dip)). A v2.3.0 já trazia os 3 modos de ataque (Rush, Flank e Fan out com o zigue-zague do livro), o Wi-Fi fora da luta (painel, calibração e gravação pelo navegador), a calibração por sensor e, desde a [v2.2.0](https://github.com/felcoslop/LAB_III_Grupo_D_UFMG_2026_2/tree/estavel/v2.2.0) (10/11/2026), a tarefa dos sensores mais leve (as mesmas contas do mapa, com menos tempo de processador), os sensores da frente lidos por último, o passo do mapa logo depois da medida do sensor central, os tempos dos ToF e do mapa no comando `tempo`, o modo rápido do I2C pelo comando `i2c 400` ([Arquitetura e código](#arquitetura-e-código)) e a saída para dentro depois da fuga da borda, um avanço de 150 mm antes da busca ([Fuga da borda](#fuga-da-borda)). Versões anteriores: a v2.3.0 (10/11/2026), guardada no branch [`estavel/v2.3.0`](https://github.com/felcoslop/LAB_III_Grupo_D_UFMG_2026_2/tree/estavel/v2.3.0), a v2.2.0, guardada no branch [`estavel/v2.2.0`](https://github.com/felcoslop/LAB_III_Grupo_D_UFMG_2026_2/tree/estavel/v2.2.0), e a [v2.1.0](https://github.com/felcoslop/LAB_III_Grupo_D_UFMG_2026_2/releases/tag/v2.1.0) (06/11/2026). Para voltar a uma versão anterior, basta gravar o firmware do branch dela (`estavel/v2.3.0` ou `estavel/v2.2.0`). Depois de gravar, faça a medida do giro (`mov 0 360 1000` e `giro real GRAUS`) e o `tofcal vazio`; as duas ficam gravadas no robô e não se perdem nas gravações seguintes. A v2.4.0 está no branch `estavel/v2.4.0`, e o zigue-zague da v2.3.0 continua no código como `ZIG_MODO 3`, a volta rápida.
 
+**Rastreio na DIP 4 (desde 17/11, depois da v2.4.0, pedido da equipe).** Com `DIP4_FUNCAO 1` no `config.h` (o padrão), a DIP 4 deixa de escolher o perfil de oponente escuro e liga o ataque sem pulso cego: enquanto o oponente muda de rumo, o robô só gira parado com a frente nele, e o ataque sai quando o rumo dele trava (parado ou vindo reto); se ele desvia no caminho, o ataque é cortado e o robô mira de novo ([Rastreio na DIP 4](#rastreio-na-dip-4)). Com a DIP 4 desligada, o robô luta como antes. Desde a mesma data o robô nunca para sozinho: só o botão de início, o `stop` e o `go` o levam à ESPERA ([O robô nunca para sozinho](#o-robô-nunca-para-sozinho)).
+
 Este branch (`main`) tem o que serve para montar, gravar e operar o robô: firmware, painel, CAD e documentação. Os testes, os simuladores e os scripts que geram arquivos ficam no branch [`dev`](https://github.com/felcoslop/LAB_III_Grupo_D_UFMG_2026_2/tree/dev), explicados no [`teste/README.md`](https://github.com/felcoslop/LAB_III_Grupo_D_UFMG_2026_2/blob/dev/teste/README.md) dele, com os resultados das lutas simuladas.
 
 ![Painel do robô em modo demo, com o robô montado, os 7 sensores, o radar 2D, o ambiente 3D, a tabela de precisão e os sensores de borda](doc/img/painel_demo.jpg)
@@ -67,6 +69,7 @@ A pinagem completa e a ligação fio a fio estão em [Hardware](#hardware).
 
 - O download precisa levar a pasta `firmware/sumo_esp32` inteira, não só o `config.h`.
 - O `config.h` já vem com os valores do robô da equipe: `USAR_MOTORES 1` (as rodas andam), `USAR_WIFI 1` (painel e gravação sem cabo) e `INVERTE_ESQ 1`. Em outro robô, confira `INVERTE_ESQ` e `INVERTE_DIR` com as rodas no ar (no W do painel as duas rodas giram para a frente); na bancada, sem rodas, `USAR_MOTORES 0`. Os pinos, `QTD_TOF 5` e `AUTO_START 0` já vêm certos.
+- `DIP4_FUNCAO 1` (o padrão desde 17/11): a DIP 4 liga o rastreio, o ataque sem pulso cego. Para o oponente preto, o comando `perfil escuro` no terminal do painel liga o perfil escuro até desligar o robô; com `DIP4_FUNCAO 0`, a DIP 4 volta a ser o perfil escuro ([Rastreio na DIP 4](#rastreio-na-dip-4)).
 - DIP 1 desligada na hora de ligar o ESP32, e o botão de início solto durante a gravação pela USB.
 - A regravação do firmware (pela USB ou pelo Wi-Fi) não apaga as calibrações nem as opções do painel, que ficam na memória do robô (NVS); só o "Erase All Flash Before Sketch Upload" ligado na IDE apaga tudo.
 - Pelo Wi-Fi: robô em ESPERA, computador ou celular na rede `SUMO-ROBO` e o `.bin` exportado pela IDE no cartão "Gravar firmware pelo Wi-Fi" do painel; a porta de rede "sumo at 192.168.4.1" da IDE, com a senha `sumo-ota`, também grava ([Gravação pelo Wi-Fi](#gravação-pelo-wi-fi-ota)).
@@ -110,7 +113,7 @@ O robô segue a classe de 1000 g (Lego/Vex Sumô) das regras de sumô da RoboCor
 | Chave liga e desliga KCD1 | 1 | liga e desliga a célula da lógica (furo C da tampa de trás) |
 | Módulo HW-956 de ponte H dupla de 10 A (3 a 18 V, entradas IN1 a IN4) | 1 | ponte H de MOSFET dos dois motores, com PWM de até 2 kHz |
 | Botão de início de 12 x 12 mm | 1 | start, entre o S e o V (3,3 V) do trio do GPIO 2, sem resistor (furo B da tampa de trás) |
-| Chave DIP de 4 vias | 1 | estratégia (DIP 1 a 3) e perfil do oponente escuro (DIP 4) (furo A da tampa de trás) |
+| Chave DIP de 4 vias | 1 | estratégia (DIP 1 a 3) e rastreio (DIP 4; com `DIP4_FUNCAO 0`, o perfil do oponente escuro) (furo A da tampa de trás) |
 | Jumper fêmea-fêmea | 38 | sensores, ponte H e emendas do I2C |
 | Fio soldado com ponta fêmea, com termorretrátil nas emendas | 25 | duas emendas do SDA e do SCL, chave DIP, TPS63070 e botão |
 | Fio 22 AWG | 15 | motores, bateria 3S, BMS e alimentação da ponte H, soldados nos bornes e terminais |
@@ -190,7 +193,7 @@ Os PDFs de `doc/pdf/` (gabaritos em escala 1:1, mapa de ligação na protoboard 
 
 ### Estratégias e chave DIP
 
-As três estratégias da proposta do Grupo D [GRUPO D, 2026] ficam nas vias 1 a 3 da chave DIP, e a via 4 escolhe o perfil do oponente. O firmware lê a chave com um filtro de 30 ms e trava a escolha no start: mexer na chave durante a luta não muda nada. Sem nenhuma via de estratégia ligada vale o Rush, e com mais de uma vale a de menor número (o `lista` avisa o conflito). Os comandos `estrategia` e `perfil` passam por cima da chave nos testes. Para a competição, a escolha é o Rush (nenhuma via ligada), com o robô sempre colocado de frente para a metade do oponente, que foi a combinação que mais venceu na simulação de combate com os motores de 319 rpm.
+As três estratégias da proposta do Grupo D [GRUPO D, 2026] ficam nas vias 1 a 3 da chave DIP, e a via 4 liga o rastreio (com `DIP4_FUNCAO 1`, o padrão desde 17/11) ou o perfil do oponente escuro (com `DIP4_FUNCAO 0`, como até 17/11). O firmware lê a chave com um filtro de 30 ms e trava a escolha no start: mexer na chave durante a luta não muda nada. Sem nenhuma via de estratégia ligada vale o Rush, e com mais de uma vale a de menor número (o `lista` avisa o conflito). Os comandos `estrategia`, `perfil` e `rastreio` passam por cima da chave nos testes; com o rastreio na DIP 4, o perfil escuro sai só pelo `perfil escuro`, que vale até desligar o robô. Para a competição, a escolha é o Rush (nenhuma via ligada), com o robô sempre colocado de frente para a metade do oponente, que foi a combinação que mais venceu na simulação de combate com os motores de 319 rpm.
 
 | DIP 1 | DIP 2 | DIP 3 | Estratégia | Busca sem pista | Chegada no oponente |
 |---|---|---|---|---|---|
@@ -198,12 +201,29 @@ As três estratégias da proposta do Grupo D [GRUPO D, 2026] ficam nas vias 1 a 
 | desligada | ligada | desligada | Flank | igual ao Rush | na largada, curva de 70° para a esquerda com a roda de dentro parada e reta com tudo até a linha, sem reagir ao oponente (só ao contato na frente e à borda de trás), freio com ré só até a frente sair do branco, giro parado para dentro até ficar de frente para o centro, varredura de 60° para cada lado e ataque reto no oponente achado; no meio da luta, o oponente visto leva à mira e ao ataque reto, e o arco mirando 25° ao lado dele só volta depois do primeiro contato |
 | desligada | desligada | ligada | Fan out | varredura de 100° para cada lado, como no Rush, mas a 260 graus/s e avançando a 140 mm/s (parado com menos de 20 cm livres na frente) | na largada, zigue-zague aberto que segue o adversário (estado LEQUE): sem adversário, 8 pernas (60° para a esquerda e meia perna de uns 8 cm, depois 120° para o outro lado e uma perna inteira de uns 16 cm, e assim por diante), uns 60 cm para a frente; com o adversário visto na largada, giro parado até ficar de frente para ele e o mesmo zigue-zague em volta da linha até ele, que volta a apontar para ele no fim de cada perna; a menos de 15 cm, freio, giro parado até ficar de frente para ele e ataque reto, com tudo; só o contato, um ToF colado ou uma medida de sensor a até 8 cm na frente levam ao ataque antes, e leitura de trás nunca vira giro para trás |
 
-| DIP 4 | Perfil | Sensores | Rastreador |
+| Perfil do oponente | Como liga | Sensores | Rastreador |
 |---|---|---|---|
-| desligada | oponente claro | 20 ms por medida, limite de sinal 0,25 MCPS | o modelo de sempre |
-| ligada | oponente escuro | 33 ms por medida, limite de sinal 0,10 MCPS e pulsos longos (VCSEL 18 e 14), alcance de 700 mm no preto | 15% de chance de não ver o oponente dentro do cone, 2,5 vezes mais leituras falsas, 1,5 vez mais ruído e 180 ms até perder o alvo |
+| claro | padrão | 20 ms por medida, limite de sinal 0,25 MCPS | o modelo de sempre |
+| escuro | `perfil escuro` (vale até desligar o robô), ou a DIP 4 com `DIP4_FUNCAO 0` | 33 ms por medida, limite de sinal 0,10 MCPS e pulsos longos (VCSEL 18 e 14), alcance de 700 mm no preto | 15% de chance de não ver o oponente dentro do cone, 2,5 vezes mais leituras falsas, 1,5 vez mais ruído e 180 ms até perder o alvo |
 
 Um robô preto e fosco devolve pouca luz ao VL53L0X e, no perfil claro, some antes do fim do dojô. O perfil escuro troca velocidade e limpeza da medida por sensibilidade, e o rastreador absorve as leituras falsas a mais com o modelo de ruído do perfil.
+
+#### Rastreio na DIP 4
+
+Pedido da equipe em 17/11, a partir do robô de outro grupo. No ataque de sempre, o robô vê o oponente e sai com tudo na direção dele; se o oponente sai da frente no meio do caminho, o robô ainda segue reto por uma janela (`ATAQUE_SEGURA_MS`, 250 ms, e `ATAQUE_ABERTO_MS`, 80 ms) e às vezes chega na faixa antes de procurar de novo. No rastreio, como no robô do outro grupo, o oponente que se mexe de lado só é acompanhado com giro parado, e o ataque sai quando o rumo dele trava.
+
+O rastreio vale com a DIP 4 ligada e `DIP4_FUNCAO 1` (o padrão), em qualquer estratégia, e fica travado no start, como a estratégia. Toda entrada na MIRA, e toda entrada no ATAQUE com o oponente a mais de 25 cm e sem contato, vira o estado RASTREIO:
+
+1. **Rastreio:** giro parado com o oponente na frente (6 graus/s para cada grau de erro, até 370 graus/s), sem avançar.
+2. **Ataque:** sai quando o oponente fica a até 6° da frente com o rumo dele no dojô (giro do robô mais o ângulo medido) parado dentro de 6° por 250 ms (`RASTREIO_TRAVA_MS`), ou seja, parado ou andando em linha reta na direção do robô; na hora com o oponente a até 12° da frente e vindo na direção do robô a 150 mm/s ou mais (`RASTREIO_VINDO_MMS`), a até 25 cm (`RASTREIO_PERTO_MM`) ou nos primeiros 0,4 s da luta (`RASTREIO_LARGADA_MS`), em que ele estava parado na contagem. Depois de 4 s no rastreio sem travar (`RASTREIO_PACIENCIA_MS`), o ataque sai no primeiro instante alinhado.
+3. **Corte:** no ataque, com o oponente a mais de 25 cm, sem contato, sem empurrão e sem ele vir na direção do robô, o oponente a mais de 12° da frente por 50 ms (`RASTREIO_CORTA_DEG` e `RASTREIO_CORTA_MS`), ou sumido, corta o ataque: contrapulso nas rodas até elas pararem (até 150 ms) e volta ao rastreio, que mira de novo parado. O terminal mostra `# rastreio: ataque cortado (...)`, e o topo do painel mostra `RASTREIO` e a quantidade de cortes.
+4. **Perto, encostado ou empurrando:** o ataque é o de sempre, com o empurrão até a borda. Com o oponente vindo ou a até 25 cm, mas fora da frente, a mira é a de sempre (curva andando), para receber de frente e com embalo.
+
+A borda continua com prioridade sobre tudo, e o giro preso (DESTRAVA) vale no rastreio como na MIRA. Com a arrancada do Rush ligada (`RUSH_ARRANCADA 1`, desligada de fábrica), o rastreio usa a largada pela frente no lugar dela.
+
+Com a DIP 4 desligada nada disso existe: em 630 lutas simuladas de comparação (as três estratégias, os seis oponentes, claro e escuro, com e sem pessoas em volta e depois de empurrar o oponente para fora), o firmware novo com a DIP 4 desligada teve a saída idêntica, linha por linha, à do firmware anterior. No simulador, na bateria de 1008 lutas de 90 s (12 sementes, Rush, Flank e Fan out, claro e escuro, pessoas em volta, os seis oponentes e o toureiro, que gira em volta do robô, para e desvia de quem chega), o rastreio fez 308 vitórias e 175 derrotas, contra 314 e 170 sem ele, sem nenhuma queda própria. Os oponentes do simulador atacam ou ficam parados e quase não desviam, o caso em que o ataque de sempre leva vantagem (contra o rápido, 49 vitórias contra 53; contra o errante, 43 contra 46); contra o toureiro, 72 contra 71. O ganho do rastreio está no adversário que desvia ou gira em volta, como no teste de bancada da equipe, e precisa de confirmação no dojô.
+
+Antes de gravar, o `config.h` precisa ter `#define DIP4_FUNCAO 1` (já vem assim). Com a DIP 4 ligada e o robô em ESPERA, o `lista` mostra `rastreio LIGADO (a DIP 4 liga o rastreio)` e o topo do painel mostra `RASTREIO`; no start, o terminal mostra `# luta: ... RASTREIO (ataque sem pulso cego)`. O comando `rastreio 1` liga o rastreio sem mexer na chave, e `rastreio chave` volta a seguir a DIP 4.
 
 Cada estratégia tem a sua abertura quando os 5 s acabam. Desde 10/11 (`RUSH_FRENTE`, pedido da equipe, com os 7 sensores), o Rush primeiro acha o adversário, acerta a frente nele pela mira (estado MIRA, um ajuste de alinhamento; com o oponente já centrado, direto para o ataque) e vai reto com tudo (estado ATAQUE, PWM em 100%). O adversário larga sempre na frente: só conta o oponente visto a até 90° da linha de largada (`RUSH_FRENTE_ANG_DEG`), e leitura de trás não vira giro para trás. A leitura feita durante os 5 s de contagem, com o rastreador já com o oponente, vale na hora da largada. Sem ele à vista, a procura é uma varredura parada, sem sair do lugar, de 60° para cada lado da linha de largada (`RUSH_VARRE_DEG`), a 200 graus/s; com os ToF da frente a 20° e o cone de 25°, ela cobre uns 185° de visão na frente. Depois de 8 s sem ninguém na frente (`RUSH_FRENTE_MAX_MS`), a busca normal assume. Esta largada ainda não tem números de luta no simulador de combate nem teste no dojô. Até 10/11 o Rush fazia a arrancada (`RUSH_ARRANCADA`, de 04/11, hoje desligada de fábrica): ia reto com tudo, sem girar e sem parar para procurar, até encostar no oponente, até a borda (a fuga normal) ou até um oponente ficar confirmado sem interrupção por 250 ms em qualquer sensor; a correção de giro só vale com o sensor central vendo o oponente centrado, e uma leitura solta de lado ou de trás não vira giro. Antes, um oponente não visto na contagem levava a um giro de busca, uma leitura falsa de lado levava à mira, e o ataque que perdia o oponente parava para procurar. No simulador, em 108 largadas de frente por adversário (adversário a 20, 30 e 45 cm, alinhado ou 6 cm para um lado, com e sem o chão aparecendo nos cones), a arrancada deu 71 vitórias e 22 derrotas contra o adversário rápido (antes 50 e 45), 88 e 0 contra o parado (antes 83 e 0) e 42 e 56 contra o que vaga (antes 48 e 55); nas 288 lutas com 5t, com largadas de frente, de lado e de costas, 172 vitórias, 100 derrotas e 16 empates (antes 169, 108 e 11), sem queda própria. O Fan out abre sempre em zigue-zague, com o oponente visto ou não (visto a até 30° da frente, a linha de referência do zigue-zague aponta para ele). Com `FLANCO_LARGADA_LINHA 0`, o Flank sai num arco em velocidade alta (de fábrica ele abre até a linha, como no parágrafo abaixo), mirando 25° ao lado do oponente por até 0,7 s, para o lado com mais espaço até a borda, e vira para a lateral dele a 18 cm ou quando o oponente fica a 75° da frente; depois da largada, com o oponente a mais de 24 cm, faz o mesmo arco, que vira uma espiral até a lateral, e ataca direto a 18 cm, com o oponente aberto mais de 75°, depois de 1,5 s ou se ele investir. Os ToF da frente enxergam até uns 32° para cada lado, então os 25° deixam o oponente à vista durante a curva. Até 03/11 o arco da largada mirava 75° ao lado: com o rumo tão aberto, a velocidade caía para 35% e o giro ia no máximo, o robô praticamente girava no lugar, o oponente saía dos ToF da frente em uns 0,2 s e o robô voltava a procurar (no simulador, partindo a 25 cm, ele andava 5 cm em 0,6 s; com 25°, uns 22 cm). O leque da busca do Fan out só avança com pelo menos 20 cm livres à frente. No Flank, o oponente que some dos ToF por até 0,5 s (`MANOBRA_PERDE_MS`), com a caixa do rastreador ainda no mapa, não leva o robô de volta para a busca: ele segue para a caixa.
 
@@ -430,7 +450,8 @@ Os comandos funcionam no Monitor Serial e no terminal do painel.
 | `alinha`, `alinha on [S]`, `alinha off` | demonstração: com o robô em ESPERA, gira no lugar, em pulsos, até o oponente da frente ficar alinhado; S segundos (padrão 60, máximo 600). `alinha` sozinho mostra fase, erro, giro, tempo restante e pulsos; `alinha 1` e `alinha 0` valem como `on` e `off` |
 | `ajuste`, `ajuste NOME VALOR`, `ajuste padrao` | opções do robô gravadas na NVS, só em ESPERA ([Opções do robô](#opções-do-robô)) |
 | `estrategia rush`, `flank`, `fan` ou `chave` | estratégia pelo terminal; `chave` volta a seguir a DIP |
-| `perfil claro`, `escuro` ou `chave` | perfil do oponente pelo terminal; `chave` volta a seguir a DIP 4 |
+| `perfil claro`, `escuro` ou `chave` | perfil do oponente pelo terminal, até desligar o robô; `chave` volta a seguir a DIP 4 com `DIP4_FUNCAO 0` (com o rastreio na DIP 4, volta ao claro) |
+| `rastreio 0`, `1` ou `chave` | rastreio pelo terminal, até desligar o robô ([Rastreio na DIP 4](#rastreio-na-dip-4)); `chave` volta a seguir a DIP 4 |
 | `arena` | localização no dojô: centro estimado, incerteza, espaço livre em 8 direções e tempo do filtro |
 | `trava` ou `trava N` | manobra do empurrão travado (0 a 6; 6 é a recua), sem gravar |
 | `go` e `stop` | início (contagem de 5 s) e parada da máquina de estados |
@@ -572,6 +593,8 @@ Os ajustes ficam no `config.h`, comentados um por um. Os principais:
 | `CENTRO_DEG` | 7 | ângulo máximo para o oponente contar como centrado (o ataque exige isso) |
 | `FUNDO_*`, `TOF_SINAL_*`, `TOF_CONFIRMA` e `ALVO_*` | | aprendizado do fundo, filtro de leitura falsa e calibração no dojô |
 | `ESCURO_*` | | perfil do oponente escuro nos ToF e no rastreador |
+| `DIP4_FUNCAO` | 1 | o que a DIP 4 liga: 1, o rastreio (desde 17/11); 0, o perfil de oponente escuro (como até 17/11) |
+| `RASTREIO_*` | | rastreio da DIP 4: alinhado a até 6°, rumo parado dentro de 6° por 250 ms, oponente vindo a 150 mm/s, perto a 250 mm, corte com 12° por 50 ms, contrapulso de até 150 ms, largada de 0,4 s e paciência de 4 s |
 | `BORDA_LIMIAR_MV`, `BORDA_FRACAO` e `BORDA_CONFIRMA_MS` | 600, 0,35 e 3 | limiar fixo da borda, posição do limiar calibrado e branco contínuo mínimo para confirmar |
 | `MOTOR_RPM_LIVRE`, `MOTOR_V_PARTIDA`, `MOTOR_KA`, `BATERIA_V`, `PONTE_QUEDA_V`, `RODA_DIAMETRO_MM` e `BITOLA_MM` | 319, 1,5, 1,25, 11,1, 0,2, 32 e 126,8 | modelo do motor e das rodas (o kA, a queda na ponte e a bitola precisam de medida) |
 | `GIRO_ESCALA` | 1,0 | giro real dividido pelo giro do modelo das rodas; o valor medido no dojô entra pelo comando `giro real GRAUS` e fica gravado no robô |
@@ -651,7 +674,7 @@ em que Σ é o alfabeto de símbolos de entrada, Q é o conjunto finito de estad
 
 ### Q: estados
 
-Q = {ESPERA, CONTAGEM, BUSCA, MIRA, ATAQUE, FLANCO, ATAQUE_RE, DESTRAVA, RECUO, GIRO_BORDA, AVANCO_BORDA, SAIDA_LATERAL, LEQUE, DESLIGADO}, com 14 estados. Os 13 primeiros são o `enum Estado` do `estados.h`; DESLIGADO é o robô com a KCD1 desligada, sem nenhum programa rodando, e por isso não aparece no código. Os estados depois da CONTAGEM, menos o DESLIGADO, são os estados de luta.
+Q = {ESPERA, CONTAGEM, BUSCA, MIRA, ATAQUE, FLANCO, ATAQUE_RE, DESTRAVA, RECUO, GIRO_BORDA, AVANCO_BORDA, SAIDA_LATERAL, LEQUE, RASTREIO, DESLIGADO}, com 15 estados. Os 14 primeiros são o `enum Estado` do `estados.h`; DESLIGADO é o robô com a KCD1 desligada, sem nenhum programa rodando, e por isso não aparece no código. Os estados depois da CONTAGEM, menos o DESLIGADO, são os estados de luta.
 
 | Estado | Ação nos motores |
 |---|---|
@@ -668,11 +691,12 @@ Q = {ESPERA, CONTAGEM, BUSCA, MIRA, ATAQUE, FLANCO, ATAQUE_RE, DESTRAVA, RECUO, 
 | AVANCO_BORDA | avanço com 100% enquanto a traseira vê branco; com a fuga feita e o oponente fora de vista, saída para dentro: avanço reto de 150 mm antes da busca |
 | SAIDA_LATERAL | curva para dentro com a roda de dentro parada |
 | LEQUE | zigue-zague da largada do Fan out (`ZIG_MODO 4`): pivô de 60° para a esquerda e meia perna (uns 8 cm), contrapulso, pivô de 120° para o outro lado e perna inteira (uns 16 cm) com 100%, e assim por diante, trocando de lado a cada perna, 8 pernas sem adversário; com o adversário seguido, a linha de referência volta a apontar para ele no fim de cada perna, e a menos de 15 cm o robô freia e gira parado até ficar de frente para ele; a linha de largada é o rumo da largada ou, com o adversário visto na largada, a linha até ele (com giro parado antes, se ele estiver a mais de 5° da frente) |
+| RASTREIO | só com `rastreio` (DIP 4): giro parado com o oponente na frente (6 graus/s por grau de erro, até 370 graus/s), sem avançar; com `vindo` ou `perto` e o oponente a até 40°, a curva da MIRA; sem ver o oponente, giro parado para a caixa do mapa; depois do corte de um ataque, primeiro o contrapulso nas rodas até elas pararem (até 150 ms) |
 | DESLIGADO | sem alimentação: o ESP32 desligado e os motores parados |
 
 ### Σ: alfabeto de símbolos de entrada
 
-Cada símbolo σ ∈ Σ é o vetor das condições abaixo, avaliadas uma vez por volta: 29 condições verdadeiras ou falsas e a classe da borda, com 5 valores. O alfabeto é finito, com |Σ| = 5 · 2²⁹ símbolos (parte deles nunca acontece, como `centro` sem `visto`). Os ângulos são medidos a partir da frente do robô e as distâncias, da lente do sensor até a face do oponente, a não ser quando a linha diz outra coisa.
+Cada símbolo σ ∈ Σ é o vetor das condições abaixo, avaliadas uma vez por volta: 34 condições verdadeiras ou falsas e a classe da borda, com 5 valores. O alfabeto é finito, com |Σ| = 5 · 2³⁴ símbolos (parte deles nunca acontece, como `centro` sem `visto`). Os ângulos são medidos a partir da frente do robô e as distâncias, da lente do sensor até a face do oponente, a não ser quando a linha diz outra coisa.
 
 | Condição | Verdadeira quando |
 |---|---|
@@ -696,7 +720,7 @@ Cada símbolo σ ∈ Σ é o vetor das condições abaixo, avaliadas uma vez por
 | `fecha` | hora de fechar a chegada: no arco do FLANCO no meio da luta, oponente a até 18 cm, a 75° ou mais, ou investida; no LEQUE, fora do giro até o oponente, as 8 pernas feitas (`ZIG4_PERNAS`) ou 75 cm andados para a frente da largada (`ZIG4_FRENTE_MAX_MM`) sem oponente seguido, 24 pernas com ele ou o oponente seguido sumido há 1,5 s depois das 8 pernas e, numa reta, a borda a menos de 18 cm na frente pela localização |
 | `adiante` | trava da frente da largada: o oponente visto na metade da frente da linha de largada (a até 90° dela, medido na linha e não na frente do robô, que no zigue-zague está na diagonal e na varredura do Rush está girada). No LEQUE, a linha é a de referência, que aponta para o oponente seguido, e ele precisa estar visto sem interrupção há 60 ms (`ZIG4_FIRME_MS`). Vale no LEQUE (`ZIG_FRENTE_ANG_DEG`) e na `procura` do Rush (`RUSH_FRENTE_ANG_DEG`). Leitura de trás não conta no LEQUE nem na `procura` |
 | `chegou` | no LEQUE, com `adiante`, o oponente está a até 15 cm (`ZIG4_ATACA_MM`) há 40 ms |
-| `preso` | na MIRA, com o oponente visto a mais de 40° (`ANG_MIRA_CURVA`), o giro estimado passou de 90° em 0,6 s e o ângulo do oponente melhorou menos de 15° (quina presa) |
+| `preso` | na MIRA ou no RASTREIO, com o oponente visto a mais de 40° (`ANG_MIRA_CURVA`), o giro estimado passou de 90° em 0,6 s e o ângulo do oponente melhorou menos de 15° (quina presa) |
 | `manobra` | a manobra do empurrão travado acabou nesta volta |
 | `largada` | trava da largada: a luta começou há menos de 1 s (`LARGADA_SEM_RE_MS`). Nesse tempo `atras` fica falso, a DESTRAVA avança em vez de dar ré e a manobra do empurrão travado espera |
 | `saiu` | no ATAQUE_RE, o oponente aparece a mais de 15° além da tolerância de `atras` (50° ou 65° da traseira) ou com o centro a mais de 34 cm do eixo |
@@ -706,33 +730,39 @@ Cada símbolo σ ∈ Σ é o vetor das condições abaixo, avaliadas uma vez por
 | `alinhado` | na abertura do Flank até a linha, depois do freio na faixa (no giro para o centro ou na varredura), o oponente visto está a até 8° da frente (`FLANCO_MIRA_TOL_DEG`), ou o sensor central o vê centrado |
 | `varrido` | na abertura do Flank até a linha, com o robô de frente para o centro do dojô, a varredura de 60° para cada lado (`FLANCO_VARRE_LADO_DEG`) acabou sem o oponente visto |
 | `livre` | os ToF da frente (até 30° da frente) medem "nada no alcance" há pelo menos 90 ms (`FRENTE_LIVRE_MS`) |
+| `rastreio` | o rastreio está ligado: DIP 4 com `DIP4_FUNCAO 1`, ou o comando `rastreio 1`, travado no start |
+| `perto` | o oponente visto a até 25 cm (`RASTREIO_PERTO_MM`) |
+| `vindo` | o oponente vem na direção do robô a 150 mm/s ou mais (`RASTREIO_VINDO_MMS`) |
+| `travou` | no RASTREIO, depois do contrapulso: o oponente a até 12° da frente com `perto`, com `vindo` ou nos primeiros 0,4 s da luta (`RASTREIO_LARGADA_MS`); a até 6° com o rumo dele no dojô (giro do robô mais o ângulo medido) parado dentro de 6° por 250 ms (`RASTREIO_TRAVA_MS`); ou a até 6° depois de 4 s no RASTREIO (`RASTREIO_PACIENCIA_MS`) |
+| `desviou` | no ATAQUE, com `rastreio`, sem `contato`, sem `empurra`, sem ToF colado na frente, sem `vindo` e com a última medida do oponente a mais de 25 cm: o oponente a mais de 12° da frente por 50 ms (`RASTREIO_CORTA_DEG` e `RASTREIO_CORTA_MS`), ou sumido |
 
 Investida é o oponente vindo de frente a mais de 300 mm/s, a até 45° da frente.
 
 ### δ: função de transição
 
-δ(q, σ) sai de uma lista de regras em ordem: a primeira regra verdadeira decide o próximo estado, e sem nenhuma regra verdadeira o estado continua o mesmo, δ(q, σ) = q. Como toda lista tem ordem fixa e termina nessa regra, cada par (q, σ) tem exatamente um próximo estado, e δ é uma função total. Quatro funções auxiliares aparecem nas regras:
+δ(q, σ) sai de uma lista de regras em ordem: a primeira regra verdadeira decide o próximo estado, e sem nenhuma regra verdadeira o estado continua o mesmo, δ(q, σ) = q. Como toda lista tem ordem fixa e termina nessa regra, cada par (q, σ) tem exatamente um próximo estado, e δ é uma função total. Cinco funções auxiliares aparecem nas regras:
 
 - D(σ), decisão com o oponente: ATAQUE_RE com `atras`; FLANCO com `flanco`; ATAQUE com `centro`; MIRA nos outros casos.
 - B(σ), fuga da borda: SAIDA_LATERAL com β_L; GIRO_BORDA com β_X; RECUO com β_F; AVANCO_BORDA com β_T.
 - E(σ), fim da fuga: BUSCA.
 - S(σ), saída para dentro: AVANCO_BORDA na fase da saída para dentro. Com `BORDA_SAIDA_MM 0`, S(σ) = E(σ).
+- R(q), rastreio: com `rastreio`, a regra que leva à MIRA leva ao RASTREIO, e a regra que leva ao ATAQUE sem `contato`, sem ToF colado na frente e sem `perto` também leva ao RASTREIO (o `travou` do RASTREIO é a exceção: ele leva ao ATAQUE); sem `rastreio`, R(q) = q. O próximo estado de cada regra abaixo é R do estado escrito.
 
 Em qualquer estado, `desliga` → DESLIGADO vem antes de tudo, e nenhuma regra sai do DESLIGADO: a ligada seguinte é uma execução nova, que começa em q₀. Nos estados de luta, cinco regras vêm antes das regras de cada estado, nesta ordem:
 
 1. `bot` ∨ `stop` → ESPERA
 2. `go` → CONTAGEM (só com o modo autônomo ligado)
 3. `borda` ≠ β₀ → B(σ), fora da fuga: a regra não vale no RECUO, no AVANCO_BORDA com a traseira no branco (na saída para dentro ela vale) e na SAIDA_LATERAL, no GIRO_BORDA com frente e trás no branco (β_L ou β_X) e na borda de trás durante a manobra recua, nem na borda só da frente durante a curva, a reta e o freio da abertura do Flank até a linha (ali a faixa da frente é o fim da reta e começa o freio), porque esses estados (e essa manobra) já tratam a borda
-4. `preso`, só na MIRA → DESTRAVA
+4. `preso`, só na MIRA e no RASTREIO → DESTRAVA
 5. `manobra`, só no ATAQUE → D(σ) com `visto`; BUSCA sem. Enquanto a manobra roda, as regras do ATAQUE ficam suspensas, e com `largada` ela não começa
 
 | Estado q | Regras de q, em ordem |
 |---|---|
 | ESPERA | `bot` ∨ `go` → CONTAGEM |
-| CONTAGEM | `bot` ∨ `stop` → ESPERA; `go` → CONTAGEM, com os 5 s recomeçando; `tempo` na Rush → BUSCA com `procura`, a largada pela frente (com `RUSH_ARRANCADA 1`, no lugar dela, ATAQUE com `arrancada`); `tempo` no Flank → FLANCO, a abertura até a linha; `tempo` ∧ `leque` → LEQUE, o zigue-zague do Fan out; `tempo` → BUSCA |
+| CONTAGEM | `bot` ∨ `stop` → ESPERA; `go` → CONTAGEM, com os 5 s recomeçando; `tempo` na Rush → BUSCA com `procura`, a largada pela frente (com `RUSH_ARRANCADA 1` e sem `rastreio`, no lugar dela, ATAQUE com `arrancada`); `tempo` no Flank → FLANCO, a abertura até a linha; `tempo` ∧ `leque` → LEQUE, o zigue-zague do Fan out; `tempo` → BUSCA |
 | BUSCA | com `procura` (largada do Rush pela frente, até o primeiro oponente em `adiante`, o contato ou 8 s): `contato` ∨ (`adiante` ∧ `centro`) → ATAQUE; `adiante` → MIRA; `tempo` → fim da `procura`, e a BUSCA segue na mesma volta pelas regras abaixo, sem `procura`; nos outros casos, BUSCA, com a varredura parada (oponente visto fora de `adiante` não conta, `atras` não vale e a regra 3 da borda continua valendo). Sem `procura`: `visto` ∨ `atras` → D(σ) |
 | MIRA | ¬`visto` ∧ `contato` → ATAQUE; ¬`visto` → BUSCA; `atras` → ATAQUE_RE; `flanco` → FLANCO; `centro` → ATAQUE |
-| ATAQUE | com `arrancada`, nenhuma regra de saída: o robô segue reto até `contato`, `confirmado`, 2 s ou a borda (regra 3), e só então valem as regras abaixo; `empurra` ∧ ¬`visto` ∧ `livre` → RECUO (com `largada`, BUSCA, parado); ¬`visto` ∧ ¬`contato` ∧ ¬`empurra` ∧ ¬`segura` → BUSCA; `aberto` → MIRA |
+| ATAQUE | com `arrancada`, nenhuma regra de saída: o robô segue reto até `contato`, `confirmado`, 2 s ou a borda (regra 3), e só então valem as regras abaixo; `desviou` → RASTREIO, com contrapulso; `empurra` ∧ ¬`visto` ∧ `livre` → RECUO (com `largada`, BUSCA, parado); ¬`visto` ∧ ¬`contato` ∧ ¬`empurra` ∧ ¬`segura` → BUSCA; `aberto` → MIRA |
 | FLANCO | na abertura até a linha (curva, reta, freio, giro para o centro e varredura, fases internas): `contato`, fora do freio, → ATAQUE; `alinhado` → ATAQUE, reto e com tudo; `tempo` do giro e da varredura (3 s) → MIRA com `visto`; `varrido`, ou `tempo` sem `visto` → GIRO_BORDA, de volta com a frente para o centro do dojô, ou S(σ) direto com a frente a até 15° dele; a BUSCA seguinte fica 1,5 s sem ir até a caixa do mapa (`FLANCO_SEM_CAIXA_MS`); no arco do meio da luta: ¬`visto` ∧ ¬`caixa` → BUSCA; (`fecha` ∨ `tempo`) ∧ `centro` → ATAQUE; `fecha` ∨ `tempo` → MIRA |
 | LEQUE | `contato` ∨ ToF colado na frente ∨ medida de sensor a até 8 cm, a até 30° da frente → ATAQUE; `chegou` ∧ `centro` → ATAQUE; `chegou` → LEQUE, com freio e giro parado até o oponente; `fim` depois de `chegou` → ATAQUE; (`fecha` ∨ `tempo`) ∧ `adiante` ∧ `centro` → ATAQUE; (`fecha` ∨ `tempo`) ∧ `adiante` → MIRA; `fecha` ∨ `tempo` → BUSCA (sem saída para o ATAQUE_RE desde 10/11: o oponente sempre larga na frente) |
 | ATAQUE_RE | ¬`visto` ∧ `atras` falso há mais de 0,4 s → BUSCA; `visto` ∧ `saiu` → MIRA |
@@ -741,6 +771,7 @@ Em qualquer estado, `desliga` → DESLIGADO vem antes de tudo, e nenhuma regra s
 | AVANCO_BORDA | com a traseira no branco: frente no branco → GIRO_BORDA; `fim` → S(σ). Na saída para dentro (fase interna): `visto` → D(σ); `contato` → ATAQUE; `fim` ∨ `tempo` → BUSCA |
 | SAIDA_LATERAL | `fim` → GIRO_BORDA; frente no branco com o lado limpo → RECUO |
 | GIRO_BORDA | `visto` → D(σ); `fim` ∨ `tempo` → S(σ) |
+| RASTREIO | `contato` ∨ ToF colado na frente → ATAQUE; `atras` → ATAQUE_RE; ¬`visto` ∧ ¬`caixa` → BUSCA; ¬`visto` → RASTREIO, girando parado para a caixa; `flanco` → FLANCO; `travou` → ATAQUE |
 | DESLIGADO | nenhuma: δ(DESLIGADO, σ) = DESLIGADO |
 
 Na CONTAGEM, na DESTRAVA e no fim da manobra, o firmware passa pela BUSCA na mesma volta, sem comando nos motores, e o terminal mostra as duas linhas (`CONTAGEM -> BUSCA` e `BUSCA -> MIRA`, por exemplo). Na largada do Rush, o oponente visto durante a contagem, que o rastreador já tem, vale logo na primeira volta da BUSCA, uns 1 ms depois da largada: com ele em `adiante`, a linha `CONTAGEM -> BUSCA` é seguida de `BUSCA -> MIRA` ou `BUSCA -> ATAQUE`.
@@ -813,17 +844,37 @@ A caixa D(σ) não é um estado de Q: ela representa a função de decisão e le
 
 No simulador (576 lutas, com 7 ToF e com o 5t, as três estratégias, os seis oponentes, claro e escuro), todas as 15628 transições do terminal, em 54 pares diferentes de estados, estão na tabela de δ (conferido em 11/11, com a largada do Rush pela frente, a abertura do Flank de 70° e o zigue-zague do modo 3 com a trava da frente, em lutas de 90 s com oito sementes e pessoas em volta do dojô; a passagem pela BUSCA na mesma volta, no fim da CONTAGEM, da DESTRAVA e da manobra, conta como a transição direta). Nenhuma luta da Rush mostra FLANCO ou LEQUE, nenhuma da Flank mostra LEQUE e nenhuma da Fan out mostra FLANCO, como pedem Q_R, Q_F e Q_Z. Os testes de unidade (`teste/unidade/teste_estados.cpp`, no `dev`) conferem as regras estado por estado, com `P` montada à mão.
 
+Com `rastreio` (DIP 4), em qualquer estratégia, R(q) troca o destino MIRA, e o destino ATAQUE longe e sem contato, pelo RASTREIO. O diagrama abaixo mostra só as transições que mudam:
+
+```mermaid
+stateDiagram-v2
+    BUSCA --> RASTREIO: visto (no lugar da MIRA e do ATAQUE de longe)
+    GIRO_BORDA --> RASTREIO: visto (idem)
+    AVANCO_BORDA --> RASTREIO: visto na saída para dentro (idem)
+    BUSCA --> ATAQUE: centro e perto, ou contato
+    RASTREIO --> ATAQUE: travou, ou contato
+    ATAQUE --> RASTREIO: desviou (contrapulso), ou aberto
+    FLANCO --> RASTREIO: fecha ou tempo (no lugar da MIRA)
+    ATAQUE_RE --> RASTREIO: saiu
+    RASTREIO --> ATAQUE_RE: atras
+    RASTREIO --> FLANCO: flanco
+    RASTREIO --> BUSCA: sem visto e sem caixa
+    RASTREIO --> DESTRAVA: preso
+```
+
+No simulador (252 lutas de 90 s com o rastreio, as três estratégias, os seis oponentes e o toureiro, claro e escuro, pessoas em volta), os 14 pares de transição com o RASTREIO que aparecem no terminal estão todos na tabela de δ com R(q), contando os da borda (regra 3) para AVANCO_BORDA, RECUO e SAIDA_LATERAL (conferido em 17/11).
+
 ### As três estratégias como autômatos
 
 A chave DIP escolhe a estratégia antes da contagem, e ela fica travada até o fim da luta. Cada estratégia é, então, um autômato finito determinístico próprio, tirado de M: o mesmo alfabeto Σ, a mesma função de transição δ restrita aos estados que a estratégia alcança, o mesmo estado inicial e os mesmos estados finais. Na Rush, as condições `flanco` e `leque` são sempre falsas; na Flank, só `leque`; na Fan out, só `flanco`. Fora da Rush, `procura`, `arrancada` e `confirmado` são sempre falsas; fora da Flank, `alinhado` e `varrido`; `chegou` só na Fan out (no LEQUE); e `adiante` só vale na Rush (na `procura`) e na Fan out (no LEQUE). Os estados da borda (RECUO, GIRO_BORDA, AVANCO_BORDA e SAIDA_LATERAL), a DESTRAVA e a trava da largada são iguais nas três.
 
 | Estratégia | Chave DIP | Quíntupla | Q da estratégia | Diferença na chegada ao oponente |
 |---|---|---|---|---|
-| Rush | nenhuma ou DIP 1 | M_R = (Σ, Q_R, δ_R, ESPERA, {DESLIGADO}) | Q_R = Q − {FLANCO, LEQUE}, 12 estados | na largada (`procura`, `RUSH_FRENTE 1`), BUSCA com a varredura parada de 60° para cada lado da linha de largada até achar o oponente na metade da frente dela (`adiante`: leitura de trás nunca vira giro para trás) ou o contato; depois, mira (ajuste leve de alinhamento) e ataque reto com tudo, com a frente sempre no oponente; sem achar em 8 s, a BUSCA normal assume |
-| Flank | DIP 2 | M_F = (Σ, Q_F, δ_F, ESPERA, {DESLIGADO}) | Q_F = Q − {LEQUE}, 13 estados | na largada, curva de 70° para a esquerda e reta até a linha, freio, giro para dentro até ficar de frente para o centro, varredura de 60° para cada lado (`alinhado` leva ao ataque reto no oponente achado; sem achar, `varrido`); só depois de chegar na borda o robô vai atrás do oponente, e depois da abertura (`FLANCO_DIRETO`) o oponente visto leva à mira e ao ataque reto; o arco mirando 25° ao lado do oponente só volta no meio da luta, depois do primeiro contato |
-| Fan out | DIP 3 | M_Z = (Σ, Q_Z, δ_Z, ESPERA, {DESLIGADO}) | Q_Z = Q − {FLANCO}, 13 estados | na largada, zigue-zague aberto (LEQUE) em volta da linha de largada, que aponta para o oponente seguido e volta a apontar para ele no fim de cada perna: 8 pernas sem oponente (meia perna de uns 8 cm a 60° da linha e, depois, pernas inteiras de uns 16 cm), sem limite de pernas com ele até ficar a 15 cm (`chegou`), quando o robô freia, gira parado até ficar de frente para ele e ataca reto; só o contato, um ToF colado ou uma medida a até 8 cm na frente encerram antes, e no fim de um zigue-zague sem `chegou` só o oponente na frente da linha (`adiante`) leva à mira, como na Rush |
+| Rush | nenhuma ou DIP 1 | M_R = (Σ, Q_R, δ_R, ESPERA, {DESLIGADO}) | Q_R = Q − {FLANCO, LEQUE, RASTREIO}, 12 estados | na largada (`procura`, `RUSH_FRENTE 1`), BUSCA com a varredura parada de 60° para cada lado da linha de largada até achar o oponente na metade da frente dela (`adiante`: leitura de trás nunca vira giro para trás) ou o contato; depois, mira (ajuste leve de alinhamento) e ataque reto com tudo, com a frente sempre no oponente; sem achar em 8 s, a BUSCA normal assume |
+| Flank | DIP 2 | M_F = (Σ, Q_F, δ_F, ESPERA, {DESLIGADO}) | Q_F = Q − {LEQUE, RASTREIO}, 13 estados | na largada, curva de 70° para a esquerda e reta até a linha, freio, giro para dentro até ficar de frente para o centro, varredura de 60° para cada lado (`alinhado` leva ao ataque reto no oponente achado; sem achar, `varrido`); só depois de chegar na borda o robô vai atrás do oponente, e depois da abertura (`FLANCO_DIRETO`) o oponente visto leva à mira e ao ataque reto; o arco mirando 25° ao lado do oponente só volta no meio da luta, depois do primeiro contato |
+| Fan out | DIP 3 | M_Z = (Σ, Q_Z, δ_Z, ESPERA, {DESLIGADO}) | Q_Z = Q − {FLANCO, RASTREIO}, 13 estados | na largada, zigue-zague aberto (LEQUE) em volta da linha de largada, que aponta para o oponente seguido e volta a apontar para ele no fim de cada perna: 8 pernas sem oponente (meia perna de uns 8 cm a 60° da linha e, depois, pernas inteiras de uns 16 cm), sem limite de pernas com ele até ficar a 15 cm (`chegou`), quando o robô freia, gira parado até ficar de frente para ele e ataca reto; só o contato, um ToF colado ou uma medida a até 8 cm na frente encerram antes, e no fim de um zigue-zague sem `chegou` só o oponente na frente da linha (`adiante`) leva à mira, como na Rush |
 
-Em cada uma, δ é a tabela da seção anterior com as condições falsas da estratégia: na Rush e na Fan out, D(σ) só leva a ATAQUE_RE, ATAQUE ou MIRA; na Flank, também a FLANCO. Na Fan out, o LEQUE só entra pela CONTAGEM. A manobra 6 (recua), que tira o robô do empurrão travado, roda dentro do ATAQUE nas três, e o fim dela passa por D(σ), como mostram as setas `manobra` (nos diagramas, D(σ) aparece pela MIRA, o caso mais comum). Os diagramas abaixo mostram o núcleo de luta de cada estratégia com os valores de fábrica (a arrancada do Rush, desligada, fica de fora: com `RUSH_ARRANCADA 1`, a CONTAGEM da Rush leva ao ATAQUE com `arrancada`). A caixa "Fuga da borda" junta os quatro estados da borda, que entram por B(σ) de qualquer estado de luta fora da fuga e terminam em BUSCA, em D(σ) com o oponente visto, no ATAQUE com o contato da saída para dentro, no ATAQUE_RE com `atras`; `bot` e `stop` levam qualquer estado à ESPERA.
+Em cada uma, δ é a tabela da seção anterior com as condições falsas da estratégia: na Rush e na Fan out, D(σ) só leva a ATAQUE_RE, ATAQUE ou MIRA; na Flank, também a FLANCO. Na Fan out, o LEQUE só entra pela CONTAGEM. Com a DIP 4 do rastreio, cada uma ganha o RASTREIO (Q_R com 13 estados, Q_F e Q_Z com 14) e R(q) em toda regra. A manobra 6 (recua), que tira o robô do empurrão travado, roda dentro do ATAQUE nas três, e o fim dela passa por D(σ), como mostram as setas `manobra` (nos diagramas, D(σ) aparece pela MIRA, o caso mais comum). Os diagramas abaixo mostram o núcleo de luta de cada estratégia com os valores de fábrica (a arrancada do Rush, desligada, fica de fora: com `RUSH_ARRANCADA 1`, a CONTAGEM da Rush leva ao ATAQUE com `arrancada`). A caixa "Fuga da borda" junta os quatro estados da borda, que entram por B(σ) de qualquer estado de luta fora da fuga e terminam em BUSCA, em D(σ) com o oponente visto, no ATAQUE com o contato da saída para dentro, no ATAQUE_RE com `atras`; `bot` e `stop` levam qualquer estado à ESPERA.
 
 **Rush (M_R)**
 
@@ -961,7 +1012,7 @@ flowchart LR
     end
     TOF["5 ou 7 x VL53L0X<br/>I2C e XSHUT"] --> OPO
     TCRT["4 x TCRT5000<br/>ADC1"] --> BOR["borda.cpp<br/>limiar e confirmação"]
-    DIP["chave DIP"] --> CHA["chave.cpp<br/>estratégia e perfil"]
+    DIP["chave DIP"] --> CHA["chave.cpp<br/>estratégia, rastreio e perfil"]
     BOT["botão de start"] --> PER
     OPO --> PER["percepcao.cpp<br/>struct P e rumo"]
     BOR --> PER
@@ -999,7 +1050,7 @@ Todos ficam em `firmware/sumo_esp32/`, sem subpastas, porque a Arduino IDE só m
 | `oponente.h` / `.cpp` | VL53L0X: endereços pelo XSHUT, leitura contínua no núcleo 0, calibração, mediana de 3, alcance, filtro de leitura falsa, descarte de fora do dojô, `fundo` e `tofcal` |
 | `rastreador.h` / `.cpp` | filtro bayesiano em grade polar (120 direções de 3° por anéis de 20 mm) para um oponente quadrado de 15,2 cm [THRUN; BURGARD; FOX, 2005], com informação negativa dos sensores que não veem nada, probabilidade de existir oponente e o giro de busca que leva os cones aos pontos cegos |
 | `arena.h` / `.cpp` | localização no dojô por filtro de partículas |
-| `chave.h` / `.cpp` | chave DIP com filtro de 30 ms |
+| `chave.h` / `.cpp` | chave DIP com filtro de 30 ms: estratégia (DIP 1 a 3) e rastreio ou perfil escuro (DIP 4, conforme `DIP4_FUNCAO`) |
 | `borda.h` / `.cpp` | TCRT5000 pela saída analógica, limiar e confirmação por tempo [DEDE, s.d.] |
 | `estados.h` / `.cpp` | máquina de estados (o autômato da seção [Máquina de estados](#máquina-de-estados)), testes `mov` e `pwm`, alinhamento e contagem de 5 s |
 | `antitrava.h` / `.cpp` | empurrão travado pela caixa do rastreador e manobras (experimental) |
@@ -1023,7 +1074,7 @@ Cada linha que o firmware manda para o painel começa com uma letra:
 | `T` | progresso da calibração dos ToF no dojô, gravado no robô: `T,alvo,medida,sensor,p0,p1,...` (alvo −1 = rodada de todos os sensores; medida em curso 0, 1 vazio, 2 perto ou 3 longe, com o sensor dela; em cada sensor, 1, 2 e 4 para o vazio, o perto e o longe feitos, e 8, 16 e 32 para os pulados) | no cabeçalho (`s1`) e no começo e no fim de cada passo do `tofcal` |
 | `D` | leituras, oponente, estado, saúde, incerteza, existência e rumo | a cada 20 ms |
 | `Q` | borda confirmada, borda crua e mV de cada sensor | a cada 20 ms |
-| `A` | estratégia, perfil e chave DIP, localização do dojô (centro e incerteza), aproximação e contato do oponente, leituras descartadas, travamento, manobras DESTRAVA e aquecimento dos motores | a cada 20 ms |
+| `A` | estratégia, perfil e chave DIP, localização do dojô (centro e incerteza), aproximação e contato do oponente, leituras descartadas, travamento, manobras DESTRAVA, aquecimento dos motores e, desde 17/11, rastreio da DIP 4 e ataques cortados por ele | a cada 20 ms |
 | `M` | mapa de probabilidade comprimido | a cada 250 ms |
 | `J` | janela da calibração de pista | a cada 20 ms, só com `calpista on` |
 | `Z` | demonstração de alinhamento: fase, erro, tempo restante, pulsos e giro | a cada 100 ms, só com `alinha on` |

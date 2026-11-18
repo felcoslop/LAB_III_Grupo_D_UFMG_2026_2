@@ -826,12 +826,13 @@ inline Ajustes& ajustes() {
 #define MODO_DEFENSIVO    0      // 1 faz o robô só mirar e nunca avançar
 
 // ============================================================================
-// Chave DIP de 4 vias: estratégia (DIP 1 a 3) e cor do oponente (DIP 4)
+// Chave DIP de 4 vias: estratégia (DIP 1 a 3) e rastreio ou cor do oponente (DIP 4, conforme DIP4_FUNCAO)
 // Cada via liga o pino no 3V3, e o pull-down interno deixa o pino em LOW com a via desligada.
 // DIP 1 = Rush, DIP 2 = Flank, DIP 3 = Fan out; nenhuma via ligada também vale Rush, então a
 // DIP 1 pode ficar sempre desligada (o GPIO 12 em nível alto na hora de ligar muda a tensão da
 // flash e o ESP32 não liga). Mais de uma via de estratégia ligada é um erro de ajuste: vale a de
-// menor número e o terminal mostra um aviso. DIP 4 ligada escolhe o perfil de oponente escuro.
+// menor número e o terminal mostra um aviso. A DIP 4 liga o rastreio (DIP4_FUNCAO 1, o padrão desde 17/11) ou o
+// perfil de oponente escuro (DIP4_FUNCAO 0, como até 17/11).
 // A escolha fica travada no start: mexer na chave durante a luta não muda nada.
 // ============================================================================
 #define PINO_DIP1         12
@@ -839,9 +840,17 @@ inline Ajustes& ajustes() {
 #define PINO_DIP3         32     // antes no GPIO 2, que agora é o botão de início
 #define PINO_DIP4         15
 #define DIP_DEBOUNCE_MS   30
+// O que a DIP 4 liga (pedido do Felipe, 17/11):
+//   1 = RASTREIO, o ataque sem pulso cego (seção "Rastreio", mais abaixo). Com a DIP 4 desligada o robô luta exatamente
+//       como antes, com o perfil de oponente claro; o perfil escuro sai pelo comando "perfil escuro" do terminal ou do
+//       painel (vale até desligar o robô).
+//   0 = perfil de oponente escuro, como até 17/11; o rastreio fica só no comando "rastreio 1".
+#ifndef DIP4_FUNCAO
+#define DIP4_FUNCAO       1
+#endif
 
 // ============================================================================
-// Perfis de oponente (DIP 4)
+// Perfis de oponente (DIP 4 com DIP4_FUNCAO 0, ou comando "perfil claro|escuro")
 // Claro: os valores de sempre, ajustados na bancada para oponente claro (TOF_TIMING_US,
 // ALCANCE_PRETO_MM e o modelo do rastreador ficam como estavam).
 // Escuro (preto fosco): o VL53L0X vai para o modo de longo alcance da Pololu e da ST, com
@@ -946,6 +955,58 @@ inline Ajustes& ajustes() {
 #define ATAQUE_ABERTO_MS     80
 #endif
 #define ATAQUE_ABERTO_DEG    35
+
+// ============================================================================
+// Rastreio: ataque sem pulso cego (DIP 4 com DIP4_FUNCAO 1, ou comando "rastreio 1"; pedido do Felipe, 17/11, a partir
+// do robô de outro grupo). Toda entrada na MIRA, e toda entrada no ATAQUE com o oponente longe, vira o estado RASTREIO:
+// o robô gira parado mantendo o oponente na frente e não avança enquanto ele muda de rumo (girando em volta, desviando).
+// O ataque sai quando o rumo trava: o oponente alinhado (até RASTREIO_ALINHA_DEG da frente) e o rumo dele no dojô (giro
+// do robô mais o ângulo medido) parado dentro de RASTREIO_RUMO_DEG por RASTREIO_TRAVA_MS, ou seja, o oponente parou ou
+// vem (ou vai) em linha reta. O oponente a até RASTREIO_CORTA_DEG da frente sai na hora vindo a mais de RASTREIO_VINDO_MMS,
+// a até RASTREIO_PERTO_MM ou nos primeiros RASTREIO_LARGADA_MS da luta (ele estava parado na contagem). No ataque, o oponente
+// fora de RASTREIO_CORTA_DEG por RASTREIO_CORTA_MS, ou perdido de vista longe, corta o ataque: contrapulso nas rodas e
+// volta ao rastreio. Perto (até RASTREIO_PERTO_MM), encostado ou empurrando, o ataque é o de sempre (contato e empurrão
+// até a borda). A borda continua com prioridade sobre tudo. Com a DIP 4 desligada nada disso existe.
+// COMO AJUSTAR:
+//   RASTREIO_TRAVA_MS    maior = espera o oponente ficar parado por mais tempo (menos ataque em falso, mais lento para
+//                        sair); menor = ataca antes, mais perto do pulso de sempre.
+//   RASTREIO_RUMO_DEG    maior = aceita oponente andando de lado devagar como "parado"; menor = só o oponente parado de
+//                        verdade (ruído dos ToF pode atrasar a trava).
+//   RASTREIO_CORTA_DEG   maior = o ataque aguenta mais desvio antes de cortar; menor = corta com qualquer mexida.
+//   RASTREIO_PACIENCIA_MS contra quem nunca para: depois desse tempo rastreando, o ataque sai no primeiro instante
+//                        alinhado (o corte continua valendo). 0 desliga.
+// ============================================================================
+#ifndef RASTREIO_ALINHA_DEG
+#define RASTREIO_ALINHA_DEG     6      // oponente a até isso da frente conta como alinhado
+#endif
+#ifndef RASTREIO_RUMO_DEG
+#define RASTREIO_RUMO_DEG       6      // variação máxima do rumo do oponente no dojô durante a trava
+#endif
+#ifndef RASTREIO_TRAVA_MS
+#define RASTREIO_TRAVA_MS       250    // tempo alinhado com o rumo parado até o ataque
+#endif
+#ifndef RASTREIO_VINDO_MMS
+#define RASTREIO_VINDO_MMS      150    // oponente vindo na direção do robô acima disso: recebido de frente, sem corte
+#endif
+#ifndef RASTREIO_PERTO_MM
+#define RASTREIO_PERTO_MM       250    // oponente a até isso do sensor: mira andando, ataque sem esperar a trava e sem corte
+#endif
+#ifndef RASTREIO_CORTA_DEG
+#define RASTREIO_CORTA_DEG      12     // no ataque, oponente fora disso da frente ...
+#endif
+#ifndef RASTREIO_CORTA_MS
+#define RASTREIO_CORTA_MS       50     // ... por esse tempo corta o ataque
+#endif
+#ifndef RASTREIO_FREIO_MAX_MS
+#define RASTREIO_FREIO_MAX_MS   150    // contrapulso máximo ao cortar o ataque
+#endif
+#ifndef RASTREIO_LARGADA_MS
+#define RASTREIO_LARGADA_MS     400    // começo da luta: o oponente estava parado na contagem; alinhado, ataque sem esperar a trava
+#endif
+#ifndef RASTREIO_PACIENCIA_MS
+#define RASTREIO_PACIENCIA_MS   4000   // rastreando há mais que isso sem travar: ataca no primeiro instante alinhado
+#endif
+
 // Frente livre no empurrão às cegas (Felipe, 05/11: o robô empurrou o oponente para fora na borda oposta e saiu junto):
 // os três ToF da frente medindo "nada no alcance" por FRENTE_LIVRE_MS, sem contato, indicam que o oponente saiu da frente
 // (caiu do dojô). O empurrão às cegas acaba ali, e o robô faz o recuo da borda (ré curta e giro para o centro), porque
