@@ -97,7 +97,7 @@ code{font:12px var(--mono);background:#0d1418;padding:0 4px;border-radius:4px}
   <span id="pSaude" class="pill">ToF -/-</span>
   <span id="pEstado" class="pill">estado: -</span>
   <span id="pBorda" class="pill">borda -</span>
-  <span id="pLuta" class="pill" title="estrategia (chave DIP 1 a 3), perfil do oponente (DIP 4) e localizacao no dojo">luta -</span>
+  <span id="pLuta" class="pill" title="estrategia (chave DIP 1 a 3), perfil do oponente, rastreio (DIP 4) e localizacao no dojo">luta -</span>
   <span id="pRede" class="pill" title="taxa de pacotes e perdas na conexão (USB ou Wi-Fi)">dados -</span>
   <span style="flex:1"></span>
   <select id="selCon" title="como o painel fala com o robô: cabo USB (Web Serial) ou Wi-Fi (precisa de USAR_WIFI 1 no config.h)"><option value="usb">USB</option><option value="wifi">Wi-Fi</option></select>
@@ -1661,14 +1661,17 @@ function dados(n) {
 }
 
 // ============================== ESTRATÉGIA E LOCALIZAÇÃO ==============================
-// A,estrategia,escuro,dip,arenaValida,arenaConfiavel,cx,cy,sigma,aproximacao,contato,descartes,travado,destravas,aquecimento
+// A,estrategia,escuro,dip,arenaValida,arenaConfiavel,cx,cy,sigma,aproximacao,contato,descartes,travado,destravas,aquecimento,
+// rastreio,cortes (os dois últimos desde 17/11: a DIP 4 do rastreio e os ataques cortados por ele; firmware antigo não manda)
 const ESTRATEGIAS = ["RUSH", "FLANK", "FAN OUT"];
 function dadosLuta(n) {
   if (n.length < 11) return;
   S.luta = {estr: n[0], escuro: n[1] === 1, dip: n[2], aprox: n[8], contato: n[9] === 1, desc: n[10]};
   S.arena = n[3] === 1 ? {ok: n[4] === 1, cx: n[5], cy: n[6], sig: n[7]} : null;
   const d = S.luta.dip, bits = [0, 1, 2, 3].map(i => (d >> i) & 1).join("");
-  let txt = `${ESTRATEGIAS[S.luta.estr] || "?"} · ${S.luta.escuro ? "escuro" : "claro"} · DIP ${bits}`;
+  const rast = n.length >= 15 && n[14] === 1;
+  let txt = `${ESTRATEGIAS[S.luta.estr] || "?"} · ${S.luta.escuro ? "escuro" : "claro"}${rast ? " · RASTREIO" : ""} · DIP ${bits}`;
+  if (rast && n.length >= 16 && n[15]) txt += ` · ${n[15]} corte${n[15] > 1 ? "s" : ""}`;
   if (S.arena) txt += ` · centro a ${(Math.hypot(S.arena.cx, S.arena.cy) / 10).toFixed(0)} ± ${(S.arena.sig / 10).toFixed(0)} cm`;
   if (S.luta.desc) txt += ` · ${S.luta.desc} de fora`;
   if (n.length >= 14) {

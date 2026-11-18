@@ -151,6 +151,12 @@ jobs:
           g++ -std=c++11 -Wall -Wextra -Werror -DQTD_TOF=7 -DFLANCO_LARGADA_LINHA=0 $INC teste/unidade/teste_estados.cpp \
             $FW/estados.cpp $FW/cinematica.cpp $FW/arena.cpp $FW/chave.cpp $FW/antitrava.cpp -o teste_estados_7l
           ./teste_estados_7l
+      # DIP4_FUNCAO 0: a DIP 4 volta a ser o perfil de oponente escuro, como até 17/11 (o padrão é o rastreio)
+      - name: Estados com a DIP 4 no perfil escuro (DIP4_FUNCAO 0)
+        run: |
+          g++ -std=c++11 -Wall -Wextra -Werror -DDIP4_FUNCAO=0 $INC teste/unidade/teste_estados.cpp \
+            $FW/estados.cpp $FW/cinematica.cpp $FW/arena.cpp $FW/chave.cpp $FW/antitrava.cpp -o teste_estados_dip4escuro
+          ./teste_estados_dip4escuro
       # robô sem botão de início: parte sozinho só com os sensores prontos, uma vez por ligada
       - name: Partida automática (AUTO_START 1)
         run: |
@@ -241,6 +247,12 @@ jobs:
         run: |
           python teste/sim/roda_lutas.py teste/sim/luta --sementes 8 --dips 1,2,4 --fora --perfil-pela-cor \
             --exige --fantasma-max 3 --csv lutas.csv | tee lutas.txt
+      # rastreio (DIP 4, bit 8 do -d): as 3 estratégias com o rastreio contra os 6 oponentes e o toureiro (gira em volta,
+      # para e desvia de quem chega), com as mesmas exigências: nenhuma queda própria e no máximo 3 s mirando algo fora
+      - name: Bateria com o rastreio (DIP 4)
+        run: |
+          python teste/sim/roda_lutas.py teste/sim/luta --sementes 8 --dips 9,10,12 --fora --perfil-pela-cor \
+            --oponentes parado,pesado,rapido,lento,errante,toureiro,espelho --exige --fantasma-max 3 --csv lutas_rastreio.csv | tee lutas_rastreio.txt
       # religamento dos ToF (hal.cpp): TOF_MUDO deixa o chip respondendo no I2C sem medir (travado) e TOF_CAI tira o
       # chip do barramento; parado (ESPERA) e na luta, o sensor precisa voltar sozinho, sem reiniciar o robô. Em lutas
       # normais nenhum sensor bom pode ser religado
@@ -279,7 +291,7 @@ jobs:
           exige "sensor caido com o modo rapido: o sensor volta" "$s" "FC recuperado"
           s=$(TEMPOS=1 teste/sim/luta -s 5 -o espelho -c claro -d 1 -f -t 30 2>&1)
           exige "passo do mapa logo depois da medida do sensor central (claro)" "$s" "medida do sensor central lida 0 ms antes do passo"
-          s=$(TEMPOS=1 teste/sim/luta -s 5 -o espelho -c escuro -d 9 -f -t 30 2>&1)
+          s=$(TEMPOS=1 teste/sim/luta -s 5 -o espelho -c escuro -d 17 -f -t 30 2>&1)
           exige "passo do mapa logo depois da medida do sensor central (escuro)" "$s" "medida do sensor central lida 0 ms antes do passo"
           python3 teste/sim/roda_lutas.py teste/sim/luta --sementes 4 --dips 1,2,4 --fora --perfil-pela-cor --extra="-I" \
             --exige --fantasma-max 3 --csv lutas_i2c.csv | tee lutas_i2c.txt || falhou=1
@@ -316,7 +328,7 @@ jobs:
         run: |
           falhou=0
           for d in 1 2 4; do for c in claro escuro; do
-            dd=$d; [ $c = escuro ] && dd=$((d | 8))
+            dd=$d; [ $c = escuro ] && dd=$((d | 16))
             teste/sim/luta -s 3 -o parado -c $c -d $dd -f -A | grep '^tofcal:' | sed "s/^/dip $dd $c | /" | tee -a tofcal.txt
           done; done
           python - <<'FIM' || falhou=1
@@ -358,7 +370,7 @@ jobs:
       - name: Depois de empurrar o oponente para fora
         run: |
           falhou=0
-          for d in 1 2 4; do for o in parado pesado lento errante; do for s in 1 2 3; do
+          for d in 1 2 4 9 10 12; do for o in parado pesado lento errante; do for s in 1 2 3; do
             saida=$(teste/sim/luta -s $s -d $d -o $o -c claro -f -k 4)
             l=$(echo "$saida" | grep '^pos:'); f=$(echo "$saida" | grep '^fim:' || true)
             echo "dip $d $o semente $s | $l ${f:+| $f}" | tee -a pos_vitoria.txt
