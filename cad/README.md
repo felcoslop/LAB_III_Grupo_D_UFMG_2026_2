@@ -128,7 +128,7 @@ O LE e o LD ficam alinhados um com o outro, 54 mm à frente do eixo. O TE e o TD
 
 Os sensores de borda de trás ficam a 23,8 mm do eixo (`BORDA_ATE_RODA_MM`); o `static_assert` da cinemática confere que a distância de parada (38,3 mm) ainda cabe na margem da faixa branca (25 mm) mais essa distância. O contorno do corpo no `config.h` vai de -31 a 118 mm em x e de -74,5 a 74,5 mm em y, igual ao do LAB3-B.
 
-O `doc/montagem/` continua com o chassi do editor 3D v11.
+O `doc/montagem/` e as páginas 3D da montagem e do combate usam a base, a rampa e as laterais do LAB3-B desde 24/11/2026 (`ferramentas/entregas/pecas/lab3b_paginas.py`); o topo, as hastes, os suportes e a prateleira da montagem continuam os do editor 3D v11.
 
 ## Conferência das malhas
 
