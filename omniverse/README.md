@@ -65,3 +65,14 @@ Saídas em `omniverse/resultados/`: `relatorio.md` (tabelas prontas), `lutas.csv
 - **Regras RoboCore**: 77 cm de dojô, faixa de 2,5 cm, shikiri de 1 x 10 cm, robô de até 1 kg e 15,2 x 15,2 cm, largada 5 s depois do comando. O regulamento original (PDF da RoboCore) não abriu (404), então vêm do `config.h` do firmware e da classe Lego/Vex 1 kg. **Conferir se o regulamento do evento deixa abrir bandeiras depois da largada**; se não deixar, os cenários `bandeiras_*` são só hipótese. Duração da luta (padrão aqui 90 s) e número de rounds não foram conferidos.
 - As rodas não giram na animação (o CAD une motor e pneu num sólido só); o rastro tem os ângulos (`angE`, `angD`).
 - Massas e materiais do adversário (restituição e atrito do MDF, refletância de 0,45 do MDF cru) são estimativas, não medidas.
+
+## Onde pôr as células (posicao_celulas.py)
+
+`python posicao_celulas.py --so-conta` (só a conta) ou sem a opção (roda lutas). Usa o centro de massa do projeto (26,9 mm à frente do eixo, 24 mm de altura, 980 g) e só move as células (3 x 46,5 g + BMS 10 g + 18650 da lógica 46,5 g + TPS 3 g, estimativas de ficha técnica).
+
+- Varredura do simulador (1080 lutas por ponto, altura fixa em 24 mm): xCg 12 mm = 54,8 %, 16 = 52,0 %, 20 = 47,5 %, 24 = 41,0 %, 26,9 = 38,1 %. Cada 2 mm para trás vale uns 1,5 a 2 pontos de vitória. A altura (16 a 34 mm) não mudou o placar.
+- Melhor layout só com as células: bateria 3S deitada ao longo de y em x = 4 mm (sobre a tampa de trás) e célula da lógica centrada em y = 0, perto de x = 46 mm. Dá xCg ≈ 23,1 mm, yCg = 0, Izz 2,38 g.m². Ganho esperado: uns 3 pontos no simulador.
+- A célula da lógica fora do centro (y de 6 a 75 mm, como no editor 3D) deixa o centro de massa 2 mm para o lado. Centralizá-la em y = 0 é o ajuste mais barato.
+- Todo layout que leva a bateria para trás cai em cima dos furos da chave DIP, do botão e da KCD1 (tampa de trás, x de -26 a 15 mm): é preciso remanejar essas peças.
+- Chegar a xCg 10 a 20 mm exige mover outras massas (motores, placa) ou pôr lastro atrás; só mexer nas células não chega.
+- Premissas não medidas: massa total, posição do centro de massa e das células. Pese o robô e confira antes de mudar o CAD.

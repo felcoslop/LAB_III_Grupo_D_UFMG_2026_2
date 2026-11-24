@@ -110,6 +110,10 @@ void inicia(const Config& c) {
     rb = Robo();
     rb.p.massa = (k == 0 ? c.massaA : c.massaB) > 0 ? (k == 0 ? c.massaA : c.massaB) : c.massa;
     rb.p.izz *= rb.p.massa / 0.98;
+    { const double* g = k == 0 ? c.cgA : c.cgB;
+      if (g[0] > -999) rb.p.xCg = g[0] / 1000.0;
+      if (g[1] > 0) rb.p.hCg = g[1] / 1000.0;
+      if (g[2] > 0) rb.p.izz = g[2] / 1000.0; }
     rb.p.muEst *= c.atrito; rb.p.muDin *= c.atrito;
     rb.p.restit = c.restit;
     if (k == 1 && c.materialB == 1) {       // chapa de MDF: mais atrito contra o PLA, menos retorno, borda fina rente ao chão

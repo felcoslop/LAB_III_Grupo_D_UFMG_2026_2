@@ -23,6 +23,7 @@
 //   -k MAT      corpo do adversário: pla (padrão) ou mdf (chapa de MDF)
 //   -c mdf      cor do adversário: MDF cru (refletância 0,45), conta como claro
 //   -f MM       bandeiras laterais do adversário, abertas na largada (mm a mais por lado); -g MM o mesmo no Grupo D
+//   -G X,H[,IZZ] centro de massa do Grupo D: X mm à frente do eixo (padrão 26,9), H mm de altura (24) e Izz em g.m² (2,5)
 //   -d BITS     chave DIP crua do Grupo D (0 a 15, bit 0 = DIP 1 ... bit 3 = DIP 4); -D BITS o mesmo no adversário
 //               (com DIP4_FUNCAO 1, 0 e 15 ligam o perfil escuro; a via 4 liga o rastreio)
 //   -r ARQ      grava o rastro da luta em JSON (um quadro a cada 20 ms)
@@ -62,6 +63,7 @@ int main(int argc, char** argv) {
     else if (a == "-k") c.materialB = !strcmp(prox(), "mdf");
     else if (a == "-f") c.bandeiraB = atof(prox());
     else if (a == "-g") c.bandeiraA = atof(prox());
+    else if (a == "-G" || a == "-H2") { double x = -1000, h = -1, iz = -1; sscanf(prox(), "%lf,%lf,%lf", &x, &h, &iz); c.cgA[0] = x; c.cgA[1] = h; c.cgA[2] = iz; }
     else if (a == "-d") c.dipA = atoi(prox());
     else if (a == "-D") c.dipB = atoi(prox());
     else if (a == "-C") c.brancoA = !strcmp(prox(), "branco");

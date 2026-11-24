@@ -35,6 +35,8 @@ struct Config {
   double   reflB    = -1;      // refletância IR do adversário (-1: 0,05 preto ou 0,6 branco)
   double   bandeiraA = 0;      // bandeiras laterais do Grupo D abertas depois da largada: mm a mais por lado
   double   bandeiraB = 0;      // o mesmo para o adversário
+  double   cgA[3]   = {-1000, -1, -1};   // centro de massa do Grupo D: x à frente do eixo (mm), altura (mm), Izz (g.m²); -1 = o do projeto
+  double   cgB[3]   = {-1000, -1, -1};
   int      dipA     = -1;      // chave DIP crua (bit 0 = DIP 1 ... bit 3 = DIP 4); -1: monta a partir de estrA e das cores
   int      dipB     = -1;
   bool     mujoco   = false;   // física do MuJoCo no lugar da física à mão (compilar com MUJOCO=1)
