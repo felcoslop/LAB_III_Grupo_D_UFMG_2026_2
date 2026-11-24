@@ -1,0 +1,546 @@
+\documentclass[12pt]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[portuguese]{babel}
+
+\usepackage{newtxtext}
+\usepackage{amsmath}
+\usepackage{newtxmath}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xltabular}
+\usepackage{pdflscape}
+\usepackage{rotating}
+\usepackage[table]{xcolor}
+\definecolor{lightgray}{gray}{0.9}
+\usepackage{microtype}
+\usepackage[labelsep=colon]{caption}
+\usepackage[numbers]{natbib}
+\usepackage{xurl}
+\usepackage[colorlinks=true, urlcolor=blue, linkcolor=black, citecolor=black]{hyperref}
+
+\newcommand{\fonte}[1]{\par\vspace{0.2cm}{\small Fonte: #1}}
+
+\begin{document}
+
+\begin{titlepage}
+\newcommand{\HRule}{\rule{\linewidth}{0.5mm}}
+\center
+
+\textsc{\Large Universidade Federal de Minas Gerais}\\[0.2cm]
+\textsc{\large Engenharia de Sistemas}\\[1.0cm]
+\textsc{\large Laboratório de Projetos III}\\[1.0cm]
+
+\includegraphics[width=0.4\textwidth]{imgs/0_default/Logo_UFMG.pdf}\\[1cm]
+
+\textsc{\Large Projeto Elétrico}\\[0.2cm]
+\HRule \\[1.0cm]
+
+\textsc{\large Grupo D}\\[1.0cm]
+\flushleft \Large
+Ana Amantea Leal Marques Afonso 2022055599\\
+Felipe Costa Lopes 2018019648\\
+Luan Borges Teodoro Reis Sena 2023060510\\
+Nathan Caldeira Silva Ramos 2020098940\\[2cm]
+
+\center {\today}\\[2cm]
+
+\end{titlepage}
+
+\tableofcontents
+\newpage
+\section{Introdução}
+\label{sec:introducao}
+
+A disciplina ELE635, Laboratório de Projetos III, do curso de Engenharia
+de Sistemas da Universidade Federal de Minas Gerais (UFMG), propõe o
+desenvolvimento de um projeto desde sua concepção até a implementação de
+um protótipo funcional, integrando mecânica, eletroeletrônica e software
+\cite{nesio2020laboratorio}. O projeto do Grupo D consiste em um robô de
+sumô autônomo, capaz de detectar o oponente e executar movimentos para
+retirá-lo do dojô, mantendo-se dentro da área de disputa.
+
+O projeto adota como referência as Regras SUMÔ da RoboCore, na revisão
+de 30 de junho de 2008. Os parâmetros de massa, dimensões e dojô são os
+apresentados nesse documento para a classe Lego/Vex Sumô: massa máxima
+de 1000\,g, largura e comprimento máximos de 15,2\,cm e altura ilimitada
+\cite{robocore2008sumo}. Esses limites se aplicam ao robô completo,
+incluindo estrutura, baterias, motores, sensores e circuitos de controle.
+
+O subsistema elétrico e eletrônico fornece energia aos componentes,
+obtém informações sobre o oponente e os limites do dojô e executa os
+comandos de movimentação. Sua integração com a mecânica ocorre pela
+fixação dos componentes, pelo posicionamento dos sensores e pela conexão
+dos motores às rodas. A interface com o software compreende as leituras
+dos sensores, as entradas de operação e os sinais de acionamento.
+
+Este documento apresenta o projeto elétrico e eletrônico do robô.
+A Seção~\ref{sec:metodologia} descreve as bases do projeto e os requisitos
+do regulamento. A Seção~\ref{sec:projeto_eletrico} apresenta a arquitetura,
+os materiais, o esquema e os componentes. A Seção~\ref{sec:pinagem_eletrica}
+reúne as conexões com o controlador. A Seção~\ref{sec:montagem_eletrica}
+descreve a montagem e os ensaios previstos, e a
+Seção~\ref{sec:sintese_eletrica} apresenta a conclusão.
+
+\section{Metodologia e requisitos de projeto}
+\label{sec:metodologia}
+
+O desenvolvimento parte das funções necessárias ao combate: detectar o
+oponente, identificar a borda e comandar os dois lados da locomoção.
+Essas funções orientam a escolha dos sensores, do controlador e do
+circuito de acionamento. A alimentação é organizada em circuitos de
+potência e lógica, e as interfaces são registradas no esquema elétrico
+e nas tabelas de pinos.
+
+A documentação técnica dos fabricantes fundamenta a descrição dos
+componentes e de suas interfaces. Foram consultadas as folhas de dados
+do ESP32-WROOM-32, do VL53L0X, do TCRT5000 e do TPS63070, além da nota de
+aplicação sobre o uso de vários VL53L0X no mesmo barramento
+\cite{espressif2026wroom32,st2024vl53l0xrev6,vishay2009tcrt5000rev17,ti2019tps63070revb,st2016an4846}.
+Os desenhos e a distribuição de pinos registram as escolhas da equipe
+para a integração desses componentes.
+
+\subsection{Requisitos derivados do regulamento}
+
+Os itens 2.3 e 5.1.2 do regulamento estabelecem que o controle dos robôs
+autônomos deve estar contido no próprio robô, sem interação com um
+sistema externo de controle. O item 7.1 estabelece uma espera de cinco
+segundos após a ativação. O dojô das classes Mini/Lego/Vex possui
+77,0\,cm de diâmetro e uma faixa de borda de 2,5\,cm, conforme o item 4.2
+\cite{robocore2008sumo}. A Tabela~\ref{tab:regras_eletricas} relaciona
+essas condições às decisões do projeto elétrico e eletrônico.
+
+\begin{table}[!htbp]
+\centering
+\caption{Relação entre o regulamento e o projeto elétrico e eletrônico.}
+\label{tab:regras_eletricas}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.27\textwidth} >{\raggedright\arraybackslash}p{0.15\textwidth} X}
+\toprule
+\textbf{Condição} & \textbf{Item} & \textbf{Aplicação no projeto} \\
+\midrule
+Massa até 1000\,g e base de até 15,2\,cm por 15,2\,cm
+& 2.1 e 2.2 & Componentes elétricos incluídos no volume disponível e no balanço de massa do robô. \\
+Controle autônomo e embarcado
+& 2.3 e 5.1.2 & ESP32, sensores e alimentação instalados no robô. \\
+Espera mínima de 5\,s após a ativação
+& 2.3 e 7.1 & Botão de início e temporização no software antes do acionamento dos motores. \\
+Dojô de 77,0\,cm e borda de 2,5\,cm
+& 4.2 & Sensores de distância para o oponente e de refletância para a borda. \\
+Partida com duração total de 3 minutos
+& 6.1 e 8.1 & Ensaio de operação integrada durante o tempo regulamentar. \\
+\bottomrule
+\end{tabularx}
+\fonte{Elaborado pelos autores (2026), com base em \cite{robocore2008sumo}.}
+\end{table}
+
+O item 9.1.2 atribui um ponto ao adversário quando o robô toca o exterior
+do dojô por conta própria~\cite{robocore2008sumo}. Por isso, o projeto
+utiliza sensores de borda nas regiões frontal e traseira, permitindo
+identificar a aproximação do limite nos dois sentidos de movimento.
+A distribuição desses sensores é uma decisão de projeto para atender
+à operação no dojô.
+
+\section{Arquitetura e componentes do subsistema}
+\label{sec:projeto_eletrico}
+
+O projeto utiliza uma placa ESP32-WROOM-32, módulos de distância
+VL53L0X, módulos de refletância TCRT5000 e uma ponte H de canal duplo.
+A alimentação é dividida em dois conjuntos: três células em série
+para o acionamento dos motores e uma célula independente, associada
+a um conversor TPS63070, para o circuito lógico. Os desenhos apresentam
+essa organização e orientam a montagem do protótipo.
+
+\subsection{Organização do subsistema e materiais}
+\label{sec:organizacao_eletrica}
+
+O subsistema está organizado em quatro partes. A alimentação reúne
+as baterias, o módulo de proteção do conjunto de três células, o
+conversor de tensão e a chave liga/desliga. O controle compreende a
+placa ESP32, o botão de início e a chave DIP de quatro vias. O
+sensoriamento reúne os módulos de distância, utilizados na detecção
+do oponente, e os módulos de refletância, utilizados na identificação
+da borda do dojô. O acionamento compreende a ponte H e os dois
+motores de corrente contínua.
+
+A Tabela~\ref{tab:materiais_robo} apresenta a lista de materiais
+adquiridos pela equipe. Os valores correspondem ao total pago em
+cada compra, considerando as quantidades indicadas. Os motorredutores atendem aos
+dois subsistemas: os motores integram o projeto elétrico, enquanto
+as caixas de redução e os eixos integram o projeto mecânico.
+
+\begingroup
+\renewcommand{\arraystretch}{1.2}
+\begin{table}[!htbp]
+\centering
+\caption{Materiais adquiridos para o robô de sumô.}
+\label{tab:materiais_robo}
+\small
+\begin{tabularx}{\textwidth}{
+    >{\raggedright\arraybackslash}X
+    >{\centering\arraybackslash}p{0.12\textwidth}
+    >{\raggedright\arraybackslash}p{0.21\textwidth}
+    >{\raggedleft\arraybackslash}p{0.13\textwidth}
+}
+\toprule
+\rowcolor{lightgray}
+\textbf{Material} &
+\textbf{Qtd.} &
+\textbf{Aplicação} &
+\textbf{Valor (R\$)} \\
+\midrule
+Módulo VL53L0X, versão CJVL53L0X V2
+& 5 & Detecção do oponente & 32,08 \\
+
+\rowcolor{lightgray}
+Módulo TCRT5000
+& 4 & Detecção da borda & 12,69 \\
+
+Conversor de tensão TPS63070
+& 1 & Alimentação lógica & 15,77 \\
+
+\rowcolor{lightgray}
+Placa de desenvolvimento ESP32-WROOM-32, USB-C
+& 1 & Controle & 39,49 \\
+
+Placa de expansão do ESP32
+& 1 & Interconexão & 10,67 \\
+
+\rowcolor{lightgray}
+Fio de cobre 22\,AWG
+& 3\,m & Interligações & 6,00 \\
+
+Motorredutor JGB37-520, 12\,V, 319\,rpm
+& 2 & Locomoção & 93,65 \\
+
+\rowcolor{lightgray}
+Ponte H de canal duplo, 3 a 18\,V
+& 1 & Acionamento dos motores & 35,08 \\
+
+Kit de bateria com BMS 3S de 20\,A e três células LG 3200
+& 1 kit & Alimentação de potência & 86,77 \\
+
+\rowcolor{lightgray}
+Placa universal ilhada de 5\,cm por 10\,cm
+& 1 & Montagem elétrica & 7,20 \\
+
+Chave DIP de quatro vias
+& 1 & Configuração de operação & 3,00 \\
+
+\midrule
+\rowcolor{lightgray}
+\textbf{Total adquirido}
+& & & \hspace{1cm} \\
+\bottomrule
+\end{tabularx}
+\fonte{Elaborado pelos autores (2026).}
+\end{table}
+\endgroup
+
+\subsection{Esquema elétrico}
+\label{sec:esquema_eletrico}
+
+A Figura~\ref{fig:esquema_eletrico} apresenta as ligações entre os
+componentes. Os sinais dos sensores e das interfaces de operação
+chegam ao ESP32, que envia os comandos à ponte H. A corrente dos
+motores é fornecida pelo conjunto de baterias de potência, sem
+atravessar os pinos do microcontrolador.
+
+\begin{figure}[H]
+\centering
+\caption{Esquema elétrico do robô de sumô.}
+\label{fig:esquema_eletrico}
+\includegraphics[width=\textwidth]{SUMO_Esquemático.pdf}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
+
+\subsection{Alimentação e distribuição de energia}
+\label{sec:alimentacao_eletrica}
+
+O circuito de potência utiliza o kit adquirido com três células LG
+3200 e um módulo BMS 3S de 20\,A, conforme a identificação comercial
+do conjunto. As células são associadas em série, com conexões do
+BMS aos terminais e aos pontos intermediários do conjunto. Sua
+saída alimenta a entrada de potência da ponte H, responsável pelo
+acionamento dos dois motores.
+
+O circuito lógico prevê uma quarta célula 18650, conectada ao
+conversor TPS63070 por meio de uma chave liga/desliga. O conversor
+adequa a tensão de alimentação do circuito lógico. O TPS63070 utiliza
+uma topologia \textit{buck-boost}, capaz de elevar ou reduzir a tensão
+de entrada. O circuito integrado admite entradas entre 2 e 16\,V
+e saídas ajustáveis entre 2,5 e 9\,V, conforme a configuração do
+circuito de realimentação~\cite{ti2019tps63070revb}.
+
+A utilização de fontes distintas separa o fornecimento de energia
+dos motores daquele destinado ao controle e ao sensoriamento. Os
+circuitos compartilham uma referência de terra, necessária à
+interpretação dos sinais enviados pelo ESP32 à ponte H.
+
+\subsection{Controle e interfaces de operação}
+\label{sec:controle_eletrico}
+
+A placa de desenvolvimento baseada no módulo ESP32-WROOM-32 concentra
+a leitura dos sensores e a geração dos sinais de acionamento. O módulo
+integra um processador de dois núcleos, com frequência de até 240\,MHz,
+e interfaces GPIO, I\textsuperscript{2}C e PWM, utilizadas na comunicação
+com os sensores e no controle dos motores~\cite{espressif2026wroom32}. Suas conexões incluem o barramento de
+comunicação dos sensores de distância, os sinais individuais de
+habilitação desses sensores, as entradas dos sensores de borda e
+as saídas de comando da ponte H. A
+Seção~\ref{sec:pinagem_eletrica} apresenta a distribuição dos pinos.
+
+O botão de início fornece uma entrada para a solicitação de
+partida ao software. Após essa solicitação, a lógica de controle prevê
+uma espera mínima de cinco segundos antes de acionar os motores,
+conforme os itens 2.3 e 7.1 do regulamento~\cite{robocore2008sumo}.
+A chave DIP de quatro vias permite selecionar
+configurações de operação por meio de combinações de estados
+lógicos. A correspondência entre essas combinações e as estratégias
+do robô pertence ao projeto de software.
+
+O esquema representa o botão e a chave DIP conectados às entradas
+do ESP32 e à referência de terra.
+
+\subsection{Sensoriamento do oponente e da borda}
+\label{sec:sensoriamento_eletrico}
+
+A detecção do oponente utiliza módulos VL53L0X, na versão comercial
+CJVL53L0X V2. O VL53L0X mede distância por tempo de voo da luz, com emissor infravermelho de 940\,nm
+e interface I\textsuperscript{2}C~\cite{st2024vl53l0xrev6}.
+Os sensores compartilham as linhas de comunicação SDA
+e SCL, enquanto cada entrada XSHUT possui uma conexão individual
+ao microcontrolador. Essa organização permite controlar
+separadamente a habilitação dos módulos durante a inicialização
+e configurar seus endereços para operação no mesmo barramento.
+Durante a inicialização, os sensores são mantidos em desligamento
+por XSHUT e habilitados individualmente para receber endereços
+distintos, conforme o procedimento da nota de aplicação AN4846
+\cite{st2016an4846}.
+
+O robô utiliza sete sensores de distância VL53L0X, distribuídos em
+três posições frontais, duas laterais e duas traseiras.
+
+O TCRT5000 reúne um emissor infravermelho e um fototransistor,
+cuja resposta depende da luz refletida pela superfície. A folha de
+dados apresenta a variação da resposta com a distância ao alvo,
+relação utilizada na definição da altura de montagem dos sensores
+\cite{vishay2009tcrt5000rev17}.
+
+A identificação da borda utiliza quatro módulos TCRT5000,
+posicionados nas regiões frontal esquerda, frontal direita,
+traseira esquerda e traseira direita. Cada módulo possui
+alimentação, referência de terra e uma saída digital conectada
+ao ESP32. As saídas analógicas não são utilizadas no esquema.
+
+O software recebe um estado lógico de cada sensor de borda para
+identificar a passagem entre as regiões do dojô.
+
+\subsection{Acionamento dos motores}
+\label{sec:acionamento_eletrico}
+
+A locomoção utiliza dois motorredutores JGB37-520, de 12\,V e
+319\,rpm na saída da redução, conforme a especificação comercial
+do componente adquirido~\cite{mercadolivre2026jgb37}. Cada motor é acionado por um canal
+independente da ponte H, permitindo comandar separadamente os
+dois lados do robô. Os motores integram o subsistema elétrico,
+enquanto as caixas de redução, os eixos e os acoplamentos às rodas
+pertencem ao subsistema mecânico.
+
+A placa de acionamento adquirida é uma ponte H de canal duplo,
+anunciada para alimentação de 3 a 18\,V.
+
+O controle da intensidade do acionamento será realizado por
+modulação por largura de pulso (PWM).
+
+\section{Distribuição dos pinos e interfaces elétricas}
+\label{sec:pinagem_eletrica}
+
+As tabelas desta seção apresentam a distribuição proposta dos
+pinos do ESP32. Essa distribuição orienta a montagem e a
+configuração do software. Os GPIOs 34 e 35, utilizados para a leitura
+dos sensores de borda, são pinos exclusivamente de entrada
+\cite{espressif2026wroom32}.
+
+Os sensores VL53L0X compartilham as linhas SDA e SCL, conectadas
+aos GPIOs 21 e 22, respectivamente. A
+Tabela~\ref{tab:barramento_distancia} apresenta as conexões comuns,
+e a Tabela~\ref{tab:pinagem_distancia} apresenta os sinais
+individuais XSHUT.
+
+\begin{table}[H]
+\centering
+\caption{Conexões comuns dos sensores VL53L0X.}
+\label{tab:barramento_distancia}
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Terminal} & \textbf{Conexão} \\
+\midrule
+VCC/VIN & \hspace{2cm} \\
+GND & Referência de terra comum \\
+SDA & GPIO 21 \\
+SCL & GPIO 22 \\
+XSHUT & GPIO exclusivo, conforme a
+Tabela~\ref{tab:pinagem_distancia} \\
+\bottomrule
+\end{tabularx}
+\fonte{Elaborado pelos autores (2026).}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Distribuição prevista dos sinais XSHUT dos sensores VL53L0X.}
+\label{tab:pinagem_distancia}
+\begin{tabularx}{\textwidth}{c X c}
+\toprule
+\textbf{Sensor} & \textbf{Posição no robô} & \textbf{GPIO} \\
+\midrule
+1 & Frontal esquerdo  & 23 \\
+2 & Frontal central   & 19 \\
+3 & Frontal direito   & 18 \\
+4 & Lateral direita   & 5  \\
+5 & Lateral esquerda  & 17 \\
+6 & Traseiro esquerdo & 16 \\
+7 & Traseiro direito  & 4  \\
+\bottomrule
+\end{tabularx}
+\fonte{Elaborado pelos autores (2026).}
+\end{table}
+
+As saídas digitais dos quatro módulos TCRT5000 são conectadas
+individualmente ao ESP32. A Tabela~\ref{tab:pinagem_borda}
+relaciona cada entrada à posição do sensor no chassi.
+
+\begin{table}[H]
+\centering
+\caption{Distribuição das entradas dos sensores TCRT5000.}
+\label{tab:pinagem_borda}
+\begin{tabularx}{\textwidth}{c X c}
+\toprule
+\textbf{Sensor} & \textbf{Posição no robô} & \textbf{GPIO} \\
+\midrule
+1 & Frontal esquerdo  & 34 \\
+2 & Frontal direito   & 35 \\
+3 & Traseiro esquerdo & 32 \\
+4 & Traseiro direito  & 33 \\
+\bottomrule
+\end{tabularx}
+\fonte{Elaborado pelos autores (2026).}
+\end{table}
+
+A ponte H recebe os quatro sinais de comando apresentados na
+Tabela~\ref{tab:pinagem_ponte}.
+
+\begin{table}[H]
+\centering
+\caption{Distribuição proposta dos sinais de comando da ponte H.}
+\label{tab:pinagem_ponte}
+\begin{tabular}{cc}
+\toprule
+\textbf{Entrada da ponte H} & \textbf{GPIO} \\
+\midrule
+IN1 & 25 \\
+IN2 & 26 \\
+IN3 & 27 \\
+IN4 & 13 \\
+\bottomrule
+\end{tabular}
+\fonte{Elaborado pelos autores (2026).}
+\end{table}
+
+As quatro vias da chave DIP são conectadas aos pinos indicados
+na Tabela~\ref{tab:pinagem_dip}. O software interpreta a combinação
+dessas entradas para selecionar a configuração de operação.
+
+\begin{table}[H]
+\centering
+\caption{Distribuição proposta das entradas da chave DIP.}
+\label{tab:pinagem_dip}
+\begin{tabular}{cc}
+\toprule
+\textbf{Via da chave DIP} & \textbf{GPIO} \\
+\midrule
+1 & 12 \\
+2 & 14 \\
+3 & 2  \\
+4 & 15 \\
+\bottomrule
+\end{tabular}
+\fonte{Elaborado pelos autores (2026).}
+\end{table}
+
+\section{Montagem e verificação}
+\label{sec:montagem_eletrica}
+
+A Figura~\ref{fig:montagem_eletrica} apresenta a representação
+das conexões entre os módulos. O desenho utiliza uma protoboard
+para organizar a distribuição da alimentação e dos sinais.
+A montagem definitiva prevê a utilização da placa de expansão
+do ESP32 e da placa universal ilhada de 5\,cm por 10\,cm,
+considerando os pontos de fixação e o espaço disponível no chassi.
+
+\begin{figure}[H]
+\centering
+\caption{Representação das conexões do subsistema elétrico e eletrônico.}
+\label{fig:montagem_eletrica}
+\includegraphics[width=\textwidth]{SUMO_bb.pdf}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
+
+Foram adquiridos 3\,m de fio de cobre 22\,AWG para as
+interligações.
+
+A verificação será realizada por etapas. Inicialmente, serão
+conferidas a continuidade das conexões, a polaridade das fontes
+e a tensão de saída do conversor. Em seguida, serão verificadas
+a alimentação do ESP32, a leitura das interfaces de operação
+e a resposta individual dos sensores. O acionamento dos motores
+será avaliado após a confirmação do funcionamento do circuito
+lógico.
+
+Os ensaios de integração deverão verificar se a partida, a
+reversão e o funcionamento simultâneo dos motores provocam
+reinicializações do controlador ou falhas de leitura. Também
+serão registradas as correntes de operação, o aquecimento dos
+componentes de potência e a autonomia do conjunto. Esses
+resultados permitirão confirmar o dimensionamento e orientar
+os ajustes anteriores à montagem final.
+
+A verificação funcional inclui a medição do intervalo entre o comando
+de início e o primeiro acionamento dos motores, com valor mínimo de
+cinco segundos, e um ensaio integrado de três minutos, correspondente
+à duração regulamentar da partida~\cite{robocore2008sumo}. A detecção
+da borda será avaliada nas quatro posições de montagem, durante
+movimentos de avanço e recuo. Esses ensaios complementam as medições
+de consumo e autonomia.
+
+\section{Conclusão}
+\label{sec:sintese_eletrica}
+
+Este documento apresentou a arquitetura, os componentes, o esquema
+elétrico e as interfaces do robô de sumô do Grupo D. O projeto
+estabelece uma arquitetura com alimentação separada
+para potência e lógica, controle centralizado no ESP32,
+sensoriamento do oponente e da borda e acionamento independente
+dos dois motores. A lista de materiais identifica os principais
+componentes adquiridos, e a distribuição dos pinos organiza as
+interfaces previstas entre o circuito e o software.
+
+A arquitetura reúne os recursos necessários à operação autônoma:
+controle embarcado, entrada de início, sensoriamento do oponente e
+detecção da borda. A montagem e os ensaios previstos permitem avaliar
+a temporização de partida, a leitura dos sensores, a estabilidade da
+alimentação e a operação integrada durante o tempo regulamentar.
+
+\newpage
+\renewcommand{\refname}{Referências Bibliográficas}
+\addcontentsline{toc}{section}{Referências Bibliográficas}
+\bibliographystyle{unsrtnat}
+\bibliography{ProjetoEletrico/references}
+
+\end{document}

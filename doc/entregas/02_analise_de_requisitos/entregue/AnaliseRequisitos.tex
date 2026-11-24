@@ -1,0 +1,353 @@
+\documentclass[12pt]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[portuguese]{babel}
+
+\usepackage{newtxtext}
+\usepackage{amsmath}
+\usepackage{newtxmath}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xltabular}
+\usepackage{pdflscape}
+\usepackage[table]{xcolor}
+\definecolor{lightgray}{gray}{0.9}
+\usepackage{microtype}
+\usepackage{svg}
+\usepackage[numbers]{natbib}
+\usepackage[colorlinks=true, urlcolor=blue, linkcolor=black, citecolor=black]{hyperref}
+
+\newcolumntype{I}{>{\raggedright\arraybackslash}p{0.052\textwidth}}
+\newcolumntype{F}{>{\raggedright\arraybackslash}p{0.135\textwidth}}
+\newcolumntype{V}{>{\centering\arraybackslash}m{0.6cm}}
+
+\newcommand{\grupo}[1]{\multicolumn{5}{l}{\textbf{#1}}\\}
+
+\begin{document}
+
+\begin{titlepage}
+\newcommand{\HRule}{\rule{\linewidth}{0.5mm}}
+\center
+
+\textsc{\Large Universidade Federal de Minas Gerais}\\[0.2cm]
+\textsc{\large Engenharia de Sistemas}\\[1.0cm]
+\textsc{\large Laboratório de Projetos III}\\[1.0cm]
+
+\includegraphics[width=0.4\textwidth]{imgs/0_default/Logo_UFMG.pdf}\\[1cm]
+
+\textsc{\Large Análise de Requisitos}\\[0.2cm]
+\HRule \\[1.0cm]
+
+\textsc{\large Grupo D}\\[1.0cm]
+\flushleft \Large
+Ana Amantea Leal Marques Afonso 2022055599\\
+Felipe Costa Lopes 2018019648\\
+Luan Borges Teodoro Reis Sena 2023060510\\
+Nathan Caldeira Silva Ramos 2020098940\\[2cm]
+
+\center {\today}
+
+\end{titlepage}
+
+\section{Introdução}
+
+A disciplina ELE635, Laboratório de Projetos III, propõe a concepção e a
+implementação de um protótipo funcional não trivial, percorrendo o ciclo de vida
+completo de um projeto de engenharia com ferramentas formais de Engenharia de
+Sistemas \citep{nesio2020laboratorio}. A análise de requisitos, objeto deste
+documento, antecede as demais, pois delimita o que o protótipo precisa ser capaz
+de fazer antes que qualquer decisão de projeto seja tomada. Requisitos são as
+condições básicas e necessárias para que um sistema alcance determinado
+propósito: traduzem as necessidades das partes interessadas para uma perspectiva
+técnica, funcionam como contrato entre quem especifica e quem constrói e
+delimitam o escopo da solução \citep{mccahan2017projetos}. Os requisitos são iterativos e
+exigem registro versionado \citep{sommerville2018engenharia}.
+
+O estudo de caso é um robô de sumô autônomo que deve localizar o oponente e
+empurrá-lo para fora do dojô sem sair dele. O projeto é orientado pelo
+regulamento da modalidade Sumô da RoboCore \citep{robocore2008sumo}, que
+estabelece, para a classe Lego/Vex Sumô, massa máxima de 1\,kg, gabarito de
+15,2\,cm $\times$ 15,2\,cm com altura ilimitada e operação obrigatoriamente
+autônoma, com retardo mínimo de 5\,s entre o acionamento e o início do
+movimento. A partida dura 3 minutos em três rodadas, e vence quem primeiro
+obtiver dois pontos de Yukô. O dojô tem 77,0\,cm de diâmetro, 2,50\,cm de
+espessura, piso de madeira laminada de alta pressão e faixa de borda de 2,5\,cm.
+
+A formalização é crítica nesse cenário porque as condições de vitória, de
+penalidade e de desclassificação estão em regulamento externo e não negociável,
+cujo descumprimento não se manifesta como mau desempenho, mas como derrota
+administrativa ou reprovação na inspeção técnica. Sem rastreabilidade entre cada
+cláusula e uma exigência de projeto, há o risco de o protótipo ser integralmente
+construído e só então considerado inapto a competir.
+
+\section{Metodologia}
+\label{sec:metodologia}
+
+A Engenharia de Requisitos foi conduzida em quatro etapas. Em \textit{Descobrir},
+as fontes foram levantas; em \textit{Analisar}, cada requisito foi classificado em
+uma única categoria; em \textit{Documentar}, identificador único foi atribuído com
+os prefixos \texttt{RF}, \texttt{RQ}, \texttt{RP}, \texttt{RAI} e \texttt{RRF} e
+os atributos do padrão SysML \citep{omg2019sysml}; em \textit{Validar},
+o diagrama foi construido com rastreabilidade explícita à fonte. Das técnicas
+usuais de levantamento \citep{sommerville2018engenharia}, a equipe não adotou a
+entrevista com o cliente, pois não há cliente externo: o papel de parte
+interessada é exercido pelo regulamento e pelos critérios de avaliação da
+disciplina.
+
+Requisitos funcionais declaram como o sistema reage a entradas e situações; os
+não funcionais impõem condições sobre a forma como essas funcionalidades são
+entregues \citep{bourque2014swebok}. A literatura desdobra os não funcionais em
+qualidade, performance, interface, ambiente, estados e modos, recurso e físicos
+\citep{sebok2023guide}; por orientação do professor, foram consolidados em
+quatro: Qualidade (\texttt{RQ}), que reúne confiabilidade, robustez,
+manutenibilidade e segurança de terceiros; Performance (\texttt{RP}), o
+desempenho temporal e elétrico; Ambiente e Interface (\texttt{RAI}); e Recurso e
+Físicos (\texttt{RRF}). Os Requisitos de Estados e Modos não formam categoria
+própria: as condições de operação estão modeladas na máquina de estados de
+combate, entrega específica da disciplina, e são referenciadas por
+\texttt{RF03}, \texttt{RF04}, \texttt{RF06}, \texttt{RF10} e \texttt{RF12}.
+
+Duas convenções garantem classificação única e consistente. As proibições do
+item 5.2 do regulamento cujo descumprimento causa dano ao ringue, ao oponente ou
+às equipes são tratadas como requisitos de qualidade, por serem características
+de segurança do produto; as que apenas conferem vantagem física indevida,
+verificáveis medindo o robô, são tratadas como requisitos de recurso e físicos.
+Além disso, os requisitos originados no quadro Kanban são restrições de projeto
+conscientemente adotadas pela equipe, e não necessidades das partes
+interessadas, razão pela qual citam componentes específicos, o que a literatura
+desaconselha para requisitos de necessidade mas admite para requisitos derivados
+de decisões de arquitetura \citep{sebok2023guide}.
+
+As fontes são duas. A primeira são as Regras Oficiais de Sumô
+\citep{robocore2008sumo}, restritas à classe Lego/Vex de 1\,kg. A segunda é o
+quadro Kanban do Grupo D \citep{grupod2026kanban}, que registra as decisões de
+arquitetura e os componentes adquiridos: placa ESP32 WROOM-32, cinco sensores
+VL53L0X, quatro módulos TCRT5000 com comparador LM393, driver em ponte H dupla,
+dois motorredutores JGB37-520, pack 3S com BMS de 20\,A e conversor TPS63070. A
+documentação técnica desses componentes é fonte secundária dos requisitos de
+performance e de interface, por fixar os limites elétricos de operação.
+
+\section{Requisitos}
+\label{sec:levantamento}
+
+A Tabela~\ref{tab:req} reúne os 37 requisitos. Na coluna Fonte, \texttt{R}
+remete ao item correspondente das Regras Oficiais de Sumô, \texttt{K} ao quadro
+Kanban e \texttt{D} à documentação do componente. Em Verificação,
+\texttt{I} indica inspeção, aplicada ao que se confere por documento, medida ou
+exame visual antes da partida, e \texttt{T} indica teste, aplicado ao que exige
+ensaio de bancada ou validação no dojô. Em Risco, \texttt{A}, \texttt{M} e
+\texttt{B} indicam o impacto do não atendimento sobre a competição: alto quando
+causa derrota administrativa, reprovação na inspeção ou concessão direta de
+Yukô; médio quando compromete o desempenho sem impedir a participação; baixo
+quando afeta apenas conformidade secundária ou boas práticas. Valores ainda não
+determinados são marcados com \texttt{[TBD]} e valores de baixa confiança,
+pendentes de ensaio, com \texttt{[TBR]} \citep{sebok2023guide}.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{xltabular}{\textwidth}{I X F V V}
+\caption{Requisitos do robô de sumô autônomo do Grupo D.}\label{tab:req}\\
+\toprule
+\rowcolor{lightgray} ID & Descrição & Fonte & Ver. & Ris. \\
+\midrule
+\endfirsthead
+\multicolumn{5}{c}{\tablename\ \thetable{} (continuação)}\\
+\toprule
+\rowcolor{lightgray} ID & Descrição & Fonte & Ver. & Ris. \\
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r}{Continua na próxima página.}\\
+\endfoot
+\bottomrule
+\endlastfoot
+
+\grupo{Requisitos Funcionais}
+RF01 & Manter os atuadores parados por no mínimo 5\,s após o acionamento por um membro da equipe, iniciando a movimentação autônoma apenas ao término do intervalo. & R2.3, 5.1.3, 7.1, 8.1 & T & A \\
+\rowcolor{lightgray} RF02 & Ao detectar a transição óptica entre o piso do dojô e a faixa de borda, interromper a manobra em curso e recuar até que nenhum sensor acuse a faixa, com limiares calibrados no dojô utilizado. & R4.2.3, 9.1.2 & T & A \\
+RF03 & Dar à detecção de borda prioridade máxima sobre os estados de busca e ataque, suspendendo o combate até concluir o recuo. & R9.1 & T & A \\
+\rowcolor{lightgray} RF04 & Sem borda nem oponente detectados, executar busca por varredura até identificar o oponente pelos VL53L0X. & K, estado \texttt{SEARCH} & T & M \\
+RF05 & Identificado o oponente, estimar a direção predominante por fusão das cinco leituras VL53L0X e avançar para empurrá-lo. & K, fusão de sensores & T & M \\
+\rowcolor{lightgray} RF06 & Se o oponente sair do alcance de detecção durante o ataque, retornar ao estado de busca. & K, \texttt{ATTACK}--\texttt{SEARCH} & T & M \\
+RF07 & Se robô e oponente permanecerem presos ou orbitando sem progresso por 5\,s, executar manobra de reposicionamento. & R9.4.1 & T & M \\
+\rowcolor{lightgray} RF08 & Impedir que qualquer entrada de sensor acione os atuadores durante a janela de 5\,s: o intertravamento de largada precede toda transição da máquina de estados. & R9.7.2.3 & T & A \\
+RF09 & Interromper toda a movimentação dos motores ao acionamento da chave geral, qualquer que seja o estado da máquina de estados. & K, chave geral & T & M \\
+\rowcolor{lightgray} RF10 & O controle de combate deve ser modelado como autômato determinístico finito, com três estratégias selecionáveis por chave seletora antes da largada e execução não bloqueante, com leitura dos sensores de borda a cada ciclo do laço principal. & K; orientação do professor & I & B \\
+RF11 & Operar sem qualquer comunicação externa durante a partida, com as interfaces Wi-Fi e Bluetooth do ESP32 desabilitadas em firmware. & R2.3, 5.1.2; D & T & A \\
+\rowcolor{lightgray} RF12 & Não permanecer imóvel por 5\,s consecutivos: a ausência de movimento deve disparar manobra de recuperação, sob pena de o robô ser declarado sem vontade de lutar e conceder Yukô. & R9.4.2 & T & A \\
+\midrule
+\grupo{Requisitos de Qualidade}
+RQ01 & Detectar a borda com critério de concordância entre sensores e \textit{debounce} suficientes para rejeitar falsos positivos, sem que o atraso viole o \texttt{RP01}. & K, \textit{debounce} & T & M \\
+\rowcolor{lightgray} RQ02 & Versionar o firmware em repositório Git, com rastreabilidade das alterações na máquina de estados e nos \textit{drivers}. & Boas práticas & I & B \\
+RQ03 & Suportar os impactos da partida sem desprendimento de peças, que podem conceder Yukô ao oponente. Aceite: nenhuma peça solta após \texttt{[TBD]} colisões frontais em velocidade máxima. & R5.1.1 & T & A \\
+\rowcolor{lightgray} RQ04 & Não apresentar arestas, inclusive na pá frontal, afiadas a ponto de danificar o ringue, o oponente ou as equipes. & R5.2.8 & I & A \\
+RQ05 & Não portar inflamáveis, projéteis, líquidos, pó ou gás destinados a danificar o oponente, nem peças capazes de danificar o ringue. & R5.2.2--5.2.5 & I & A \\
+\rowcolor{lightgray} RQ06 & Permanecer operante após capotamento, ou possuir geometria que o impeça, pois o capotamento não concede Yukô e a partida prossegue. & R9.2.1 & T & M \\
+\midrule
+\grupo{Requisitos de Performance}
+RP01 & Latência máxima de 20\,ms \texttt{[TBR]} entre o cruzamento da faixa de borda por um sensor e a inversão efetiva dos motores, de modo que o deslocamento no intervalo seja inferior aos 2,5\,cm da faixa. & R4.2.3; D & T & M \\
+\rowcolor{lightgray} RP02 & Atualizar a estimativa de direção e distância do oponente a no mínimo 10\,Hz \texttt{[TBR]}, considerando a leitura sequencial dos cinco VL53L0X no mesmo barramento I\textsuperscript{2}C. & K; D & T & M \\
+RP03 & Sustentar a corrente de partida dos dois motores sem atuação do BMS de 20\,A e sem exceder os 10\,A contínuos por canal do driver, com autonomia mínima de 10 minutos, cobrindo a partida, a eventual prorrogação e os intervalos não cronometrados. Corrente a medir em bancada \texttt{[TBD]}. & R8.1--8.3; D & T & M \\
+\rowcolor{lightgray} RP04 & Alimentar o microcontrolador e os nove sensores com ondulação de até 8\,mV e corrente total de até 2\,A, com a entrada decaindo de 12,6\,V a 9,0\,V. A tensão selecionada por \textit{jumper} deve ser compatível com a entrada da placa ESP32 e com a faixa dos sensores. & D & T & M \\
+\midrule
+\grupo{Requisitos de Ambiente e Interface}
+RAI01 & Operar sobre o dojô de madeira laminada de alta pressão, com 77,0\,cm de diâmetro, 2,50\,cm de espessura e faixa de borda de 2,5\,cm de largura. & R4.2.1, 4.2.3 & T & B \\
+\rowcolor{lightgray} RAI02 & Não confundir as linhas Shikiri, de 1\,cm por 10\,cm e separadas por 10\,cm, executadas em marrom ou equivalente em absorção de infravermelho, com a faixa de borda, já que o robô parte de trás da Shikiri. & R4.2.2, 7.1 & T & M \\
+RAI03 & Não emitir luz infravermelha capaz de saturar os sensores do robô oponente. & R5.2.1 & T & A \\
+\rowcolor{lightgray} RAI04 & Posicionar a chave geral de forma externamente acessível, permitindo acionamento entre rodadas sem que a equipe entre na área do dojô durante a partida. & K; R9.7.1 & I & M \\
+RAI05 & O robô deve ostentar nome afixado ao corpo, legível por juízes e espectadores, sem palavras ofensivas ou dispositivos de voz destinados a insultar. Os competidores não devem insultar o oponente ou os juízes nem praticar qualquer ação ofensiva. & R2.4, 5.1.4, 9.6 & I & A \\
+\rowcolor{lightgray} RAI06 & Gerar os sinais PWM destinados ao driver em frequência de até 2\,kHz, limite suportado pelo módulo. & D & T & M \\
+RAI07 & Reatribuir na inicialização os endereços I\textsuperscript{2}C dos cinco VL53L0X, que compartilham o mesmo endereço de fábrica, por sequenciamento dos pinos XSHUT, respeitando o domínio de tensão dessa entrada, que não tem deslocamento de nível. & D & T & M \\
+\midrule
+\grupo{Requisitos de Recurso e Físicos}
+RRF01 & Massa total menor ou igual a 1000\,g no início da partida, conforme a classe Lego/Vex Sumô. & R2.2 & I & A \\
+\rowcolor{lightgray} RRF02 & Caber em um quadrado de 15,2\,cm $\times$ 15,2\,cm, com altura ilimitada, podendo expandir após o início da partida desde que não se separe fisicamente. & R2.1, 2.2, 5.1.1 & I & A \\
+RRF03 & Alimentação exclusivamente embarcada por pack 3S de 11,1\,V nominais, com faixa útil de 12,6\,V a 9,0\,V. Os motores devem ser alimentados diretamente do pack pelo driver, nunca pela saída do conversor, que não admite carga indutiva. & R2.3, 5.1.2; D & I & A \\
+\rowcolor{lightgray} RRF04 & Não utilizar ímãs, bombas de vácuo ou substâncias de aderência. As rodas não podem ser capazes de segurar um cartão de 76,2\,mm $\times$ 127\,mm por mais de 2\,s. & R5.2.6, 5.2.7 & I & A \\
+RRF05 & Dispor de pinos para o barramento I\textsuperscript{2}C, as cinco linhas XSHUT, as quatro saídas digitais dos TCRT5000 e as linhas de PWM e sentido do driver. & K, mapa de pinos; D & I & B \\
+\rowcolor{lightgray} RRF06 & Fabricar o chassi por impressão 3D e usinagem, alojando ESP32, driver, pack 3S e conversor dentro do gabarito de 15,2\,cm $\times$ 15,2\,cm. & K, CAD do chassi & I & M \\
+RRF07 & Designar operador treinado para posicionar e acionar o robô, deixar a área do dojô dentro dos 5\,s e retomar a partida em até 30\,s, evitando o acúmulo de violações brandas. & R3.1, 7.1, 9.7.1, 9.7.2.2, 10.2 & I & M \\
+\rowcolor{lightgray} RRF08 & Dispor de carregador compatível com o pack 3S, bateria reserva e ferramental de reparo entre partidas. & K, plano de operação & I & B \\
+\end{xltabular}
+\endgroup
+
+A latência do \texttt{RP01} decorre da cinemática do robô: à rotação nominal de
+319\,rpm do JGB37-520, com rodas de diâmetro \texttt{[TBD]}, a velocidade máxima
+teórica é da ordem de 1\,m/s, o que corresponde a cerca de 20\,mm percorridos em
+20\,ms, valor inferior à largura da faixa de borda. O valor definitivo será
+recalculado após a definição do diâmetro das rodas e confirmado por ensaio.
+
+Cada um dos 37 requisitos pertence a exatamente uma classificação. Requisitos
+ligados a um mesmo componente expressam facetas distintas: \texttt{RF09} trata
+do comportamento reativo ao acionamento da chave geral, o que caracteriza
+requisito funcional, enquanto \texttt{RAI04} trata da acessibilidade física do
+componente, o que caracteriza requisito de interface. De modo análogo,
+\texttt{RF01} fixa a temporização da largada e \texttt{RF08} estabelece o
+intertravamento que impede qualquer entrada sensorial de antecipá-la, obrigações
+distintas derivadas de cláusulas distintas.
+
+\section{Diagrama de Requisitos}
+\label{sec:diagrama}
+
+O diagrama foi modelado em SysML com o estereótipo \texttt{<<requirement>>}
+\citep{omg2019sysml}. Cada bloco reúne os atributos \textit{text}, \textit{ID},
+\textit{source}, \textit{kind}, \textit{verifyMethod}, \textit{risk} e
+\textit{status}, este preenchido como \textit{Proposto} nos requisitos pendentes
+de aprovação em reunião de equipe. O padrão prevê os relacionamentos
+\textit{nesting}, \textit{derive} e \textit{copy}; aqui, a ligação de cada
+requisito à sua origem é expressa por \texttt{<<trace>>}, que conecta os blocos
+a nove fontes: oito sintetizando os itens 2, 3, 4, 5.1, 5.2, 6 a 8, 9 e 10 das
+Regras Oficiais de Sumô e uma representando as decisões de projeto registradas
+no Kanban. Os requisitos estão agrupados em cinco pacotes, correspondentes às
+categorias da Tabela~\ref{tab:req}.
+
+\begin{landscape}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[
+        width=\linewidth,
+        height=0.80\textwidth,
+        keepaspectratio
+    ]{diagrama_requisitos_funcionais_corrigido.pdf}
+    \caption{Diagrama de requisitos funcionais em SysML,
+    com indicação às fontes.}
+    \label{fig:diagrama-funcionais}
+\end{figure}
+
+\clearpage
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[
+        width=\linewidth,
+        height=0.80\textwidth,
+        keepaspectratio
+    ]{diagrama_requisitos_nao_funcionais_corrigido.pdf}
+    \caption{Diagrama de requisitos não funcionais em SysML,
+    com indicação às fontes.}
+    \label{fig:diagrama-nao-funcionais}
+\end{figure}
+
+\end{landscape}
+
+\section{Rastreabilidade com as Regras Oficiais de Sumô}
+\label{sec:rastreabilidade}
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash}p{0.17\textwidth} X >{\raggedright\arraybackslash}p{0.225\textwidth}}
+\caption{Cobertura das Regras Oficiais de Sumô pelos requisitos.}\label{tab:rastreio}\\
+\toprule
+\rowcolor{lightgray} Item & Conteúdo normativo & Requisitos \\
+\midrule
+\endfirsthead
+\multicolumn{3}{c}{\tablename\ \thetable{} (continuação)}\\
+\toprule
+\rowcolor{lightgray} Item & Conteúdo normativo & Requisitos \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{Continua na próxima página.}\\
+\endfoot
+\bottomrule
+\endlastfoot
+
+2, Especificações dos robôs (2.1--2.4) & Gabarito, massa, autonomia obrigatória, largada em 5\,s e identificação por nome & RF01, RF08, RF11, RAI05, RRF01, RRF02, RRF03 \\
+\rowcolor{lightgray} 3, A partida (3.1) & Apenas um membro de cada equipe na área do ringue & RRF07 \\
+4, O dojô (4.2.1--4.2.3) & Diâmetro, espessura e material do piso, linhas Shikiri e largura da faixa de borda & RP01, RAI01, RAI02 \\
+\rowcolor{lightgray} 5.1, Os robôs (5.1.1--5.1.4) & Expansão sem separação física, operação autônoma, largada e nome de identificação & RF01, RF11, RQ03, RAI05, RRF02 \\
+5.2, Restrições (5.2.1--5.2.8) & Interferência IR, danos ao ringue e ao adversário, inflamáveis, aderência, força normal e arestas afiadas & RQ04, RQ05, RAI03, RRF04 \\
+\rowcolor{lightgray} 6 a 8, Partida e duração (6.1--8.3) & Três rodadas, 3 minutos, largada 5\,s após o anúncio, prorrogação e intervalos não cronometrados & RF01, RP02, RP03, RAI02, RRF07, RRF08 \\
+9, Yukô e violações (9.1, 9.2, 9.4, 9.6, 9.7) & Concessão de Yukô, capotamento, falta de progresso, imobilidade e violações brandas. O item 9.6 proíbe insultos ao oponente ou aos juízes, dispositivos de voz destinados a insultar, palavras ofensivas no robô e qualquer ação ofensiva & RF02, RF03, RF07, RF08, RF12, RQ06, RAI04, RAI05 (9.6), RRF07 \\
+\rowcolor{lightgray} 10, Penalidades (10.1--10.3) & Perda da partida por violação, incluindo insultos (9.6), e acúmulo de violações brandas & RQ04, RQ05, RAI05, RRF04, RRF07 \\
+\end{xltabular}
+\endgroup
+
+Os itens 1, 11 e 12 não originam requisitos: o primeiro é introdutório, o item
+11 trata de lesões e acidentes com competidores e o item 12 disciplina a
+declaração de objeções aos juízes, sem impor exigência ao robô ou à sua
+operação.
+
+\section{Conclusão}
+\label{sec:conclusao}
+
+A equipe consolidou 37 requisitos sem sobreposição entre categorias, sendo 12
+funcionais e 25 não funcionais. A rastreabilidade cobre os itens 2, 3, 4, 5.1,
+5.2, 6 a 8, 9 e 10 do regulamento aplicáveis à classe Lego/Vex Sumô de 1\,kg, o
+que vincula os critérios de aceite do robô às condições de vitória, de
+penalidade e de desclassificação da competição. Dos 37 requisitos, 15 são de
+risco alto e abrangem as restrições dimensionais, de massa,
+de alimentação e de materiais, verificáveis por inspeção antes da competição, e
+o comportamento reativo diante da borda, da largada e da imobilidade prolongada,
+verificável apenas por teste no ringue e dependente da integração entre os
+\textit{drivers} de sensores e a máquina de estados. A proibição de insultos
+também apresenta risco alto, pois sua violação implica perda da partida.
+
+Três pontos merecem acompanhamento. O primeiro é a tensão entre \texttt{RQ01} e
+\texttt{RP01}: o critério de concordância entre sensores que reduz falsos
+positivos introduz atraso e pode comprometer a latência do recuo, de modo que
+ambos só se fecham após ensaio conjunto. O segundo são os valores marcados com
+\texttt{[TBD]} e \texttt{[TBR]}, que dependem do diâmetro das rodas e da medição
+da corrente de partida dos motores. O terceiro é o encadeamento entre as frentes
+de trabalho, em que o gabarito dimensional condiciona o posicionamento dos
+sensores e este condiciona a lógica de fusão em software. Como requisitos são
+iterativos, o conjunto será revisado a cada \textit{sprint} e as alterações
+registradas no Kanban da equipe.
+
+\newpage
+\renewcommand{\refname}{Referências Bibliográficas}
+\addcontentsline{toc}{section}{Referências Bibliográficas}
+\bibliographystyle{unsrtnat}
+\bibliography{referencias}
+
+\end{document}

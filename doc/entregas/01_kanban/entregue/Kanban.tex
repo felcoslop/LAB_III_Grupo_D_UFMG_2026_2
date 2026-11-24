@@ -1,0 +1,369 @@
+\documentclass[12pt]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[portuguese]{babel}
+
+\usepackage{newtxtext}
+\usepackage{amsmath}
+\usepackage{newtxmath}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xltabular}
+\usepackage{pdflscape}
+\usepackage[table]{xcolor}
+\definecolor{lightgray}{gray}{0.9}
+\usepackage{microtype}
+\usepackage{svg}
+\usepackage[numbers]{natbib}
+\usepackage[colorlinks=true, urlcolor=blue, linkcolor=black, citecolor=black]{hyperref}
+
+\begin{document}
+
+\begin{titlepage}
+\newcommand{\HRule}{\rule{\linewidth}{0.5mm}}
+\center
+
+\textsc{\Large Universidade Federal de Minas Gerais}\\[0.2cm]
+\textsc{\large Engenharia de Sistemas}\\[1.0cm]
+\textsc{\large Laboratório de Sistemas III}\\[1.0cm]
+
+\includegraphics[width=0.4\textwidth]{imgs/0_default/Logo_UFMG.pdf}\\[1cm]
+
+\textsc{\Large Kanban}\\[0.2cm]
+\HRule \\[1.0cm]
+
+\textsc{\large Grupo D}\\[1.0cm]
+\flushleft \Large
+Ana Amantea Leal Marques Afonso 2022055599\\
+Felipe Costa Lopes 2018019648\\
+Luan Borges Teodoro Reis Sena 2023060510\\
+Nathan Caldeira Silva Ramos 2020098940\\[2cm]
+
+\center {\today}\\[2cm]
+
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Introdução}
+
+A disciplina ELE635, Laboratório de Sistemas III, do curso de Engenharia de
+Sistemas da Universidade Federal de Minas Gerais (UFMG), propõe a concepção, a
+gestão e a implementação de um protótipo funcional não trivial, percorrendo
+todas as etapas do ciclo de vida de um projeto de engenharia, desde a concepção
+da ideia até a validação do produto final. A proposta pedagógica baseia-se na
+Aprendizagem Baseada em Projetos e emprega, de forma integrada, ferramentas
+formais de Engenharia de Sistemas: análise e gestão de requisitos, mapas
+conceituais, máquinas de estados finitos e gestão ágil de projetos
+\citep{nesio2020laboratorio}.
+
+No semestre 2026/2, o estudo de caso consiste no desenvolvimento de um robô de
+sumô autônomo, que deve competir em um ringue circular, denominado dojô, com o
+objetivo de localizar o oponente e empurrá-lo para fora da área de combate,
+permanecendo dentro dela. O projeto é orientado pelo regulamento da modalidade
+Sumô da Robocore \citep{robocore2008sumo}, que estabelece, para a classe
+Lego/Vex Sumô, massa máxima de 1\,kg, dimensões iniciais limitadas a
+15,2\,cm $\times$ 15,2\,cm e operação obrigatoriamente autônoma, sem qualquer
+comunicação externa, com retardo mínimo de 5 segundos entre o acionamento do
+robô e o início de seu movimento. As partidas duram 3 minutos e são disputadas em até três rodadas. Vence a equipe que conquistar primeiro dois pontos de Yukô (obtidos ao vencer um round). O dojô possui 77\,cm de diâmetro e a linha de borda tem 2,5\,cm de
+largura, sendo o piso de madeira laminada de alta pressão. Essas restrições
+delimitam o escopo técnico do projeto e, consequentemente, o conjunto de
+tarefas a serem planejadas e executadas pela equipe ao longo do semestre.
+
+Um projeto com essa abrangência integra subsistemas mecânico, eletroeletrônico
+e de software, desenvolvidos em paralelo por uma equipe de quatro integrantes e
+sujeitos a um cronograma rígido de entregas parciais. Esse cenário torna
+necessário um mecanismo de acompanhamento que evidencie, a qualquer momento,
+quais atividades estão previstas, quais estão em execução e quais já foram
+concluídas, além de explicitar responsáveis e esforço estimado. Para atender a
+essa necessidade, a equipe adotou o método Kanban, implementado em um quadro
+digital na plataforma Trello.
+
+Este relatório apresenta a organização do projeto do robô de sumô por meio desse
+quadro Kanban. A Seção~\ref{sec:metodologia} descreve a metodologia Kanban e sua
+aplicação ao projeto; a Seção~\ref{sec:quadro} detalha o conteúdo de cada coluna
+do quadro na data de registro; e a Seção~\ref{sec:conclusao} apresenta as
+considerações finais.
+
+\section{Metodologia}
+\label{sec:metodologia}
+
+\subsection{Origem e princípios do Kanban}
+
+O termo \textit{kanban}, de origem japonesa, designa um cartão ou sinal visual e
+foi originalmente concebido como um subsistema do Sistema Toyota de Produção
+(STP), no qual cartões controlam o fluxo de materiais entre as estações de
+trabalho e limitam a produção ao que é efetivamente demandado pela etapa
+seguinte, evitando estoques intermediários \citep{ohno1997sistema}.
+Posteriormente, o conceito foi adaptado ao trabalho do conhecimento e ao
+desenvolvimento de produtos, dando origem ao método Kanban de gestão de fluxo
+de trabalho \citep{anderson2010kanban}.
+
+Diferentemente de metodologias baseadas em iterações de duração fixa, o Kanban
+não prescreve papéis nem ciclos obrigatórios: trata-se de um método evolutivo,
+aplicado sobre o processo já existente da equipe. Segundo a proposta de Kanban
+\citep{anderson2010kanban}, suas práticas fundamentais são visualizar o
+fluxo de trabalho, limitar o trabalho em progresso (\textit{Work in Progress},
+WIP), gerenciar e medir o fluxo, tornar explícitas as políticas do processo e
+promover a melhoria contínua. Na prática, a visualização consiste em representar
+cada atividade como um cartão e cada etapa do processo como uma coluna do
+quadro; o limite de WIP restringe a quantidade de atividades simultaneamente em
+execução; a medição do fluxo acompanha o deslocamento dos cartões para
+identificar gargalos; as políticas do processo definem os critérios de
+movimentação; e a melhoria contínua ajusta incrementalmente o quadro conforme o
+aprendizado da equipe.
+
+Na sua forma canônica, o quadro Kanban é organizado em três colunas (atividades
+a fazer, atividades em desenvolvimento e atividades concluídas) e, no contexto
+do Laboratório de Projeto, é utilizado em conjunto com reuniões periódicas de
+acompanhamento, tal como ocorre no framework Scrum
+\citep{nesio2020laboratorio}. Enquanto o Scrum estrutura o tempo em ciclos e
+cerimônias, o Kanban estrutura o espaço de trabalho e o fluxo contínuo das
+atividades \citep{schwaber2020guia}.
+
+\subsection{Aplicação da metodologia ao projeto}
+
+A equipe implementou o quadro na plataforma Trello, ferramenta gratuita de
+gestão visual de tarefas baseada em listas e cartões
+\citep{atlassian2026trello}, conforme recomendado na apresentação da disciplina
+\citep{freitas2026ele635}. O quadro está disponível publicamente em
+\href{https://trello.com/b/gOB1PkuV/robo-sumo-grupo-d}%
+{https://trello.com/b/gOB1PkuV/robo-sumo-grupo-d} e é apresentado na
+Figura~\ref{fig:kanban-trello}.
+
+O fluxo de trabalho foi representado por quatro colunas. A coluna Backlog reúne
+as tarefas mapeadas de escopo mais amplo, ainda distantes de execução. A coluna
+Tarefas Não Iniciadas contém as atividades já refinadas, prontas para serem
+puxadas conforme a disponibilidade da equipe. A coluna Tarefas Iniciadas
+abriga o trabalho em progresso. A coluna Tarefas Concluídas agrupa as
+atividades finalizadas e validadas.
+
+Cada cartão recebe dois atributos adicionais, implementados como etiquetas do
+Trello. O primeiro é a Atribuição, que classifica a tarefa segundo a frente de
+trabalho à qual ela pertence (Projeto Mecânico, Projeto Elétrico, Software
+(Máquina de Estados) ou Documentação), permitindo filtrar o quadro por área de
+conhecimento e verificar o avanço de cada frente. O segundo é a Complexidade,
+estimativa relativa de esforço atribuída pela equipe segundo a sequência de
+Fibonacci (1, 2, 3, 5, 8 e 13). Essa escala não representa horas de trabalho,
+mas a dificuldade percebida de uma tarefa em relação às demais, o que facilita
+o planejamento sem exigir precisão temporal irreal em atividades ainda pouco
+detalhadas.
+
+Além dessas duas etiquetas, cada cartão pode ter um ou mais integrantes
+atribuídos, conforme a natureza da tarefa. Tarefas que envolvem todos os
+membros do grupo são marcadas como ``Todos Integrantes''.
+
+O quadro é revisado nas reuniões semanais da equipe, ocasião em que os cartões
+são movimentados entre as colunas, novas tarefas identificadas durante os testes
+são incluídas e as estimativas são revistas. O Backlog é, portanto, um artefato
+dinâmico: os resultados dos ensaios de bancada e das revisões de cada entrega
+podem exigir a inclusão, a remoção ou a reorganização de tarefas ao longo do
+semestre.
+
+\section{Quadro Kanban do Projeto}
+\label{sec:quadro}
+
+Esta seção detalha o conteúdo de cada coluna do quadro Kanban na data de
+registro, 13 de setembro de 2026. As tabelas seguem a mesma ordem do fluxo de
+trabalho descrito na Seção~\ref{sec:metodologia}: Backlog, Tarefas Não
+Iniciadas, Tarefas Iniciadas e Tarefas Concluídas.
+
+\subsection{Backlog}
+
+O Backlog concentra as tarefas de escopo mais amplo, ainda distantes de
+execução. A Tabela~\ref{tab:backlog} apresenta a listagem atualizada, com 22
+cartões registrados.
+
+\begingroup
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{xltabular}{\textwidth}{X c l l}
+\caption{Itens do Backlog.}\label{tab:backlog}\\
+\toprule
+\rowcolor{lightgray} Tarefa & Comp. & Atribuição & Responsável \\
+\midrule
+\endfirsthead
+
+\multicolumn{4}{c}{\tablename\ \thetable{} -- continuação}\\
+\toprule
+\rowcolor{lightgray} Tarefa & Comp. & Atribuição & Responsável \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{4}{r}{Continua na próxima página.}\\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+Ajustar centro de massa & 3 & P. Mecânico & Nathan e Felipe \\
+\rowcolor{lightgray} Fixação da eletrônica no chassi & 2 & P. Mecânico & Nathan e Felipe \\
+Instalar chave geral + Seletor de Estratégia de Combate & 3 & P. Mecânico & Nathan \\
+\rowcolor{lightgray} Verificar peso $\leq$1\,kg e gabarito $\leq$15$\times$15\,cm & 1 & P. Mecânico & Felipe \\
+Montagem do chassi (base + laterais + tampa) & 5 & P. Mecânico & Ana \\
+\rowcolor{lightgray} Modelar e testar suportes dos sensores & 3 & P. Mecânico & Luan e Ana \\
+Imprimir rodas em 3D e testar estrutura da roda impressa & 3 & P. Mecânico & Ana \\
+\rowcolor{lightgray} Testar fixação dos motores & 2 & P. Mecânico & Nathan e Felipe \\
+Testar posição dos sensores de detecção & 3 & P. Mecânico & Felipe \\
+\rowcolor{lightgray} Avaliar o CAD 3D Final do Chassi & 3 & P. Mecânico & Ana \\
+Integração completa e teste no dojô & 13 & Software (Máq. Estados) & Todos Integrantes \\
+\rowcolor{lightgray} Módulo de driver de motores (API de movimento) & 5 & Software (Máq. Estados) & Felipe \\
+Recuo de borda por polling de sensor (Blackbook) + manobra de retorno & 8 & Software (Máq. Estados) & Luan \\
+\rowcolor{lightgray} Estratégias de combate (Rush / Scan-and-Target / Flank) & 8 & Software (Máq. Estados) & Luan \\
+Melhorias de sobretensão dos motores (Blackbook) & 5 & Software (Máq. Estados) & Luan \\
+\rowcolor{lightgray} Rotina de espera regulamentar de 5\,s + kill/arming & 3 & Software (Máq. Estados) & Luan \\
+Fusão dos sensores de distância $\rightarrow$ ``onde está o oponente'' & 8 & Software (Máq. Estados) & Luan \\
+\rowcolor{lightgray} Máquina de estados de combate (FSM Moore não-bloqueante) & 13 & Software (Máq. Estados) & Luan \\
+Projetar a ponte de energia (12\,V $\rightarrow$ driver / TPS63070 $\rightarrow$ 3,3\,V) & 8 & P. Elétrico & Nathan \\
+\rowcolor{lightgray} Testar BMS & 5 & P. Elétrico & Nathan \\
+Medir corrente de stall dos motores & 2 & P. Elétrico & Nathan \\
+\rowcolor{lightgray} Montar chicote/placa de integração + teste de continuidade & 8 & P. Elétrico & Nathan \\
+\end{xltabular}
+\endgroup
+
+\subsection{Tarefas Não Iniciadas}
+
+A Tabela~\ref{tab:nao-iniciadas} reúne as atividades já refinadas e prontas para
+execução, que aguardam disponibilidade da equipe para serem puxadas. São 15
+cartões nesta coluna.
+
+\begin{table}[H]
+    \centering
+    \small
+    \renewcommand{\arraystretch}{1.2}
+    \rowcolors{1}{lightgray}{white}
+    \begin{tabularx}{\textwidth}{X c l l}
+        \toprule
+        Tarefa & Complexidade & Atribuição & Responsável \\
+        \midrule
+        Documento Projeto Mecânico & 5 & Documentação & Felipe \\
+        Documento Projeto Elétrico & 5 & Documentação & Nathan \\
+        Documento Máquina de Estados & 5 & Documentação & Luan \\
+        Documento Relatório Técnico & 8 & Documentação & Todos Integrantes \\
+        Documento Mapas Conceituais & 3 & Documentação & Ana \\
+        Documento Análise de Requisitos & 3 & Documentação & Ana \\
+        Resolver encaixe do motor nos limites & 3 & P. Mecânico & Nathan \\
+        Ajuste do STL para Rodas & 3 & P. Mecânico & Nathan e Ana \\
+        Driver dos sensores de borda (leitura + calibração) & 5 & P. Elétrico & Felipe \\
+        Detecção de borda & 8 & Software (Máq. Estados) & Felipe \\
+        Cinemática diferencial das rodas & 8 & Software (Máq. Estados) & Felipe \\
+        Testar Driver Ponte H com os motores & 2 & P. Elétrico & Nathan \\
+        Teste de detecção dos sensores & 3 & P. Elétrico & Felipe \\
+        Driver dos sensores de distância & 5 & P. Elétrico & Felipe \\
+        Montagem da bateria & 3 & P. Elétrico & Nathan \\
+        \bottomrule
+    \end{tabularx}
+    \caption{Tarefas não iniciadas.}
+    \label{tab:nao-iniciadas}
+\end{table}
+
+\subsection{Tarefas Iniciadas}
+
+A Tabela~\ref{tab:iniciadas} apresenta a atividade cujo desenvolvimento já foi
+iniciado pela equipe e que constitui, portanto, o trabalho em progresso do
+projeto.
+
+\begin{table}[H]
+    \centering
+    \small
+    \rowcolors{1}{lightgray}{white}
+    \begin{tabularx}{\textwidth}{X c l l}
+        \toprule
+        Tarefa & Complexidade & Atribuição & Responsável \\
+        \midrule
+        Impressão do chassi & 2 & P. Mecânico & Ana \\
+        \bottomrule
+    \end{tabularx}
+    \caption{Tarefas iniciadas.}
+    \label{tab:iniciadas}
+\end{table}
+
+\subsection{Tarefas Concluídas}
+
+A Tabela~\ref{tab:concluidas} lista a atividade já finalizada e validada pela
+equipe até a data de registro.
+
+\begin{table}[H]
+    \centering
+    \small
+    \rowcolors{1}{lightgray}{white}
+    \begin{tabularx}{\textwidth}{X c l l}
+        \toprule
+        Tarefa & Complexidade & Atribuição & Responsável \\
+        \midrule
+        Escrita do documento Kanban & 1 & Documentação & Luan, Felipe e Ana \\
+        \bottomrule
+    \end{tabularx}
+    \caption{Tarefas concluídas.}
+    \label{tab:concluidas}
+\end{table}
+
+A Figura~\ref{fig:kanban-trello} apresenta o quadro Kanban completo, tal como
+registrado na plataforma Trello.
+
+\begin{figure}[H]
+    \centering
+    \href{https://trello.com/b/gOB1PkuV/robo-sumo-grupo-d}{%
+        \includegraphics[
+            page=1,
+            trim=0cm 0cm 20cm 0cm,
+            clip,
+            width=\linewidth,
+            height=0.88\textheight,
+            keepaspectratio
+        ]{trello-kanbam.pdf}%
+    }
+    \caption{Quadro Kanban do projeto no Trello em 13 de setembro de 2026.
+    Disponível em:
+    \url{https://trello.com/b/gOB1PkuV/robo-sumo-grupo-d}.}
+    \label{fig:kanban-trello}
+\end{figure}
+
+\section{Conclusão}
+\label{sec:conclusao}
+
+O quadro Kanban do projeto foi implementado no Trello e reúne, na data de
+registro, 39 cartões distribuídos entre as colunas de Backlog, Tarefas Não
+Iniciadas, Tarefas Iniciadas e Tarefas Concluídas. A visualização resultante
+permite identificar, em uma única consulta, o que está pendente, o que está em
+execução e o que já foi concluído, além de vincular cada atividade a uma frente
+de trabalho e a uma estimativa de complexidade.
+
+As etiquetas de Atribuição e Complexidade acrescentam duas dimensões de análise
+ao quadro. A primeira vincula cada tarefa à frente de trabalho correspondente,
+o que evidencia o grau de preparo de cada área antes das entregas formais da
+disciplina. A segunda fornece uma estimativa relativa de esforço que, agregada
+por coluna, sinaliza a carga de trabalho ainda pendente. A maior concentração
+de complexidade encontra-se nas atribuições de Software (Máquina de Estados) e
+Projeto Elétrico, o que indica a necessidade de antecipar a aquisição de
+componentes e o desenvolvimento dos drivers de sensores e atuadores para não
+comprometer as entregas do final do semestre.
+
+O registro atual mostra uma concentração de trabalho em execução muito baixa em
+relação ao volume de cartões pendentes: apenas uma tarefa encontra-se em
+andamento e uma foi concluída, enquanto 37 cartões permanecem no Backlog e nas
+Tarefas Não Iniciadas. O aumento controlado do trabalho em progresso,
+respeitando limites de WIP compatíveis com o tamanho da equipe, e a priorização
+dos cartões de maior complexidade são as ações prioritárias para a sequência do
+projeto.
+
+O quadro é um artefato em evolução. Os resultados dos testes de bancada, das
+validações no dojô e das revisões de cada entrega devem realimentar o Backlog,
+gerando novas tarefas e redefinindo prioridades. Esse acompanhamento contínuo
+tende a reduzir o acúmulo de trabalho nas semanas finais do semestre e a
+permitir que o protótipo chegue à competição em conformidade com o regulamento
+da Robocore.
+
+\newpage
+\renewcommand{\refname}{Referências Bibliográficas}
+\addcontentsline{toc}{section}{Referências Bibliográficas}
+\bibliographystyle{unsrtnat}
+\bibliography{referencias}
+\end{document}
