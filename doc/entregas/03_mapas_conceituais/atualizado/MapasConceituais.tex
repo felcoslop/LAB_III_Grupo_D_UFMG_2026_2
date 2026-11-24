@@ -37,7 +37,7 @@
 \textsc{\large Engenharia de Sistemas}\\[1.0cm]
 \textsc{\large Laboratório de Projetos III}\\[1.0cm]
 
-\includegraphics[width=0.4\textwidth]{figuras/Logo_UFMG.pdf}\\[1cm]
+\includegraphics[width=0.4\textwidth]{Logo_UFMG.pdf}\\[1cm]
 
 \textsc{\Large Mapas Conceituais}\\[0.2cm]
 \HRule \\[1.0cm]
@@ -217,7 +217,7 @@ ser consultada no quadro compartilhado da equipe \citep{grupod2026mapas}.
 \centering
 \caption{Mapa conceitual geral do robô de sumô autônomo.}
 \label{fig:geral}
-\includegraphics[width=\linewidth]{figuras/mapa_geral.pdf}
+\includegraphics[width=\linewidth]{mapa_geral.pdf}
 \end{figure}
 \end{landscape}
 
@@ -234,7 +234,7 @@ componentes, deslocar o conjunto sobre o dojô e transferir força ao oponente.
 \centering
 \caption{Mapa conceitual do projeto mecânico.}
 \label{fig:mecanica}
-\includegraphics[width=\textwidth]{figuras/mapa_mecanico.pdf}
+\includegraphics[width=\textwidth]{mapa_mecanico.pdf}
 \end{figure}
 
 A estrutura de suporte corresponde ao chassi LAB3-B, impresso em PLA e
@@ -257,7 +257,7 @@ pertence ao domínio elétrico e aparece em caixa tracejada. A proposição
 acionamento elétrico passa a produzir movimento mecânico.
 
 A estrutura de ataque é composta da rampa frontal, com a ponta da lâmina a
-3\,mm do piso, e das duas placas da rampa, inclinadas a $62^\circ$ do chão e
+0,3\,cm do piso, e das duas placas da rampa, inclinadas a $62^\circ$ do chão e
 abertas em V, a $17^\circ$ para cada lado da frente. A folga reduzida
 favorece a entrada da lâmina por baixo do oponente no contato frontal. As
 placas inclinadas desviam a radiação infravermelha emitida pelos sensores do
@@ -275,7 +275,7 @@ dividido em quatro ramos: alimentação, processamento, acionamento e sensoriame
 \centering
 \caption{Mapa conceitual do projeto elétrico/eletrônico.}
 \label{fig:eletrico}
-\includegraphics[width=\linewidth,height=0.8\textheight,keepaspectratio]{figuras/mapa_eletrico.pdf}
+\includegraphics[width=\linewidth,height=0.8\textheight,keepaspectratio]{mapa_eletrico.pdf}
 \end{figure}
 \end{landscape}
 
@@ -328,7 +328,7 @@ elétrico e mecânico.
 \caption{Mapa conceitual do projeto de software, com o bloco de integrações com
 os projetos elétrico e mecânico.}
 \label{fig:software}
-\includegraphics[width=\linewidth,height=0.88\textheight,keepaspectratio]{figuras/mapa_software.pdf}
+\includegraphics[width=\linewidth,height=0.88\textheight,keepaspectratio]{mapa_software.pdf}
 \end{figure}
 \end{landscape}
 
@@ -425,7 +425,7 @@ Sensores VL53L0X e TCRT5000 & VL53L0X nos sete suportes do chassi e TCRT5000 na 
 ESP32 e \textit{driver} & ESP32 e placa extensora na prateleira, \textit{driver} na base & Processamento e acionamento dos motores & Configuração dos periféricos, comandos de PWM e sentido \\
 \rowcolor{lightgray} Motores JGB37-520 & Acionam as caixas de redução, que transmitem torque às rodas por eixos e acopladores & Acionados pela ponte H em 12\,V & Recebem comandos independentes por canal \\
 Chave DIP e botão de início & Sem representação direta & Ligados aos 3,3\,V, nas entradas do ESP32 & Seleção da estratégia e do rastreio e espera de 5\,s \\
-\rowcolor{lightgray} Rodas e lâmina & Rodas StickyMAX S20 de 32\,mm e lâmina com a ponta a 3\,mm do piso & Sem representação direta & Ajuste de PWM, tempo de manobra e alinhamento antes do ataque \\
+\rowcolor{lightgray} Rodas e lâmina & Rodas StickyMAX S20 de 3,2\,cm e lâmina com a ponta a 0,3\,cm do piso & Sem representação direta & Ajuste de PWM, tempo de manobra e alinhamento antes do ataque \\
 \bottomrule
 \end{tabularx}
 \end{table}

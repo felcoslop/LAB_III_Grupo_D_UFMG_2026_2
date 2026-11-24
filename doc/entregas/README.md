@@ -5,7 +5,7 @@ Os relatórios do Grupo D para a ELE635 Laboratório de Sistemas III, em LaTeX, 
 - `entregue/`: a versão final enviada ao professor, já com as correções pedidas por ele quando houve. O `.tex` está exatamente como saiu do Overleaf, com as figuras e a bibliografia nos mesmos caminhos, e o PDF foi compilado a partir dele.
 - `atualizado/`: a revisão de 24/11/2026, com o texto e as tabelas acertados ao projeto final (firmware com o rastreio na DIP 4, chave DIP com 0000 e 1111, chassi LAB3-B e pinagem da montagem final). As figuras possíveis de refazer foram refeitas; as demais (Trello, SysML, Fritzing e parte dos desenhos do mecânico) ficaram como entregues, com uma nota da revisão embaixo dizendo o que mudou.
 
-O relatório final do projeto vai na pasta `07_relatorio_final/` e parte das versões `atualizado/`.
+O relatório final do projeto vai na pasta [`07_relatorio_final/`](07_relatorio_final/README.md), que já reúne as diretrizes do professor, o contexto do projeto final seção por seção, o esqueleto em LaTeX e a bibliografia única, e parte das versões `atualizado/`.
 
 | Pasta | Entrega | Prazo no cronograma | Versão final entregue | PDF entregue | PDF atualizado |
 |---|---|---|---|---|---|
@@ -15,7 +15,7 @@ O relatório final do projeto vai na pasta `07_relatorio_final/` e parte das ver
 | [`04_projeto_mecanico`](04_projeto_mecanico/) | Projeto de engenharia: mecânica | 04/10/2026 | versão de 18/10 | [projeto_mecanico.pdf](04_projeto_mecanico/entregue/projeto_mecanico.pdf) | [projeto_mecanico.pdf](04_projeto_mecanico/atualizado/projeto_mecanico.pdf) |
 | [`05_projeto_eletrico`](05_projeto_eletrico/) | Projeto de engenharia: elétrica e eletrônica | 11/10/2026 | versão de 11/10 | [projeto_eletrico.pdf](05_projeto_eletrico/entregue/projeto_eletrico.pdf) | [projeto_eletrico.pdf](05_projeto_eletrico/atualizado/projeto_eletrico.pdf) |
 | [`06_maquinas_de_estados`](06_maquinas_de_estados/) | Máquinas de estado | 08/11/2026 | corrigida, de 15/11 | [maquinas_de_estado_CORRIGIDO.pdf](06_maquinas_de_estados/entregue/maquinas_de_estado_CORRIGIDO.pdf) | [maquinas_de_estado.pdf](06_maquinas_de_estados/atualizado/maquinas_de_estado.pdf) |
-| [`07_relatorio_final`](07_relatorio_final/) | Relatório final do projeto | fim do semestre | em preparação | | |
+| [`07_relatorio_final`](07_relatorio_final/) | Relatório final do projeto | a confirmar com o professor | em preparação: diretrizes, contexto do projeto, esqueleto em LaTeX e bibliografia única prontos | | |
 
 As demonstrações (parte elétrica e chassi em 27/10, modo autônomo em 17/11 e protótipos em 01/12) não têm relatório e ficam fora desta pasta. O README de cada entrega lista os arquivos, o que mudou na versão atualizada e as figuras que ficaram como entregues.
 
@@ -55,6 +55,6 @@ O zip do Overleaf (24/11/2026) trazia versões anteriores e arquivos sem uso, su
 
 - Mapas conceituais: redesenhados no Excalidraw, com a mesma estrutura, as mesmas cores e a mesma fonte dos mapas entregues. Os arquivos `.excalidraw` ficam em `03_mapas_conceituais/atualizado/fontes/` e abrem no [excalidraw.com](https://excalidraw.com) pelo menu Abrir.
 - Diagramas das máquinas de estados: saem dos diagramas Mermaid da seção [Máquina de estados](../../README.md#máquina-de-estados) do README, com o tema `neutral` e o layout `elk`, os mesmos dos diagramas entregues.
-- Projeto mecânico: vistas cotadas do robô montado e do chassi (as mesmas `doc/img/cad_*.png` do README) e desenhos novos da base, da placa da rampa e da lateral do LAB3-B, gerados das malhas de `cad/stl/`.
+- Projeto mecânico: vistas cotadas do robô montado e do chassi (as mesmas `doc/img/cad_*.png` do README, com as cotas em centímetros) e desenhos novos da base, da placa da rampa e da lateral do LAB3-B, gerados das malhas de `cad/stl/`.
 
-Os scripts que geram essas figuras ficam em `ferramentas/entregas/`, no branch `dev`.
+Os scripts que geram essas figuras ficam em [`ferramentas/entregas/`](../../ferramentas/entregas/README.md).

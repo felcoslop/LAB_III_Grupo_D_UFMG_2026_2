@@ -38,7 +38,7 @@
 \textsc{\large Engenharia de Sistemas}\\[1.0cm]
 \textsc{\large Laboratório de Projetos III}\\[1.0cm]
 
-\includegraphics[width=0.4\textwidth]{figuras/Logo_UFMG.pdf}\\[1cm]
+\includegraphics[width=0.4\textwidth]{Logo_UFMG.pdf}\\[1cm]
 
 \textsc{\Large Análise de Requisitos}\\[0.2cm]
 \HRule \\[1.0cm]
@@ -130,7 +130,7 @@ arquitetura e os componentes adquiridos. No projeto final, esses componentes sã
 a placa ESP32 DevKit V1, com o módulo ESP32-WROOM-32D, sobre uma placa extensora
 de 30 pinos, sete sensores VL53L0X, quatro módulos TCRT5000 com comparador
 LM393, lidos pela saída analógica, o módulo HW-956 de ponte H dupla de 10\,A,
-dois motorredutores JGB37-520 de 319\,rpm com pneus StickyMAX S20 de 32\,mm, um
+dois motorredutores JGB37-520 de 319\,rpm com pneus StickyMAX S20 de 3,2\,cm, um
 pack 3S com BMS de 20\,A para os motores e uma célula 18650 com o conversor
 TPS63070 para a lógica. A documentação técnica desses componentes é fonte secundária dos requisitos de
 performance e de interface, por fixar os limites elétricos de operação.
@@ -225,9 +225,9 @@ RRF07 & Designar operador treinado para posicionar e acionar o robô, deixar a �
 \endgroup
 
 A latência do \texttt{RP01} decorre da cinemática do robô: à rotação nominal de
-319\,rpm do JGB37-520, com os pneus StickyMAX S20 de 32\,mm de diâmetro, a
+319\,rpm do JGB37-520, com os pneus StickyMAX S20 de 3,2\,cm de diâmetro, a
 velocidade máxima teórica é de cerca de 0,53\,m/s, o que corresponde a cerca de
-11\,mm percorridos em 20\,ms, valor inferior à largura da faixa de borda. No
+1,1\,cm percorridos em 20\,ms, valor inferior à largura da faixa de borda. No
 firmware final, a borda é lida a cada volta do laço principal, de cerca de 1\,ms,
 e o valor de 20\,ms continua pendente de confirmação por ensaio.
 
@@ -263,7 +263,7 @@ categorias da Tabela~\ref{tab:req}.
         width=\linewidth,
         height=0.80\textwidth,
         keepaspectratio
-    ]{figuras/diagrama_requisitos_funcionais_corrigido.pdf}
+    ]{diagrama_requisitos_funcionais_corrigido.pdf}
     \caption{Diagrama de requisitos funcionais em SysML,
     com indicação às fontes.}
     \label{fig:diagrama-funcionais}
@@ -281,7 +281,7 @@ categorias da Tabela~\ref{tab:req}.
         width=\linewidth,
         height=0.80\textwidth,
         keepaspectratio
-    ]{figuras/diagrama_requisitos_nao_funcionais_corrigido.pdf}
+    ]{diagrama_requisitos_nao_funcionais_corrigido.pdf}
     \caption{Diagrama de requisitos não funcionais em SysML,
     com indicação às fontes.}
     \label{fig:diagrama-nao-funcionais}
@@ -354,7 +354,7 @@ positivos introduz atraso e pode comprometer a latência do recuo, de modo que
 ambos só se fecham após ensaio conjunto. O segundo são os valores marcados com
 \texttt{[TBD]} e \texttt{[TBR]}, que dependem de ensaios, como a medição da
 corrente de partida dos motores; o diâmetro das rodas, antes pendente, ficou
-definido em 32\,mm. O terceiro é o encadeamento entre as frentes
+definido em 3,2\,cm. O terceiro é o encadeamento entre as frentes
 de trabalho, em que o gabarito dimensional condiciona o posicionamento dos
 sensores e este condiciona a lógica de fusão em software. Como requisitos são
 iterativos, o conjunto será revisado a cada \textit{sprint} e as alterações

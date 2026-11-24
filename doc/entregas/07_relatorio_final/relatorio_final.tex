@@ -1,0 +1,165 @@
+% Relatório final do projeto (ELE635 Laboratório de Projetos III, 2026/2, Grupo D).
+% Esqueleto com a estrutura pedida pelo professor (apresentação da disciplina, slide "Relatório Final do
+% Projeto"). Os comentários de cada seção apontam as fontes no repositório; o contexto completo, com os
+% números, está no contexto_projeto.md desta pasta. As figuras usadas vão para esta pasta, ao lado do .tex.
+% Regras: sem primeira pessoa, sem travessão, sem "através de", sem "-se" e sem ênclise, nenhuma frase
+% começando com verbo, citação no fim da frase, parágrafo de introdução antes da primeira subseção, medidas
+% em centímetros com vírgula, um componente por figura, título em cima e fonte embaixo, cabeçalho das
+% tabelas em negrito.
+\documentclass[12pt]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[portuguese]{babel}
+
+\usepackage{newtxtext}
+\usepackage{amsmath}
+\usepackage{newtxmath}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xltabular}
+\usepackage{pdflscape}
+\usepackage{rotating}
+\usepackage[table]{xcolor}
+\definecolor{lightgray}{gray}{0.9}
+\usepackage{microtype}
+\usepackage[labelsep=colon]{caption}
+\usepackage[numbers]{natbib}
+\usepackage{xurl}
+\usepackage[colorlinks=true, urlcolor=blue, linkcolor=black, citecolor=black]{hyperref}
+
+\newcommand{\fonte}[1]{\par\vspace{0.2cm}{\small Fonte: #1}}
+\newcommand{\cn}[1]{\texttt{#1}}
+\setlength{\emergencystretch}{3em}
+
+\begin{document}
+
+\begin{titlepage}
+\newcommand{\HRule}{\rule{\linewidth}{0.5mm}}
+\center
+
+\textsc{\Large Universidade Federal de Minas Gerais}\\[0.2cm]
+\textsc{\large Engenharia de Sistemas}\\[1.0cm]
+\textsc{\large Laboratório de Projetos III}\\[1.0cm]
+
+\includegraphics[width=0.4\textwidth]{Logo_UFMG.pdf}\\[1cm]
+
+\textsc{\Large Relatório Final do Projeto}\\[0.2cm]
+\textsc{\large Robô de sumô autônomo de 1\,kg}\\[0.2cm]
+\HRule \\[1.0cm]
+
+\textsc{\large Grupo D}\\[1.0cm]
+\flushleft \Large
+Ana Amantea Leal Marques Afonso 2022055599\\
+Felipe Costa Lopes 2018019648\\
+Luan Borges Teodoro Reis Sena 2023060510\\
+Nathan Caldeira Silva Ramos 2020098940\\[2cm]
+
+\center {\today}\\[2cm]
+
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% =============================================================================
+\section{Introdução}
+\label{sec:introducao}
+% =============================================================================
+% Parágrafo de introdução da seção antes da 1.1.
+% Fontes: introduções de ../01_kanban/atualizado/Kanban.tex, ../02_analise_de_requisitos/atualizado/AnaliseRequisitos.tex
+% e ../04_projeto_mecanico/atualizado/projeto_mecanico.tex; contexto_projeto.md, seção 1.
+
+\subsection{Motivação}
+\label{sec:motivacao}
+% Competição de sumô da classe Lego/Vex (robocore2008sumo), metodologia da disciplina (nesio2020laboratorio).
+
+\subsection{Impactos da robotização na sociedade}
+\label{sec:impactos}
+% Pendente: pesquisa da equipe, com referências novas no referencias.bib.
+
+\subsection{Objetivos gerais e específicos}
+\label{sec:objetivos}
+% Objetivo geral e específicos: contexto_projeto.md, seção 1; requisitos RF01 a RF12.
+
+% =============================================================================
+\section{Trabalhos relacionados}
+\label{sec:trabalhos}
+% =============================================================================
+% dede2020blackbook, nesio2020laboratorio, thrun2005probabilistic; candidatos a conferir no contexto_projeto.md, seção 2.
+
+% =============================================================================
+\section{Descrição do projeto}
+\label{sec:descricao}
+% =============================================================================
+% Parágrafo de introdução da seção antes da 3.1.
+
+\subsection{Análise e gestão de requisitos}
+\label{sec:requisitos}
+% Fonte: ../02_analise_de_requisitos/atualizado/AnaliseRequisitos.tex (tabela dos 37 requisitos, rastreabilidade)
+% e ../01_kanban/atualizado/Kanban.tex (gestão). Figuras: diagrama_requisitos_funcionais_corrigido.pdf,
+% diagrama_requisitos_nao_funcionais_corrigido.pdf e trello-kanban.pdf.
+
+\subsection{Mapas conceituais}
+\label{sec:mapas}
+% Fonte: ../03_mapas_conceituais/atualizado/MapasConceituais.tex. Figuras: mapa_geral.pdf, mapa_mecanico.pdf,
+% mapa_eletrico.pdf e mapa_software.pdf.
+
+\subsection{Máquinas de estados}
+\label{sec:maquinas}
+% Fonte: ../06_maquinas_de_estados/atualizado/maquinas_de_estado.tex (quíntupla, alfabeto, tabelas de transição,
+% chave DIP e rastreio) e README, seção Máquina de estados. Figuras: diagrama_rush.pdf, diagrama_flank.pdf,
+% diagrama_fanout.pdf, diagrama_rastreio.pdf e estrategia_*.pdf.
+
+% =============================================================================
+\section{Projetos de Engenharia}
+\label{sec:projetos}
+% =============================================================================
+% Parágrafo de introdução da seção antes da 4.1.
+
+\subsection{Mecânica}
+\label{sec:mecanica}
+% Fonte: ../04_projeto_mecanico/atualizado/projeto_mecanico.tex (seção Chassi final LAB3-B) e cad/README.md.
+% Figuras: cad_montado_iso.png, cad_chassi_iso.png, cad_topo.png, cad_lateral.png, cad_frente.png (cotas em cm),
+% lab3b_base.png, lab3b_frente.png, lab3b_lateral.png e peca_*.pdf.
+
+\subsection{Elétrica e eletrônica}
+\label{sec:eletrica}
+% Fonte: ../05_projeto_eletrico/atualizado/projeto_eletrico.tex (componentes, pinagem e montagem final) e README,
+% seções Hardware e Ligações e montagem. Figuras: SUMO_Esquematico.pdf e SUMO_bb.pdf, com a nota das diferenças.
+
+% =============================================================================
+\section{Implementação do protótipo}
+\label{sec:implementacao}
+% =============================================================================
+% Fonte: README, seções Como o robô luta, Cinemática das rodas, Uso e Arquitetura e código; firmware/sumo_esp32/
+% e painel/. Figuras: painel_demo.jpg e radar_*.jpg (doc/img), fotos do robô montado (pendente).
+
+% =============================================================================
+\section{Validação experimental e resultados}
+\label{sec:validacao}
+% =============================================================================
+% Fonte: teste/README.md (testes no computador e lutas simuladas) e testes no dojô citados no README.
+% Pendente: demonstrações de 27/10, 17/11 e 01/12 e competição de 01/12.
+
+% =============================================================================
+\section{Discussão e conclusões}
+\label{sec:conclusao}
+% =============================================================================
+% Parágrafo de discussão e conclusões antes da 7.1.
+
+\subsection{Lições aprendidas}
+\label{sec:licoes}
+% contexto_projeto.md, seção 7.
+
+\newpage
+\renewcommand{\refname}{Bibliografia}
+\addcontentsline{toc}{section}{Bibliografia}
+\bibliographystyle{unsrtnat}
+\bibliography{referencias}
+
+\end{document}

@@ -5,7 +5,7 @@ Prazo no cronograma: 08/11/2026. Versão final entregue: `maquinas_de_estado_COR
 | Pasta | Arquivos |
 |---|---|
 | `entregue/` | `maquinas_de_estado_CORRIGIDO.tex` (sem alteração), `diagrama_rush.pdf`, `diagrama_flank.pdf`, `diagrama_fanout.pdf`, `state_machines/estrategia_*.pdf`, `state_machines/references.bib`, `imgs/0_default/Logo_UFMG.pdf` e o PDF compilado, [`maquinas_de_estado_CORRIGIDO.pdf`](entregue/maquinas_de_estado_CORRIGIDO.pdf) |
-| `atualizado/` | `maquinas_de_estado.tex`, `figuras/` (logo, os quatro diagramas novos e as três ilustrações), `referencias.bib` e o PDF compilado, [`maquinas_de_estado.pdf`](atualizado/maquinas_de_estado.pdf) |
+| `atualizado/` | `maquinas_de_estado.tex`, as figuras ao lado dele (logo, os quatro diagramas novos e as três ilustrações), `referencias.bib` e o PDF compilado, [`maquinas_de_estado.pdf`](atualizado/maquinas_de_estado.pdf) |
 
 ## O que mudou na versão atualizada
 

@@ -36,7 +36,7 @@
 \textsc{\large Engenharia de Sistemas}\\[1.0cm]
 \textsc{\large Laboratório de Projetos III}\\[1.0cm]
 
-\includegraphics[width=0.4\textwidth]{figuras/Logo_UFMG.pdf}\\[1cm]
+\includegraphics[width=0.4\textwidth]{Logo_UFMG.pdf}\\[1cm]
 
 \textsc{\Large Projeto Elétrico}\\[0.2cm]
 \HRule \\[1.0cm]
@@ -269,13 +269,13 @@ ESP32 DevKit V1 (ESP32-WROOM-32D, 30 pinos) & 1 & controle, com dois núcleos e 
 Placa extensora do ESP32 de 30 pinos & 1 & recebe o ESP32 e oferece um trio S, V e G por GPIO, no lugar da protoboard \\
 VL53L0X (CJVL53L0X V2) & 7 & distância até o oponente: LE, FE, FC, FD, LD, TE e TD \\
 TCRT5000 com comparador LM393 & 4 & faixa branca da borda, lida pela saída analógica A0 \\
-Motorredutor JGB37-520, 12\,V, 319\,rpm & 2 & tração, com pneus StickyMAX S20 de 32\,mm \\
+Motorredutor JGB37-520, 12\,V, 319\,rpm & 2 & tração, com pneus StickyMAX S20 de 3,2\,cm \\
 Células 18650 LG 3200 com BMS 3S de 20\,A & 3 e 1 & bateria 3S dos motores, ligada à ponte H \\
 Célula 18650 da lógica & 1 & alimenta o ESP32 e os sensores pelo TPS63070 \\
 Conversor TPS63070 (saída de 3,3\,V) & 1 & 3,3\,V da lógica, ligados aos pinos V e G da extensora \\
 Chave liga/desliga KCD1 & 1 & liga e desliga só a célula da lógica \\
 Ponte H HW-956, 10\,A, 3 a 18\,V & 1 & ponte H de MOSFET dos dois motores, com PWM de até 2\,kHz \\
-Botão de início de 12\,mm $\times$ 12\,mm & 1 & partida, entre o GPIO 2 e os 3,3\,V, sem resistor \\
+Botão de início de 1,2\,cm $\times$ 1,2\,cm & 1 & partida, entre o GPIO 2 e os 3,3\,V, sem resistor \\
 Chave DIP de quatro vias & 1 & estratégia (vias 1 a 3) e rastreio (via 4) \\
 Jumper fêmea-fêmea & 38 & sensores, ponte H e emendas do barramento I\textsuperscript{2}C \\
 Fio soldado com ponta fêmea & 25 & emendas de SDA e SCL, chave DIP, conversor e botão \\
@@ -299,7 +299,7 @@ atravessar os pinos do microcontrolador.
 \centering
 \caption{Esquema elétrico do robô de sumô.}
 \label{fig:esquema_eletrico}
-\includegraphics[width=\textwidth]{figuras/SUMO_Esquematico.pdf}
+\includegraphics[width=\textwidth]{SUMO_Esquematico.pdf}
 \fonte{Elaborado pelos autores (2026).}
 \par\medskip
 \begin{minipage}{0.95\linewidth}\footnotesize
@@ -599,7 +599,7 @@ alimentação da ponte H são soldados nos bornes e terminais.
 \centering
 \caption{Representação das conexões do subsistema elétrico e eletrônico.}
 \label{fig:montagem_eletrica}
-\includegraphics[width=\textwidth]{figuras/SUMO_bb.pdf}
+\includegraphics[width=\textwidth]{SUMO_bb.pdf}
 \fonte{Elaborado pelos autores (2026).}
 \par\medskip
 \begin{minipage}{0.95\linewidth}\footnotesize

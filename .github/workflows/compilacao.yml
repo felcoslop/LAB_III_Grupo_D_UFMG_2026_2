@@ -15,10 +15,9 @@
 # (site/combate.html) e a da montagem (site/montagem.html) foram gerados a partir do código
 # atual e de que a página do simulador (site) usa as mesmas constantes do config.h. Mais um
 # job roda o simulador de combate com a física do MuJoCo (empurrão frente a frente e uma bateria).
-# O mesmo arquivo vale nos dois branches (README, seção Branches e pastas). As pastas teste/, site/ e ferramentas/ ficam só no
-# dev, então na main (push na main e pull request para ela) roda só a compilação do firmware e os outros jobs aparecem
-# como pulados; no dev, e em pull request para o dev ou empilhado sobre outro, roda tudo. Quando o CI de um push no dev
-# termina verde, o pages.yml (na main) publica as páginas do dev.
+# O mesmo arquivo vale nos dois branches (README, seção Branches e pastas). Desde 24/11/2026 a main e o dev têm a mesma
+# árvore, com teste/, site/ e ferramentas/, e todos os jobs rodam nos dois. Quando o CI de um push termina verde, o
+# pages.yml publica as páginas.
 name: Compilação
 
 on:
@@ -100,8 +99,6 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   testes:
-    # só no dev: na main não existem as pastas teste/, site/ e ferramentas/
-    if: github.ref_name != 'main' && github.base_ref != 'main'
     name: Testes no computador (cinemática, estados, localização e motores)
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -229,8 +226,6 @@ jobs:
           done
 
   lutas:
-    # só no dev: na main não existem as pastas teste/, site/ e ferramentas/
-    if: github.ref_name != 'main' && github.base_ref != 'main'
     name: Lutas simuladas (software in the loop)
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -424,8 +419,6 @@ jobs:
             lutas_fe126.csv
 
   combate:
-    # só no dev: na main não existem as pastas teste/, site/ e ferramentas/
-    if: github.ref_name != 'main' && github.base_ref != 'main'
     name: Combate com dois firmwares (software in the loop)
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -464,8 +457,6 @@ jobs:
           }
 
   combate-mujoco:
-    # só no dev: na main não existem as pastas teste/, site/ e ferramentas/
-    if: github.ref_name != 'main' && github.base_ref != 'main'
     name: Combate com a física do MuJoCo
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -502,8 +493,6 @@ jobs:
           path: combate_mj.csv
 
   painel-navegador:
-    # só no dev: na main não existem as pastas teste/, site/ e ferramentas/
-    if: github.ref_name != 'main' && github.base_ref != 'main'
     name: Painel no navegador (WiFi contra o robô de mentira)
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -543,8 +532,6 @@ jobs:
           exit "$falhou"
 
   painel:
-    # só no dev: na main não existem as pastas teste/, site/ e ferramentas/
-    if: github.ref_name != 'main' && github.base_ref != 'main'
     name: Painel e página do simulador
     runs-on: ubuntu-latest
     timeout-minutes: 5

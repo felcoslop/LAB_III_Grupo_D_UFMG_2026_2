@@ -5,7 +5,7 @@ Prazo no cronograma: 11/10/2026. Versão final entregue: `projeto_eletrico.tex` 
 | Pasta | Arquivos |
 |---|---|
 | `entregue/` | `projeto_eletrico.tex` (sem alteração), `SUMO_Esquemático.pdf`, `SUMO_bb.pdf`, `ProjetoEletrico/references.bib`, `imgs/0_default/Logo_UFMG.pdf` e o PDF compilado, [`projeto_eletrico.pdf`](entregue/projeto_eletrico.pdf) |
-| `atualizado/` | `projeto_eletrico.tex`, `figuras/` (logo, `SUMO_Esquematico.pdf` e `SUMO_bb.pdf`), `referencias.bib` e o PDF compilado, [`projeto_eletrico.pdf`](atualizado/projeto_eletrico.pdf) |
+| `atualizado/` | `projeto_eletrico.tex`, as figuras ao lado dele (logo, `SUMO_Esquematico.pdf` e `SUMO_bb.pdf`), `referencias.bib` e o PDF compilado, [`projeto_eletrico.pdf`](atualizado/projeto_eletrico.pdf) |
 
 ## O que mudou na versão atualizada
 
