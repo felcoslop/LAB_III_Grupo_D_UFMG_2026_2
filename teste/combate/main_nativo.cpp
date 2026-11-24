@@ -19,6 +19,12 @@
 //   -n GRAUS    desvio do rumo na largada, o quanto o operador desalinha o robô (padrão 1,7 graus)
 //   -q MIN,MAX  distância das três pessoas (dois operadores e o juiz) à borda do dojô, em metros (padrão 0.9,1.3)
 //   -F FISICA   simples (padrão, contas à mão do fisica.cpp) ou mujoco (precisa de MUJOCO=1 no compila.sh)
+//   -M KG       massa do adversário (padrão 0,98); -W KG massa do Grupo D
+//   -k MAT      corpo do adversário: pla (padrão) ou mdf (chapa de MDF)
+//   -c mdf      cor do adversário: MDF cru (refletância 0,45), conta como claro
+//   -f MM       bandeiras laterais do adversário, abertas na largada (mm a mais por lado); -g MM o mesmo no Grupo D
+//   -d BITS     chave DIP crua do Grupo D (0 a 15, bit 0 = DIP 1 ... bit 3 = DIP 4); -D BITS o mesmo no adversário
+//               (com DIP4_FUNCAO 1, 0 e 15 ligam o perfil escuro; a via 4 liga o rastreio)
 //   -r ARQ      grava o rastro da luta em JSON (um quadro a cada 20 ms)
 //   -v          mostra o Log dos dois firmwares
 // Saída: uma linha CSV com o resultado (cabeçalho com -H).
@@ -50,7 +56,14 @@ int main(int argc, char** argv) {
     if (a == "-s") c.semente = (uint32_t)atol(prox());
     else if (a == "-a") c.estrA = std::max(0, estrategia(prox()));
     else if (a == "-b") c.estrB = estrategia(prox());
-    else if (a == "-c") c.brancoB = !strcmp(prox(), "branco");
+    else if (a == "-c") { const char* v = prox(); c.brancoB = !strcmp(v, "branco") || !strcmp(v, "mdf"); if (!strcmp(v, "mdf")) c.reflB = 0.45; }
+    else if (a == "-M") c.massaB = atof(prox());
+    else if (a == "-W") c.massaA = atof(prox());
+    else if (a == "-k") c.materialB = !strcmp(prox(), "mdf");
+    else if (a == "-f") c.bandeiraB = atof(prox());
+    else if (a == "-g") c.bandeiraA = atof(prox());
+    else if (a == "-d") c.dipA = atoi(prox());
+    else if (a == "-D") c.dipB = atoi(prox());
     else if (a == "-C") c.brancoA = !strcmp(prox(), "branco");
     else if (a == "-m") { int m = atoi(prox()); c.rpmB = m == 319 || m == 600 ? m : 1000; }
     else if (a == "-p") c.posA = atoi(prox());
@@ -91,17 +104,21 @@ int main(int argc, char** argv) {
     if (!segue) break;
   }
   FwLeitura lb; leFirmware(1, lb); estB = lb.estrategia;
+  FwLeitura la; leFirmware(0, la); int estA = la.estrategia;
   const Resultado& R = resultado();
   const Estatistica& E = estatistica();
   if (f) {
-    fprintf(f, "\n],\"vencedor\":%d,\"motivo\":\"%s\",\"tempo\":%.2f,\"liberado\":%.3f,\"estados\":[", R.vencedor,
+    fprintf(f, "\n],\"config\":{\"semente\":%u,\"dipA\":%d,\"dipB\":%d,\"massaA\":%.3f,\"massaB\":%.3f,\"materialB\":%d,\"bandeiraA\":%.0f,\"bandeiraB\":%.0f,\"rpmB\":%d,\"brancoB\":%d,\"reflB\":%.2f},",
+            c.semente, c.dipA, c.dipB, c.massaA > 0 ? c.massaA : c.massa, c.massaB > 0 ? c.massaB : c.massa, c.materialB, c.bandeiraA,
+            c.bandeiraB, c.rpmB, c.brancoB ? 1 : 0, c.reflB);
+    fprintf(f, "\"vencedor\":%d,\"motivo\":\"%s\",\"tempo\":%.2f,\"liberado\":%.3f,\"estados\":[", R.vencedor,
             nomeMotivo(R.motivo), R.tempo, tLiberado());
     for (int k = 0; k < api(0).nEstados(); k++) fprintf(f, "%s\"%s\"", k ? "," : "", api(0).nomeEstado(k));
     fprintf(f, "]}\n");
     fclose(f);
   }
   static const char* EST[] = {"rush", "flank", "fanout"};
-  printf("%u,%s,%s,%s,%d,%d,%d,%.2f,%.2f,%.2f,%.2f,%.1f,%.1f,%d,%d,%.2f,%.1f,%d,%d,%d,%d\n", c.semente, EST[c.estrA],
+  printf("%u,%s,%s,%s,%d,%d,%d,%.2f,%.2f,%.2f,%.2f,%.1f,%.1f,%d,%d,%.2f,%.1f,%d,%d,%d,%d\n", c.semente, EST[estA < 0 || estA > 2 ? c.estrA : estA],
          EST[estB < 0 ? 0 : estB], c.brancoB ? "branco" : "preto", c.rpmB, R.vencedor, R.motivo, R.tempo,
          E.tContato, E.tLevantado[0], E.tLevantado[1], E.aquecMax[0], E.aquecMax[1], E.destravas[0], E.destravas[1],
          E.tPrimContato, E.fMaxContato, E.jeito[0], E.jeito[1], E.manobras[0], E.manobras[1]);
