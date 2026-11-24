@@ -1,7 +1,8 @@
-# Montagem 3D: modelos, fios e espaço no chassi do editor v11
+# Montagem 3D: modelos, fios e espaço no chassi de dois andares
 
-Esta pasta guarda o modelo 3D do robô montado no chassi de dois andares do editor 3D v11 (STL do
-grupo, outubro de 2026), com cada componente e cada fio, e a conferência de espaço nesse chassi. O
+Esta pasta guarda o modelo 3D do robô montado no chassi de dois andares: desde 24/11/2026 a base, a rampa e as
+laterais são as do chassi final LAB3-B (`ferramentas/entregas/pecas/lab3b_paginas.py`), e o resto vem do editor 3D v11
+(STL do grupo, outubro de 2026), com cada componente e cada fio, e a conferência de espaço nesse chassi. O
 CAD do robô fica em `cad/stl/` (veja `cad/README.md`): o chassi LAB3-B de 16/11, com a base, a rampa,
 as laterais e os suportes de sensor, e as demais peças do STEP final de 20/10. Desde 29/10 o
 `config.h` usa as posições do STEP de 20/10: suportes próprios (`SS_*`), o LE
