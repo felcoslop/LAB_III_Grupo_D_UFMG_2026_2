@@ -840,11 +840,21 @@ inline Ajustes& ajustes() {
 #define PINO_DIP3         32     // antes no GPIO 2, que agora é o botão de início
 #define PINO_DIP4         15
 #define DIP_DEBOUNCE_MS   30
-// O que a DIP 4 liga (pedido do Felipe, 17/11):
-//   1 = RASTREIO, o ataque sem pulso cego (seção "Rastreio", mais abaixo). Com a DIP 4 desligada o robô luta exatamente
-//       como antes, com o perfil de oponente claro; o perfil escuro sai pelo comando "perfil escuro" do terminal ou do
-//       painel (vale até desligar o robô).
-//   0 = perfil de oponente escuro, como até 17/11; o rastreio fica só no comando "rastreio 1".
+// O que a DIP 4 liga (pedido do Felipe, 17/11, e as combinações 0000 e 1111 de 24/11):
+//   1 = RASTREIO, o ataque sem pulso cego (seção "Rastreio", mais abaixo). O perfil de oponente escuro sai pela chave
+//       toda para baixo ou toda para cima, ou pelo comando "perfil escuro" (vale até desligar o robô):
+//         DIP 1234   estratégia   perfil   ataque
+//         0000       Rush         escuro   de sempre (pulso)
+//         1000       Rush         claro    de sempre
+//         0100       Flank        claro    de sempre
+//         0010       Fan out      claro    de sempre
+//         x..1       a das vias   claro    rastreio (1001 Rush, 0101 Flank, 0011 Fan out, 0001 Rush)
+//         1111       Rush         escuro   rastreio
+//       Fora de 0000 e 1111, mais de uma estratégia ligada vale a de menor número, com aviso no terminal.
+//       A DIP 1 (GPIO 12) precisa estar para baixo na hora de ligar o ESP32: para usar 1000, 1001 ou 1111, a DIP 1
+//       sobe depois de ligar, antes do botão de início.
+//   0 = perfil de oponente escuro na DIP 4, como até 17/11 (0000 é Rush claro); o rastreio fica só no comando
+//       "rastreio 1".
 #ifndef DIP4_FUNCAO
 #define DIP4_FUNCAO       1
 #endif

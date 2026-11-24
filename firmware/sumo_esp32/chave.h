@@ -1,6 +1,8 @@
 // chave.h
 // Chave DIP de 4 vias da placa (GPIOs 12, 14, 32 e 15): as vias 1 a 3 escolhem a estratégia e a
-// via 4 liga o rastreio (DIP4_FUNCAO 1) ou o perfil de oponente escuro (DIP4_FUNCAO 0). A leitura
+// via 4 liga o rastreio (DIP4_FUNCAO 1) ou o perfil de oponente escuro (DIP4_FUNCAO 0). Com
+// DIP4_FUNCAO 1, a chave toda para baixo (0000) e toda para cima (1111) ligam também o perfil
+// escuro, as duas com o Rush (tabela no config.h). A leitura
 // passa por um filtro de 30 ms contra trepidação, e os comandos "estrategia", "perfil" e "rastreio"
 // do terminal podem passar por cima da chave para testes na bancada.
 #pragma once
