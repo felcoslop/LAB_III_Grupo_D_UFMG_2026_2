@@ -1,0 +1,709 @@
+\documentclass[12pt]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[portuguese]{babel}
+
+\usepackage{newtxtext}
+\usepackage{amsmath}
+\usepackage{newtxmath}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xltabular}
+\usepackage{pdflscape}
+\usepackage{rotating}
+\usepackage[table]{xcolor}
+\definecolor{lightgray}{gray}{0.9}
+\usepackage{microtype}
+\usepackage[labelsep=colon]{caption}
+\usepackage[numbers]{natbib}
+\usepackage{xurl}
+\usepackage[colorlinks=true, urlcolor=blue, linkcolor=black, citecolor=black]{hyperref}
+
+\newcommand{\fonte}[1]{\par\vspace{0.2cm}{\small Fonte: #1}}
+\newcommand{\cn}[1]{\texttt{#1}}
+% Folga nos espaços entre palavras: evita linhas que passam da margem com nomes longos de estados.
+\setlength{\emergencystretch}{3em}
+\usepackage{tikz}
+\usetikzlibrary{automata, positioning, arrows.meta}
+
+\tikzset{
+    estado/.style={
+        draw,
+        rounded corners,
+        minimum height=8mm,
+        minimum width=24mm,
+        font=\scriptsize\ttfamily,
+        align=center
+    },
+    seta/.style={
+        -{Stealth[length=2mm]},
+        semithick
+    },
+    condicao/.style={
+        font=\tiny,
+        align=center,
+        fill=white,
+        inner sep=1.5pt
+    }
+}
+
+% Estados e transições da recuperação da borda.
+% Este comando é utilizado dentro de cada tikzpicture.
+\newcommand{\EstadosBorda}{
+    \node[estado] (recuo) at (-4,-8) {RECUO};
+    \node[estado] (giro) at (0,-8) {GIRO\_BORDA};
+    \node[estado] (avanco) at (4,-8) {AVANCO\_BORDA};
+    \node[estado] (lateral) at (-4,-10) {SAIDA\_LATERAL};
+
+    \draw[seta] (recuo) -- node[condicao,above]
+        {trás no branco\\ou fim} (giro);
+
+    \draw[seta] (avanco) -- node[condicao,above]
+        {frente no branco} (giro);
+
+    \draw[seta] (lateral) -- node[condicao,above,sloped]
+        {fim} (giro);
+
+    \draw[seta] (lateral) -- node[condicao,left]
+        {frente no branco\\com o lado limpo} (recuo);
+}
+
+\begin{document}
+
+\begin{titlepage}
+\newcommand{\HRule}{\rule{\linewidth}{0.5mm}}
+\center
+
+\textsc{\Large Universidade Federal de Minas Gerais}\\[0.2cm]
+\textsc{\large Engenharia de Sistemas}\\[1.0cm]
+\textsc{\large Laboratório de Projetos III}\\[1.0cm]
+
+\includegraphics[width=0.4\textwidth]{imgs/0_default/Logo_UFMG.pdf}\\[1cm]
+
+\textsc{\Large Máquinas de Estado}\\[0.2cm]
+\HRule \\[1.0cm]
+
+\textsc{\large Grupo D}\\[1.0cm]
+\flushleft \Large
+Ana Amantea Leal Marques Afonso 2022055599\\
+Felipe Costa Lopes 2018019648\\
+Luan Borges Teodoro Reis Sena 2023060510\\
+Nathan Caldeira Silva Ramos 2020098940\\[2cm]
+
+\center {\today}\\[2cm]
+
+\end{titlepage}
+
+\tableofcontents
+\newpage
+\section{Introdução}
+\label{sec:introducao}
+
+Este relatório descreve o controle do robô de sumô autônomo da classe de 1\,kg do Grupo D por meio de máquinas de estados. O robô usa um ESP32, sete sensores de distância VL53L0X e quatro sensores de refletância TCRT5000. Dos sensores de distância, três ficam na face da frente, dois nas laterais e dois, TE e TD, no meio da traseira, voltados para trás a $\pm 160^\circ$ da frente, com leitura limitada a 220\,mm. Os sensores de refletância, dois na frente e dois na traseira, detectam a faixa branca da borda do dojô. Um rastreador bayesiano combina as leituras de distância e estima a posição do oponente em volta do robô, inclusive atrás dele. A chave DIP escolhe uma de três estratégias de combate, Rush, Flank e Fan out, e cada estratégia corresponde a um autômato finito determinístico.
+
+A Seção~\ref{sec:automatos_deterministicos} apresenta os elementos de um autômato finito determinístico e sua interpretação no robô. A Seção~\ref{sec:estrategias} descreve as três estratégias, com a quíntupla, a tabela de transição, o diagrama de estados e uma ilustração de cada uma, além da recuperação da borda, comum às três. A Seção~\ref{sec:conclusao} reúne as conclusões.
+
+\section{Autômatos finitos determinísticos}
+\label{sec:automatos_deterministicos}
+
+Uma máquina de estados representa o comportamento dinâmico de um
+sistema por meio de estados, eventos que provocam transições e ações
+associadas a essas mudanças. Essa representação torna explícita a
+sequência de condições pelas quais o sistema pode passar \citep{ibm2020,alvim2021}.
+Neste relatório, o controle do robô de sumô é descrito como um
+autômato finito determinístico (AFD), complementado por ações de
+controle dos motores e temporizadores.
+
+Formalmente, um AFD é uma máquina que lê uma sequência finita de
+símbolos de um alfabeto de entrada e, a cada símbolo lido, ocupa um
+único estado. Ele é definido pela quíntupla
+\begin{equation}
+    M = (\Sigma, Q, \delta, q_0, F),
+\end{equation}
+em que $\Sigma$ é o alfabeto de entrada, $Q$ é o conjunto finito de
+estados, $\delta$ é a função de transição, $q_0$ é o estado inicial e
+$F$ é o conjunto de estados finais, também chamados de estados de aceitação \citep{alvim2021,vieira2002}.
+As subseções seguintes apresentam cada elemento e sua interpretação
+no controlador desenvolvido.
+
+\subsection{Alfabeto de entrada ($\Sigma$)}
+\label{sec:alfabeto_entrada}
+
+O alfabeto de entrada $\Sigma$ é o conjunto finito de símbolos que o
+autômato pode ler. Cada símbolo deve expressar uma classe de entrada
+relevante ao comportamento da máquina, portanto, valores contínuos ou
+várias leituras físicas normalmente são convertidos em categorias
+finitas antes de serem usados pelo AFD \citep{alvim2021,vieira2002}.
+
+No robô de sumô, $\Sigma$ é formado pelas condições derivadas dos
+sensores de refletância e de distância, do contato, da chave DIP, do
+botão de início, do comando \texttt{stop} e dos temporizadores. Exemplos
+de símbolos são ``borda frontal detectada'', ``oponente à esquerda'',
+``contato frontal'', ``fim da contagem'' e ``fim da manobra''. Assim,
+as leituras brutas são tratadas antes da decisão de estado.
+
+Cada símbolo de $\Sigma$ é a combinação dos valores das condições da Tabela~\ref{tab:alfabeto}, avaliadas uma vez por volta do laço de controle, a cada 1\,ms aproximadamente. Os nomes curtos da tabela aparecem nas tabelas de transição e nos diagramas das estratégias. Os ângulos são medidos a partir da frente do robô e as distâncias, do sensor até a face do oponente, exceto quando a tabela indica outra referência. Investida é o oponente vindo de frente a mais de 300\,mm/s, a até $45^\circ$ da frente.
+
+\begingroup
+\renewcommand{\arraystretch}{1.0}
+\footnotesize
+\begin{xltabular}{\textwidth}{>{\ttfamily}l X}
+\caption{Condições que formam os símbolos do alfabeto de entrada.}
+\label{tab:alfabeto}\\
+\toprule
+\rowcolor{lightgray} \normalfont\textbf{Condição} & \textbf{Verdadeira quando} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{lightgray} \normalfont\textbf{Condição} & \textbf{Verdadeira quando} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+desliga & a chave geral (KCD1) corta a alimentação da lógica do robô \\
+\rowcolor{lightgray} bot & o botão de início foi apertado (aperto filtrado em 20\,ms) \\
+stop & chegou o comando \cn{stop}, pelo cabo USB ou pelo painel \\
+\rowcolor{lightgray} go & chegou o comando \cn{go} ou a partida automática do modo autônomo \\
+tempo & o tempo do estado acabou: 5\,s na CONTAGEM, 250\,ms na DESTRAVA, 3\,s no total do giro e da varredura da abertura do Flank, 1,5\,s no arco do Flank no meio da luta, 9\,s no LEQUE sem oponente seguido e 15\,s com ele, 0,9\,s no GIRO\_BORDA, 0,7\,s na saída para dentro do AVANCO\_BORDA e 8\,s na \cn{procura} da largada do Rush \\
+\rowcolor{lightgray} borda & classe da borda confirmada: $\beta_0$ nenhuma; $\beta_F$ só sensores da frente no branco; $\beta_T$ só os de trás; $\beta_L$ um sensor da frente e o de trás do mesmo lado; $\beta_X$ frente e trás em qualquer outra combinação \\
+fim & a manobra de fuga acabou: no RECUO, frente fora do branco há 10\,ms e ré mínima feita (60\,mm ou 0,4\,s); no AVANCO\_BORDA e na SAIDA\_LATERAL, traseira ou lado fora do branco há 10\,ms; no GIRO\_BORDA, giro até o ângulo alvo; na saída para dentro, avanço de 150\,mm; no LEQUE, depois de \cn{chegou}, giro parado até o oponente \\
+\rowcolor{lightgray} visto & o rastreador confirma o oponente \\
+centro & o sensor central da frente vê o oponente a até $7^\circ$ da frente \\
+\rowcolor{lightgray} atras & o oponente está colado atrás: a até $35^\circ$ do eixo traseiro, com o centro dele a até 26\,cm do eixo das rodas, ou a até $50^\circ$, com o centro a até 20\,cm e os dois sensores traseiros (TE e TD) vendo o oponente; no primeiro segundo da luta, a condição fica falsa \\
+caixa & o oponente sumiu dos sensores há até 0,5\,s e a posição estimada dele continua no mapa do rastreador \\
+\rowcolor{lightgray} contato & o oponente está encostado na frente (leitura de até 6\,cm, a até $30^\circ$ da frente), agora ou há até 0,4\,s \\
+empurra & houve contato ou sensor colado na frente há até 1,5\,s \\
+\rowcolor{lightgray} aberto & no ataque, fora do empurrão e sem contato, o oponente aparece a mais de $13^\circ$ do centro por 80\,ms seguidos ou a mais de $35^\circ$; durante o empurrão (\cn{empurra}), só a mais de $60^\circ$ e a mais de 12\,cm, e nunca com \cn{contato} \\
+segura & no ataque, o oponente foi visto a até $13^\circ$ da frente, ou em contato, há até 250\,ms \\
+\rowcolor{lightgray} flanco & na estratégia Flank, o oponente está pronto para o arco: visto a mais de 24\,cm, a até $60^\circ$ da frente, sem investida, 4\,s depois do último contato, 2\,s depois do último arco, depois do primeiro contato da luta e, com a localização confiável, 22\,cm livres até a borda de um dos lados \\
+leque & a estratégia Fan out foi escolhida pela chave DIP no início da luta \\
+\rowcolor{lightgray} fecha & hora de encerrar a aproximação: no arco do FLANCO, oponente a até 18\,cm, a $75^\circ$ ou mais da frente, ou investida; no LEQUE, fora do giro até o oponente, os oito trechos concluídos ou 75\,cm percorridos à frente da largada sem oponente seguido, 24 trechos com ele ou o oponente seguido sumido há 1,5\,s depois de oito trechos e, numa reta, a borda a menos de 18\,cm na frente \\
+adiante & o oponente visto na metade da frente da linha de largada, a até $90^\circ$ dela; no LEQUE, a linha é a de referência do zigue-zague, que aponta para o oponente seguido, e o oponente precisa estar visto sem interrupção há 60\,ms; vale no LEQUE e na \cn{procura} do Rush; leitura de trás não conta \\
+\rowcolor{lightgray} chegou & no LEQUE, com \cn{adiante}, o oponente está a até 15\,cm há 40\,ms \\
+preso & na MIRA, com o oponente visto a mais de $40^\circ$, o giro estimado passou de $90^\circ$ em 0,6\,s e o ângulo do oponente melhorou menos de $15^\circ$ \\
+\rowcolor{lightgray} manobra & a manobra do empurrão travado (recua) acabou \\
+fimluta & o fim de luta pela borda foi marcado (opção do painel, desligada de fábrica) \\
+\rowcolor{lightgray} largada & a luta começou há menos de 1\,s; nesse intervalo, \cn{atras} fica falsa e a DESTRAVA só avança \\
+saiu & no ATAQUE\_RE, o oponente aparece $15^\circ$ além da tolerância de \cn{atras} ou com o centro a mais de 34\,cm do eixo das rodas \\
+\rowcolor{lightgray} procura & a largada do Rush está em curso: do fim da CONTAGEM até o primeiro oponente visto na frente, o contato, 8\,s ou a borda \\
+alinhado & na abertura do Flank, depois do freio na faixa ou da reta sem achá-la, o oponente visto está a até $8^\circ$ da frente \\
+\rowcolor{lightgray} varrido & na abertura do Flank, a varredura de $60^\circ$ para cada lado acabou sem o oponente visto \\
+livre & os sensores da frente não medem nada no alcance há pelo menos 90\,ms \\
+\end{xltabular}
+\fonte{Elaborado pelos autores (2026).}
+
+\endgroup
+\medskip
+
+\subsection{Conjunto de estados ($Q$)}
+\label{sec:conjunto_estados}
+
+O conjunto $Q$ contém todos os estados possíveis do autômato. Em cada instante, a máquina está exatamente em um deles, esse
+estado resume a condição necessária para determinar como a próxima
+entrada será interpretada. Estados devem
+representar situações estáveis e distinguíveis do sistema, enquanto
+as transições representam as mudanças possíveis entre esses estados.
+
+O controle do robô utiliza o conjunto de catorze estados
+\begin{equation}
+\begin{split}
+ Q=\{&\mathrm{ESPERA},\mathrm{CONTAGEM},\mathrm{BUSCA},\mathrm{MIRA}, \\
+ &\mathrm{ATAQUE},\mathrm{ATAQUE\_RE},\mathrm{DESTRAVA},\\
+ &\mathrm{FLANCO},\mathrm{LEQUE},\mathrm{RECUO},\mathrm{GIRO\_BORDA}, \\
+ &\mathrm{AVANCO\_BORDA},\mathrm{SAIDA\_LATERAL},\mathrm{DESLIGADO}\}.
+\end{split}
+\end{equation}
+Os treze primeiros estados são os estados do firmware. O estado DESLIGADO representa o robô com a chave geral desligada: o ESP32 fica sem alimentação, nenhum programa roda e os motores ficam parados. Esse estado encerra a execução e não aparece no código, porque nele o controlador não funciona.
+
+O estado ATAQUE\_RE, o empurrão em marcha à ré, depende dos dois sensores de distância da traseira, TE e TD, apresentados na Seção~\ref{sec:introducao}. Com o oponente colado atrás, o robô empurra de ré em vez de girar $180^\circ$ na frente dele.
+
+\subsection{Função de transição ($\delta$)}
+\label{sec:funcao_transicao}
+
+A função de transição define o estado sucessor para cada par formado
+pelo estado atual e por um símbolo de entrada:
+\begin{equation}
+    \delta: Q \times \Sigma \rightarrow Q.
+\end{equation}
+Se o autômato está no estado $q_k$ e lê o símbolo $a_k$, então sua
+atualização é dada por
+\begin{equation}
+    q_{k+1}=\delta(q_k,a_k).
+\end{equation}
+O determinismo exige que cada par $(q_k,a_k)$ tenha um único estado
+sucessor; não podem existir duas transições concorrentes com a mesma
+condição a partir do mesmo estado \citep{alvim2021,vieira2002}.
+
+No controlador, as regras são avaliadas em ordem de prioridade para
+garantir esse único destino. Por exemplo, a detecção de borda tem
+precedência sobre a aproximação ao oponente e pode levar a RECUO,
+AVANCO\_BORDA, SAIDA\_LATERAL ou GIRO\_BORDA conforme a combinação de
+sensores. A partir de ESPERA, o comando de início leva a CONTAGEM; ao
+fim dos cinco segundos \cite{robocore2008sumo}, a estratégia selecionada determina o próximo
+estado. A primeira regra verdadeira decide o próximo estado e, sem nenhuma regra verdadeira, o estado atual continua o mesmo, $\delta(q,\sigma)=q$. Como cada lista de regras tem ordem fixa e termina nessa regra, cada par $(q,\sigma)$ tem exatamente um sucessor, e $\delta$ é uma função total.
+
+Algumas regras valem em vários estados e vêm antes das regras de cada estado. A condição \cn{desliga} leva qualquer estado a DESLIGADO. Nos estados de luta, que são os estados depois da CONTAGEM, menos DESLIGADO, \cn{bot} ou \cn{stop} levam a ESPERA, o \cn{go} do modo autônomo leva a CONTAGEM e a borda leva à manobra de fuga. Em seguida, \cn{preso} leva a MIRA para a DESTRAVA, e \cn{manobra} encerra a manobra recua no ATAQUE. A decisão com o oponente, $D(\sigma)$, aparece em vários estados e escolhe ATAQUE\_RE com \cn{atras}, FLANCO com \cn{flanco}, ATAQUE com \cn{centro} e MIRA nos outros casos. As Tabelas~\ref{tab:delta_rush}, \ref{tab:delta_flank} e~\ref{tab:delta_fanout} apresentam a função de transição de cada estratégia.
+
+\subsection{Estado inicial ($q_0$)}
+\label{sec:estado_inicial}
+
+O estado inicial $q_0\in Q$ é o estado ocupado antes da leitura do
+primeiro símbolo da entrada. Sua indicação em um diagrama fixa uma
+condição conhecida de partida para toda execução do autômato
+\citep{alvim2021,vieira2002}.
+
+Nas três estratégias, o estado inicial é
+\begin{equation}
+    q_0=\mathrm{ESPERA}.
+\end{equation}
+O robô entra nesse estado logo depois de ligado, e nele os motores permanecem desativados. Após a inicialização,
+o comando de início seleciona e registra a estratégia definida pela
+chave DIP e conduz o robô à CONTAGEM, mantendo o movimento bloqueado
+até o término do intervalo regulamentar.
+
+\subsection{Estado final ($F$)}
+\label{sec:estados_aceitacao}
+
+Na definição formal, $F\subseteq Q$ é um conjunto, porque um AFD
+pode ter mais de um estado final. Uma cadeia é aceita quando, depois
+de todos os seus símbolos serem processados, o estado ativo pertence
+a $F$; caso contrário, ela é rejeitada \citep{alvim2021,vieira2002}.
+
+O controlador do robô tem um único estado final, o robô desligado:
+\begin{equation}
+    F=\{\mathrm{DESLIGADO}\}.
+\end{equation}
+Cada execução começa em ESPERA, logo depois de o robô ser ligado, e
+termina em DESLIGADO, quando a chave geral corta a alimentação. A
+condição \cn{desliga} leva qualquer estado a DESLIGADO, e nenhuma
+transição sai dele: uma nova execução começa em $q_0$ na ligada
+seguinte. O retorno a ESPERA, pelo comando de parada, por um novo
+comando de início durante a operação ou pelo fim de luta pela borda,
+encerra apenas a luta, e o robô fica pronto para uma nova contagem.
+Por isso, o estado final é diferente do estado inicial.
+
+\section{Estratégias utilizadas}
+\label{sec:estrategias}
+
+O controle do robô utiliza três estratégias de combate: Rush, Flank e Fan out. As diferenças estão na movimentação inicial e na aproximação ao oponente. As estratégias compartilham as funções de busca, alinhamento, ataque, destravamento e saída da borda.
+
+A seleção é realizada pelas três primeiras vias da chave DIP e registrada no comando de início, permanecendo inalterada durante a luta. A primeira via seleciona Rush, a segunda seleciona Flank e a terceira seleciona Fan out.
+
+Cada estratégia utiliza um subconjunto dos catorze estados de $Q$. As três máquinas compartilham o alfabeto de entrada, o estado inicial ESPERA e o estado final DESLIGADO, com $F=\{\mathrm{DESLIGADO}\}$. Nas tabelas de transição, as regras de cada estado aparecem em ordem de prioridade, depois das regras globais.
+
+\subsection{Funcionamento comum}
+\label{sec:funcionamento_comum}
+
+O robô inicia em ESPERA, com os motores desativados. O comando de início leva à CONTAGEM, que estabelece o intervalo de cinco segundos anterior à execução da estratégia, após esse intervalo, o próximo estado depende da estratégia selecionada.
+
+Durante a luta, BUSCA executa movimentos para localizar o oponente. Quando há uma estimativa recente de sua posição, o controle pode orientar a busca para essa região. Sem essa informação, são utilizados movimentos de varredura e avanço. O estado MIRA orienta a frente do robô em direção ao oponente, enquanto ATAQUE executa o avanço para empurrá-lo. Os dois sensores de distância da traseira, TE e TD, e o mapa do rastreador detectam o oponente colado atrás do robô (condição \cn{atras}). Nesse caso, o controle passa a ATAQUE\_RE, que empurra o oponente em marcha à ré, sem gastar o tempo de um giro de $180^\circ$ na frente dele. O ATAQUE\_RE volta para MIRA quando o oponente sai da região traseira e para BUSCA depois de 0,4\,s sem vê-lo atrás.
+
+A perda momentânea de uma leitura não implica necessariamente o retorno imediato à BUSCA. O controle considera a estimativa do rastreador, o contato recente e os intervalos de manutenção do ataque para determinar a próxima ação. Esses critérios reduzem as interrupções provocadas por falhas breves de detecção. Quando o alinhamento apresenta indícios de travamento, DESTRAVA executa um movimento reto de 250\,ms antes de uma nova decisão. Durante o primeiro segundo da luta, essa manobra utiliza somente avanço e o ataque de ré permanece bloqueado, porque o robô sempre larga de frente para o oponente e uma leitura atrás nesse início vem do chão ou da faixa.
+
+No ATAQUE, quando a posição estimada do oponente fica parada por 1\,s durante o empurrão, a manobra recua roda dentro do próprio estado: ré até um sensor de linha traseiro detectar a faixa branca, curva de $45^\circ$ e saída reta de 12\,cm fora da linha do oponente. Essa manobra evita que os motores fiquem travados, aquecendo com a corrente de rotor bloqueado. Ao final, a condição \cn{manobra} leva à decisão com o oponente ou à BUSCA.
+
+\subsection{Estratégia Rush}
+\label{sec:estrategia_rush}
+
+A estratégia Rush utiliza uma aproximação direta ao oponente. Ao término da CONTAGEM, o controle entra em BUSCA com a condição \texttt{procura} ativa: o robô primeiro localiza o adversário, corrige a orientação pela MIRA com um ajuste leve de alinhamento e avança em linha reta até ele, com a potência máxima dos motores. Os sensores e o rastreador continuam lendo durante os 5\,s da contagem, em que o robô fica parado, e por isso a posição do adversário, que também larga parado e de frente para o robô, em geral já é conhecida no instante da largada. Nesse caso o robô alinha e parte na hora, sem procurar.
+
+Como o robô sempre larga de frente para o adversário, nessa fase somente o oponente visto a até $90^\circ$ da linha de largada é considerado (condição \texttt{adiante}), e uma leitura dos sensores traseiros não provoca giro para trás. Sem o oponente à vista, a procura é uma varredura parada, sem deslocamento, de $60^\circ$ para cada lado da linha de largada. Com os sensores da frente FE e FD a $20^\circ$ da frente e o cone de $25^\circ$ de cada um, a varredura cobre cerca de $185^\circ$ de visão frontal. Depois de 8\,s sem oponente na frente, a busca comum às três estratégias assume.
+
+Após a largada, passam a valer as regras usuais. O controle mantém o avanço do ATAQUE enquanto as condições de detecção ou contato o justificam. Caso o oponente se desloque para fora do alinhamento, o robô retorna à MIRA. Quando perde as condições de manutenção do ataque, retorna à BUSCA.
+
+Formalmente, a máquina da estratégia Rush é definida pela quíntupla
+\begin{equation}
+    M_R = (\Sigma, Q_R, \delta_R, q_{0,R}, F_R).
+\end{equation}
+O alfabeto $\Sigma$ reúne as combinações de condições de percepção, operação e temporização descritas na Seção~\ref{sec:alfabeto_entrada}. O conjunto $Q_R$ possui doze estados:
+\begin{equation}
+\begin{aligned}
+Q_R = \{&\mathrm{ESPERA}, \mathrm{CONTAGEM}, \mathrm{BUSCA},\\
+&\mathrm{MIRA}, \mathrm{ATAQUE}, \mathrm{ATAQUE\_RE},\\
+&\mathrm{DESTRAVA}, \mathrm{RECUO}, \mathrm{GIRO\_BORDA},\\
+&\mathrm{AVANCO\_BORDA}, \mathrm{SAIDA\_LATERAL},\\
+&\mathrm{DESLIGADO}\}.
+\end{aligned}
+\end{equation}
+
+A função $\delta_R: Q_R \times \Sigma \rightarrow Q_R$ aplica as regras de transição com a estratégia Rush fixada. Sua particularidade está na saída de CONTAGEM para BUSCA com a condição \texttt{procura} ativa, em que somente o oponente na frente da linha de largada leva à MIRA ou ao ATAQUE. Após essa fase, as transições dependem do alinhamento, da detecção do oponente, do contato e das condições de proteção. As regras são avaliadas em ordem de prioridade e, quando nenhuma determina uma mudança, o estado atual é mantido. A Tabela~\ref{tab:delta_rush} apresenta $\delta_R$ completa.
+
+\begingroup
+\renewcommand{\arraystretch}{1.0}
+\footnotesize
+\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash}p{3.3cm} X >{\raggedright\arraybackslash}p{3.6cm}}
+\caption{Função de transição $\delta_R$ da estratégia Rush.}
+\label{tab:delta_rush}\\
+\toprule
+\rowcolor{lightgray} \textbf{Estado atual} & \textbf{Condição} & \textbf{Próximo estado} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{lightgray} \textbf{Estado atual} & \textbf{Condição} & \textbf{Próximo estado} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\footnotesize Continua na próxima página.}\\
+\endfoot
+\bottomrule
+\multicolumn{3}{p{\dimexpr\textwidth-2\tabcolsep}}{\footnotesize \textsuperscript{a} A regra da borda não vale no RECUO, na SAIDA\_LATERAL, no AVANCO\_BORDA com a traseira no branco (na saída para dentro ela vale), no GIRO\_BORDA com frente e trás no branco ($\beta_L$ ou $\beta_X$) e na borda de trás durante a manobra recua, porque esses estados e essa manobra já tratam a borda. Sem regra verdadeira, o estado continua o mesmo. $D(\sigma)$: ATAQUE\_RE com \cn{atras}, ATAQUE com \cn{centro} e MIRA nos outros casos.}\\
+\endlastfoot
+\multicolumn{3}{l}{\textit{Regras globais, avaliadas antes das regras de cada estado}}\\
+Qualquer estado & \cn{desliga} & DESLIGADO \\
+\rowcolor{lightgray} Estados de luta & \cn{bot} $\lor$ \cn{stop} & ESPERA \\
+\rowcolor{lightgray}  & \cn{go}, com o modo autônomo ligado & CONTAGEM \\
+Estados de luta fora da fuga\textsuperscript{a} & \cn{borda} $=\beta_L$ & SAIDA\_LATERAL \\
+ & \cn{borda} $=\beta_X$ & GIRO\_BORDA \\
+ & \cn{borda} $=\beta_F$ & RECUO \\
+ & \cn{borda} $=\beta_T$ & AVANCO\_BORDA \\
+\midrule
+\multicolumn{3}{l}{\textit{Regras de cada estado, em ordem de prioridade}}\\
+\rowcolor{lightgray} ESPERA & \cn{bot} $\lor$ \cn{go} & CONTAGEM \\
+CONTAGEM & \cn{bot} $\lor$ \cn{stop} & ESPERA \\
+ & \cn{go} & CONTAGEM, com os 5\,s recomeçando \\
+ & \cn{tempo} & BUSCA, com \cn{procura} \\
+\rowcolor{lightgray} BUSCA, com \cn{procura} & \cn{contato} $\lor$ (\cn{adiante} $\land$ \cn{centro}) & ATAQUE \\
+\rowcolor{lightgray}  & \cn{adiante} & MIRA \\
+BUSCA, sem \cn{procura} & \cn{visto} $\lor$ \cn{atras} & $D(\sigma)$ \\
+\rowcolor{lightgray} MIRA & \cn{preso} & DESTRAVA \\
+\rowcolor{lightgray}  & $\lnot$\cn{visto} $\land$ \cn{contato} & ATAQUE \\
+\rowcolor{lightgray}  & $\lnot$\cn{visto} & BUSCA \\
+\rowcolor{lightgray}  & \cn{atras} & ATAQUE\_RE \\
+\rowcolor{lightgray}  & \cn{centro} & ATAQUE \\
+ATAQUE & \cn{manobra} $\land$ \cn{visto} & $D(\sigma)$ \\
+ & \cn{manobra} & BUSCA \\
+ & \cn{empurra} $\land$ $\lnot$\cn{visto} $\land$ \cn{livre} & RECUO (com \cn{largada}, BUSCA) \\
+ & $\lnot$\cn{visto} $\land$ $\lnot$\cn{contato} $\land$ $\lnot$\cn{empurra} $\land$ $\lnot$\cn{segura} & BUSCA \\
+ & \cn{aberto} & MIRA \\
+\rowcolor{lightgray} ATAQUE\_RE & $\lnot$\cn{visto} $\land$ \cn{atras} falsa há mais de 0,4\,s & BUSCA \\
+\rowcolor{lightgray}  & \cn{visto} $\land$ \cn{saiu} & MIRA \\
+DESTRAVA & \cn{tempo} $\land$ \cn{visto} & $D(\sigma)$ \\
+ & \cn{tempo} & BUSCA \\
+\rowcolor{lightgray} RECUO & traseira no branco & GIRO\_BORDA \\
+\rowcolor{lightgray}  & \cn{atras} $\land$ frente fora do branco há 10\,ms $\land$ $\lnot$\cn{fimluta} & ATAQUE\_RE \\
+\rowcolor{lightgray}  & \cn{fim} & GIRO\_BORDA \\
+AVANCO\_BORDA, com a traseira no branco & frente no branco & GIRO\_BORDA \\
+ & \cn{fim} $\land$ \cn{fimluta} & ESPERA \\
+ & \cn{fim} & AVANCO\_BORDA, saída para dentro \\
+\rowcolor{lightgray} AVANCO\_BORDA, saída para dentro & \cn{visto} & $D(\sigma)$ \\
+\rowcolor{lightgray}  & \cn{contato} & ATAQUE \\
+\rowcolor{lightgray}  & \cn{fim} $\lor$ \cn{tempo} & BUSCA \\
+SAIDA\_LATERAL & \cn{fim} & GIRO\_BORDA \\
+ & frente no branco com o lado limpo & RECUO \\
+\rowcolor{lightgray} GIRO\_BORDA & \cn{visto} $\land$ $\lnot$\cn{fimluta} & $D(\sigma)$ \\
+\rowcolor{lightgray}  & $(\cn{fim} \lor \cn{tempo}) \land \cn{fimluta}$ & ESPERA \\
+\rowcolor{lightgray}  & \cn{fim} $\lor$ \cn{tempo} & AVANCO\_BORDA, saída para dentro \\
+DESLIGADO & qualquer símbolo & DESLIGADO \\
+\end{xltabular}
+\fonte{Elaborado pelos autores (2026).}
+
+\endgroup
+\medskip
+
+O estado inicial é $q_{0,R}=\mathrm{ESPERA}$ e o estado final é DESLIGADO, com $F_R=\{\mathrm{DESLIGADO}\}$. Assim, a máquina inicia com os motores desativados, volta a ESPERA ao fim de cada luta e termina quando o robô é desligado.
+
+A Figura~\ref{fig:estrategia_rush} apresenta o diagrama dessa estratégia. Já a Figura~\ref{fig:ilustração_rush} é uma ilustração da ação do robô no dojô.
+
+\begin{figure}[p]
+    \centering
+    \includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{diagrama_rush.pdf}
+    \caption{Diagrama da estratégia Rush.}
+    \label{fig:estrategia_rush}
+    \fonte{Elaborado pelos autores.}
+\end{figure}
+
+\begin{figure}[p]
+    \centering
+    \includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{state_machines/estrategia_rush.pdf}
+    \caption{Ilustração da estratégia Rush.}
+    \label{fig:ilustração_rush}
+    \fonte{Elaborado pelos autores.}
+\end{figure}
+
+\subsection{Estratégia Flank}
+\label{sec:estrategia_flank}
+
+A estratégia Flank utiliza uma movimentação inicial até a borda, seguida de reorientação para o interior do dojô. Ao término da CONTAGEM, o controle entra em FLANCO e executa uma curva de aproximadamente $70^\circ$ para a esquerda, com a roda interna parada. Em seguida, avança até que um sensor frontal identifique a faixa branca.
+
+Durante esse deslocamento, a detecção ou a perda do oponente não altera a sequência inicial, e o robô só vai atrás dele depois de chegar à borda. O controle continua monitorando o contato frontal e a borda traseira. Ao alcançar a faixa, executa uma frenagem com ré até que os sensores frontais deixem o branco. Depois, gira para o interior, buscando orientar a frente para o centro do dojô.
+
+A orientação do giro utiliza a estimativa de localização quando ela é compatível com o sentido da manobra. Na ausência dessa informação, utiliza um giro de referência de $135^\circ$. Após a reorientação, o robô realiza uma varredura de $60^\circ$ para cada lado. Só nesse ponto, já na borda, o robô passa a buscar o oponente: quando o identifica durante o giro ou a varredura, gira parado até o oponente ficar a até $8^\circ$ da frente e inicia o ataque direto.
+
+Caso a varredura termine sem localizar o adversário, o robô volta a frente para o centro do dojô (GIRO\_BORDA, quando a frente está a mais de $15^\circ$ dele) e avança 150\,mm para dentro (AVANCO\_BORDA) antes de retornar à BUSCA. Durante 1,5\,s contados desde o fim da varredura, o que inclui o giro e o avanço para dentro, a busca não se dirige à posição mantida no mapa do rastreador, evitando seguir uma estimativa que não foi confirmada pelos sensores.
+
+Depois da abertura até a linha, o oponente visto leva à MIRA e ao ataque reto, e as aproximações em arco só voltam depois do primeiro contato. A partir daí, FLANCO também executa aproximações em arco, com o rumo direcionado a $25^\circ$ ao lado do oponente. A entrada nessa manobra depende da distância, do ângulo do adversário e dos intervalos desde o último contato e o último arco. A aproximação é encerrada quando as condições de distância, ângulo, investida ou tempo indicam que o robô deve voltar a alinhar ou atacar.
+
+Formalmente, a máquina da estratégia Flank é definida pela quíntupla
+\begin{equation}
+    M_F = (\Sigma, Q_F, \delta_F, q_{0,F}, F_F).
+\end{equation}
+O alfabeto $\Sigma$ é compartilhado com as demais estratégias e representa as combinações de condições de percepção, operação e temporização. Nesta estratégia, o predicado \texttt{leque} permanece falso. O conjunto $Q_F$ possui treze estados:
+\begin{equation}
+\begin{aligned}
+Q_F = \{&\mathrm{ESPERA}, \mathrm{CONTAGEM}, \mathrm{BUSCA},\\
+&\mathrm{MIRA}, \mathrm{ATAQUE}, \mathrm{ATAQUE\_RE},\\
+&\mathrm{DESTRAVA}, \mathrm{FLANCO}, \mathrm{RECUO},\\
+&\mathrm{GIRO\_BORDA}, \mathrm{AVANCO\_BORDA},\\
+&\mathrm{SAIDA\_LATERAL}, \mathrm{DESLIGADO}\}.
+\end{aligned}
+\end{equation}
+
+A função $\delta_F: Q_F \times \Sigma \rightarrow Q_F$ aplica as regras de transição com a estratégia Flank fixada. Ao término da CONTAGEM, a máquina entra em FLANCO para executar a abertura até a linha. A curva, o avanço, a frenagem, o giro e a varredura são fases internas desse estado. Durante o restante da luta, \texttt{flanco} permite novas entradas em FLANCO para a aproximação em arco. As condições de alinhamento, contato, perda do oponente e término da manobra determinam o retorno a ATAQUE, MIRA ou BUSCA, respeitando as prioridades de proteção. Quando a varredura termina sem o oponente, a máquina passa à recuperação da borda, que devolve a frente ao centro do dojô e avança para dentro. A Tabela~\ref{tab:delta_flank} apresenta $\delta_F$ completa.
+
+\begingroup
+\renewcommand{\arraystretch}{1.0}
+\footnotesize
+\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash}p{3.3cm} X >{\raggedright\arraybackslash}p{3.6cm}}
+\caption{Função de transição $\delta_F$ da estratégia Flank.}
+\label{tab:delta_flank}\\
+\toprule
+\rowcolor{lightgray} \textbf{Estado atual} & \textbf{Condição} & \textbf{Próximo estado} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{lightgray} \textbf{Estado atual} & \textbf{Condição} & \textbf{Próximo estado} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\footnotesize Continua na próxima página.}\\
+\endfoot
+\bottomrule
+\multicolumn{3}{p{\dimexpr\textwidth-2\tabcolsep}}{\footnotesize \textsuperscript{a} A regra da borda não vale no RECUO, na SAIDA\_LATERAL, no AVANCO\_BORDA com a traseira no branco (na saída para dentro ela vale), no GIRO\_BORDA com frente e trás no branco ($\beta_L$ ou $\beta_X$) e na borda de trás durante a manobra recua, porque esses estados e essa manobra já tratam a borda; na abertura do Flank, também não vale a borda só da frente durante a curva, a reta e o freio, porque ali a faixa marca o fim da reta. Sem regra verdadeira, o estado continua o mesmo. $D(\sigma)$: ATAQUE\_RE com \cn{atras}, FLANCO com \cn{flanco}, ATAQUE com \cn{centro} e MIRA nos outros casos.}\\
+\endlastfoot
+\multicolumn{3}{l}{\textit{Regras globais, avaliadas antes das regras de cada estado}}\\
+Qualquer estado & \cn{desliga} & DESLIGADO \\
+\rowcolor{lightgray} Estados de luta & \cn{bot} $\lor$ \cn{stop} & ESPERA \\
+\rowcolor{lightgray}  & \cn{go}, com o modo autônomo ligado & CONTAGEM \\
+Estados de luta fora da fuga\textsuperscript{a} & \cn{borda} $=\beta_L$ & SAIDA\_LATERAL \\
+ & \cn{borda} $=\beta_X$ & GIRO\_BORDA \\
+ & \cn{borda} $=\beta_F$ & RECUO \\
+ & \cn{borda} $=\beta_T$ & AVANCO\_BORDA \\
+\midrule
+\multicolumn{3}{l}{\textit{Regras de cada estado, em ordem de prioridade}}\\
+\rowcolor{lightgray} ESPERA & \cn{bot} $\lor$ \cn{go} & CONTAGEM \\
+CONTAGEM & \cn{bot} $\lor$ \cn{stop} & ESPERA \\
+ & \cn{go} & CONTAGEM, com os 5\,s recomeçando \\
+ & \cn{tempo} & FLANCO, abertura até a linha \\
+\rowcolor{lightgray} BUSCA & \cn{visto} $\lor$ \cn{atras} & $D(\sigma)$ \\
+MIRA & \cn{preso} & DESTRAVA \\
+ & $\lnot$\cn{visto} $\land$ \cn{contato} & ATAQUE \\
+ & $\lnot$\cn{visto} & BUSCA \\
+ & \cn{atras} & ATAQUE\_RE \\
+ & \cn{flanco} & FLANCO \\
+ & \cn{centro} & ATAQUE \\
+\rowcolor{lightgray} FLANCO, abertura até a linha & \cn{contato}, fora do freio & ATAQUE \\
+\rowcolor{lightgray}  & \cn{alinhado} & ATAQUE \\
+\rowcolor{lightgray}  & \cn{tempo} $\land$ \cn{visto} & MIRA \\
+\rowcolor{lightgray}  & \cn{varrido} $\lor$ \cn{tempo} & GIRO\_BORDA, com a frente de volta para o centro (AVANCO\_BORDA, saída para dentro, com a frente já a até $15^\circ$ do centro) \\
+FLANCO, arco no meio da luta & $\lnot$\cn{visto} $\land$ $\lnot$\cn{caixa} & BUSCA \\
+ & $(\cn{fecha} \lor \cn{tempo}) \land \cn{centro}$ & ATAQUE \\
+ & \cn{fecha} $\lor$ \cn{tempo} & MIRA \\
+\rowcolor{lightgray} ATAQUE & \cn{manobra} $\land$ \cn{visto} & $D(\sigma)$ \\
+\rowcolor{lightgray}  & \cn{manobra} & BUSCA \\
+\rowcolor{lightgray}  & \cn{empurra} $\land$ $\lnot$\cn{visto} $\land$ \cn{livre} & RECUO (com \cn{largada}, BUSCA) \\
+\rowcolor{lightgray}  & $\lnot$\cn{visto} $\land$ $\lnot$\cn{contato} $\land$ $\lnot$\cn{empurra} $\land$ $\lnot$\cn{segura} & BUSCA \\
+\rowcolor{lightgray}  & \cn{aberto} & MIRA \\
+ATAQUE\_RE & $\lnot$\cn{visto} $\land$ \cn{atras} falsa há mais de 0,4\,s & BUSCA \\
+ & \cn{visto} $\land$ \cn{saiu} & MIRA \\
+\rowcolor{lightgray} DESTRAVA & \cn{tempo} $\land$ \cn{visto} & $D(\sigma)$ \\
+\rowcolor{lightgray}  & \cn{tempo} & BUSCA \\
+RECUO & traseira no branco & GIRO\_BORDA \\
+ & \cn{atras} $\land$ frente fora do branco há 10\,ms $\land$ $\lnot$\cn{fimluta} & ATAQUE\_RE \\
+ & \cn{fim} & GIRO\_BORDA \\
+\rowcolor{lightgray} AVANCO\_BORDA, com a traseira no branco & frente no branco & GIRO\_BORDA \\
+\rowcolor{lightgray}  & \cn{fim} $\land$ \cn{fimluta} & ESPERA \\
+\rowcolor{lightgray}  & \cn{fim} & AVANCO\_BORDA, saída para dentro \\
+AVANCO\_BORDA, saída para dentro & \cn{visto} & $D(\sigma)$ \\
+ & \cn{contato} & ATAQUE \\
+ & \cn{fim} $\lor$ \cn{tempo} & BUSCA \\
+\rowcolor{lightgray} SAIDA\_LATERAL & \cn{fim} & GIRO\_BORDA \\
+\rowcolor{lightgray}  & frente no branco com o lado limpo & RECUO \\
+GIRO\_BORDA & \cn{visto} $\land$ $\lnot$\cn{fimluta} & $D(\sigma)$ \\
+ & $(\cn{fim} \lor \cn{tempo}) \land \cn{fimluta}$ & ESPERA \\
+ & \cn{fim} $\lor$ \cn{tempo} & AVANCO\_BORDA, saída para dentro \\
+\rowcolor{lightgray} DESLIGADO & qualquer símbolo & DESLIGADO \\
+\end{xltabular}
+\fonte{Elaborado pelos autores (2026).}
+
+\endgroup
+\medskip
+
+O estado inicial é $q_{0,F}=\mathrm{ESPERA}$ e o estado final é DESLIGADO, com $F_F=\{\mathrm{DESLIGADO}\}$. O retorno a ESPERA encerra a luta, e o desligamento do robô encerra a execução, com a mesma condição de início e término adotada nas demais estratégias.
+
+A Figura~\ref{fig:estrategia_flank} apresenta essas transições. Já a Figura~\ref{fig:ilustração_flank} é uma ilustração da ação do robô no dojô.
+
+\begin{figure}[p]
+    \centering
+    \includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{diagrama_flank.pdf}
+    \caption{Diagrama da estratégia Flank.}
+    \label{fig:estrategia_flank}
+    \fonte{Elaborado pelos autores.}
+\end{figure}
+
+\begin{figure}[p]
+    \centering
+    \includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{state_machines/estrategia_flank.pdf}
+    \caption{Ilustração da estratégia Flank.}
+    \label{fig:ilustração_flank}
+    \fonte{Elaborado pelos autores.}
+\end{figure}
+
+\subsection{Estratégia Fan out}
+\label{sec:estrategia_fanout}
+
+A estratégia Fan out utiliza uma aproximação em zigue-zague, executada no estado LEQUE. O robô larga de frente para o oponente, e a linha da largada serve de referência. Ao término da CONTAGEM, o controle entra em LEQUE, com o oponente detectado ou não.
+
+Sem oponente detectado, o robô, colocado no centro do dojô e o mais atrás possível, faz o zigue-zague para a frente. O primeiro trecho é um giro de $60^\circ$ para a esquerda e uma reta de cerca de 8\,cm. Cada trecho seguinte é um giro de $120^\circ$ para a diagonal do outro lado e uma reta de cerca de 16\,cm, que volta à linha e sai o mesmo tanto, cerca de 7\,cm, para o outro lado. São oito trechos, quatro para cada lado, que avançam cerca de 60\,cm; depois, a BUSCA continua dali.
+
+Com o oponente detectado, o zigue-zague vai até ele. Como os sensores leem durante os 5\,s da contagem, o oponente na metade da frente, a até $90^\circ$ da frente do robô, já é conhecido quando o LEQUE começa. Com ele a mais de $5^\circ$ da frente, o robô primeiro gira parado até ficar de frente para ele, e a linha de referência passa a apontar para o oponente, que passa a ser o oponente seguido. No fim de cada trecho, com o oponente visto sem interrupção há 60\,ms na frente da linha, a linha volta a apontar para ele, a partir do centro do zigue-zague e com no máximo $45^\circ$ de correção por vez. Assim, o oponente fica no centro do caminho mesmo quando se move, e cada trecho avança cerca de 8\,cm na direção dele. O zigue-zague continua até o oponente ficar a até 15\,cm (condição \texttt{chegou}). Nesse ponto, o robô freia, gira parado até ficar de frente para ele e passa ao ATAQUE, em linha reta e com a potência máxima. Um oponente que aparece no meio do zigue-zague sem oponente também passa a ser seguido.
+
+Cada trecho é um pivô seguido de uma reta, com as duas rodas em 100\,\% da potência e um contrapulso de frenagem depois do pivô e depois da reta. A posição do robô em relação à linha vem da cinemática das rodas, corrigida por uma escala das retas medida no dojô e gravada no robô (comando \cn{zig}), porque em retas curtas com as rodas em 100\,\% o robô anda mais que o modelo calcula. O robô nunca anda de ré durante o zigue-zague.
+
+O contato, um sensor colado na frente ou uma medida de sensor a até 8\,cm, a até $30^\circ$ da frente do robô, encerram o zigue-zague na hora, direto para o ATAQUE. Fora desses casos e da chegada perto do oponente, o zigue-zague termina com os oito trechos concluídos sem oponente seguido ou, com o oponente seguido, quando ele some por 1,5\,s depois de oito trechos. Nesses fins, o oponente na frente leva à MIRA ou ao ATAQUE e, sem ele, a BUSCA continua dali. Como segurança, o zigue-zague também termina com 75\,cm percorridos à frente da largada sem oponente seguido, com 24 trechos seguindo o oponente, com a borda a menos de 18\,cm na frente pela estimativa de localização, ou depois de 9\,s sem oponente seguido e de 15\,s com ele.
+
+Ao fim do LEQUE, somente o oponente na metade da frente da linha de referência, a até $90^\circ$ dela, é considerado (condição \texttt{adiante}). Uma leitura dos sensores traseiros, causada pelo chão, pela faixa ou pela mão de quem apertou o botão, não leva à MIRA nem ao ATAQUE\_RE. No meio da luta, não há nova entrada em LEQUE. Na ausência de uma pista do oponente, a busca desta estratégia faz a mesma varredura de $100^\circ$ para cada lado das demais, porém mais rápida, a $260^\circ$/s, e avançando a 140\,mm/s.
+
+Formalmente, a máquina da estratégia Fan out é definida pela quíntupla
+\begin{equation}
+    M_Z = (\Sigma, Q_Z, \delta_Z, q_{0,Z}, F_Z).
+\end{equation}
+O alfabeto $\Sigma$ reúne as mesmas combinações de condições utilizadas pelas demais estratégias. O conjunto $Q_Z$ possui treze estados:
+\begin{equation}
+\begin{aligned}
+Q_Z = \{&\mathrm{ESPERA}, \mathrm{CONTAGEM}, \mathrm{BUSCA},\\
+&\mathrm{MIRA}, \mathrm{ATAQUE}, \mathrm{ATAQUE\_RE},\\
+&\mathrm{DESTRAVA}, \mathrm{LEQUE}, \mathrm{RECUO},\\
+&\mathrm{GIRO\_BORDA}, \mathrm{AVANCO\_BORDA},\\
+&\mathrm{SAIDA\_LATERAL}, \mathrm{DESLIGADO}\}.
+\end{aligned}
+\end{equation}
+
+A função $\delta_Z: Q_Z \times \Sigma \rightarrow Q_Z$ aplica as regras de transição com a estratégia Fan out fixada. Ao término da CONTAGEM, o predicado \texttt{leque} leva a máquina ao LEQUE, cuja alternância de trechos ocorre internamente, sem criar novos estados. As condições de contato, distância, posição do oponente na frente da linha de referência e tempo determinam as saídas para ATAQUE, MIRA ou BUSCA, e o giro parado até o oponente, perto dele, também é uma fase interna do LEQUE. Fora do LEQUE, o oponente colado atrás, detectado pelos sensores traseiros TE e TD, pode conduzir a ATAQUE\_RE, e as regras de recuperação da borda mantêm sua prioridade. A Tabela~\ref{tab:delta_fanout} apresenta $\delta_Z$ completa.
+
+\begingroup
+\renewcommand{\arraystretch}{1.0}
+\footnotesize
+\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash}p{3.3cm} X >{\raggedright\arraybackslash}p{3.6cm}}
+\caption{Função de transição $\delta_Z$ da estratégia Fan out.}
+\label{tab:delta_fanout}\\
+\toprule
+\rowcolor{lightgray} \textbf{Estado atual} & \textbf{Condição} & \textbf{Próximo estado} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{lightgray} \textbf{Estado atual} & \textbf{Condição} & \textbf{Próximo estado} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\footnotesize Continua na próxima página.}\\
+\endfoot
+\bottomrule
+\multicolumn{3}{p{\dimexpr\textwidth-2\tabcolsep}}{\footnotesize \textsuperscript{a} A regra da borda não vale no RECUO, na SAIDA\_LATERAL, no AVANCO\_BORDA com a traseira no branco (na saída para dentro ela vale), no GIRO\_BORDA com frente e trás no branco ($\beta_L$ ou $\beta_X$) e na borda de trás durante a manobra recua, porque esses estados e essa manobra já tratam a borda; no LEQUE, a leitura de trás não conta, e não há saída para ATAQUE\_RE. Sem regra verdadeira, o estado continua o mesmo. $D(\sigma)$: ATAQUE\_RE com \cn{atras}, ATAQUE com \cn{centro} e MIRA nos outros casos.}\\
+\endlastfoot
+\multicolumn{3}{l}{\textit{Regras globais, avaliadas antes das regras de cada estado}}\\
+Qualquer estado & \cn{desliga} & DESLIGADO \\
+\rowcolor{lightgray} Estados de luta & \cn{bot} $\lor$ \cn{stop} & ESPERA \\
+\rowcolor{lightgray}  & \cn{go}, com o modo autônomo ligado & CONTAGEM \\
+Estados de luta fora da fuga\textsuperscript{a} & \cn{borda} $=\beta_L$ & SAIDA\_LATERAL \\
+ & \cn{borda} $=\beta_X$ & GIRO\_BORDA \\
+ & \cn{borda} $=\beta_F$ & RECUO \\
+ & \cn{borda} $=\beta_T$ & AVANCO\_BORDA \\
+\midrule
+\multicolumn{3}{l}{\textit{Regras de cada estado, em ordem de prioridade}}\\
+\rowcolor{lightgray} ESPERA & \cn{bot} $\lor$ \cn{go} & CONTAGEM \\
+CONTAGEM & \cn{bot} $\lor$ \cn{stop} & ESPERA \\
+ & \cn{go} & CONTAGEM, com os 5\,s recomeçando \\
+ & \cn{tempo} $\land$ \cn{leque} & LEQUE, zigue-zague da largada \\
+\rowcolor{lightgray} BUSCA & \cn{visto} $\lor$ \cn{atras} & $D(\sigma)$ \\
+MIRA & \cn{preso} & DESTRAVA \\
+ & $\lnot$\cn{visto} $\land$ \cn{contato} & ATAQUE \\
+ & $\lnot$\cn{visto} & BUSCA \\
+ & \cn{atras} & ATAQUE\_RE \\
+ & \cn{centro} & ATAQUE \\
+\rowcolor{lightgray} LEQUE & \cn{contato} $\lor$ sensor colado na frente $\lor$ medida de sensor a até 8\,cm, a até $30^\circ$ da frente & ATAQUE \\
+\rowcolor{lightgray}  & \cn{chegou} $\land$ \cn{centro} & ATAQUE \\
+\rowcolor{lightgray}  & \cn{chegou} & LEQUE, freio e giro parado até o oponente \\
+\rowcolor{lightgray}  & \cn{fim}, depois de \cn{chegou} & ATAQUE \\
+\rowcolor{lightgray}  & $(\cn{fecha} \lor \cn{tempo}) \land \cn{adiante} \land \cn{centro}$ & ATAQUE \\
+\rowcolor{lightgray}  & $(\cn{fecha} \lor \cn{tempo}) \land \cn{adiante}$ & MIRA \\
+\rowcolor{lightgray}  & \cn{fecha} $\lor$ \cn{tempo} & BUSCA \\
+ATAQUE & \cn{manobra} $\land$ \cn{visto} & $D(\sigma)$ \\
+ & \cn{manobra} & BUSCA \\
+ & \cn{empurra} $\land$ $\lnot$\cn{visto} $\land$ \cn{livre} & RECUO (com \cn{largada}, BUSCA) \\
+ & $\lnot$\cn{visto} $\land$ $\lnot$\cn{contato} $\land$ $\lnot$\cn{empurra} $\land$ $\lnot$\cn{segura} & BUSCA \\
+ & \cn{aberto} & MIRA \\
+\rowcolor{lightgray} ATAQUE\_RE & $\lnot$\cn{visto} $\land$ \cn{atras} falsa há mais de 0,4\,s & BUSCA \\
+\rowcolor{lightgray}  & \cn{visto} $\land$ \cn{saiu} & MIRA \\
+DESTRAVA & \cn{tempo} $\land$ \cn{visto} & $D(\sigma)$ \\
+ & \cn{tempo} & BUSCA \\
+\rowcolor{lightgray} RECUO & traseira no branco & GIRO\_BORDA \\
+\rowcolor{lightgray}  & \cn{atras} $\land$ frente fora do branco há 10\,ms $\land$ $\lnot$\cn{fimluta} & ATAQUE\_RE \\
+\rowcolor{lightgray}  & \cn{fim} & GIRO\_BORDA \\
+AVANCO\_BORDA, com a traseira no branco & frente no branco & GIRO\_BORDA \\
+ & \cn{fim} $\land$ \cn{fimluta} & ESPERA \\
+ & \cn{fim} & AVANCO\_BORDA, saída para dentro \\
+\rowcolor{lightgray} AVANCO\_BORDA, saída para dentro & \cn{visto} & $D(\sigma)$ \\
+\rowcolor{lightgray}  & \cn{contato} & ATAQUE \\
+\rowcolor{lightgray}  & \cn{fim} $\lor$ \cn{tempo} & BUSCA \\
+SAIDA\_LATERAL & \cn{fim} & GIRO\_BORDA \\
+ & frente no branco com o lado limpo & RECUO \\
+\rowcolor{lightgray} GIRO\_BORDA & \cn{visto} $\land$ $\lnot$\cn{fimluta} & $D(\sigma)$ \\
+\rowcolor{lightgray}  & $(\cn{fim} \lor \cn{tempo}) \land \cn{fimluta}$ & ESPERA \\
+\rowcolor{lightgray}  & \cn{fim} $\lor$ \cn{tempo} & AVANCO\_BORDA, saída para dentro \\
+DESLIGADO & qualquer símbolo & DESLIGADO \\
+\end{xltabular}
+\fonte{Elaborado pelos autores (2026).}
+
+\endgroup
+\medskip
+
+O estado inicial é $q_{0,Z}=\mathrm{ESPERA}$ e o estado final é DESLIGADO, com $F_Z=\{\mathrm{DESLIGADO}\}$. A máquina permanece no estado atual quando nenhuma regra de transição é atendida, volta a ESPERA ao fim de cada luta e termina quando o robô é desligado.
+
+A Figura~\ref{fig:estrategia_fanout} apresenta o diagrama da estratégia. Já a Figura~\ref{fig:ilustração_fanout} é uma ilustração da ação do robô no dojô.
+
+\begin{figure}[p]
+    \centering
+    \includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{diagrama_fanout.pdf}
+    \caption{Diagrama da estratégia Fan out.}
+    \label{fig:estrategia_fanout}
+    \fonte{Elaborado pelos autores.}
+\end{figure}
+
+\begin{figure}[p]
+    \centering
+    \includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{state_machines/estrategia_fanout.pdf}
+    \caption{Ilustração da estratégia Fan out.}
+    \label{fig:ilustração_fanout}
+    \fonte{Elaborado pelos autores.}
+\end{figure}
+
+\subsection{Recuperação da borda e interrupção da operação}
+\label{sec:recuperacao_estrategias}
+
+A recuperação da borda é compartilhada pelas três estratégias e tem prioridade sobre a aproximação ao oponente. A combinação dos sensores na faixa branca determina a manobra inicial. A detecção somente na frente conduz a RECUO; somente na traseira, a AVANCO\_BORDA; em um sensor da frente e no da traseira do mesmo lado, a SAIDA\_LATERAL; e nas demais combinações com frente e trás, a GIRO\_BORDA.
+
+O estado RECUO afasta a frente da faixa antes da reorientação. AVANCO\_BORDA retira a traseira do branco por meio de avanço. SAIDA\_LATERAL executa uma curva para o interior, enquanto GIRO\_BORDA orienta o robô para o centro do dojô. A identificação do oponente durante a recuperação pode antecipar o retorno ao combate, conforme as regras de cada estado.
+
+Com a fuga concluída e o oponente fora de vista, o robô avança 150\,mm em linha reta para dentro do dojô antes de voltar à BUSCA. Esse avanço é uma fase do AVANCO\_BORDA e termina antes com o oponente visto, com o contato, com uma nova borda ou em 0,7\,s. Sem ele, a busca começava a poucos centímetros da faixa, e o giro da varredura levava os sensores de linha de volta ao branco, deixando o robô preso perto da borda.
+
+Independentemente da estratégia, o botão de início durante a operação ou o comando \texttt{stop} conduz à ESPERA, e a chave geral conduz a DESLIGADO a partir de qualquer estado. Essas transições globais não estão repetidas em todas as setas dos diagramas, mas integram a lógica de controle dos três modos.
+
+\section{Conclusão}
+\label{sec:conclusao}
+
+Este documento apresentou a organização do controle do robô de sumô por meio de autômatos finitos determinísticos, descrevendo os elementos das quíntuplas, as tabelas de transição e os diagramas das estratégias Rush, Flank e Fan out. As três estratégias diferem na movimentação inicial e na aproximação ao oponente, mantendo funções comuns de busca, ataque, destravamento e recuperação da borda.
+
+A definição dos estados e das prioridades de transição torna explícitas as respostas previstas para as condições de operação. Essa organização fornece uma referência para verificar o comportamento do software e orientar ajustes nas estratégias durante os ensaios do robô.
+
+\newpage
+\renewcommand{\refname}{Referências Bibliográficas}
+\addcontentsline{toc}{section}{Referências Bibliográficas}
+\bibliographystyle{unsrtnat}
+\bibliography{state_machines/references}
+
+\end{document}

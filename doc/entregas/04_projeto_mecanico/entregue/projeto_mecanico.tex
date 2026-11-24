@@ -1,0 +1,964 @@
+\documentclass[12pt]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[portuguese]{babel}
+
+\usepackage{newtxtext}
+\usepackage{amsmath}
+\usepackage{newtxmath}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xltabular}
+\usepackage{pdflscape}
+\usepackage{rotating}
+\usepackage[table]{xcolor}
+\definecolor{lightgray}{gray}{0.9}
+\usepackage{microtype}
+\usepackage[labelsep=colon]{caption}
+\usepackage[numbers]{natbib}
+\usepackage{xurl}
+\usepackage[colorlinks=true, urlcolor=blue, linkcolor=black, citecolor=black]{hyperref}
+
+% Fonte das tabelas, abaixo da tabela (TCC-Sistemas-Comentado.pdf)
+\newcommand{\fonte}[1]{\par\vspace{0.2cm}{\small Fonte: #1}}
+
+\begin{document}
+
+\begin{titlepage}
+\newcommand{\HRule}{\rule{\linewidth}{0.5mm}}
+\center
+
+\textsc{\Large Universidade Federal de Minas Gerais}\\[0.2cm]
+\textsc{\large Engenharia de Sistemas}\\[1.0cm]
+\textsc{\large Laboratório de Projetos III}\\[1.0cm]
+
+\includegraphics[width=0.4\textwidth]{imgs/0_default/Logo_UFMG.pdf}\\[1cm]
+
+\textsc{\Large Projeto Mecânico}\\[0.2cm]
+\HRule \\[1.0cm]
+
+\textsc{\large Grupo D}\\[1.0cm]
+\flushleft \Large
+Ana Amantea Leal Marques Afonso 2022055599\\
+Felipe Costa Lopes 2018019648\\
+Luan Borges Teodoro Reis Sena 2023060510\\
+Nathan Caldeira Silva Ramos 2020098940\\[2cm]
+
+\center {\today}\\[2cm]
+
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% =============================================================================
+\section{Introdução}
+% =============================================================================
+
+A disciplina ELE635, Laboratório de Projetos III, do curso de Engenharia de
+Sistemas da Universidade Federal de Minas Gerais (UFMG), propõe a concepção, a
+gestão e a implementação de um protótipo funcional ao longo do semestre, com o
+uso encadeado de ferramentas formais de Engenharia de Sistemas
+\citep{nesio2020laboratorio}. O protótipo do Grupo D é um robô de sumô autônomo
+da classe Lego/Vex Sumô, na qual o robô deve ter massa de até 1\,kg e caber em
+um quadrado de 15,2\,cm por 15,2\,cm no início da partida
+\citep{robocore2008sumo}.
+
+Os mapas conceituais do projeto dividem o robô em três subsistemas: mecânico,
+elétrico/eletrônico e de software \citep{grupod2026mapas}. O subsistema mecânico
+reúne as estruturas de suporte, de locomoção e de ataque, isto é, o chassi
+impresso em 3D, em dois andares, as caixas de redução, os eixos, as rodas e a
+rampa frontal. Os motores elétricos, as baterias, o microcontrolador, os
+módulos e os sensores pertencem ao subsistema elétrico/eletrônico. Esses
+componentes aparecem neste documento com modelo tridimensional, dimensões,
+fixação e massa, pois o chassi foi projetado para alojar cada um deles.
+
+Este documento apresenta o projeto mecânico do robô. A
+Seção~\ref{sec:metodologia} descreve a organização do subsistema, o procedimento
+de modelagem e de montagem dos modelos tridimensionais, as convenções de desenho
+e o método de estimativa de massa e de impressão. A Seção~\ref{sec:componentes}
+apresenta o modelo tridimensional e o desenho cotado de cada peça impressa e de
+cada componente adquirido, inclusive dos componentes eletrônicos. A
+Seção~\ref{sec:montagem} apresenta a montagem, a vista explodida com todos os
+componentes e suas fixações, o desenho de conjunto e as estimativas de impressão
+e de massa. A Seção~\ref{sec:conclusao} reúne as conclusões do trabalho.
+
+% =============================================================================
+\section{Metodologia}
+\label{sec:metodologia}
+% =============================================================================
+
+O projeto mecânico partiu do mapa conceitual corrigido do subsistema mecânico,
+que define as estruturas e os componentes a detalhar, e dos modelos
+tridimensionais das peças, exportados no formato STL. A
+Seção~\ref{sec:organizacao} descreve a organização do subsistema e a
+classificação dos itens adquiridos pela equipe. A Seção~\ref{sec:modelagem}
+descreve a montagem dos modelos e as convenções adotadas nos desenhos. A
+Seção~\ref{sec:metodo_massa} descreve o método de estimativa da massa do robô e
+do consumo de material na impressão.
+
+\subsection{Organização do subsistema mecânico}
+\label{sec:organizacao}
+
+O mapa conceitual do projeto mecânico divide o subsistema em três estruturas
+\citep{grupod2026mapas}. A estrutura de suporte corresponde ao chassi impresso
+em 3D, que contém o suporte dos sensores, o alojamento das baterias e o
+encapsulamento da eletrônica. A estrutura de locomoção é composta das duas
+caixas de redução, dos eixos e dos acopladores, que transmitem o torque às rodas
+StickyMAX de 3,2\,cm de diâmetro. A estrutura de ataque é composta da rampa
+frontal e dos painéis inclinados, que desviam a radiação infravermelha emitida
+pelos sensores do oponente.
+
+O motorredutor JGB37-520 adquirido pela equipe reúne, em uma única unidade, um
+motor elétrico de corrente contínua de 12\,V e uma caixa de redução de
+engrenagens com 319\,rpm na saída \citep{mercadolivre2026jgb37}. Neste
+documento, a caixa de redução e o eixo de saída integram o subsistema mecânico,
+enquanto o motor elétrico integra o subsistema elétrico/eletrônico. Os
+acopladores do mapa conceitual correspondem aos cubos das rodas, presos ao eixo
+de perfil em D por parafusos de trava.
+
+A Tabela~\ref{tab:adquiridos} relaciona os itens da lista de compras da equipe,
+com a divisão por subsistema. No subsistema mecânico, a tabela relaciona o
+filamento PLA, com o qual todas as peças impressas são fabricadas, os
+motorredutores, os pneus e os parafusos de fixação. No subsistema
+elétrico/eletrônico, a tabela relaciona os módulos, as placas, as baterias e os
+sensores que o chassi aloja. O dimensionamento elétrico desses itens pertence ao
+relatório do projeto elétrico, mas as dimensões, a fixação e a massa de cada um
+entram neste documento, pois o chassi precisa sustentá-los e o robô completo
+precisa respeitar o limite de 1\,kg.
+
+\begingroup
+\renewcommand{\arraystretch}{1.1}
+\begin{table}[!htbp]
+\centering
+\caption{Itens da lista de compras do projeto, por subsistema.}
+\label{tab:adquiridos}
+\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X >{\centering\arraybackslash}p{0.08\textwidth} >{\centering\arraybackslash}p{0.22\textwidth}}
+\toprule
+\rowcolor{lightgray} \textbf{Item} & \textbf{Qtd.} & \textbf{Valor pago (R\$)} \\
+\midrule
+\multicolumn{3}{l}{\textit{Subsistema mecânico}} \\
+Filamento PLA de 0,175\,cm para impressora 3D FDM, rolo de 1\,kg & 1 & 64,90 \\
+\rowcolor{lightgray} Motor DC para mini JGB37-520, 12\,V, 319\,rpm, elétrico & 2 & 93,65 \\
+StickyMAX, pneus S20 macios de 3,2\,cm (par) & 1 par & 43,14 \\
+\rowcolor{lightgray} Parafuso M3 com porca & 4 & Grupo já dispunha \\
+Parafuso de trava M4 & 2 & Grupo já dispunha \\
+\midrule
+\multicolumn{3}{l}{\textit{Subsistema elétrico/eletrônico}} \\
+Kit de bateria de 12\,V com BMS 3S de 20\,A e três células LG 3200 & 1 & 86,77 \\
+\rowcolor{lightgray} Bateria de lítio 18650 convencional & 1 & Grupo já dispunha \\
+Placa de acionamento de motor de 3\,V a 18\,V, ponte H de canal duplo & 1 & 35,08 \\
+\rowcolor{lightgray} Placa de desenvolvimento ESP-WROOM-32, tipo C, Bluetooth e Wi-Fi, NodeMCU & 1 & 39,49 \\
+Placa de desenvolvimento ESP32-DevKitC-32, placa de expansão (\textit{Expansion Board}) & 1 & 10,67 \\
+\rowcolor{lightgray} Módulo regulador de bateria de íon-lítio TPS63070, conversor DC de 3,3\,V, 5\,V ou 9\,V & 1 & 15,77 \\
+Chave DIP \textit{switch} com 4 vias & 1 & 3,00 \\
+\rowcolor{lightgray} Botão liga/desliga & 1 & Grupo já dispunha \\
+\rowcolor{lightgray} Sensor de distância a laser VL53L0X, tempo de voo (ToF), módulo CJVL53L0XV2, IIC & 5 & 32,08 \\
+Sensor reflexivo infravermelho TCRT5000, módulo de pista de linha, 3,3\,V & 4 & 12,69 \\
+\rowcolor{lightgray} Fio de cobre 22\,AWG & 3\,m & 6,00 \\
+\midrule
+\rowcolor{lightgray} \textbf{Total pago} & & \textbf{443,24} \\
+\bottomrule
+\end{tabularx}
+\fonte{Elaborado pelos autores (2026).}
+\end{table}
+\endgroup
+
+O projeto mecânico atual difere da lista de compras em três pontos. O robô
+usa sete sensores VL53L0X, três na frente, dois nas laterais e dois na traseira,
+e a lista prevê cinco. A montagem usa 14 parafusos M3 com porca, contados nos
+furos das peças e nas fixações definidas no modelo, e a lista prevê quatro. O
+botão de início, ligado em paralelo com o botão BOOT da placa de
+desenvolvimento, e a fita isolante que une as células não constam da lista. O
+projeto dispensa a placa de ensaio, pois todas as ligações seguem direto para a
+placa de expansão.
+
+\subsection{Modelagem, montagem e convenções de desenho}
+\label{sec:modelagem}
+
+O chassi foi modelado pela equipe em dois andares, exportado do modelo
+tridimensional em formato STEP e convertido em malhas triangulares. O andar
+inferior abriga os motorredutores, o driver e os sensores de linha, e o andar
+superior abriga a prateleira da placa de desenvolvimento e as tampas que recebem
+as baterias. O chassi reúne a base, as duas placas frontais, as duas placas
+laterais, o topo, as duas hastes, os dois suportes do motor e a prateleira. A
+divisão em peças dispensa a impressão do chassi como uma única peça com muito
+material de suporte, pois cada peça é impressa na orientação que dispensa ou
+reduz esse material. Os suportes dos sensores VL53L0X, de dois modelos, um para as
+posições frontais e laterais e outro para as posições traseiras, também foram
+modelados pela equipe. Os modelos do cubo da
+roda, do pneu e do parafuso de trava acompanham os arquivos de projeto da roda
+StickyMAX, disponibilizados pela RoboCore \citep{robocore2026pneus}. O modelo do
+motorredutor representa uma peça comercial, validada pelo grupo.
+
+Os modelos dos componentes eletrônicos representam peças comerciais, obtidos em
+formato STEP ou IGES em biblioteca pública de modelos CAD e convertidos em malhas
+triangulares. A célula 18650 e as chaves são modelos genéricos elaborados pela
+equipe, a partir das dimensões nominais. O modelo da placa de
+expansão tem 7,26\,cm por 5,42\,cm, e os quatro furos de fixação foram medidos na
+placa real, de modo que a prateleira segue as posições medidas.
+
+A montagem adotou um referencial único, com origem na face inferior da base, eixo
+longitudinal com a rampa no sentido da frente, eixo transversal paralelo aos
+eixos das rodas e eixo vertical para cima. O eixo das rodas fica a 11,80\,cm da
+ponta da rampa e a 3,38\,cm da traseira, a 1,30\,cm da face inferior da base,
+que fica 0,30\,cm acima do solo. As hastes e os suportes ocupam as laterais de
+cada motorredutor, as placas frontais e laterais e o topo fecham o volume acima
+da base, e os cubos ocupam as pontas dos eixos, com a face externa rente à
+extremidade de cada eixo.
+
+Os desenhos seguem a projeção no 1º diedro, com a vista lateral esquerda à
+direita da vista frontal e a vista superior abaixo da vista frontal
+\citep{abnt1995nbr10067}. Todas as cotas estão em centímetros, com vírgula
+decimal, e os ângulos em graus \citep{abnt1987nbr10126}. Em todos os
+componentes montados, a vista frontal corresponde à observação a partir da
+frente do robô, de modo que as vistas de cada peça mantêm a orientação que a
+peça ocupa na montagem. Os desenhos e as perspectivas foram gerados diretamente
+das malhas tridimensionais, em formato vetorial, com remoção das linhas
+ocultas.
+
+\subsection{Estimativa de massa e de impressão}
+\label{sec:metodo_massa}
+
+A massa das peças impressas, o comprimento de filamento, o tempo de impressão e
+o material de suporte foram estimados no fatiador PrusaSlicer
+\citep{prusa2024prusaslicer}. A configuração adotada corresponde a uma
+impressora de mesa com bico de 0,04\,cm, camadas de 0,02\,cm, dois perímetros,
+20\% de preenchimento, suporte apenas a partir da mesa, com ângulo limite de
+50°, e massa específica de 1,24\,g/cm\textsuperscript{3} para o PLA. Para cada
+peça, foram avaliadas no fatiador as seis orientações dos eixos do modelo e as
+orientações normais às faces inclinadas, e a orientação adotada combina a menor
+massa de suporte com a maior área de contato com a mesa. A massa de suporte de cada
+peça é a diferença entre as massas fatiadas com e sem suporte.
+
+A orientação adotada para cada peça é a seguinte. A base fica na posição de montagem, apoiada na face inferior. O topo e a prateleira
+ficam virados, apoiados na face superior, o que reduz o suporte sob os
+níveis do topo e sob a placa da prateleira. As placas frontais e laterais ficam
+deitadas sobre a face plana, e os suportes do VL53L0X e o cubo ficam apoiados em
+uma face plana, com o eixo na vertical no caso do cubo. As hastes ficam em
+pé, apoiadas na extremidade traseira, e os suportes do motor ficam apoiados em uma
+face lateral.
+
+A massa do pneu e do parafuso de trava decorre do volume dos modelos, com massa
+específica de 1,1\,g/cm\textsuperscript{3} para o elastômero do pneu e de
+7,85\,g/cm\textsuperscript{3} para o aço do parafuso. A massa dos motorredutores
+e dos componentes elétricos corresponde a valores de datasheets, de anúncios dos
+fornecedores e de catálogos, que a equipe
+substituirá pela pesagem dos componentes em balança antes da integração final.
+
+% =============================================================================
+\section{Componentes e Peças}
+\label{sec:componentes}
+% =============================================================================
+
+Esta seção apresenta cada componente do projeto mecânico em uma figura própria,
+com três vistas ortográficas cotadas e uma perspectiva isométrica do modelo
+tridimensional. A Seção~\ref{sec:chassi} apresenta as peças do chassi, a
+Seção~\ref{sec:fixacao} apresenta as peças de fixação, a
+Seção~\ref{sec:locomocao} apresenta os componentes de locomoção, a
+Seção~\ref{sec:controle} apresenta os componentes de controle e de
+condicionamento de energia, a Seção~\ref{sec:potencia} apresenta os componentes
+de potência e de armazenamento de energia, e a Seção~\ref{sec:sensores}
+apresenta os sensores.
+
+\subsection{Peças do chassi}
+\label{sec:chassi}
+
+O chassi é formado por peças impressas em PLA: a base, duas placas frontais,
+duas placas laterais e o topo. Juntas, as peças compõem a estrutura de suporte e
+a estrutura de ataque do robô, e cada uma é impressa separadamente, sem a
+necessidade de apoiar o chassi inteiro sobre a mesa.
+
+A Figura~\ref{fig:base} apresenta a base, placa inferior do chassi, com
+14,90\,cm de comprimento, 14,90\,cm de largura e 2,45\,cm de altura. A parte
+dianteira forma a rampa, com inclinação de cerca de 19° em relação à face
+inferior, e a região central recebe o driver da ponte H. Duas janelas na rampa dão
+passagem aos sensores de linha dianteiros, e a parte traseira da base recebe os
+sensores de linha traseiros. A base tem ainda
+furos para os parafusos M3 dos pés da prateleira, dos suportes do motor e dos
+sensores de linha. A base é a peça mais volumosa do chassi e a mais sujeita a
+material de suporte. A orientação com a face inferior sobre a mesa limita o
+suporte a 5,21\,g, o que equivale a 8,3\% da massa da peça, e a Seção~\ref{sec:massa_impressao}
+detalha o resultado.
+
+\begin{figure}[H]
+\centering
+\caption{Base do chassi.}
+\label{fig:base}
+\includegraphics[width=\textwidth]{peca_base.pdf}
+\end{figure}
+
+A Figura~\ref{fig:frente} apresenta a placa frontal, de 8,92\,cm por 5,60\,cm e
+0,21\,cm de espessura, representada na posição plana em que é impressa. O chassi
+tem duas placas frontais, inclinadas em V sobre a rampa da base, que formam os
+painéis que desviam a radiação infravermelha dos sensores do oponente. Cada
+placa tem as janelas dos sensores de distância, ajustadas ao chip do módulo, os
+furos M3 dos suportes dos sensores e um rasgo para o sensor de linha.
+
+\begin{figure}[H]
+\centering
+\caption{Placa frontal do chassi.}
+\label{fig:frente}
+\includegraphics[width=\textwidth]{peca_frente.pdf}
+\end{figure}
+
+A Figura~\ref{fig:lateral} apresenta a placa lateral, com 10,02\,cm de
+comprimento, 0,20\,cm de espessura e 3,49\,cm de altura. O chassi tem duas
+placas laterais, uma de cada lado, e cada uma tem uma janela para o sensor de
+distância lateral e dois furos M3 para o suporte desse sensor.
+
+\begin{figure}[H]
+\centering
+\caption{Placa lateral do chassi.}
+\label{fig:lateral}
+\includegraphics[width=\textwidth]{peca_lateral.pdf}
+\end{figure}
+
+A Figura~\ref{fig:topo} apresenta o topo, placa superior do chassi, com
+10,25\,cm de comprimento, 14,90\,cm de largura e 0,93\,cm de altura. O topo tem
+dois níveis. A tampa da frente fica a 5,50\,cm do solo e recebe as três células
+da bateria de 12\,V e o BMS. A tampa de trás fica a 4,70\,cm
+do solo, cobre os motorredutores e recebe a célula da bateria do circuito
+lógico e o regulador. Três furos na tampa de trás alojam a chave DIP (furo A), o
+botão de início (furo B) e a chave liga/desliga (furo C). Como a peça é impressa virada, com a face superior sobre a mesa, o
+suporte se limita a 5,03\,g.
+
+\begin{figure}[H]
+\centering
+\caption{Topo do chassi.}
+\label{fig:topo}
+\includegraphics[width=\textwidth]{peca_topo.pdf}
+\end{figure}
+
+\subsection{Peças de fixação}
+\label{sec:fixacao}
+
+Quatro peças impressas fixam os componentes ao chassi: a haste, que cobre o
+conjunto da caixa de redução e da roda, o suporte do motor, que apoia cada
+motorredutor sobre a base, a prateleira, que sustenta a placa de expansão e a
+placa de desenvolvimento, e o suporte do sensor VL53L0X, que sustenta o módulo
+atrás da janela da placa ou na traseira do chassi, em dois modelos.
+
+A Figura~\ref{fig:haste} apresenta a haste, com 4,80\,cm de comprimento,
+3,40\,cm de largura e 3,39\,cm de altura. A peça forma um arco sobre a caixa de
+redução e a roda, e liga a base à placa lateral e ao topo. O robô usa duas
+hastes, uma de cada lado.
+
+\begin{figure}[H]
+\centering
+\caption{Haste.}
+\label{fig:haste}
+\includegraphics[width=\textwidth]{peca_haste.pdf}
+\end{figure}
+
+A Figura~\ref{fig:suporte} apresenta o suporte do motor, com 5,30\,cm de
+comprimento, 2,10\,cm de largura e 3,17\,cm de altura. A peça forma o berço que
+envolve a carcaça do motor elétrico e tem dois furos para parafusos M3, que a
+prendem aos furos da base. A face frontal tem um alívio de 0,20\,cm a partir de
+2,92\,cm de altura. O robô usa dois suportes, um para cada motorredutor.
+
+\begin{figure}[H]
+\centering
+\caption{Suporte do motor.}
+\label{fig:suporte}
+\includegraphics[width=\textwidth]{peca_suporte.pdf}
+\end{figure}
+
+A Figura~\ref{fig:prateleira} apresenta a prateleira, com 10,20\,cm de
+comprimento, 5,45\,cm de largura e 2,09\,cm de altura. A placa de 0,16\,cm de
+espessura repousa sobre dois pés de 0,90\,cm de diâmetro, que descansam na base e
+recebem um parafuso M3 por baixo. Quatro furos na placa, medidos na placa de
+expansão real, recebem os parafusos de fixação dessa placa. A prateleira ocupa o
+espaço à frente dos motorredutores, sobre o driver, e mantém a placa de expansão e a
+placa de desenvolvimento afastadas da base.
+
+\begin{figure}[H]
+\centering
+\caption{Prateleira da placa de expansão.}
+\label{fig:prateleira}
+\includegraphics[width=\textwidth]{peca_prateleira.pdf}
+\end{figure}
+
+A Figura~\ref{fig:suporte_vl53} apresenta o suporte do sensor VL53L0X das posições
+frontais e laterais, com 2,60\,cm de comprimento, 1,65\,cm de altura e 0,35\,cm
+de espessura. A peça é uma placa plana com uma janela retangular para o feixe do
+sensor e duas orelhas arredondadas nas extremidades, e fica junto à placa do
+chassi, com o módulo atrás da janela. O robô usa cinco unidades, três nas placas
+frontais e duas nas placas laterais, e cada uma é impressa sem suporte.
+
+\begin{figure}[H]
+\centering
+\caption{Suporte do sensor VL53L0X das posições frontais e laterais.}
+\label{fig:suporte_vl53}
+\includegraphics[width=\textwidth]{peca_suporte_vl53.pdf}
+\end{figure}
+
+A Figura~\ref{fig:suporte160} apresenta o suporte do sensor VL53L0X das posições
+traseiras, com 1,34\,cm de largura, 0,77\,cm de comprimento e 3,20\,cm de
+altura. A peça fica atrás de cada roda, inclinada de modo que o módulo aponte a
+160° em relação à frente do robô. O robô usa dois suportes, um de cada lado,
+impressos sem suporte.
+
+\begin{figure}[H]
+\centering
+\caption{Suporte do sensor VL53L0X das posições traseiras.}
+\label{fig:suporte160}
+\includegraphics[width=\textwidth]{peca_suporte160.pdf}
+\end{figure}
+
+\subsection{Componentes de locomoção}
+\label{sec:locomocao}
+
+A estrutura de locomoção reúne, em cada lado do robô, a caixa de redução do
+motorredutor, o cubo da roda, o pneu e o parafuso de trava. O robô usa dois
+conjuntos iguais, montados de forma espelhada.
+
+A Figura~\ref{fig:motorredutor} apresenta o motorredutor JGB37-520, com
+7,14\,cm de comprimento total. Desse comprimento, 2,15\,cm correspondem ao eixo
+de saída e ao mancal, 2,20\,cm à caixa de redução, com 3,70\,cm de diâmetro, e
+2,79\,cm ao motor elétrico, com 3,30\,cm de diâmetro. O eixo de saída tem
+0,60\,cm de diâmetro, perfil em D e é excêntrico em relação ao eixo do motor,
+característica que permite o uso de rodas com diâmetro menor que o da caixa de
+redução sem contato da carcaça com o solo. Na perspectiva, a caixa de redução e
+o eixo aparecem em cinza claro e o motor elétrico em cinza azulado, separação que
+acompanha a divisão entre os subsistemas mecânico e elétrico. O comprimento da
+caixa de redução varia com a relação de transmissão, de modo que as cotas axiais
+do modelo devem ser conferidas no motorredutor adquirido.
+
+\begin{figure}[H]
+\centering
+\caption{Motorredutor JGB37-520, com a caixa de redução e o eixo em cinza claro
+e o motor elétrico em cinza azulado.}
+\label{fig:motorredutor}
+\includegraphics[width=\textwidth]{peca_motorredutor.pdf}
+\end{figure}
+
+A Figura~\ref{fig:cubo} apresenta o cubo da roda, impresso em PLA, com
+2,50\,cm de diâmetro nos flanges, 2,20\,cm de diâmetro no corpo e 2,10\,cm de
+largura. A alma, junto à face externa, tem um furo de 0,60\,cm com perfil em D
+para o eixo do motorredutor e um furo radial para o parafuso de trava, a
+0,42\,cm da face externa. O interior oco do cubo acomoda o mancal da caixa de
+redução.
+
+\begin{figure}[H]
+\centering
+\caption{Cubo da roda.}
+\label{fig:cubo}
+\includegraphics[width=\textwidth]{peca_cubo.pdf}
+\end{figure}
+
+A Figura~\ref{fig:pneu} apresenta o pneu StickyMAX S20, de material macio e cor amarela, com
+3,20\,cm de diâmetro externo, 2,20\,cm de diâmetro interno e 2,02\,cm de
+largura, montado sobre o corpo do cubo, entre os flanges
+\citep{robocore2026pneus}.
+
+\begin{figure}[H]
+\centering
+\caption{Pneu StickyMAX S20.}
+\label{fig:pneu}
+\includegraphics[width=\textwidth]{peca_pneu.pdf}
+\end{figure}
+
+A Figura~\ref{fig:trava} apresenta o parafuso de trava, um parafuso sem cabeça
+M4 com 0,50\,cm de comprimento e sextavado interno de 0,20\,cm. O parafuso
+atravessa o furo radial do cubo e aperta a face plana do eixo em D, o que impede
+o deslizamento do cubo no eixo.
+
+\begin{figure}[H]
+\centering
+\caption{Parafuso de trava.}
+\label{fig:trava}
+\includegraphics[width=\textwidth]{peca_trava.pdf}
+\end{figure}
+
+\subsection{Componentes de controle e de condicionamento de energia}
+\label{sec:controle}
+
+Os componentes de controle reúnem a placa de desenvolvimento do microcontrolador,
+a placa de expansão que recebe essa placa, o módulo regulador de tensão, a chave de seleção, o botão de início e o botão
+liga/desliga. Todos representam peças comerciais, de modo que as figuras
+apresentam as dimensões externas medidas nos modelos tridimensionais, sem
+detalhar os circuitos.
+
+A Figura~\ref{fig:esp32} apresenta a placa de desenvolvimento ESP-WROOM-32 com
+conector USB tipo C, que tem 5,30\,cm de comprimento, 2,90\,cm de largura e
+1,36\,cm de altura, medida da ponta dos pinos até o topo do módulo. A placa tem
+duas fileiras de 15 pinos, com passo de 0,254\,cm e distância de 2,54\,cm entre
+as fileiras, que encaixam nos soquetes da placa de expansão. O módulo
+ESP-WROOM-32 ocupa a metade da placa oposta ao conector USB. A placa fica sobre a
+prateleira, paralela às fileiras de soquetes da placa de expansão.
+
+\begin{figure}[H]
+\centering
+\caption{Placa de desenvolvimento ESP-WROOM-32.}
+\label{fig:esp32}
+\includegraphics[width=\textwidth]{peca_esp32.pdf}
+\end{figure}
+
+A Figura~\ref{fig:expansao} apresenta a placa de expansão do ESP32-DevKitC-32,
+com 7,26\,cm de comprimento, 5,42\,cm de largura e 1,44\,cm de altura, medida
+dos terminais de solda sob a placa até o topo dos conectores. A placa tem dois
+pares de soquetes fêmea que recebem a placa de desenvolvimento e fileiras de
+pinos com passo de 0,254\,cm junto às bordas, que dão acesso aos sinais do
+microcontrolador. A placa é aparafusada na prateleira, girada em 180°, com a
+fileira alta de soquetes voltada para a frente do robô. O modelo tridimensional
+tem furos em posições diferentes da placa real, de modo que a prateleira segue
+os quatro furos medidos na placa adquirida.
+
+\begin{figure}[H]
+\centering
+\caption{Placa de expansão do ESP32-DevKitC-32.}
+\label{fig:expansao}
+\includegraphics[width=\textwidth]{peca_expansao.pdf}
+\end{figure}
+
+A Figura~\ref{fig:tps63070} apresenta o módulo regulador TPS63070, com 3,00\,cm
+de comprimento, 1,60\,cm de largura e 0,52\,cm de altura. A serigrafia da placa
+identifica os terminais de entrada (VIN), de habilitação (EN), de terra (GND) e
+de saída (VOUT), cada um com furos para solda de fios, e o indutor de potência
+é o componente mais alto da placa. O módulo fica sobre a célula da bateria do
+circuito lógico, na tampa de trás do topo, preso com fita.
+
+\begin{figure}[H]
+\centering
+\caption{Módulo regulador TPS63070.}
+\label{fig:tps63070}
+\includegraphics[width=\textwidth]{peca_tps63070.pdf}
+\end{figure}
+
+A Figura~\ref{fig:chave_dip} apresenta a chave DIP de 4 vias, com 1,18\,cm de
+comprimento, 0,98\,cm de largura e 1,04\,cm de altura. A chave tem quatro
+alavancas numeradas, com a posição ON indicada na face superior, e oito
+terminais em duas fileiras de quatro pinos. A chave ocupa o furo A do topo, com
+os seletores voltados para cima e folga de 0,005\,cm por lado.
+
+\begin{figure}[H]
+\centering
+\caption{Chave DIP de 4 vias.}
+\label{fig:chave_dip}
+\includegraphics[width=\textwidth]{peca_chave_dip.pdf}
+\end{figure}
+
+A Figura~\ref{fig:botao} apresenta o botão de início, com 1,40\,cm de
+comprimento, 1,20\,cm de largura e 1,12\,cm de altura. A tampa de 0,60\,cm de
+diâmetro atravessa o furo B do topo, e o corpo de 1,20\,cm por 1,20\,cm fica sob
+a tampa do topo. O botão fica em paralelo com o botão BOOT da placa de
+desenvolvimento e funciona como botão de início da partida.
+
+\begin{figure}[H]
+\centering
+\caption{Botão de início.}
+\label{fig:botao}
+\includegraphics[width=\textwidth]{peca_botao.pdf}
+\end{figure}
+
+A Figura~\ref{fig:kcd1} apresenta o botão liga/desliga, modelo KCD1 do tipo
+basculante, com 2,12\,cm de comprimento, 1,50\,cm de largura e 2,52\,cm de
+altura, medida do fundo do corpo ao topo do botão. A chave trava no furo C do
+topo, alargado para 1,92\,cm por 1,29\,cm, com o botão voltado para cima. A posição
+da chave mantém o corpo fora do alcance do topo dos motorredutores. O modelo é genérico, de modo que a equipe deve
+conferir as dimensões na chave adquirida.
+
+\begin{figure}[H]
+\centering
+\caption{Botão liga/desliga KCD1.}
+\label{fig:kcd1}
+\includegraphics[width=\textwidth]{peca_kcd1.pdf}
+\end{figure}
+
+\subsection{Componentes de potência e de armazenamento de energia}
+\label{sec:potencia}
+
+Os componentes de potência reúnem a ponte H que aciona os motores, o kit de
+bateria de 12\,V, com as três células e a placa de proteção BMS, e a bateria
+18650 que alimenta o circuito lógico. A bateria de 12\,V e a ponte H formam o
+ramo de maior corrente do robô, e a bateria 18650 e o regulador formam o ramo
+de alimentação do microcontrolador e dos sensores.
+
+A Figura~\ref{fig:ponte_h} apresenta a placa de acionamento de motor com ponte H
+de canal duplo, que tem 5,02\,cm de comprimento, 4,04\,cm de largura e 1,18\,cm
+de altura. A placa tem blocos de bornes de parafuso, para a saída dos dois
+motores e para a entrada de alimentação, uma fileira de cinco pinos para os
+sinais de controle (IN1 a IN4 e GND) e um dissipador, que o modelo considera
+parte da placa. O driver fica sobre o ressalto da base, à frente dos motorredutores e sob a
+prateleira.
+
+\begin{figure}[H]
+\centering
+\caption{Placa de acionamento de motor com ponte H de canal duplo.}
+\label{fig:ponte_h}
+\includegraphics[width=\textwidth]{peca_ponte_h.pdf}
+\end{figure}
+
+A Figura~\ref{fig:celula} apresenta o modelo genérico da célula 18650, com
+1,93\,cm de diâmetro e 6,90\,cm de comprimento, adotado tanto para as células LG
+3200 do kit de 12\,V quanto para a bateria 18650 do circuito lógico. As três
+células do kit ficam lado a lado sobre a tampa da frente do topo, unidas por
+fita isolante, e a célula do circuito lógico fica sobre a tampa de trás, também
+presa com fita isolante, junto ao regulador. O robô não usa porta-pilhas, que
+não consta da lista de compras.
+
+\begin{figure}[H]
+\centering
+\caption{Célula 18650 (modelo genérico).}
+\label{fig:celula}
+\includegraphics[width=\textwidth]{peca_celula.pdf}
+\end{figure}
+
+A Figura~\ref{fig:bms} apresenta a placa BMS 3S de 20\,A, com 5,92\,cm de
+comprimento, 2,02\,cm de largura e 0,34\,cm de altura. A placa protege as três
+células em série contra sobrecarga, descarga excessiva e sobrecorrente, e fica
+sobre as três células, presa com fita isolante.
+
+\begin{figure}[H]
+\centering
+\caption{Placa BMS 3S de 20\,A.}
+\label{fig:bms}
+\includegraphics[width=\textwidth]{peca_bms.pdf}
+\end{figure}
+
+\subsection{Sensores}
+\label{sec:sensores}
+
+Os sensores formam dois grupos: sete módulos VL53L0X, que medem a
+distância até o oponente, e quatro módulos TCRT5000, que detectam a borda branca
+do dojô. A janela de cada sensor no chassi depende das dimensões apresentadas
+nesta seção.
+
+A Figura~\ref{fig:vl53l0x} apresenta o módulo de distância a laser VL53L0X, com
+2,53\,cm de comprimento, 1,06\,cm de largura e 1,28\,cm de altura, medida até a
+ponta dos pinos da barra de seis terminais (VIN, GND, SCL, SDA, GPIO1 e XSHUT).
+A placa tem duas abas laterais com furos de fixação. Três módulos ocupam as
+placas frontais, um deles no vértice do V, a 0° em relação à
+frente, e os outros dois a 17° para cada lado. Dois módulos ocupam as placas
+laterais, a 90°, e dois módulos ocupam os suportes traseiros, a 160°, voltados
+para a traseira. Cada módulo fica em um suporte impresso
+(Figuras~\ref{fig:suporte_vl53} e~\ref{fig:suporte160}), com o feixe voltado
+para a janela.
+
+\begin{figure}[H]
+\centering
+\caption{Módulo de distância a laser VL53L0X.}
+\label{fig:vl53l0x}
+\includegraphics[width=\textwidth]{peca_vl53l0x.pdf}
+\end{figure}
+
+A Figura~\ref{fig:tcrt5000} apresenta o módulo sensor reflexivo infravermelho
+TCRT5000, com 3,81\,cm de comprimento, 1,45\,cm de largura e 1,54\,cm de altura.
+O emissor e o fototransistor ocupam uma extremidade da placa, o potenciômetro
+ajusta o limiar de detecção, e quatro pinos (VCC, GND, DO e AO) levam o sinal ao
+microcontrolador. Os dois módulos dianteiros ficam sob as janelas da rampa da
+base, com o emissor voltado para o solo, e um parafuso M3 por módulo prende o furo
+da placa ao furo M3 do apoio da base. Os dois módulos traseiros ficam sobre a parte
+traseira da base, com o emissor voltado para o solo, e um parafuso M3 por módulo
+prende o furo da placa à base. Os módulos traseiros ultrapassam em 0,28\,cm a face traseira da base. O fio de cobre
+de 22\,AWG que liga os componentes não tem modelo, e os 3\,m adquiridos entram
+apenas no balanço de massa.
+
+\begin{figure}[H]
+\centering
+\caption{Módulo sensor reflexivo infravermelho TCRT5000.}
+\label{fig:tcrt5000}
+\includegraphics[width=\textwidth]{peca_tcrt5000.pdf}
+\end{figure}
+
+% =============================================================================
+\section{Montagem do Sistema Mecânico}
+\label{sec:montagem}
+% =============================================================================
+
+Esta seção reúne os componentes da Seção~\ref{sec:componentes} na montagem
+completa do robô, com os componentes eletrônicos e suas fixações. A
+Seção~\ref{sec:explodida} apresenta a montagem e a vista explodida, a
+Seção~\ref{sec:conjunto} apresenta o desenho de conjunto cotado e a
+verificação das dimensões em relação ao regulamento, e a
+Seção~\ref{sec:massa_impressao} apresenta as estimativas de impressão e de
+massa.
+
+\subsection{Montagem e vista explodida}
+\label{sec:explodida}
+
+As Figuras~\ref{fig:montagem_frente} e~\ref{fig:montagem_tras} apresentam a
+montagem completa a partir da frente e a partir da traseira do robô. Na vista
+frontal, as placas frontais inclinadas formam os painéis sobre a rampa da base,
+interrompidos apenas pelas janelas dos sensores, e as baterias e o BMS ocupam a tampa da frente do topo. Na vista traseira, a célula do
+circuito lógico e o regulador ocupam a tampa de trás, e os suportes traseiros
+pendem atrás das rodas.
+
+\begin{figure}[H]
+\centering
+\caption{Montagem do sistema mecânico, vista a partir da frente.}
+\label{fig:montagem_frente}
+\includegraphics[width=0.92\textwidth]{montagem_frente.pdf}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\caption{Montagem do sistema mecânico, vista a partir da traseira.}
+\label{fig:montagem_tras}
+\includegraphics[width=0.92\textwidth]{montagem_traseira.pdf}
+\end{figure}
+
+A Figura~\ref{fig:montagem_aberta} apresenta a montagem sem o topo, sem as
+placas laterais e sem os componentes que ficam sobre o topo, o que expõe o
+interior do chassi. No andar inferior, o driver ocupa o ressalto da base, os dois
+motorredutores ficam presos pelos suportes e pelas hastes, e os sensores de
+linha e de distância ocupam as janelas das placas e da base. No andar superior,
+a prateleira apoia a placa de expansão e a placa de desenvolvimento sobre o
+driver.
+
+\begin{figure}[H]
+\centering
+\caption{Montagem do sistema mecânico sem o topo, sem as placas laterais e sem os
+componentes do topo, com o interior exposto.}
+\label{fig:montagem_aberta}
+\includegraphics[width=0.92\textwidth]{montagem_aberta.pdf}
+\end{figure}
+
+A Figura~\ref{fig:explodida} apresenta a vista explodida com todos os
+componentes mecânicos e eletrônicos, e a Tabela~\ref{tab:itens} relaciona os
+itens numerados na figura, com o método de fixação de cada um. A montagem parte
+da base, que recebe os quatro sensores de linha, o driver sobre o ressalto, os
+suportes do motor com os motorredutores e as hastes, e a prateleira com a placa
+de expansão e a placa de desenvolvimento. Os cubos entram nos eixos e recebem os
+parafusos de trava, e os pneus encaixam nos cubos. As placas frontais e laterais
+recebem os suportes dos sensores de distância, e o topo fecha o
+conjunto sobre as placas e as hastes. Os suportes traseiros, com os sensores, ficam atrás das rodas. Sobre o topo, a chave DIP, o botão
+de início e o botão liga/desliga ocupam os furos A, B e C, a célula do circuito
+lógico e o regulador ocupam a tampa de trás, e as três células e o BMS ocupam a
+tampa da frente.
+
+\begin{figure}[H]
+\centering
+\caption{Vista explodida do sistema mecânico. A numeração dos itens corresponde à
+Tabela~\ref{tab:itens}.}
+\label{fig:explodida}
+\includegraphics[width=0.88\textwidth]{vista_explodida.pdf}
+\end{figure}
+
+\begingroup
+\renewcommand{\arraystretch}{1.0}
+\footnotesize
+\begin{xltabular}{\textwidth}{>{\centering\arraybackslash}p{0.05\textwidth} >{\raggedright\arraybackslash}p{0.22\textwidth} >{\centering\arraybackslash}p{0.05\textwidth} >{\raggedright\arraybackslash}p{0.14\textwidth} >{\raggedright\arraybackslash}X}
+\caption{Itens da vista explodida e fixações.}\label{tab:itens}\\
+\toprule
+\rowcolor{lightgray} \textbf{Item} & \textbf{Componente} & \textbf{Qtd.} & \textbf{Origem} & \textbf{Fixação} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{lightgray} \textbf{Item} & \textbf{Componente} & \textbf{Qtd.} & \textbf{Origem} & \textbf{Fixação} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+1 & Base do chassi & 1 & PLA, impressa & Referência da montagem; recebe as demais peças coladas nas juntas \\
+\rowcolor{lightgray} 2 & Placa frontal & 2 & PLA, impressa & Colada na rampa da base e na placa lateral \\
+3 & Placa lateral & 2 & PLA, impressa & Colada na base, na haste e no topo \\
+\rowcolor{lightgray} 4 & Topo & 1 & PLA, impresso & Colado nas placas laterais, nas placas frontais e nas hastes \\
+5 & Haste & 2 & PLA, impressa & Colada na base, na placa lateral e no topo \\
+\rowcolor{lightgray} 6 & Suporte do motor & 2 & PLA, impresso & Dois parafusos M3 com porca por suporte, na base \\
+7 & Prateleira & 1 & PLA, impressa & Dois pés apoiados na base, com um parafuso M3 por baixo em cada pé \\
+\rowcolor{lightgray} 8 & Motor DC para mini JGB37-520 & 2 & Adquirido & Preso pelo suporte e pela haste \\
+9 & Cubo da roda & 2 & PLA, impresso & Encaixe no eixo em D, com parafuso de trava \\
+\rowcolor{lightgray} 10 & StickyMAX, pneu S20 macio & 2 & Elastômero, adquirido & Encaixe sobre o corpo do cubo \\
+11 & Parafuso de trava M4 & 2 & Aço, adquirido & Rosca radial do cubo, sobre a face plana do eixo \\
+\rowcolor{lightgray} 12 & Suporte do VL53L0X & 7 & PLA, impresso & Colado na placa frontal ou lateral, ou na traseira do chassi \\
+13 & Sensor VL53L0X & 7 & Adquirido & Alojado no suporte, com cola quente \\
+\rowcolor{lightgray} 14 & Sensor TCRT5000 & 4 & Adquirido & Um parafuso M3 por sensor, na base \\
+15 & Placa de acionamento de motor, ponte H & 1 & Adquirida & Fita dupla face de espuma sobre o ressalto da base \\
+\rowcolor{lightgray} 16 & Placa de expansão & 1 & Adquirida & Quatro parafusos M3 na prateleira \\
+17 & Placa ESP-WROOM-32 & 1 & Adquirida & Encaixada nos soquetes da placa de expansão \\
+\rowcolor{lightgray} 18 & Chave DIP \textit{switch} & 1 & Adquirida & Encaixada no furo A do topo, com folga de 0,005\,cm por lado \\
+19 & Botão de início & 1 & Adquirido & Tampa no furo B do topo, com o corpo sob o topo \\
+\rowcolor{lightgray} 20 & Botão liga/desliga KCD1 & 1 & Adquirido & Travado no furo C do topo \\
+21 & Célula 18650 & 4 & Adquirida & Três células sobre a tampa da frente, unidas por fita isolante; uma célula sobre a tampa de trás, com fita isolante \\
+\rowcolor{lightgray} 22 & BMS 3S de 20\,A & 1 & Adquirido & Fita isolante sobre as três células \\
+23 & Regulador TPS63070 & 1 & Adquirido & Fita isolante sobre a célula da tampa de trás \\
+\rowcolor{lightgray} 24 & Fita isolante & 2 & Adquirida & Une as células e prende o regulador \\
+ & Parafuso M3 com porca & 14 & Aço, adquirido & Fixa os itens 6, 7, 14 e 16 \\
+\end{xltabular}
+\fonte{Elaborado pelos autores (2026).}
+
+\endgroup
+
+Na Tabela~\ref{tab:itens}, os sensores de linha, a placa de expansão, a placa de
+desenvolvimento e os botões têm fixação por parafuso ou por encaixe, e os
+sensores de distância ficam colados nos suportes. O driver, o regulador, as
+células e o BMS ficam presos por fita, método que o modelo
+tridimensional representa apenas pela posição das peças. A equipe deve confirmar
+a resistência dessas fitas nos testes de impacto, pois o chassi não envolve as
+baterias nem o regulador.
+
+\subsection{Desenho de conjunto}
+\label{sec:conjunto}
+
+A Figura~\ref{fig:conjunto} apresenta o desenho de conjunto do robô, com as
+dimensões gerais e as cotas que orientam a fabricação e a verificação do
+regulamento. O robô tem 15,18\,cm de comprimento e 15,09\,cm de largura, e a
+altura em relação ao solo é de 7,82\,cm com as baterias e o BMS, sendo de
+5,50\,cm até o topo do chassi. O eixo das rodas fica a 11,80\,cm da ponta da
+rampa e a 3,38\,cm da traseira, e a distância entre os centros dos pneus é de
+12,70\,cm. Com pneus de 3,20\,cm de diâmetro, a face inferior da base fica
+0,30\,cm acima do solo.
+
+\begin{sidewaysfigure}
+\centering
+\caption{Desenho de conjunto do robô, com o solo indicado nas vistas frontal e
+lateral.}
+\label{fig:conjunto}
+\includegraphics[width=\textwidth,height=0.88\textheight,keepaspectratio]{conjunto_cotado.pdf}
+\end{sidewaysfigure}
+
+O robô atende ao limite de 15,2\,cm em comprimento e em largura, e a altura não
+tem limite na classe Lego/Vex Sumô \citep{robocore2008sumo}. O comprimento de
+15,18\,cm deixa 0,02\,cm de folga em relação ao limite, e a largura de 15,09\,cm deixa
+0,11\,cm de folga, de modo que qualquer acréscimo de material na base, nos
+suportes traseiros ou nos sensores exige nova verificação. Os sensores de linha
+traseiros ultrapassam em 0,28\,cm a face traseira da base, e a rampa e esses
+sensores definem o comprimento total. A folga de 0,30\,cm entre a base e o solo supera a
+folga de até 0,2\,cm prevista para a rampa no mapa conceitual.
+
+\subsection{Estimativas de impressão e de massa}
+\label{sec:massa_impressao}
+
+A Tabela~\ref{tab:impressao} apresenta a estimativa de impressão das peças em
+PLA. As 20 peças consomem 55,60\,m de filamento, com massa de 165,81\,g e tempo
+total de impressão de 16\,h 29\,min. O chassi, formado pela base, pelas placas
+frontais e laterais e pelo topo, responde por 112,51\,g e 10\,h 55\,min desse
+total. A massa de filamento equivale a 16,6\% do rolo de 1\,kg adquirido, com
+custo de material de R\$\,10,76 ao preço de compra do rolo, o que deixa margem
+para a reimpressão de peças. O material de suporte soma 11,51\,g, ou 6,9\% da
+massa impressa, e 10,24\,g desse valor ocorre na base e no topo. A base, que
+exigiria a maior quantidade de suporte entre as peças do chassi, consome 5,21\,g,
+e as placas e os suportes de motor e de sensor dispensam o suporte.
+
+\begingroup
+\renewcommand{\arraystretch}{1.2}
+\begin{table}[H]
+\centering
+\caption{Estimativa de impressão das peças em PLA.}
+\label{tab:impressao}
+\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X >{\centering\arraybackslash}p{0.05\textwidth} >{\centering\arraybackslash}p{0.12\textwidth} >{\centering\arraybackslash}p{0.10\textwidth} >{\centering\arraybackslash}p{0.10\textwidth} >{\centering\arraybackslash}p{0.11\textwidth} >{\centering\arraybackslash}p{0.10\textwidth}}
+\toprule
+\rowcolor{lightgray} \textbf{Peça} & \textbf{Qtd.} & \textbf{Filamento por peça (m)} & \textbf{Massa por peça (g)} & \textbf{Suporte por peça (g)} & \textbf{Tempo por peça} & \textbf{Massa total (g)} \\
+\midrule
+Base do chassi & 1 & 20,95 & 62,48 & 5,21 & 5\,h 41\,min & 62,48 \\
+\rowcolor{lightgray} Placa frontal & 2 & 2,12 & 6,34 & 0,00 & 42\,min & 12,68 \\
+Placa lateral & 2 & 0,82 & 2,45 & 0,00 & 16\,min & 4,90 \\
+\rowcolor{lightgray} Topo & 1 & 10,88 & 32,45 & 5,03 & 3\,h 20\,min & 32,45 \\
+Haste & 2 & 2,15 & 6,41 & 0,45 & 39\,min & 12,82 \\
+\rowcolor{lightgray} Suporte do motor & 2 & 2,82 & 8,41 & 0,00 & 43\,min & 16,82 \\
+Prateleira & 1 & 3,41 & 10,18 & 0,09 & 1\,h 24\,min & 10,18 \\
+\rowcolor{lightgray} Suporte do VL53L0X, frontal e lateral & 5 & 0,22 & 0,66 & 0,00 & 6\,min & 3,30 \\
+Suporte do VL53L0X, traseiro & 2 & 0,37 & 1,09 & 0,00 & 8\,min & 2,18 \\
+\rowcolor{lightgray} Cubo da roda & 2 & 1,34 & 4,00 & 0,14 & 21\,min & 8,00 \\
+\midrule
+\rowcolor{lightgray} \textbf{Total} & \textbf{20} & \textbf{55,60} & & & \textbf{16\,h 29\,min} & \textbf{165,81} \\
+\bottomrule
+\end{tabularx}
+\fonte{Elaborado pelos autores (2026), com estimativas do PrusaSlicer.}
+\end{table}
+\endgroup
+
+A Tabela~\ref{tab:massa} apresenta o balanço de massa do robô completo, que
+soma as peças impressas, os demais componentes do projeto mecânico e os
+componentes elétricos montados no chassi. As peças impressas, produzidas com o
+filamento adquirido, respondem por 165,8\,g, e os componentes elétricos, por
+294,0\,g. A massa estimada do robô completo é de 832,6\,g, com margem de
+167,4\,g em relação ao limite de 1\,kg \citep{robocore2008sumo}. Os
+motorredutores concentram a maior parcela, 340\,g, e a soma das estimativas sem
+medição direta chega a 648,0\,g, o que torna a pesagem desses componentes a
+etapa mais importante para confirmar a margem.
+
+\begingroup
+\renewcommand{\arraystretch}{0.9}
+\begin{table}[!htbp]
+\centering
+\caption{Balanço de massa do robô.}
+\label{tab:massa}
+\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X >{\centering\arraybackslash}p{0.06\textwidth} >{\centering\arraybackslash}p{0.12\textwidth} >{\centering\arraybackslash}p{0.11\textwidth} >{\raggedright\arraybackslash}p{0.20\textwidth}}
+\toprule
+\rowcolor{lightgray} \textbf{Componente} & \textbf{Qtd.} & \textbf{Massa unitária (g)} & \textbf{Massa total (g)} & \textbf{Origem do valor} \\
+\midrule
+\multicolumn{5}{l}{\textit{Subsistema mecânico}} \\
+Peças impressas em PLA (Tabela~\ref{tab:impressao}) & 20 &  & 165,8 & Fatiador \\
+\rowcolor{lightgray} Motor DC para mini JGB37-520 & 2 & 170,0 & 340,0 & Anúncio do fornecedor \citep{mercadolivre2026jgb37} \\
+StickyMAX, pneu S20 macio & 2 & 9,1 & 18,2 & Volume do modelo \\
+\rowcolor{lightgray} Parafuso de trava M4 & 2 & 0,3 & 0,6 & Volume do modelo \\
+Parafuso M3 com porca & 14 & 1,0 & 14,0 & Catálogo de parafusos \\
+\rowcolor{lightgray} \textbf{Subtotal mecânico} & & & \textbf{538,6} & \\
+\midrule
+\multicolumn{5}{l}{\textit{Subsistema elétrico/eletrônico}} \\
+Célula LG 3200 do kit de bateria de 12\,V & 3 & 47,0 & 141,0 & Datasheet do fabricante \\
+\rowcolor{lightgray} BMS 3S de 20\,A do kit de bateria & 1 & 8,0 & 8,0 & Anúncio do fornecedor \\
+Bateria de lítio 18650 convencional & 1 & 47,0 & 47,0 & Datasheet do fabricante \\
+\rowcolor{lightgray} Placa de acionamento de motor, ponte H de canal duplo & 1 & 20,0 & 20,0 & Anúncio do fornecedor \\
+Placa de desenvolvimento ESP-WROOM-32 & 1 & 10,0 & 10,0 & Anúncio do fornecedor \\
+\rowcolor{lightgray} Placa de expansão do ESP32-DevKitC-32 & 1 & 20,0 & 20,0 & Anúncio do fornecedor \\
+Módulo regulador TPS63070 & 1 & 4,0 & 4,0 & Anúncio do fornecedor \\
+\rowcolor{lightgray} Chave DIP \textit{switch} com 4 vias & 1 & 1,0 & 1,0 & Anúncio do fornecedor \\
+Botão de início & 1 & 3,0 & 3,0 & Anúncio do fornecedor \\
+\rowcolor{lightgray} Botão liga/desliga KCD1 & 1 & 5,0 & 5,0 & Anúncio do fornecedor \\
+\rowcolor{lightgray} Sensor de distância a laser VL53L0X & 7 & 1,5 & 10,5 & Anúncio do fornecedor \\
+Sensor reflexivo infravermelho TCRT5000 & 4 & 3,0 & 12,0 & Anúncio do fornecedor \\
+\rowcolor{lightgray} Fio de cobre 22\,AWG (3\,m) & 1 & 11,0 & 11,0 & Tabela de bitolas AWG \\
+Fita isolante & 2 & 0,75 & 1,5 & Anúncio do fornecedor \\
+\rowcolor{lightgray} \textbf{Subtotal elétrico/eletrônico} & & & \textbf{294,0} & \\
+\midrule
+\textbf{Massa total estimada} & & & \textbf{832,6} & \\
+\rowcolor{lightgray} Margem em relação ao limite de 1000\,g & & & 167,4 & \\
+\bottomrule
+\end{tabularx}
+\fonte{Elaborado pelos autores (2026).}
+\end{table}
+\endgroup
+
+% =============================================================================
+\section{Conclusão}
+\label{sec:conclusao}
+% =============================================================================
+
+Este documento apresentou o projeto mecânico do robô de sumô do Grupo D, com o
+modelo tridimensional e o desenho cotado de cada peça e de cada componente,
+inclusive dos componentes eletrônicos, a montagem com o interior exposto, a vista
+explodida com todos os componentes e suas fixações, o desenho de conjunto e as
+estimativas de impressão e de massa. A organização do subsistema seguiu o mapa
+conceitual corrigido: o chassi impresso forma as estruturas de suporte e de
+ataque, enquanto as caixas de redução, os cubos, os pneus e os parafusos de
+trava formam a estrutura de locomoção, e o motor elétrico permanece no
+subsistema elétrico.
+
+A montagem dos modelos mostrou que o chassi em dois andares é coerente com os
+componentes. O robô tem 15,18\,cm por 15,09\,cm, dentro do limite de 15,2\,cm,
+com folga de apenas 0,02\,cm no comprimento, e acomoda o driver, a placa de desenvolvimento, as
+baterias, os sensores e os botões. O chassi em peças separadas reduziu o
+material de suporte a 11,51\,g no conjunto, 5,21\,g na base, valor compatível
+com a impressão em uma impressora de mesa. As pendências são a decisão sobre a passagem dos
+fios entre os dois andares, a fixação definitiva do driver, das baterias e do
+regulador, hoje representada por fita, a compra dos dois sensores VL53L0X e
+dos parafusos M3 que faltam na lista de compras e a conferência dos modelos
+genéricos das chaves.
+
+A impressão das 20 peças em PLA consome cerca de 166\,g de filamento e 16\,h de
+máquina, valores compatíveis com o rolo adquirido e com o cronograma do
+semestre. O balanço de massa indica 832,6\,g para o robô completo, com margem de
+167,4\,g, mas a maior parte desse valor ainda corresponde a estimativas. A
+pesagem dos motorredutores e das baterias, a impressão das peças e a montagem do
+protótipo constituem as próximas etapas do projeto mecânico, e as alterações
+decorrentes serão registradas no quadro Kanban da equipe.
+
+\newpage
+\renewcommand{\refname}{Referências Bibliográficas}
+\addcontentsline{toc}{section}{Referências Bibliográficas}
+\bibliographystyle{unsrtnat}
+\bibliography{referencias}
+
+\end{document}

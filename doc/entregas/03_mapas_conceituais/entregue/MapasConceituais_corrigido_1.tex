@@ -1,0 +1,449 @@
+\documentclass[12pt]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[portuguese]{babel}
+
+\usepackage{newtxtext}
+\usepackage{amsmath}
+\usepackage{newtxmath}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xltabular}
+\usepackage{pdflscape}
+\usepackage[table]{xcolor}
+\definecolor{lightgray}{gray}{0.9}
+\usepackage{microtype}
+\usepackage{svg}
+\usepackage[labelsep=colon]{caption}
+\usepackage[numbers]{natbib}
+\usepackage{xurl}
+\usepackage[colorlinks=true, urlcolor=blue, linkcolor=black, citecolor=black]{hyperref}
+
+% Fonte das figuras, abaixo da ilustracao (TCC-Sistemas-Comentado.pdf)
+\newcommand{\fonte}[1]{\par\vspace{0.2cm}{\small Fonte: #1}}
+
+\begin{document}
+
+\begin{titlepage}
+\newcommand{\HRule}{\rule{\linewidth}{0.5mm}}
+\center
+
+\textsc{\Large Universidade Federal de Minas Gerais}\\[0.2cm]
+\textsc{\large Engenharia de Sistemas}\\[1.0cm]
+\textsc{\large Laboratório de Projetos III}\\[1.0cm]
+
+\includegraphics[width=0.4\textwidth]{imgs/0_default/Logo_UFMG.pdf}\\[1cm]
+
+\textsc{\Large Mapas Conceituais}\\[0.2cm]
+\HRule \\[1.0cm]
+
+\textsc{\large Grupo D}\\[1.0cm]
+\flushleft \Large
+Ana Amantea Leal Marques Afonso 2022055599\\
+Felipe Costa Lopes 2018019648\\
+Luan Borges Teodoro Reis Sena 2023060510\\
+Nathan Caldeira Silva Ramos 2020098940\\[2cm]
+
+\center {\today}\\[2cm]
+
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% =============================================================================
+\section{Introdução}
+% =============================================================================
+% \pdffilesize {mapa_completo.svg}
+% \pdffilesize {mapa_completo.pdf}
+
+
+A disciplina ELE635, Laboratório de Projetos III, do curso de Engenharia de
+Sistemas da Universidade Federal de Minas Gerais (UFMG), propõe a concepção, a
+gestão e a implementação de um protótipo funcional não trivial ao longo de um
+semestre. A proposta pedagógica percorre o ciclo de vida completo de um projeto
+de engenharia e emprega, de forma encadeada, ferramentas formais de Engenharia
+de Sistemas: análise de requisitos, mapas conceituais, máquinas de estados e
+gestão ágil de projetos \citep{nesio2020laboratorio}. Cada
+ferramenta gera um entregável próprio, e o conjunto desses entregáveis documenta
+a evolução do projeto desde a ideia inicial até a validação do protótipo.
+
+O protótipo do Grupo D é um robô de sumô autônomo da classe Lego/Vex Sumô,
+regida pelas Regras Oficiais de Sumô da RoboCore \citep{robocore2008sumo}. Nessa
+classe, o robô deve ter massa de até 1\,kg, caber em um quadrado de
+15,2\,cm por 15,2\,cm e operar sem qualquer controle externo, aguardando 5\,s
+após o acionamento antes de iniciar o movimento. O objetivo de cada partida é
+localizar o oponente e empurrá-lo para fora do dojô sem que o próprio robô
+ultrapasse a faixa de borda.
+
+Os mapas conceituais ocupam posição intermediária nessa sequência de
+entregáveis. Os requisitos levantados anteriormente pela equipe definem o que o
+robô precisa fazer; os mapas, por sua vez, organizam os conceitos envolvidos na
+solução e explicitam como os subsistemas mecânico, elétrico/eletrônico e de
+software dependem uns dos outros. Essa visão integrada antecede a modelagem da
+máquina de estados e o detalhamento de cada subsistema, pois uma relação omitida
+nesta etapa tende a reaparecer como falha de integração durante a montagem ou
+os ensaios no dojô.
+
+Este documento apresenta os mapas conceituais do robô de sumô do Grupo D. A
+Seção~\ref{sec:metodologia} descreve os fundamentos teóricos dos mapas
+conceituais e o procedimento adotado pela equipe na construção dos mapas. A
+Seção~\ref{sec:mapas} apresenta o mapa geral do projeto e os três mapas
+específicos: mecânico, elétrico/eletrônico e de software, este último com um
+bloco dedicado às integrações com os projetos elétrico e mecânico. A Seção~\ref{sec:conclusao} reúne as conclusões do trabalho.
+
+% =============================================================================
+\section{Metodologia}
+\label{sec:metodologia}
+% =============================================================================
+
+Esta seção apresenta a base teórica dos mapas conceituais e o procedimento
+seguido pela equipe para aplicá-la ao robô de sumô. A
+Subseção~\ref{sec:fundamentos} resume a origem da técnica, os elementos que
+compõem um mapa conceitual e os princípios para a construção de bons mapas. A
+Subseção~\ref{sec:construcao} descreve como a equipe construiu os mapas do
+projeto, da definição da pergunta focal à revisão final.
+
+\subsection{Fundamentos dos mapas conceituais}
+\label{sec:fundamentos}
+
+Os mapas conceituais foram desenvolvidos em 1972 por Joseph Novak e sua equipe
+na Universidade de Cornell, durante uma pesquisa que acompanhava a evolução do
+conhecimento científico de crianças \citep{novak2008theory}. A técnica tem como
+base a teoria da aprendizagem significativa de David Ausubel, segundo a qual um
+novo conhecimento adquire significado quando o aprendiz o relaciona a conceitos
+relevantes já presentes em sua estrutura cognitiva
+\citep{novak2008theory, moreira1986mapas}. Por esse motivo, o mapa conceitual
+serve tanto como instrumento de ensino quanto como meio de representar e
+comunicar o conhecimento de uma pessoa ou de uma equipe sobre um domínio.
+
+Novak e Cañas definem conceito como uma regularidade
+percebida em eventos ou objetos, ou em registros de eventos ou objetos,
+designada por um rótulo \citep{novak2008theory}. No mapa, cada conceito ocupa um nó, geralmente
+delimitado por uma caixa, e dois conceitos unidos por uma linha com palavras de
+ligação formam uma proposição, a unidade de significado do mapa. Tavares
+descreve o mapa conceitual como uma estrutura
+esquemática que representa um conjunto de conceitos imersos em uma rede de
+proposições \citep{tavares2007construindo}. Lima adota perspectiva semelhante ao
+tratar o mapa como uma rede cognitiva, na qual os conceitos de um domínio
+constituem os nós e as relações entre eles constituem os laços
+\citep{lima2013organizacao}.
+
+Três elementos orientam a estrutura de um mapa conceitual. O primeiro é a
+organização hierárquica: os conceitos mais gerais e inclusivos ocupam o topo, e
+os conceitos mais específicos ficam nos níveis inferiores
+\citep{novak2008theory, moreira1986mapas}. O segundo é a presença de ligações
+cruzadas, que conectam conceitos de regiões diferentes do mapa e revelam como
+domínios distintos de conhecimento dependem uns dos outros
+\citep{novak2008theory}. O terceiro é a pergunta focal, que delimita o escopo do
+mapa e orienta a escolha dos conceitos. Aguiar e Correia
+reúnem esses aspectos em quatro princípios para a
+construção de bons mapas: proposições semanticamente claras, definição de uma
+pergunta focal, organização hierárquica dos conceitos e revisão contínua do
+mapa \citep{aguiar2013bons}.
+
+\subsection{Construção dos mapas do projeto}
+\label{sec:construcao}
+
+A equipe adotou como pergunta focal a seguinte questão: \textit{de que forma os
+subsistemas mecânico, elétrico/eletrônico e de software do robô de sumô estão
+organizados e interagem para cumprir as regras da competição?} A partir dessa
+pergunta, a construção dos mapas seguiu cinco etapas.
+
+Na primeira etapa, a equipe listou os conceitos do projeto a partir das
+decisões de arquitetura, dos componentes adquiridos e dos requisitos já
+levantados. Na segunda, os conceitos foram distribuídos em três domínios de
+projeto, mecânico, elétrico/eletrônico e de software, e cada domínio originou
+um mapa próprio. Na terceira, a equipe hierarquizou os conceitos de cada mapa:
+o robô de sumô ocupa o topo como conceito mais inclusivo, seguido do
+subsistema, dos ramos funcionais e, na base, dos componentes e comportamentos
+específicos.
+
+Na quarta etapa, os integrantes escreveram as palavras de ligação sobre as
+setas, de modo que cada trecho formado por conceito, ligação e conceito
+constituísse uma proposição legível, como ``Driver ponte H aciona os 2 motores
+JGB37-520''. Na quinta, as relações entre o software e os projetos elétrico e
+mecânico foram reunidas em um bloco de integrações dentro do mapa de software,
+e o conjunto passou por revisão para eliminar conceitos redundantes e ligações
+ambíguas.
+
+Os mapas foram desenhados no Excalidraw, ferramenta gratuita de diagramação que
+permite a edição simultânea por vários usuários. Os três mapas e o mapa geral
+estão reunidos em um único quadro compartilhado da equipe, disponível em
+\url{https://excalidraw.com/#room=c3090046a991426c66aa,HQZ3CR2sGUUs0lBDdLvgVQ}
+\citep{grupod2026mapas}, no qual é possível ampliar cada trecho e consultar a
+versão mais recente. Cada domínio recebeu uma cor
+própria, aplicada às caixas e às setas: vermelho para o projeto mecânico,
+laranja para o projeto elétrico/eletrônico, azul para o projeto de software e
+verde para o bloco de integrações. O conceito raiz, comum a todos os mapas,
+aparece em caixa cinza com borda preta.
+
+% =============================================================================
+\section{Mapas Conceituais do Projeto}
+\label{sec:mapas}
+% =============================================================================
+
+Esta seção apresenta os mapas conceituais do robô de sumô do Grupo D. A
+Subseção~\ref{sec:geral} mostra o mapa geral, que reúne os três domínios em uma
+única vista. As Subseções~\ref{sec:mecanico}, \ref{sec:eletrico} e
+\ref{sec:software} detalham, respectivamente, os mapas mecânico,
+elétrico/eletrônico e de software; a última inclui também o bloco de integrações
+do software com os projetos elétrico e mecânico.
+
+\subsection{Mapa geral}
+\label{sec:geral}
+
+A Figura~\ref{fig:geral} apresenta o mapa geral do projeto, que reúne os três
+mapas específicos em uma única vista. Os mapas mecânico, elétrico/eletrônico e
+de software partem do mesmo conceito raiz, o robô de sumô de 1\,kg, e o bloco de
+integrações do mapa de software, posicionado abaixo dos três mapas, conecta os
+domínios. Essa vista
+evidencia a amplitude do projeto e a proporção entre os domínios, enquanto a
+leitura detalhada de cada mapa ocorre nas subseções seguintes. Como a escala
+reduzida dificulta a leitura dos rótulos, a versão original do mapa geral pode
+ser consultada no quadro compartilhado da equipe \citep{grupod2026mapas}.
+
+\begin{landscape}
+\thispagestyle{empty}
+\begin{figure}[p]
+\centering
+\caption{Mapa conceitual geral do robô de sumô autônomo.}
+\label{fig:geral}
+\includegraphics[width=\linewidth]{mapas_conceituais_gerais_corrigidos (1).pdf}
+\end{figure}
+\end{landscape}
+
+\subsection{Mapa 1: projeto mecânico}
+\label{sec:mecanico}
+
+A Figura~\ref{fig:mecanica} apresenta o mapa do projeto mecânico. O conceito
+raiz, o robô de sumô como sistema autônomo, é composto do subsistema mecânico,
+que o mapa divide em três estruturas: suporte, locomoção e ataque. Essa divisão
+acompanha as três funções físicas do robô, que são sustentar e proteger os
+componentes, deslocar o conjunto sobre o dojô e transferir força ao oponente.
+
+\begin{figure}[H]
+\centering
+\caption{Mapa conceitual do projeto mecânico.}
+\label{fig:mecanica}
+\includegraphics[width=\textwidth]{mapa_mecanico_corrigido.pdf}
+\end{figure}
+
+A estrutura de suporte corresponde ao chassi impresso em 3D, que contém o
+suporte dos sensores, o compartimento da bateria e o encapsulamento da
+eletrônica. Cada um desses conceitos aponta para um conceito de outro domínio,
+representado em caixa tracejada: o suporte fixa os cinco sensores VL53L0X e os
+quatro sensores TCRT5000, o compartimento abriga a bateria 3S e o encapsulamento
+protege o ESP32 e o \textit{driver}. Essas ligações mostram que o chassi, além da
+função estrutural, determina a posição de montagem dos sensores e o volume
+disponível para a eletrônica dentro do gabarito de 15,2\,cm por 15,2\,cm.
+
+A estrutura de locomoção é composta das duas caixas de redução, que transmitem
+torque por eixos e acopladores até as duas rodas StickyMAX S20 de 32\,mm. O
+conjunto JGB37-520 foi separado em motor e redutor: o redutor pertence ao
+domínio mecânico e compõe a estrutura de locomoção, enquanto o motor de 12\,V
+pertence ao domínio elétrico e aparece em caixa tracejada. A proposição
+``2 Motores JGB37-520 acionam as caixas de redução'' marca o ponto em que o
+acionamento elétrico passa a produzir movimento mecânico.
+
+A estrutura de ataque é composta da lâmina frontal, com folga de até 2\,mm em
+relação ao piso, e de dois painéis laterais inclinados. A folga reduzida
+favorece a entrada da lâmina por baixo do oponente no contato frontal. Os
+painéis inclinados desviam a radiação infravermelha emitida pelos sensores do
+robô adversário, o que dificulta a detecção do robô do Grupo D.
+
+\subsection{Mapa 2: projeto elétrico/eletrônico}
+\label{sec:eletrico}
+
+A Figura~\ref{fig:eletrico} apresenta o mapa do projeto elétrico/eletrônico,
+dividido em quatro ramos: alimentação, processamento, acionamento e sensoriamento.
+
+\begin{landscape}
+\thispagestyle{empty}
+\begin{figure}[p]
+\centering
+\caption{Mapa conceitual do projeto elétrico/eletrônico.}
+\label{fig:eletrico}
+\includegraphics[width=\linewidth,height=0.8\textheight,keepaspectratio]{mapa_eletrico_corrigido.pdf}
+\end{figure}
+\end{landscape}
+
+O ramo de alimentação possui duas fontes. A fonte de potência é a bateria 3S,
+formada por três células LG 3200, protegida por um BMS 3S de 20\,A e
+conectada ao restante do circuito por uma chave liga/desliga com fusível; a
+partir desse ponto, a bateria alimenta o \textit{driver} em ponte H com 12\,V. A
+fonte do circuito lógico é uma bateria 18650 de íon de lítio independente, que
+alimenta o conversor TPS63070, responsável por entregar
+3,3\,V ao ESP32. A separação entre o circuito de potência e o circuito lógico
+tende a isolar o microcontrolador das quedas de tensão provocadas pela corrente
+de partida dos motores. Uma nota de projeto registra que todos os circuitos
+compartilham o mesmo terra, condição necessária para que o \textit{driver}
+interprete corretamente os sinais gerados pelo microcontrolador.
+
+O ramo de processamento é feito pelo ESP32-WROOM-32. O
+botão de início inicia o microcontrolador, que envia ao \textit{driver} os sinais
+de PWM e de direção. O ramo de acionamento é composto do \textit{driver} em
+ponte H, com faixa de alimentação de 3\,V a 18\,V e corrente de 10\,A por canal,
+que aciona os dois motores JGB37-520 de 12\,V e
+319\,rpm.
+
+O ramo de sensoriamento é composto de dois grupos de sensores. Os cinco
+VL53L0X, sensores de distância por tempo de voo com interface I$^2$C, detectam o
+oponente \citep{st2018vl53l0x}. O mapa registra ainda um pino XSHUT por unidade,
+recurso que permite reatribuir o endereço I$^2$C de cada sensor na
+inicialização, já que todas as unidades saem de fábrica com o mesmo endereço, e
+indica a existência de um sensor central. Os quatro TCRT5000, sensores ópticos
+reflexivos, detectam a borda do dojô por leitura analógica
+\citep{vishay2009tcrt5000}. Uma ligação cruzada tracejada indica que os dois
+grupos enviam suas leituras ao ESP32, o que fecha o laço entre percepção e
+controle.
+
+\subsection{Mapa 3: projeto de software}
+\label{sec:software}
+
+A Figura~\ref{fig:software} apresenta o mapa do projeto de software. A parte
+superior do mapa organiza o software em cinco ramos que seguem, aproximadamente,
+a ordem de execução do programa: inicialização e partida, sensoriamento e
+percepção, decisão e estados, estratégias de combate, acionamento e execução. A
+parte inferior, em verde, reúne as integrações do software com os projetos
+elétrico e mecânico.
+
+\begin{landscape}
+\thispagestyle{empty}
+\begin{figure}[p]
+\centering
+\caption{Mapa conceitual do projeto de software, com o bloco de integrações com
+os projetos elétrico e mecânico.}
+\label{fig:software}
+\includegraphics[width=\linewidth,height=0.88\textheight,keepaspectratio]{mapa_software_corrigido.pdf}
+\end{figure}
+\end{landscape}
+
+O ramo de inicialização e partida configura as entradas e saídas digitais, o
+conversor analógico-digital, o barramento I$^2$C e as saídas PWM. Em seguida, o
+programa lê a chave DIP, que seleciona uma entre três estratégias de combate
+(\textit{Rush}, \textit{Flank} ou \textit{Fan out}), e aguarda o botão de início,
+com a espera inicial de 5\,s exigida pelo regulamento \citep{robocore2008sumo}.
+A leitura da chave antes do acionamento fixa a estratégia para toda a partida.
+
+O ramo de sensoriamento e percepção realiza a leitura das distâncias pelo
+barramento I$^2$C e a leitura dos sinais de borda pelo conversor
+analógico-digital. A
+interpretação das leituras de borda depende de limiares calibrados no próprio
+dojô e identifica o lado em que a faixa foi detectada, informação que orienta a
+direção da manobra de recuo.
+
+O ramo de decisão e estados organiza o comportamento do robô na sequência
+espera, busca, alinhamento e ataque, com transições disparadas por sensores e
+temporizadores. Esse ramo corresponde ao autômato finito determinístico que a
+equipe detalhará no entregável de máquinas de estados: em cada estado, a
+combinação das leituras e dos temporizadores determina uma única transição.
+
+O ramo de estratégias de combate reúne as três estratégias selecionáveis pela
+chave DIP. A estratégia \textit{Rush} alinha o robô ao oponente e avança para
+empurrá-lo; a \textit{Flank} contorna o oponente em arco e ataca pela lateral; a
+\textit{Fan out} oscila a direção do robô para localizar o rival. As três
+estratégias preveem a retomada da busca quando o oponente é perdido e
+compartilham o mesmo escape de borda, de modo que a proteção contra a saída do
+dojô independe da estratégia selecionada.
+
+O ramo de acionamento e execução produz comandos independentes para os motores
+esquerdo e direito e os converte em PWM e sentido de rotação para os dois canais
+da ponte H, aplicados pela escrita nas saídas PWM e de direção. O mapa indica que esse processo
+é atualizado por um ciclo periódico sem espera bloqueante: a cada iteração, o
+laço principal atualiza sensores, decisão e motores, condição para que a
+detecção de borda seja avaliada em todos os ciclos.
+
+O bloco de integrações, na parte inferior da Figura~\ref{fig:software},
+explicita as relações entre o software e os projetos elétrico e mecânico. O
+bloco contém três conceitos de integração, e cada um deles exige que o projeto
+considere um conjunto específico de condições.
+
+A integração entre sensores e software relaciona montagem e leitura. A posição e
+a orientação dos sensores definem os setores de detecção do robô, e a calibração
+dos sensores de borda precisa ocorrer na altura de montagem definitiva, pois o
+sinal do TCRT5000 varia com a distância até a superfície refletora
+\citep{vishay2009tcrt5000}.
+
+A integração entre o ESP32, a ponte H e o software liga entradas e saídas. O
+ESP32 executa a lógica de controle, a ponte H recebe os sinais de PWM e de
+direção, e a chave DIP define a estratégia de combate.
+
+A integração entre rodas, lâmina e software relaciona movimento e ataque. Os
+valores de PWM e os tempos de manobra precisam ser ajustados à tração, às rodas e
+à geometria do robô, e a lâmina deve estar alinhada ao oponente antes do
+empurrão.
+
+A Tabela~\ref{tab:compartilhados} sintetiza os conceitos que aparecem em mais de
+um mapa e o papel de cada um em cada domínio. Esses conceitos são os pontos em
+que uma alteração de projeto em um domínio obriga a revisão dos demais.
+
+\begingroup
+\renewcommand{\arraystretch}{1.3}
+\begin{table}[H]
+\centering
+\caption{Conceitos compartilhados entre os mapas conceituais.}
+\label{tab:compartilhados}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.19\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\rowcolor{lightgray} Conceito & Mecânico & Elétrico/eletrônico & Software \\
+\midrule
+Sensores VL53L0X e TCRT5000 & Fixados no suporte dos sensores do chassi & Detectam o oponente e a borda e enviam leituras ao ESP32 & Aquisição por I$^2$C e leitura analógica com limiares calibrados \\
+\rowcolor{lightgray} Bateria 3S & Abrigada no compartimento da bateria & Fonte de potência protegida pelo BMS e pela chave com fusível & Sem representação direta \\
+ESP32 e \textit{driver} & Protegidos pelo encapsulamento da eletrônica & Processamento e acionamento dos motores & Configuração dos periféricos, comandos de PWM e sentido \\
+\rowcolor{lightgray} Motores JGB37-520 & Acionam as caixas de redução, que transmitem torque às rodas por eixos e acopladores & Acionados pela ponte H em 12\,V & Recebem comandos independentes por canal \\
+Chave DIP e botão de início & Sem representação direta & Botão inicia o ESP32 & Seleção da estratégia e espera de 5\,s \\
+\rowcolor{lightgray} Rodas e lâmina & Rodas StickyMAX e lâmina com folga de até 2\,mm & Sem representação direta & Ajuste de PWM, tempo de manobra e alinhamento antes do ataque \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\endgroup
+
+% =============================================================================
+\section{Conclusão}
+\label{sec:conclusao}
+% =============================================================================
+
+Este documento apresentou os mapas conceituais do robô de sumô autônomo do
+Grupo D: um mapa geral e três mapas específicos, dedicados aos projetos
+mecânico, elétrico/eletrônico e de software, este último acompanhado de um bloco
+de integrações com os projetos elétrico e mecânico. Todos os mapas partem do
+mesmo conceito raiz e seguem a mesma convenção de cores por domínio, o que
+permite ler cada domínio isoladamente sem
+perder a referência ao sistema completo.
+
+A construção dos mapas evidenciou que os três domínios compartilham um pequeno
+conjunto de componentes, formado por sensores, bateria, microcontrolador,
+\textit{driver}, motores, rodas e lâmina, e que esses componentes concentram as
+dependências do projeto. A posição dos sensores definida pelo chassi condiciona a
+calibração dos limiares de borda, que por sua vez condiciona a lógica de
+percepção do software. Da mesma forma, a tração das rodas e a geometria da
+lâmina condicionam os valores de PWM e os tempos de manobra das estratégias de
+combate. O bloco de integrações do mapa de software torna essas cadeias visíveis e permite avaliar o
+impacto de uma mudança em um domínio antes que ela chegue aos demais.
+
+O mapa de software também antecipa decisões que orientam as próximas entregas:
+a separação entre inicialização, percepção, decisão, estratégia e acionamento, a
+seleção de três estratégias de combate por chave DIP, o escape de borda comum a
+todas as estratégias e o ciclo periódico sem espera bloqueante. O ramo de
+decisão e estados servirá de ponto de partida para a modelagem do autômato
+finito determinístico na entrega de máquinas de estados.
+
+Os mapas conceituais, assim como os requisitos, são artefatos iterativos. A
+equipe revisará os mapas a cada \textit{sprint}, à medida que os ensaios de
+bancada e as validações no dojô confirmarem ou alterarem as decisões de projeto,
+e registrará as alterações no quadro Kanban.
+
+\newpage
+\renewcommand{\refname}{Referências Bibliográficas}
+\addcontentsline{toc}{section}{Referências Bibliográficas}
+\bibliographystyle{unsrtnat}
+\bibliography{referencias}
+
+\end{document}

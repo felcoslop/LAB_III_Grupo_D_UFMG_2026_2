@@ -28,6 +28,7 @@ Este branch (`main`) tem o que serve para montar, gravar e operar o robô: firmw
 - [Configuração](#configuração)
 - [Máquina de estados](#máquina-de-estados)
 - [Arquitetura e código](#arquitetura-e-código)
+- [Entregas da disciplina](#entregas-da-disciplina)
 - [Branches e pastas](#branches-e-pastas)
 - [Equipe](#equipe)
 - [Referências](#referências)
@@ -1099,12 +1100,26 @@ Cada linha que o firmware manda para o painel começa com uma letra:
 
 O código fonte do painel fica em `painel/painel_src.html`; o `painel/painel_sumo.html` e o `src/painel_gz.h` são gerados a partir dele no `dev` e conferidos pelo CI.
 
+## Entregas da disciplina
+
+Os relatórios entregues à disciplina, em LaTeX, ficam em [`doc/entregas/`](doc/entregas/README.md), um por pasta, na ordem do cronograma, com a pasta do relatório final no fim. Cada pasta tem a versão final enviada ao professor (`entregue/`, com o `.tex` do Overleaf sem alteração, as figuras e o PDF) e a revisão de 24/11/2026 (`atualizado/`), com o texto, as tabelas e as figuras acertados ao projeto final: o rastreio na DIP 4, a chave com 0000 e 1111, o fim de luta removido, o chassi LAB3-B e a pinagem da montagem final. As figuras sem arquivo de origem (Trello, diagramas SysML e esquemas do Fritzing) ficaram como entregues, com uma nota da revisão sobre o que mudou; os mapas conceituais, os diagramas das máquinas de estados e os desenhos das peças novas do chassi foram refeitos.
+
+| Entrega | Prazo | PDF entregue | PDF atualizado |
+|---|---|---|---|
+| [Kanban](doc/entregas/01_kanban/) | 13/09 | [Kanban.pdf](doc/entregas/01_kanban/entregue/Kanban.pdf) | [Kanban.pdf](doc/entregas/01_kanban/atualizado/Kanban.pdf) |
+| [Análise de requisitos](doc/entregas/02_analise_de_requisitos/) | 20/09 | [AnaliseRequisitos.pdf](doc/entregas/02_analise_de_requisitos/entregue/AnaliseRequisitos.pdf) | [AnaliseRequisitos.pdf](doc/entregas/02_analise_de_requisitos/atualizado/AnaliseRequisitos.pdf) |
+| [Mapas conceituais](doc/entregas/03_mapas_conceituais/) | 27/09 | [MapasConceituais_corrigido_1.pdf](doc/entregas/03_mapas_conceituais/entregue/MapasConceituais_corrigido_1.pdf) | [MapasConceituais.pdf](doc/entregas/03_mapas_conceituais/atualizado/MapasConceituais.pdf) |
+| [Projeto mecânico](doc/entregas/04_projeto_mecanico/) | 04/10 | [projeto_mecanico.pdf](doc/entregas/04_projeto_mecanico/entregue/projeto_mecanico.pdf) | [projeto_mecanico.pdf](doc/entregas/04_projeto_mecanico/atualizado/projeto_mecanico.pdf) |
+| [Projeto elétrico](doc/entregas/05_projeto_eletrico/) | 11/10 | [projeto_eletrico.pdf](doc/entregas/05_projeto_eletrico/entregue/projeto_eletrico.pdf) | [projeto_eletrico.pdf](doc/entregas/05_projeto_eletrico/atualizado/projeto_eletrico.pdf) |
+| [Máquinas de estados](doc/entregas/06_maquinas_de_estados/) | 08/11 | [maquinas_de_estado_CORRIGIDO.pdf](doc/entregas/06_maquinas_de_estados/entregue/maquinas_de_estado_CORRIGIDO.pdf) | [maquinas_de_estado.pdf](doc/entregas/06_maquinas_de_estados/atualizado/maquinas_de_estado.pdf) |
+| [Relatório final](doc/entregas/07_relatorio_final/) | fim do semestre | em preparação | |
+
 ## Branches e pastas
 
 | Branch | O que tem | CI |
 |---|---|---|
 | `main` (padrão) | `firmware/`, `painel/`, `cad/`, `doc/`, este README e os workflows | compilação do firmware nos cores 2.0.17 e 3.3.0 da Espressif, com 5 e 7 sensores, com e sem motores e com o Wi-Fi |
-| `dev` | tudo da `main` mais `teste/` (testes no computador, simuladores e testes do painel no navegador), `site/` (páginas do GitHub Pages: cinemática, lutas simuladas, combate e montagem em 3D) e `ferramentas/` (geradores do painel e dos PDFs e o script de publicação) | completo, descrito no `teste/README.md` |
+| `dev` | tudo da `main` mais `teste/` (testes no computador, simuladores e testes do painel no navegador), `site/` (páginas do GitHub Pages: cinemática, lutas simuladas, combate e montagem em 3D) e `ferramentas/` (geradores do painel, dos PDFs e das figuras das entregas e o script de publicação) | completo, descrito no `teste/README.md` |
 
 O trabalho novo entra no `dev` por pull request ligado a uma issue, com o CI completo, e chega à `main` pelo pull request do branch que o `bash ferramentas/publica_main.sh` cria (a árvore do `dev` sem as pastas que ficam só nele). Não faça merge comum da `main` no `dev`, porque ele apagaria essas pastas no `dev`: depois de cada publicação, o histórico da `main` entra no `dev` com `git merge -s ours origin/main`. Os pull requests entram sempre com merge commit, então o botão Revert de cada um desfaz só aquela mudança.
 
@@ -1120,6 +1135,7 @@ LAB_III_Grupo_D_UFMG_2026_2/
   doc/
     img/                 imagens deste README e vistas do CAD com cotas (cad_*.png)
     pdf/                 gabaritos e guias de montagem da bancada
+    entregas/            relatórios da disciplina na ordem do cronograma, cada um com a versão entregue e a atualizada (.tex, figuras e PDF)
     combate/, montagem/  dados dos modelos 3D usados pelos simuladores do dev
   .github/workflows/     CI
 ```
