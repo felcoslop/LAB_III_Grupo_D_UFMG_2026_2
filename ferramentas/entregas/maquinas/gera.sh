@@ -1,5 +1,5 @@
 #!/bin/sh
-# Gera os diagramas das máquinas de estados (doc/entregas/06_maquinas_de_estados/atualizado/figuras/diagrama_*.pdf)
+# Gera os diagramas das máquinas de estados (doc/entregas/06_maquinas_de_estados/atualizado/diagrama_*.pdf)
 # a partir dos blocos Mermaid da seção "Máquina de estados" do README, na ordem em que aparecem: geral,
 # rastreio, Rush, Flank e Fan out. O mermaid.json tem o tema neutral e o layout elk dos diagramas entregues.
 # Precisa de: Mermaid CLI (mmdc) 11.
@@ -8,7 +8,7 @@ set -e
 AQUI=$(cd "$(dirname "$0")" && pwd)
 RAIZ=$(cd "$AQUI/../../.." && pwd)
 TMP="$AQUI/tmp"
-DEST="$RAIZ/doc/entregas/06_maquinas_de_estados/atualizado/figuras"
+DEST="$RAIZ/doc/entregas/06_maquinas_de_estados/atualizado"
 mkdir -p "$TMP" "$DEST"
 python3 - "$RAIZ/README.md" "$TMP" <<'PY'
 import re, sys

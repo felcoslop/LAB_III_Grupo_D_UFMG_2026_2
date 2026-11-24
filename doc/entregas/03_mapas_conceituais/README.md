@@ -5,7 +5,7 @@ Prazo no cronograma: 27/09/2026. Versão final entregue: `MapasConceituais_corri
 | Pasta | Arquivos |
 |---|---|
 | `entregue/` | `MapasConceituais_corrigido_1.tex` (sem alteração), `mapas_conceituais_gerais_corrigidos (1).pdf`, `mapa_mecanico_corrigido.pdf`, `mapa_eletrico_corrigido.pdf`, `mapa_software_corrigido.pdf`, `referencias.bib`, `imgs/0_default/Logo_UFMG.pdf` e o PDF compilado, [`MapasConceituais_corrigido_1.pdf`](entregue/MapasConceituais_corrigido_1.pdf) |
-| `atualizado/` | `MapasConceituais.tex`, `figuras/` (logo e os quatro mapas novos), `fontes/` (os quatro mapas em `.excalidraw`), `referencias.bib` e o PDF compilado, [`MapasConceituais.pdf`](atualizado/MapasConceituais.pdf) |
+| `atualizado/` | `MapasConceituais.tex`, as figuras ao lado dele (logo e os quatro mapas novos), `fontes/` (os quatro mapas em `.excalidraw`), `referencias.bib` e o PDF compilado, [`MapasConceituais.pdf`](atualizado/MapasConceituais.pdf) |
 
 ## O que mudou na versão atualizada
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Gera os desenhos da base, da placa da rampa e da lateral do LAB3-B (doc/entregas/04_projeto_mecanico/atualizado/figuras/lab3b_*.png).
+# Gera os desenhos da base, da placa da rampa e da lateral do LAB3-B (doc/entregas/04_projeto_mecanico/atualizado/lab3b_*.png).
 # Precisa de: Node.js com o playwright (e o Chromium dele), python3 com trimesh, numpy, networkx e Pillow.
 # Uso, da raiz do repositório: sh ferramentas/entregas/pecas/gera.sh
 set -e
@@ -17,4 +17,4 @@ printf '[{"nome":"base","arquivo":"Base.stl"},{"nome":"frente","arquivo":"Frente
 cd "$TMP"
 NODE_PATH="${NODE_PATH:-$(npm root -g)}" node "$AQUI/folhas.mjs"
 python3 "$AQUI/compoe.py" base frente lateral
-for n in base frente lateral; do cp "folhas/folha_$n.png" "$RAIZ/doc/entregas/04_projeto_mecanico/atualizado/figuras/lab3b_$n.png"; done
+for n in base frente lateral; do cp "folhas/folha_$n.png" "$RAIZ/doc/entregas/04_projeto_mecanico/atualizado/lab3b_$n.png"; done

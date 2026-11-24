@@ -9,7 +9,7 @@ AQUI=$(cd "$(dirname "$0")" && pwd)
 RAIZ=$(cd "$AQUI/../../.." && pwd)
 TMP="$AQUI/tmp"
 DEST="$RAIZ/doc/entregas/03_mapas_conceituais/atualizado"
-mkdir -p "$TMP/www" "$TMP/cenas" "$DEST/figuras" "$DEST/fontes"
+mkdir -p "$TMP/www" "$TMP/cenas" "$DEST/fontes"
 cd "$AQUI"
 [ -d node_modules/@excalidraw/excalidraw ] || npm install --no-save @excalidraw/excalidraw@0.18.0 react@18.3.1 react-dom@18.3.1 esbuild@0.24.2
 ./node_modules/.bin/esbuild entry.js --bundle --format=iife --outfile="$TMP/www/bundle.js" --define:process.env.NODE_ENV='"production"' --log-level=error
@@ -21,6 +21,6 @@ SERV=$!
 trap 'kill $SERV 2>/dev/null || true' EXIT
 sleep 1
 for n in mecanico eletrico software geral; do
-  NODE_PATH="${NODE_PATH:-$(npm root -g)}" node render.mjs "$TMP/cenas/mapa_$n.json" "$TMP/cenas/mapa_$n.svg" "$DEST/figuras/mapa_$n.pdf"
+  NODE_PATH="${NODE_PATH:-$(npm root -g)}" node render.mjs "$TMP/cenas/mapa_$n.json" "$TMP/cenas/mapa_$n.svg" "$DEST/mapa_$n.pdf"
   NODE_PATH="${NODE_PATH:-$(npm root -g)}" node fonte.mjs "$TMP/cenas/mapa_$n.json" "$DEST/fontes/mapa_$n.excalidraw"
 done

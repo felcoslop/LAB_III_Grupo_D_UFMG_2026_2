@@ -1,10 +1,10 @@
 # Testes e simuladores
 
-Esta pasta fica só no branch `dev` e guarda os testes do firmware no computador, os simuladores de luta e de combate e os testes do painel no navegador. O firmware entra de verdade em todos eles, sem nenhuma linha mudada: o que muda é o Arduino de mentira em volta. Os números das baterias são de simulação e valem como comparação entre versões do firmware; o dojô de verdade é quem confirma. O [README da raiz](../README.md) explica o robô e o uso.
+Esta pasta guarda os testes do firmware no computador, os simuladores de luta e de combate e os testes do painel no navegador. O firmware entra de verdade em todos eles, sem nenhuma linha mudada: o que muda é o Arduino de mentira em volta. Os números das baterias são de simulação e valem como comparação entre versões do firmware; o dojô de verdade é quem confirma. O [README da raiz](../README.md) explica o robô e o uso.
 
 ## Como rodar
 
-Num clone do `dev` (`git clone -b dev https://github.com/felcoslop/LAB_III_Grupo_D_UFMG_2026_2.git`):
+Num clone do repositório (`git clone https://github.com/felcoslop/LAB_III_Grupo_D_UFMG_2026_2.git`; a `main` e o `dev` têm a mesma árvore desde 24/11/2026):
 
 ```
 # testes no computador: um g++ por teste, com o Arduino.h de mentira (os comandos de todos estão no job
@@ -406,7 +406,7 @@ No empurrão frente a frente sem firmware (100 por linha), a física à mão nã
 
 ## Integração contínua
 
-O `.github/workflows/compilacao.yml` é o mesmo nos dois branches. Na `main`, e em pull request para ela, roda só a compilação do firmware; no `dev`, todos os jobs:
+O `.github/workflows/compilacao.yml` é o mesmo nos dois branches, e desde 24/11/2026 roda todos os jobs na `main` e no `dev` (até 23/11, a `main` só compilava o firmware, porque não tinha as pastas de teste):
 
 | Job | O que faz e quando falha |
 |---|---|

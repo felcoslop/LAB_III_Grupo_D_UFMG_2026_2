@@ -5,7 +5,7 @@ Prazo no cronograma: 20/09/2026. Versão final entregue: `AnaliseRequisitos.tex`
 | Pasta | Arquivos |
 |---|---|
 | `entregue/` | `AnaliseRequisitos.tex` (sem alteração), `diagrama_requisitos_funcionais_corrigido.pdf`, `diagrama_requisitos_nao_funcionais_corrigido.pdf`, `referencias.bib`, `imgs/0_default/Logo_UFMG.pdf` e o PDF compilado, [`AnaliseRequisitos.pdf`](entregue/AnaliseRequisitos.pdf) |
-| `atualizado/` | `AnaliseRequisitos.tex`, `figuras/` (logo e os dois diagramas), `referencias.bib` e o PDF compilado, [`AnaliseRequisitos.pdf`](atualizado/AnaliseRequisitos.pdf) |
+| `atualizado/` | `AnaliseRequisitos.tex`, as figuras ao lado dele (logo e os dois diagramas), `referencias.bib` e o PDF compilado, [`AnaliseRequisitos.pdf`](atualizado/AnaliseRequisitos.pdf) |
 
 ## O que mudou na versão atualizada
 

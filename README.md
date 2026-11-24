@@ -11,7 +11,7 @@ Firmware e painel de telemetria do robô sumô autônomo da classe de 1 kg do **
 
 **Rastreio na DIP 4 (desde 17/11, depois da v2.4.0, pedido da equipe).** Com `DIP4_FUNCAO 1` no `config.h` (o padrão), a DIP 4 deixa de escolher o perfil de oponente escuro e liga o ataque sem pulso cego: enquanto o oponente muda de rumo, o robô só gira parado com a frente nele, e o ataque sai quando o rumo dele trava (parado ou vindo reto); se ele desvia no caminho, o ataque é cortado e o robô mira de novo ([Rastreio na DIP 4](#rastreio-na-dip-4)). Com a DIP 4 desligada, o ataque é o de sempre. Desde 24/11, a chave toda para baixo (0000) liga o Rush com o perfil de robô preto e o ataque de sempre, e toda para cima (1111), o Rush com o perfil de robô preto e o rastreio ([tabela completa da chave](#estratégias-e-chave-dip)). Desde 17/11 o robô nunca para sozinho: só o botão de início, o `stop` e o `go` o levam à ESPERA ([O robô nunca para sozinho](#o-robô-nunca-para-sozinho)).
 
-Este branch (`main`) tem o que serve para montar, gravar e operar o robô: firmware, painel, CAD e documentação. Os testes, os simuladores e os scripts que geram arquivos ficam no branch [`dev`](https://github.com/felcoslop/LAB_III_Grupo_D_UFMG_2026_2/tree/dev), explicados no [`teste/README.md`](https://github.com/felcoslop/LAB_III_Grupo_D_UFMG_2026_2/blob/dev/teste/README.md) dele, com os resultados das lutas simuladas.
+Desde 24/11/2026 a `main` tem o projeto final completo, igual ao `dev`: firmware, painel, CAD, documentação, as entregas da disciplina com os relatórios em LaTeX ([`doc/entregas/`](doc/entregas/README.md)), os testes e os simuladores, explicados no [`teste/README.md`](teste/README.md) com os resultados das lutas simuladas, e os scripts que geram arquivos (`ferramentas/`). O contexto para o relatório final, com as diretrizes do professor e a fonte de cada seção, fica em [`doc/entregas/07_relatorio_final/`](doc/entregas/07_relatorio_final/README.md).
 
 ![Painel do robô em modo demo, com o robô montado, os 7 sensores, o radar 2D, o ambiente 3D, a tabela de precisão e os sensores de borda](doc/img/painel_demo.jpg)
 
@@ -1098,7 +1098,7 @@ Cada linha que o firmware manda para o painel começa com uma letra:
 | `J` | janela da calibração de pista | a cada 20 ms, só com `calpista on` |
 | `Z` | demonstração de alinhamento: fase, erro, tempo restante, pulsos e giro | a cada 100 ms, só com `alinha on` |
 
-O código fonte do painel fica em `painel/painel_src.html`; o `painel/painel_sumo.html` e o `src/painel_gz.h` são gerados a partir dele no `dev` e conferidos pelo CI.
+O código fonte do painel fica em `painel/painel_src.html`; o `painel/painel_sumo.html` e o `src/painel_gz.h` são gerados a partir dele pelo `python3 ferramentas/gera_painel.py` e conferidos pelo CI.
 
 ## Entregas da disciplina
 
@@ -1112,16 +1112,16 @@ Os relatórios entregues à disciplina, em LaTeX, ficam em [`doc/entregas/`](doc
 | [Projeto mecânico](doc/entregas/04_projeto_mecanico/) | 04/10 | [projeto_mecanico.pdf](doc/entregas/04_projeto_mecanico/entregue/projeto_mecanico.pdf) | [projeto_mecanico.pdf](doc/entregas/04_projeto_mecanico/atualizado/projeto_mecanico.pdf) |
 | [Projeto elétrico](doc/entregas/05_projeto_eletrico/) | 11/10 | [projeto_eletrico.pdf](doc/entregas/05_projeto_eletrico/entregue/projeto_eletrico.pdf) | [projeto_eletrico.pdf](doc/entregas/05_projeto_eletrico/atualizado/projeto_eletrico.pdf) |
 | [Máquinas de estados](doc/entregas/06_maquinas_de_estados/) | 08/11 | [maquinas_de_estado_CORRIGIDO.pdf](doc/entregas/06_maquinas_de_estados/entregue/maquinas_de_estado_CORRIGIDO.pdf) | [maquinas_de_estado.pdf](doc/entregas/06_maquinas_de_estados/atualizado/maquinas_de_estado.pdf) |
-| [Relatório final](doc/entregas/07_relatorio_final/) | fim do semestre | em preparação | |
+| [Relatório final](doc/entregas/07_relatorio_final/) | a confirmar | [diretrizes e contexto](doc/entregas/07_relatorio_final/README.md) | |
 
 ## Branches e pastas
 
 | Branch | O que tem | CI |
 |---|---|---|
-| `main` (padrão) | `firmware/`, `painel/`, `cad/`, `doc/`, este README e os workflows | compilação do firmware nos cores 2.0.17 e 3.3.0 da Espressif, com 5 e 7 sensores, com e sem motores e com o Wi-Fi |
-| `dev` | tudo da `main` mais `teste/` (testes no computador, simuladores e testes do painel no navegador), `site/` (páginas do GitHub Pages: cinemática, lutas simuladas, combate e montagem em 3D) e `ferramentas/` (geradores do painel, dos PDFs e das figuras das entregas e o script de publicação) | completo, descrito no `teste/README.md` |
+| `main` (padrão) | o projeto final completo: `firmware/`, `painel/`, `cad/`, `doc/` (com as entregas da disciplina), `teste/` (testes no computador, simuladores e testes do painel no navegador), `site/` (páginas do GitHub Pages: cinemática, lutas simuladas, combate e montagem em 3D), `ferramentas/` (geradores do painel, dos PDFs e das figuras das entregas), este README e os workflows | completo, descrito no [`teste/README.md`](teste/README.md#integração-contínua) |
+| `dev` | o mesmo conteúdo da `main`, para o trabalho novo | completo |
 
-O trabalho novo entra no `dev` por pull request ligado a uma issue, com o CI completo, e chega à `main` pelo pull request do branch que o `bash ferramentas/publica_main.sh` cria (a árvore do `dev` sem as pastas que ficam só nele). Não faça merge comum da `main` no `dev`, porque ele apagaria essas pastas no `dev`: depois de cada publicação, o histórico da `main` entra no `dev` com `git merge -s ours origin/main`. Os pull requests entram sempre com merge commit, então o botão Revert de cada um desfaz só aquela mudança.
+Até 23/11/2026 a `main` tinha só firmware, painel, CAD e documentação, e as pastas `teste/`, `site/`, `ferramentas/`, `doc/combate/` e `doc/montagem/` ficavam só no `dev`. Desde 24/11 os dois branches têm a mesma árvore, e o `bash ferramentas/publica_main.sh` leva o `dev` inteiro para a `main` (um commit na `main` com a árvore do `dev`). Os pull requests entram sempre com merge commit, então o botão Revert de cada um desfaz só aquela mudança.
 
 ```
 LAB_III_Grupo_D_UFMG_2026_2/
@@ -1136,8 +1136,11 @@ LAB_III_Grupo_D_UFMG_2026_2/
     img/                 imagens deste README e vistas do CAD com cotas (cad_*.png)
     pdf/                 gabaritos e guias de montagem da bancada
     entregas/            relatórios da disciplina na ordem do cronograma, cada um com a versão entregue e a atualizada (.tex, figuras e PDF)
-    combate/, montagem/  dados dos modelos 3D usados pelos simuladores do dev
-  .github/workflows/     CI
+    combate/, montagem/  dados dos modelos 3D usados pelos simuladores e pelas páginas do combate e da montagem
+  teste/                 testes no computador, simuladores de luta e de combate e testes do painel (teste/README.md)
+  site/                  páginas do GitHub Pages (cinemática, lutas simuladas, combate e montagem em 3D)
+  ferramentas/           geradores do painel, dos guias em PDF, das imagens do CAD e das figuras das entregas
+  .github/workflows/     CI e publicação das páginas
 ```
 
 ## Equipe

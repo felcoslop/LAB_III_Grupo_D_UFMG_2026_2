@@ -12,7 +12,7 @@ O `indice.json` guarda a caixa, os triângulos, o volume e o tamanho de cada arq
 
 ## Imagens com cotas
 
-As cinco imagens ficam em `doc/img/` e saem de `ferramentas/cad_cotas/` (só no branch `dev`). Cotas em milímetros.
+As cinco imagens ficam em `doc/img/` e saem de `ferramentas/cad_cotas/`. Cotas em milímetros; as mesmas vistas com as cotas em centímetros, para os relatórios, ficam no [projeto mecânico atualizado](../doc/entregas/04_projeto_mecanico/README.md).
 
 ![Robô montado, vista isométrica](../doc/img/cad_montado_iso.png)
 
@@ -91,7 +91,7 @@ O STL não diz o material. As peças seguem o PLA do chassi do grupo. O volume s
 | `expansion_board_esp_32_shield_CAD211.stl` | extensora do ESP32 de 30 pinos (montagem), na posição do STEP de 20/10 | x -25,6 a 27,8; y -38,8 a 32,9; z 22,2 a 37,1 | 60074 | 9,18 |
 | `esp32_wroom_32D_kitV1.stl` | ESP32 DevKit V1 com o ESP32-WROOM-32D (montagem), na posição do STEP de 20/10 | x -13,3 a 15,3; y -38,1 a 15,2; z 28,4 a 42,0 | 51918 | 2,89 |
 
-O CAD não traz a ponte H HW-956, o BMS e as três células da bateria 3S, a célula 18650 da lógica, o regulador TPS63070, a chave KCD1, o botão de início, a chave DIP, os módulos VL53L0X nem os fios. Esses itens estão no modelo do editor 3D v11, em `doc/montagem/` (só no branch `dev`).
+O CAD não traz a ponte H HW-956, o BMS e as três células da bateria 3S, a célula 18650 da lógica, o regulador TPS63070, a chave KCD1, o botão de início, a chave DIP, os módulos VL53L0X nem os fios. Esses itens estão no modelo do editor 3D v11, em `doc/montagem/`.
 
 Para refazer os STL das peças que vêm do STEP de 20/10:
 
@@ -128,7 +128,7 @@ O LE e o LD ficam alinhados um com o outro, 54 mm à frente do eixo. O TE e o TD
 
 Os sensores de borda de trás ficam a 23,8 mm do eixo (`BORDA_ATE_RODA_MM`); o `static_assert` da cinemática confere que a distância de parada (38,3 mm) ainda cabe na margem da faixa branca (25 mm) mais essa distância. O contorno do corpo no `config.h` vai de -31 a 118 mm em x e de -74,5 a 74,5 mm em y, igual ao do LAB3-B.
 
-O `doc/montagem/` (só no branch `dev`) continua com o chassi do editor 3D v11.
+O `doc/montagem/` continua com o chassi do editor 3D v11.
 
 ## Conferência das malhas
 
