@@ -29,8 +29,10 @@ size_t Saida::write(uint8_t c) { texto.push_back((char)c); return 1; }
 size_t Saida::write(const uint8_t* b, size_t n) { for (size_t i = 0; i < n; i++) write(b[i]); return n; }
 Saida Log;
 int digitalRead(int) { return 0; }
-void tof_perfil(bool) {}
-bool tof_perfil_escuro() { return false; }
+// o perfil pedido aos ToF vale na hora (com a chave toda para baixo, desde 24/11, o perfil é o escuro)
+static bool perfilPedido = false;
+void tof_perfil(bool escuro) { perfilPedido = escuro; }
+bool tof_perfil_escuro() { return perfilPedido; }
 bool oponente_borda_tras_recente() { return false; }
 void oponente_borda_frente(float, float, float) {}
 void oponente_borda_frente_reta(float, float, float) {}

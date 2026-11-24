@@ -32,7 +32,10 @@ void chave_atualiza() {
 
 uint8_t chave_bits() { return bitsFiltrados; }
 
-bool chave_conflito() { return __builtin_popcount(bitsFiltrados & 0x07) > 1; }
+// Com DIP4_FUNCAO 1, as quatro vias para cima (1111) são uma combinação válida (Rush, perfil escuro e rastreio) e não
+// contam como conflito de estratégia.
+static bool tudoEmCima() { return DIP4_FUNCAO == 1 && (bitsFiltrados & 0x0F) == 0x0F; }
+bool chave_conflito() { return !tudoEmCima() && __builtin_popcount(bitsFiltrados & 0x07) > 1; }
 
 // DIP 1 = Rush, DIP 2 = Flank, DIP 3 = Fan out; nenhuma ligada vale Rush. Com mais de uma
 // ligada vale a de menor número.
@@ -44,8 +47,14 @@ Estrategia chave_estrategia() {
   return RUSH;
 }
 
-// DIP 4: rastreio (DIP4_FUNCAO 1) ou perfil escuro (DIP4_FUNCAO 0); a outra função fica só no comando
-bool chave_escuro()   { return forcaEscuro >= 0 ? forcaEscuro != 0 : (DIP4_FUNCAO == 0 && (bitsFiltrados & 0x08) != 0); }
+// DIP 4: rastreio (DIP4_FUNCAO 1) ou perfil escuro (DIP4_FUNCAO 0). Com DIP4_FUNCAO 1, o perfil escuro sai pela chave
+// toda para baixo (0000: Rush, escuro, ataque de sempre) ou toda para cima (1111: Rush, escuro e rastreio), ou pelo comando.
+bool chave_escuro() {
+  if (forcaEscuro >= 0) return forcaEscuro != 0;
+  if (DIP4_FUNCAO == 0) return (bitsFiltrados & 0x08) != 0;
+  uint8_t b = bitsFiltrados & 0x0F;
+  return b == 0x00 || b == 0x0F;
+}
 bool chave_rastreio() { return forcaRastreio >= 0 ? forcaRastreio != 0 : (DIP4_FUNCAO == 1 && (bitsFiltrados & 0x08) != 0); }
 
 const char* estrategia_nome(Estrategia e) { return e < N_ESTRATEGIAS ? NOMES[e] : "?"; }

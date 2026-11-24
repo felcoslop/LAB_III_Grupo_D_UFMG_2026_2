@@ -1194,6 +1194,9 @@ int main() {
   // DIP 4 (DIP4_FUNCAO 0): perfil escuro pedido aos sensores e travado no start; duas estratégias ligadas valem a de menor número
   dip = 0x08 | 0x06; luta();
   confere(estados_escuro() && perfilEscuro && !estados_rastreio(), "DIP4_FUNCAO 0, DIP 4 ligada: perfil escuro, sem rastreio", estados_escuro());
+  { uint8_t d0 = dip; dip = 0; luta(); confere(!estados_escuro() && !perfilEscuro, "DIP4_FUNCAO 0, 0000: Rush claro, como até 17/11", estados_escuro());
+    dip = 0x0F; luta(); confere(estados_escuro() && !estados_rastreio() && chave_conflito(), "DIP4_FUNCAO 0, 1111: escuro, sem rastreio, com aviso de conflito", estados_escuro());
+    dip = d0; luta(); }
   confere(estados_estrategia() == FLANK, "DIP 2 e 3 ligadas juntas: vale a DIP 2 (FLANK)", estados_estrategia());
   dip = 0; passo(100);
   confere(estados_estrategia() == FLANK && estados_escuro(), "chave mexida durante a luta: nada muda", estados_estrategia());
@@ -1205,9 +1208,34 @@ int main() {
   confere(estados_estrategia() == FLANK, "DIP 2 e 3 ligadas juntas: vale a DIP 2 (FLANK)", estados_estrategia());
   dip = 0; passo(100);
   confere(estados_estrategia() == FLANK && estados_rastreio(), "chave mexida durante a luta: nada muda", estados_estrategia());
-  chave_forca_escuro(1); dip = 0; luta();
-  confere(estados_escuro() && perfilEscuro && !estados_rastreio(), "comando perfil escuro com a DIP 4 desligada: escuro, sem rastreio", estados_escuro());
+  chave_forca_escuro(1); dip = 0x01; luta();
+  confere(estados_escuro() && perfilEscuro && !estados_rastreio(), "comando perfil escuro com a DIP 1: escuro, sem rastreio", estados_escuro());
   chave_forca_escuro(-1); dip = 0;
+
+  // combinações da chave com DIP4_FUNCAO 1 (24/11): 0000 e 1111 ligam o perfil escuro, as duas com o Rush
+  {
+    struct { uint8_t bits; Estrategia e; bool esc, rast, conf; const char* nome; } C[] = {
+      {0x00, RUSH,    true,  false, false, "0000: Rush, escuro, ataque de sempre"},
+      {0x01, RUSH,    false, false, false, "1000: Rush, claro, ataque de sempre"},
+      {0x02, FLANK,   false, false, false, "0100: Flank, claro"},
+      {0x04, FAN_OUT, false, false, false, "0010: Fan out, claro"},
+      {0x08, RUSH,    false, true,  false, "0001: Rush, claro, rastreio"},
+      {0x09, RUSH,    false, true,  false, "1001: Rush, claro, rastreio"},
+      {0x0A, FLANK,   false, true,  false, "0101: Flank, claro, rastreio"},
+      {0x0C, FAN_OUT, false, true,  false, "0011: Fan out, claro, rastreio"},
+      {0x0F, RUSH,    true,  true,  false, "1111: Rush, escuro, rastreio, sem aviso de conflito"},
+      {0x07, RUSH,    false, false, true,  "1110: Rush (a de menor número), claro, com aviso de conflito"},
+      {0x0E, FLANK,   false, true,  true,  "0111: Flank, claro, rastreio, com aviso de conflito"},
+    };
+    for (auto& c : C) {
+      dip = c.bits; luta();
+      confere(estados_estrategia() == c.e && estados_escuro() == c.esc && perfilEscuro == c.esc && estados_rastreio() == c.rast &&
+              chave_conflito() == c.conf, c.nome, c.bits);
+    }
+    chave_forca_escuro(0); dip = 0x00; luta();
+    confere(!estados_escuro() && !perfilEscuro, "comando perfil claro com 0000: claro (o comando passa por cima da chave)", estados_escuro());
+    chave_forca_escuro(-1); dip = 0;
+  }
 
   // Rastreio (DIP 4): o oponente simulado tem um rumo no dojô; o ângulo visto é esse rumo menos o giro do robô
   {
