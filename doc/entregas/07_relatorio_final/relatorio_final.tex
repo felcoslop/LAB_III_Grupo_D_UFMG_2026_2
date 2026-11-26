@@ -1,16 +1,13 @@
-% Relatório final do projeto (ELE635 Laboratório de Projetos III, 2026/2, Grupo D).
-% Esqueleto com a estrutura pedida pelo professor (apresentação da disciplina, slide "Relatório Final do
-% Projeto"). Os comentários de cada seção apontam as fontes no repositório; o contexto completo, com os
-% números, está no contexto_projeto.md desta pasta. As figuras usadas vão para esta pasta, ao lado do .tex.
-% Regras: sem primeira pessoa, sem travessão, sem "através de", sem "-se" e sem ênclise, nenhuma frase
-% começando com verbo, citação no fim da frase, parágrafo de introdução antes da primeira subseção, medidas
-% em centímetros com vírgula, um componente por figura, título em cima e fonte embaixo, cabeçalho das
-% tabelas em negrito.
+% Relatório final do projeto (ELE635 Laboratório de Sistemas III, 2026/2, Grupo D).
+% Estrutura pedida pelo professor no slide "Relatório Final do Projeto" da apresentação da disciplina.
+% As caixas "Iremos inserir ainda" marcam os dados que dependem da pesagem, das fotos e dos resultados
+% das demonstrações e da competição.
 \documentclass[12pt]{article}
 
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
 \usepackage[portuguese]{babel}
+\usepackage[a4paper,margin=2.5cm]{geometry}
 
 \usepackage{newtxtext}
 \usepackage{amsmath}
@@ -23,7 +20,6 @@
 \usepackage{tabularx}
 \usepackage{xltabular}
 \usepackage{pdflscape}
-\usepackage{rotating}
 \usepackage[table]{xcolor}
 \definecolor{lightgray}{gray}{0.9}
 \usepackage{microtype}
@@ -34,6 +30,14 @@
 
 \newcommand{\fonte}[1]{\par\vspace{0.2cm}{\small Fonte: #1}}
 \newcommand{\cn}[1]{\texttt{#1}}
+\newcolumntype{I}{>{\raggedright\arraybackslash}p{0.068\textwidth}}
+\newcolumntype{F}{>{\raggedright\arraybackslash}p{0.135\textwidth}}
+\newcolumntype{V}{>{\centering\arraybackslash}m{0.6cm}}
+\newcommand{\grupo}[1]{\multicolumn{5}{l}{\textbf{#1}}\\}
+\definecolor{pendfundo}{RGB}{255,246,224}
+\definecolor{pendborda}{RGB}{214,120,0}
+\newcommand{\pendente}[1]{\par\medskip\noindent\fcolorbox{pendborda}{pendfundo}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{\small\textbf{Iremos inserir ainda:} #1}}\par\medskip}
+\newcommand{\figpendente}[1]{\fcolorbox{pendborda}{pendfundo}{\parbox[c][5.5cm][c]{0.8\linewidth}{\centering\small\textbf{Iremos inserir ainda}\\[0.2cm]#1}}}
 \setlength{\emergencystretch}{3em}
 
 \begin{document}
@@ -44,7 +48,7 @@
 
 \textsc{\Large Universidade Federal de Minas Gerais}\\[0.2cm]
 \textsc{\large Engenharia de Sistemas}\\[1.0cm]
-\textsc{\large Laboratório de Projetos III}\\[1.0cm]
+\textsc{\large ELE635 Laboratório de Sistemas III}\\[1.0cm]
 
 \includegraphics[width=0.4\textwidth]{Logo_UFMG.pdf}\\[1cm]
 
@@ -57,9 +61,10 @@
 Ana Amantea Leal Marques Afonso 2022055599\\
 Felipe Costa Lopes 2018019648\\
 Luan Borges Teodoro Reis Sena 2023060510\\
-Nathan Caldeira Silva Ramos 2020098940\\[2cm]
+Nathan Caldeira Silva Ramos 2020098940\\[1.5cm]
 
-\center {\today}\\[2cm]
+\center {\large Professor: Gustavo Medeiros Freitas}\\[1cm]
+\center {Belo Horizonte, \today}
 
 \end{titlepage}
 
@@ -70,96 +75,1246 @@ Nathan Caldeira Silva Ramos 2020098940\\[2cm]
 \section{Introdução}
 \label{sec:introducao}
 % =============================================================================
-% Parágrafo de introdução da seção antes da 1.1.
-% Fontes: introduções de ../01_kanban/atualizado/Kanban.tex, ../02_analise_de_requisitos/atualizado/AnaliseRequisitos.tex
-% e ../04_projeto_mecanico/atualizado/projeto_mecanico.tex; contexto_projeto.md, seção 1.
+
+O robô de sumô autônomo é um sistema pequeno, mas completo: percebe o ambiente, decide sozinho e age sobre o mundo físico em frações de segundo, dentro de limites rígidos de massa, de tamanho e de regras de conduta. Este relatório apresenta o desenvolvimento do robô de sumô do Grupo D na disciplina ELE635 Laboratório de Sistemas III, do curso de Engenharia de Sistemas da Universidade Federal de Minas Gerais (UFMG), no semestre 2026/2. A disciplina percorre o ciclo de vida completo de um projeto de engenharia, da concepção à validação de um protótipo funcional, com o uso encadeado de ferramentas formais de Engenharia de Sistemas: análise e gestão de requisitos, mapas conceituais, máquinas de estados e gestão ágil \citep{nesio2020laboratorio}.
+
+O documento reúne as seis entregas parciais do semestre, revisadas com as correções do professor e com o projeto final do robô, e acrescenta a implementação, a validação experimental e as lições aprendidas. Todo o material do projeto, com o firmware, o painel de calibração, os modelos tridimensionais, os testes e o histórico de alterações, está no repositório da equipe \citep{grupod2026repositorio}. A Seção~\ref{sec:introducao} apresenta a motivação, os impactos da robotização na sociedade e os objetivos. A Seção~\ref{sec:trabalhos} discute os trabalhos relacionados. A Seção~\ref{sec:descricao} descreve os requisitos, os mapas conceituais e as máquinas de estados. A Seção~\ref{sec:projetos} apresenta os projetos mecânico e elétrico. As Seções~\ref{sec:implementacao} e~\ref{sec:validacao} tratam da implementação e da validação, e a Seção~\ref{sec:conclusao} reúne a discussão, as conclusões e as lições aprendidas.
 
 \subsection{Motivação}
 \label{sec:motivacao}
-% Competição de sumô da classe Lego/Vex (robocore2008sumo), metodologia da disciplina (nesio2020laboratorio).
+
+O estudo de caso do semestre é um robô da classe Lego/Vex Sumô das regras da RoboCore, com massa de até 1\,kg, base de até 15,2\,cm por 15,2\,cm no início da partida, altura livre e controle obrigatoriamente autônomo, com espera mínima de 5\,s entre o acionamento e o início do movimento \citep{robocore2008sumo}. O dojô tem 77\,cm de diâmetro e uma faixa branca de 2,5\,cm na borda, a partida dura 3 minutos, em até três rodadas, e vence a equipe que conquistar primeiro dois pontos de Yukô \citep{robocore2008sumo}. O objetivo de cada rodada é localizar o oponente e empurrar o adversário para fora do dojô sem sair dele.
+
+A modalidade concentra, em pouco espaço e pouco tempo, os problemas centrais dos sistemas autônomos: perceber o entorno com sensores ruidosos, converter a percepção em decisão e executar a decisão com atuadores sujeitos a atrito, a escorregamento e a quedas de tensão \citep{cros2026sumotrap}. A competição também favorece ciclos curtos de prototipagem e de teste, o que torna o sumô de robôs uma plataforma adequada ao ensino de engenharia \citep{cros2026sumotrap}. Para a equipe, a motivação esteve em levar a sério essa escala reduzida: cada decisão de projeto, da altura da lâmina ao tempo de confirmação da borda, precisou de justificativa, de registro e de verificação, como em um sistema de maior porte.
 
 \subsection{Impactos da robotização na sociedade}
 \label{sec:impactos}
-% Pendente: pesquisa da equipe, com referências novas no referencias.bib.
+
+A robotização avança de forma acelerada no setor produtivo. Em 2024, foram instalados 542 mil robôs industriais no mundo, mais que o dobro do número de dez anos antes, e o estoque de robôs em operação chegou a 4,66 milhões de unidades, 9\,\% acima do ano anterior \citep{ifr2025worldrobotics}. Esse crescimento aumenta a produtividade e a repetibilidade dos processos e retira pessoas de tarefas perigosas, insalubres ou extenuantes, como a soldagem, a pintura e a movimentação de cargas.
+
+Os efeitos sobre o trabalho, porém, não são neutros. Nos mercados de trabalho dos Estados Unidos, entre 1990 e 2007, cada robô adicional por mil trabalhadores reduziu a razão entre emprego e população em 0,2 ponto percentual e os salários em 0,42\,\% \citep{acemoglu2020robots}. Em escala global, a projeção para 2030 indica 170 milhões de postos criados e 92 milhões deslocados pelas transformações tecnológicas e econômicas, com saldo positivo de 78 milhões, mas com cerca de 40\,\% das habilidades exigidas no trabalho em mudança \citep{wef2025futurejobs}. O impacto, portanto, depende da capacidade da sociedade de requalificar trabalhadores e de distribuir os ganhos de produtividade.
+
+A educação ocupa posição central nessa transição. A robótica educacional desenvolve, de forma integrada, conhecimentos de programação, eletrônica e mecânica, além de raciocínio lógico e trabalho em equipe, e a maior parte dos estudos revisados por Benitti relata ganhos de aprendizagem com o uso de robôs, embora não todos \citep{benitti2012exploring}. O robô de sumô autônomo reproduz, em miniatura, o mesmo ciclo dos robôs móveis usados na logística e na indústria, com percepção, localização, decisão e controle de motores, e por isso prepara o engenheiro para projetar, operar e manter esses sistemas com responsabilidade sobre seus efeitos sociais.
 
 \subsection{Objetivos gerais e específicos}
 \label{sec:objetivos}
-% Objetivo geral e específicos: contexto_projeto.md, seção 1; requisitos RF01 a RF12.
+
+O objetivo geral do projeto é o desenvolvimento de um robô de sumô autônomo de até 1\,kg, dentro das regras da classe Lego/Vex Sumô, capaz de localizar o oponente e empurrar o adversário para fora do dojô sem sair dele, com o uso das ferramentas de Engenharia de Sistemas da disciplina em todas as etapas \citep{robocore2008sumo,nesio2020laboratorio}.
+
+Os objetivos específicos decorrem dos requisitos do projeto e da demonstração pedida pelo professor \citep{freitas2026ele635}:
+\begin{itemize}
+    \item a elicitação, a classificação e a rastreabilidade dos requisitos do robô em relação às regras da competição;
+    \item a organização dos subsistemas mecânico, elétrico/eletrônico e de software em mapas conceituais, com as integrações entre eles;
+    \item a modelagem do comportamento de combate como autômato finito determinístico, com três estratégias distintas selecionadas por chave no próprio robô;
+    \item o projeto de um chassi impresso em 3D que caiba no gabarito de 15,2\,cm com folga, com rampa frontal de ataque;
+    \item o projeto de um circuito com alimentação separada para potência e lógica, sensores de distância em volta do robô e sensores de borda na frente e na traseira;
+    \item a implementação de um firmware não bloqueante, com largada somente depois de 5\,s e prioridade da borda sobre o ataque;
+    \item a validação do protótipo no computador, no dojô e nas demonstrações e na competição da disciplina.
+\end{itemize}
 
 % =============================================================================
 \section{Trabalhos relacionados}
 \label{sec:trabalhos}
 % =============================================================================
-% dede2020blackbook, nesio2020laboratorio, thrun2005probabilistic; candidatos a conferir no contexto_projeto.md, seção 2.
+
+O sumô de robôs autônomos tem literatura técnica consolidada, com guias de projeto escritos por fabricantes, relatos de equipes de competição e fundamentos teóricos de robótica móvel. Esta seção apresenta os quatro trabalhos que mais influenciaram as decisões do Grupo D: um guia de projeto de robôs de sumô, um robô da mesma classe premiado em competição, os robôs do desafio anterior da disciplina e o referencial de robótica probabilística usado na percepção. A Tabela~\ref{tab:trabalhos} resume a contribuição de cada trabalho ao projeto.
+
+\subsection{Sumo Robot Blackbook}
+\label{sec:blackbook}
+
+O \textit{Sumo Robot Blackbook}, escrito pelo engenheiro mecânico da JSumo Fırat Faris Dede, reúne recomendações práticas para robôs de sumô de competição \citep{dede2020blackbook}. O guia defende a ordem mecânica, eletrônica e programação, com prioridade para rodas pequenas e duras, folga mínima entre a lâmina e o piso e painéis inclinados que desviam a luz infravermelha dos sensores do oponente \citep{dede2020blackbook}. Na percepção, o guia recomenda um número ímpar de sensores de oponente com um sensor central, que permite centrar o ataque, e sensores infravermelhos no lugar de ultrassônicos \citep{dede2020blackbook}. Na borda, o guia alerta que os arranhões do dojô enganam a leitura digital e propõe a leitura analógica, a confirmação por tempo e o recuo comandado pela leitura dos sensores, e não por tempo fixo \citep{dede2020blackbook}.
+
+O robô do Grupo D segue essas recomendações: três sensores de distância na frente, com um central, sensores de borda lidos pela saída analógica com confirmação por tempo, recuo até a frente sair do branco, rampa com a ponta a 0,3\,cm do piso e placas inclinadas a $62^\circ$ do chão. A estratégia Fan out, com o zigue-zague de aproximação, também parte de uma tática de abertura descrita no guia \citep{dede2020blackbook}.
+
+\subsection{Sumo Trap}
+\label{sec:sumotrap}
+
+O robô Sumo Trap, da classe de 1\,kg, conquistou o segundo lugar na competição CoRA 2025 com uma estratégia de armadilha: uma rampa fina, abaixada depois da largada, desliza por baixo do oponente e retira dele parte ou toda a tração \citep{cros2026sumotrap}. O desenvolvimento seguiu a mesma metodologia desta disciplina, com análise de requisitos baseada nas regras da RoboCore, mapas conceituais no Excalidraw e máquina de estados para o comportamento autônomo \citep{cros2026sumotrap}. O robô usou uma placa Arduino Mega 2560, três sensores VL53L0X, um sensor ultrassônico HC-SR04, quatro sensores infravermelhos de borda, ponte H L298N e motores JGB37-520 de 12\,V, com massa final de 953\,g \citep{cros2026sumotrap}. Os próprios autores apontam, como trabalho futuro, os atrasos na detecção do oponente e nas transições de estado \citep{cros2026sumotrap}.
+
+Esse trabalho confirmou para a equipe a viabilidade do motorredutor JGB37-520 e do VL53L0X na classe de 1\,kg e indicou o ponto a melhorar: o tempo de reação. Por isso, o projeto do Grupo D separa a leitura dos sensores de distância e a decisão em núcleos diferentes do processador, de modo que a reação à borda nunca espera o barramento I$^2$C, e usa sete sensores de distância, inclusive na traseira.
+
+\subsection{Robôs do desafio 2025/2 da disciplina}
+\label{sec:desafio_anterior}
+
+A apresentação da disciplina mostra os robôs do desafio de sumô do semestre 2025/2 \citep{freitas2026ele635}. Os modelos e as fotos mostram chassis impressos em 3D ou montados em chapas, rampas frontais, conjuntos de sensores ultrassônicos na frente, placas da família Arduino e alimentação por pilhas, com muitos fios soltos sobre o chassi \citep{freitas2026ele635}. A observação desses robôs levou a três decisões do Grupo D: a troca dos sensores ultrassônicos pelos sensores de tempo de voo, menores e mais rápidos, a alimentação por células de íon de lítio, com uma bateria só para os motores, e a placa extensora do ESP32, que organiza as ligações em trios de sinal, tensão e terra sem protoboard.
+
+\subsection{Robótica probabilística}
+\label{sec:thrun}
+
+A robótica probabilística trata a percepção como estimação sob incerteza: o robô mantém uma crença, isto é, uma distribuição de probabilidade sobre o estado do mundo, e a atualiza a cada movimento e a cada medida pelo filtro de Bayes \citep{thrun2005probabilistic}. A representação da crença em grade discreta e a representação por partículas, base da localização de Monte Carlo, são duas implementações desse filtro \citep{thrun2005probabilistic}.
+
+O firmware do Grupo D usa as duas formas. O rastreador do oponente é um filtro de Bayes em grade polar em volta do robô, que funde as leituras dos sete sensores de distância e mantém a estimativa por alguns instantes quando o oponente some dos sensores. A localização do robô no dojô é um filtro de partículas que combina o modelo das rodas com os toques na borda, sem \textit{encoder} nem unidade de medida inercial.
+
+\begin{table}[H]
+\centering
+\caption{Contribuição dos trabalhos relacionados ao projeto.}
+\label{tab:trabalhos}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.26\textwidth} X}
+\toprule
+\textbf{Trabalho} & \textbf{Uso no projeto do Grupo D} \\
+\midrule
+Sumo Robot Blackbook \citep{dede2020blackbook} & número ímpar de sensores na frente, com um central; borda lida pela saída analógica, com confirmação por tempo; recuo pela leitura dos sensores; rampa baixa e placas inclinadas; zigue-zague do Fan out \\
+Sumo Trap \citep{cros2026sumotrap} & validação do JGB37-520 e do VL53L0X na classe de 1\,kg; foco no tempo de reação, com leitura dos sensores e decisão em núcleos separados \\
+Desafio 2025/2 \citep{freitas2026ele635} & troca dos ultrassônicos pelos sensores de tempo de voo; baterias de íon de lítio; ligações na placa extensora, sem protoboard \\
+Robótica probabilística \citep{thrun2005probabilistic} & rastreador bayesiano do oponente em grade polar e localização no dojô por filtro de partículas \\
+\bottomrule
+\end{tabularx}
+\fonte{Elaborado pelos autores (2026).}
+\end{table}
 
 % =============================================================================
 \section{Descrição do projeto}
 \label{sec:descricao}
 % =============================================================================
-% Parágrafo de introdução da seção antes da 3.1.
+
+A descrição do projeto parte do que o robô precisa fazer, passa pela organização dos conceitos envolvidos na solução e chega ao comportamento que o software executa. A Subseção~\ref{sec:requisitos} apresenta os requisitos, a rastreabilidade com as regras da competição e a gestão do projeto. A Subseção~\ref{sec:mapas} apresenta os mapas conceituais dos subsistemas mecânico, elétrico/eletrônico e de software. A Subseção~\ref{sec:maquinas} apresenta as máquinas de estados das três estratégias de combate e do rastreio.
 
 \subsection{Análise e gestão de requisitos}
 \label{sec:requisitos}
-% Fonte: ../02_analise_de_requisitos/atualizado/AnaliseRequisitos.tex (tabela dos 37 requisitos, rastreabilidade)
-% e ../01_kanban/atualizado/Kanban.tex (gestão). Figuras: diagrama_requisitos_funcionais_corrigido.pdf,
-% diagrama_requisitos_nao_funcionais_corrigido.pdf e trello-kanban.pdf.
+
+Requisitos são as condições necessárias para que um sistema alcance seu propósito: traduzem as necessidades das partes interessadas para uma linguagem técnica e delimitam o escopo da solução \citep{mccahan2017projetos}. Como os requisitos mudam ao longo do projeto, o registro precisa ser versionado \citep{sommerville2018engenharia}. No sumô, a formalização é crítica porque as condições de vitória, de penalidade e de desclassificação estão em um regulamento externo, cujo descumprimento não aparece como mau desempenho, mas como derrota administrativa ou reprovação na inspeção técnica.
+
+A engenharia de requisitos seguiu quatro etapas: descobrir, analisar, documentar e validar. As fontes foram as Regras Oficiais de Sumô, restritas à classe Lego/Vex de 1\,kg \citep{robocore2008sumo}, e o quadro Kanban da equipe, que registra as decisões de arquitetura e os componentes adquiridos \citep{grupod2026kanban}. Como o projeto não tem cliente externo, o papel de parte interessada coube ao regulamento e aos critérios de avaliação da disciplina. Os requisitos funcionais declaram como o sistema reage a entradas e situações, e os não funcionais impõem condições sobre a forma como essas funções são entregues \citep{bourque2014swebok}. Por orientação do professor, os não funcionais formam quatro categorias: Qualidade (\texttt{RQ}), Performance (\texttt{RP}), Ambiente e Interface (\texttt{RAI}) e Recurso e Físicos (\texttt{RRF}) \citep{sebok2023guide}.
+
+A Tabela~\ref{tab:req} reúne os 37 requisitos, na versão revisada com o projeto final. Na coluna Fonte, \texttt{R} remete ao item das Regras Oficiais de Sumô, \texttt{K} ao quadro Kanban e \texttt{D} à documentação do componente. Na coluna Verificação, \texttt{I} indica inspeção e \texttt{T} indica teste. Na coluna Risco, \texttt{A}, \texttt{M} e \texttt{B} indicam o impacto do não atendimento sobre a competição: alto quando causa derrota administrativa, reprovação na inspeção ou concessão direta de Yukô; médio quando compromete o desempenho sem impedir a participação; baixo quando afeta apenas conformidade secundária. Os valores ainda não determinados aparecem como \texttt{[TBD]}, e os de baixa confiança, pendentes de ensaio, como \texttt{[TBR]} \citep{sebok2023guide}.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\renewcommand{\arraystretch}{1.1}
+\begin{xltabular}{\textwidth}{I X F V V}
+\caption{Requisitos do robô de sumô autônomo do Grupo D.}\label{tab:req}\\
+\toprule
+\textbf{ID} & \textbf{Descrição} & \textbf{Fonte} & \textbf{Ver.} & \textbf{Ris.} \\
+\midrule
+\endfirsthead
+\multicolumn{5}{c}{\tablename\ \thetable{} (continuação)}\\
+\toprule
+\textbf{ID} & \textbf{Descrição} & \textbf{Fonte} & \textbf{Ver.} & \textbf{Ris.} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r}{Continua na próxima página.}\\
+\endfoot
+\bottomrule
+\endlastfoot
+
+\grupo{Requisitos Funcionais}
+RF01 & Manter os atuadores parados por no mínimo 5\,s após o acionamento por um membro da equipe, iniciando a movimentação autônoma apenas ao término do intervalo. & R2.3, 5.1.3, 7.1, 8.1 & T & A \\
+RF02 & Ao detectar a transição óptica entre o piso do dojô e a faixa de borda, interromper a manobra em curso e recuar até que nenhum sensor acuse a faixa, com limiares calibrados no dojô utilizado. & R4.2.3, 9.1.2 & T & A \\
+RF03 & Dar à detecção de borda prioridade máxima sobre os estados de busca e ataque, suspendendo o combate até concluir o recuo. & R9.1 & T & A \\
+RF04 & Sem borda nem oponente detectados, executar busca por varredura até identificar o oponente pelos VL53L0X. & K, estado \texttt{BUSCA} & T & M \\
+RF05 & Identificado o oponente, estimar a direção predominante por fusão das sete leituras VL53L0X no rastreador bayesiano e avançar para empurrar o oponente. & K, fusão de sensores & T & M \\
+RF06 & Se o oponente sair do alcance de detecção durante o ataque, retornar ao estado de busca. & K, \texttt{ATAQUE}--\texttt{BUSCA} & T & M \\
+RF07 & Se robô e oponente permanecerem presos ou orbitando sem progresso por 5\,s, executar manobra de reposicionamento. & R9.4.1 & T & M \\
+RF08 & Impedir que qualquer entrada de sensor acione os atuadores durante a janela de 5\,s: o intertravamento de largada precede toda transição da máquina de estados. & R9.7.2.3 & T & A \\
+RF09 & Interromper toda a movimentação dos motores ao acionamento da chave geral, qualquer que seja o estado da máquina de estados. & K, chave geral & T & M \\
+RF10 & O controle de combate deve ser modelado como autômato determinístico finito, com três estratégias selecionáveis pelas três primeiras vias da chave DIP antes da largada, o modo de rastreio na quarta via e execução não bloqueante, com leitura dos sensores de borda a cada ciclo do laço principal. & K; orientação do professor & I & B \\
+RF11 & Operar sem qualquer comunicação externa durante a partida: o Bluetooth do ESP32 fica desabilitado, e o Wi-Fi, usado só fora da luta pelo painel de calibração e pela gravação do firmware, desliga no aperto do botão de início. & R2.3, 5.1.2; D & T & A \\
+RF12 & Não permanecer imóvel por 5\,s consecutivos: a ausência de movimento deve disparar manobra de recuperação, sob pena de o robô ser declarado sem vontade de lutar e conceder Yukô. & R9.4.2 & T & A \\
+\midrule
+\grupo{Requisitos de Qualidade}
+RQ01 & Detectar a borda com critério de concordância entre sensores e \textit{debounce} suficientes para rejeitar falsos positivos, sem que o atraso viole o \texttt{RP01}. & K, \textit{debounce} & T & M \\
+RQ02 & Versionar o firmware em repositório Git, com rastreabilidade das alterações na máquina de estados e nos \textit{drivers}. & Boas práticas & I & B \\
+RQ03 & Suportar os impactos da partida sem desprendimento de peças, que podem conceder Yukô ao oponente. Aceite: nenhuma peça solta após \texttt{[TBD]} colisões frontais em velocidade máxima. & R5.1.1 & T & A \\
+RQ04 & Não apresentar arestas, inclusive na pá frontal, afiadas a ponto de danificar o ringue, o oponente ou as equipes. & R5.2.8 & I & A \\
+RQ05 & Não portar inflamáveis, projéteis, líquidos, pó ou gás destinados a danificar o oponente, nem peças capazes de danificar o ringue. & R5.2.2--5.2.5 & I & A \\
+RQ06 & Permanecer operante após capotamento, ou possuir geometria que o impeça, pois o capotamento não concede Yukô e a partida prossegue. & R9.2.1 & T & M \\
+\midrule
+\grupo{Requisitos de Performance}
+RP01 & Latência máxima de 20\,ms \texttt{[TBR]} entre o cruzamento da faixa de borda por um sensor e a inversão efetiva dos motores, de modo que o deslocamento no intervalo seja inferior aos 2,5\,cm da faixa. & R4.2.3; D & T & M \\
+RP02 & Atualizar a estimativa de direção e distância do oponente a no mínimo 10\,Hz \texttt{[TBR]}, considerando a leitura sequencial dos sete VL53L0X no mesmo barramento I\textsuperscript{2}C. & K; D & T & M \\
+RP03 & Sustentar a corrente de partida dos dois motores sem atuação do BMS de 20\,A e sem exceder os 10\,A contínuos por canal do driver, com autonomia mínima de 10 minutos, cobrindo a partida, a eventual prorrogação e os intervalos não cronometrados. Corrente a medir em bancada \texttt{[TBD]}. & R8.1--8.3; D & T & M \\
+RP04 & Alimentar o microcontrolador e os onze sensores com ondulação de até 8\,mV e corrente total de até 2\,A, a partir da célula 18650 da lógica, com a entrada decaindo de 4,2\,V a 3,0\,V \texttt{[TBR]}. A saída de 3,3\,V, selecionada por \textit{jumper}, alimenta a placa ESP32 e os sensores pelos pinos V e G da placa extensora. & D & T & M \\
+\midrule
+\grupo{Requisitos de Ambiente e Interface}
+RAI01 & Operar sobre o dojô de madeira laminada de alta pressão, com 77,0\,cm de diâmetro, 2,50\,cm de espessura e faixa de borda de 2,5\,cm de largura. & R4.2.1, 4.2.3 & T & B \\
+RAI02 & Não confundir as linhas Shikiri, de 1\,cm por 10\,cm e separadas por 10\,cm, executadas em marrom ou equivalente em absorção de infravermelho, com a faixa de borda, já que o robô parte de trás da Shikiri. & R4.2.2, 7.1 & T & M \\
+RAI03 & Não emitir luz infravermelha capaz de saturar os sensores do robô oponente. & R5.2.1 & T & A \\
+RAI04 & Posicionar a chave geral de forma externamente acessível, permitindo acionamento entre rodadas sem que a equipe entre na área do dojô durante a partida. & K; R9.7.1 & I & M \\
+RAI05 & O robô deve ostentar nome afixado ao corpo, legível por juízes e espectadores, sem palavras ofensivas ou dispositivos de voz destinados a insultar. Os competidores não devem insultar o oponente ou os juízes nem praticar qualquer ação ofensiva. & R2.4, 5.1.4, 9.6 & I & A \\
+RAI06 & Gerar os sinais PWM destinados ao driver em frequência de até 2\,kHz, limite suportado pelo módulo; o firmware usa 1\,kHz. & D & T & M \\
+RAI07 & Reatribuir na inicialização os endereços I\textsuperscript{2}C dos sete VL53L0X, que compartilham o mesmo endereço de fábrica, por sequenciamento dos pinos XSHUT, respeitando o domínio de tensão dessa entrada, que não tem deslocamento de nível. & D & T & M \\
+\midrule
+\grupo{Requisitos de Recurso e Físicos}
+RRF01 & Massa total menor ou igual a 1000\,g no início da partida, conforme a classe Lego/Vex Sumô. & R2.2 & I & A \\
+RRF02 & Caber em um quadrado de 15,2\,cm $\times$ 15,2\,cm, com altura ilimitada, podendo expandir após o início da partida desde que continue como uma peça única. & R2.1, 2.2, 5.1.1 & I & A \\
+RRF03 & Alimentação exclusivamente embarcada: pack 3S de 11,1\,V nominais, com faixa útil de 12,6\,V a 9,0\,V, para os motores, ligados ao pack pelo driver, e uma célula 18650 separada, com o conversor TPS63070 em 3,3\,V, para o microcontrolador e os sensores. Os motores nunca são alimentados pela saída do conversor, que não admite carga indutiva. & R2.3, 5.1.2; D & I & A \\
+RRF04 & Não utilizar ímãs, bombas de vácuo ou substâncias de aderência. As rodas não podem ser capazes de segurar um cartão de 7,62\,cm $\times$ 12,7\,cm por mais de 2\,s. & R5.2.6, 5.2.7 & I & A \\
+RRF05 & Dispor de pinos para o barramento I\textsuperscript{2}C, as sete linhas XSHUT, as quatro saídas analógicas dos TCRT5000 em pinos do ADC1, as quatro vias da chave DIP, o botão de início e as entradas IN1 a IN4 do driver, que recebem o PWM e o sentido. & K, mapa de pinos; D & I & B \\
+RRF06 & Fabricar o chassi por impressão 3D em PLA, alojando ESP32, driver, pack 3S, célula da lógica e conversor dentro do gabarito de 15,2\,cm $\times$ 15,2\,cm. & K, CAD do chassi & I & M \\
+RRF07 & Designar operador treinado para posicionar e acionar o robô, deixar a área do dojô dentro dos 5\,s e retomar a partida em até 30\,s, evitando o acúmulo de violações brandas. & R3.1, 7.1, 9.7.1, 9.7.2.2, 10.2 & I & M \\
+RRF08 & Dispor de carregador compatível com o pack 3S, bateria reserva e ferramental de reparo entre partidas. & K, plano de operação & I & B \\
+\end{xltabular}
+\fonte{Elaborado pelos autores (2026).}
+\endgroup
+\medskip
+
+
+A latência do \texttt{RP01} decorre da cinemática do robô. À rotação nominal de 319\,rpm do JGB37-520, com pneus de 3,2\,cm de diâmetro, a velocidade máxima teórica é de cerca de 53\,cm/s, o que corresponde a cerca de 1,1\,cm percorrido em 20\,ms, valor inferior à largura da faixa de borda. No firmware final, a borda é lida a cada volta do laço principal, de cerca de 1\,ms. Dos 37 requisitos, 12 são funcionais e 25 não funcionais, e 15 são de risco alto: as restrições de massa, de dimensões, de alimentação e de materiais, verificáveis por inspeção, e o comportamento diante da borda, da largada e da imobilidade, verificável apenas por teste no dojô.
+
+Os requisitos foram modelados em diagramas SysML, com o estereótipo \texttt{<<requirement>>} e os atributos de texto, identificador, fonte, tipo, método de verificação, risco e situação \citep{omg2019sysml}. A relação \texttt{<<trace>>} liga cada requisito a uma das nove fontes do diagrama: oito blocos com os itens 2, 3, 4, 5.1, 5.2, 6 a 8, 9 e 10 das regras e um bloco com as decisões registradas no Kanban. As Figuras~\ref{fig:req_funcionais} e~\ref{fig:req_nao_funcionais} apresentam os diagramas, e a Tabela~\ref{tab:rastreio} apresenta a cobertura das regras pelos requisitos. Os itens 1, 11 e 12 das regras não originam requisitos, porque o primeiro é introdutório e os outros dois tratam de acidentes com competidores e de objeções aos juízes.
+
+\begin{landscape}
+\begin{figure}[p]
+\centering
+\caption{Diagrama de requisitos funcionais em SysML, com a indicação das fontes.}
+\label{fig:req_funcionais}
+\includegraphics[width=\linewidth,height=0.72\textwidth,keepaspectratio]{diagrama_requisitos_funcionais_corrigido.pdf}
+\fonte{Elaborado pelos autores (2026). Nos blocos RF04, RF05, RF06, RF10 e RF11, a redação atual é a da Tabela~\ref{tab:req}.}
+\end{figure}
+\end{landscape}
+
+\begin{landscape}
+\begin{figure}[p]
+\centering
+\caption{Diagrama de requisitos não funcionais em SysML, com a indicação das fontes.}
+\label{fig:req_nao_funcionais}
+\includegraphics[width=\linewidth,height=0.72\textwidth,keepaspectratio]{diagrama_requisitos_nao_funcionais_corrigido.pdf}
+\fonte{Elaborado pelos autores (2026). Nos blocos RP02, RP04, RAI06, RAI07, RRF03, RRF05 e RRF06, a redação atual é a da Tabela~\ref{tab:req}.}
+\end{figure}
+\end{landscape}
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.1}
+\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash}p{0.17\textwidth} X >{\raggedright\arraybackslash}p{0.225\textwidth}}
+\caption{Cobertura das Regras Oficiais de Sumô pelos requisitos.}\label{tab:rastreio}\\
+\toprule
+\textbf{Item} & \textbf{Conteúdo normativo} & \textbf{Requisitos} \\
+\midrule
+\endfirsthead
+\multicolumn{3}{c}{\tablename\ \thetable{} (continuação)}\\
+\toprule
+\textbf{Item} & \textbf{Conteúdo normativo} & \textbf{Requisitos} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{Continua na próxima página.}\\
+\endfoot
+\bottomrule
+\endlastfoot
+
+2, Especificações dos robôs (2.1--2.4) & Gabarito, massa, autonomia obrigatória, largada em 5\,s e identificação por nome & RF01, RF08, RF11, RAI05, RRF01, RRF02, RRF03 \\
+3, A partida (3.1) & Apenas um membro de cada equipe na área do ringue & RRF07 \\
+4, O dojô (4.2.1--4.2.3) & Diâmetro, espessura e material do piso, linhas Shikiri e largura da faixa de borda & RP01, RAI01, RAI02 \\
+5.1, Os robôs (5.1.1--5.1.4) & Expansão sem separação física, operação autônoma, largada e nome de identificação & RF01, RF11, RQ03, RAI05, RRF02 \\
+5.2, Restrições (5.2.1--5.2.8) & Interferência IR, danos ao ringue e ao adversário, inflamáveis, aderência, força normal e arestas afiadas & RQ04, RQ05, RAI03, RRF04 \\
+6 a 8, Partida e duração (6.1--8.3) & Três rodadas, 3 minutos, largada 5\,s após o anúncio, prorrogação e intervalos não cronometrados & RF01, RP02, RP03, RAI02, RRF07, RRF08 \\
+9, Yukô e violações (9.1, 9.2, 9.4, 9.6, 9.7) & Concessão de Yukô, capotamento, falta de progresso, imobilidade e violações brandas. O item 9.6 proíbe insultos ao oponente ou aos juízes, dispositivos de voz destinados a insultar, palavras ofensivas no robô e qualquer ação ofensiva & RF02, RF03, RF07, RF08, RF12, RQ06, RAI04, RAI05 (9.6), RRF07 \\
+10, Penalidades (10.1--10.3) & Perda da partida por violação, incluindo insultos (9.6), e acúmulo de violações brandas & RQ04, RQ05, RAI05, RRF04, RRF07 \\
+\end{xltabular}
+\fonte{Elaborado pelos autores (2026), com base em \citet{robocore2008sumo}.}
+\endgroup
+\medskip
+
+
+A gestão do projeto usou o método Kanban, que nasceu como subsistema do Sistema Toyota de Produção e foi adaptado ao trabalho do conhecimento como um método evolutivo de gestão do fluxo \citep{ohno1997sistema,anderson2010kanban}. Suas práticas são a visualização do fluxo, o limite do trabalho em progresso, a medição do fluxo, as políticas explícitas e a melhoria contínua \citep{anderson2010kanban}. O quadro da equipe, no Trello, teve quatro colunas (Backlog, Tarefas Não Iniciadas, Tarefas Iniciadas e Tarefas Concluídas) e 39 cartões em 13 de setembro de 2026, cada um com a frente de trabalho, a complexidade na sequência de Fibonacci e os responsáveis \citep{atlassian2026trello,grupod2026kanban}. A Figura~\ref{fig:kanban} apresenta o quadro nessa data.
+
+\begin{figure}[H]
+\centering
+\caption{Quadro Kanban do projeto no Trello em 13 de setembro de 2026.}
+\label{fig:kanban}
+\includegraphics[page=1,trim=0cm 0cm 20cm 0cm,clip,width=\linewidth,height=0.75\textheight,keepaspectratio]{trello-kanban.pdf}
+\fonte{Elaborado pelos autores (2026). Disponível em: \url{https://trello.com/b/gOB1PkuV/robo-sumo-grupo-d}.}
+\end{figure}
+
+A partir de outubro, o acompanhamento passou para o repositório da equipe no GitHub, com o histórico de alterações, os ramos de desenvolvimento e as versões do firmware, do painel e do CAD, que somou 394 registros de alteração (\textit{commits}) entre 2 de outubro e 26 de novembro de 2026 \citep{grupod2026repositorio}. A Tabela~\ref{tab:kanban_situacao} resume o desfecho dos 39 cartões do quadro no fim do projeto. A situação ``sem registro'' indica tarefa cujo resultado não ficou documentado no repositório, o que não significa que não tenha sido feita.
+
+\begin{table}[H]
+\centering
+\caption{Situação dos cartões do quadro Kanban no fim do projeto, por frente de trabalho.}
+\label{tab:kanban_situacao}
+\small
+\begin{tabularx}{\textwidth}{X c c c c c}
+\toprule
+\textbf{Frente} & \textbf{Cartões} & \textbf{Concluídos} & \textbf{Com mudança} & \textbf{Parciais} & \textbf{Sem registro} \\
+\midrule
+Projeto mecânico & 13 & 8 & 1 & 2 & 2 \\
+Projeto elétrico & 9 & 5 & 2 & 0 & 2 \\
+Software (máquina de estados) & 10 & 8 & 1 & 0 & 1 \\
+Documentação & 7 & 6 & 0 & 1 & 0 \\
+\midrule
+\textbf{Total} & \textbf{39} & \textbf{27} & \textbf{4} & \textbf{3} & \textbf{5} \\
+\bottomrule
+\end{tabularx}
+\fonte{Elaborado pelos autores (2026). Na documentação, o cartão parcial é este relatório.}
+\end{table}
 
 \subsection{Mapas conceituais}
 \label{sec:mapas}
-% Fonte: ../03_mapas_conceituais/atualizado/MapasConceituais.tex. Figuras: mapa_geral.pdf, mapa_mecanico.pdf,
-% mapa_eletrico.pdf e mapa_software.pdf.
+
+Os mapas conceituais, criados em 1972 por Joseph Novak e sua equipe na Universidade de Cornell, têm base na teoria da aprendizagem significativa de David Ausubel, segundo a qual um conhecimento novo ganha significado quando o aprendiz o relaciona a conceitos que já conhece \citep{novak2008theory,moreira1986mapas}. No mapa, cada conceito ocupa um nó, e dois conceitos unidos por palavras de ligação formam uma proposição, a unidade de significado do mapa \citep{novak2008theory,tavares2007construindo}. A organização hierárquica, as ligações cruzadas entre regiões do mapa e a pergunta focal orientam a construção, e a revisão contínua completa os princípios de bons mapas \citep{aguiar2013bons}.
+
+A pergunta focal da equipe foi: \textit{de que forma os subsistemas mecânico, elétrico/eletrônico e de software do robô de sumô estão organizados e interagem para cumprir as regras da competição?} Os conceitos vieram das decisões de arquitetura, dos componentes e dos requisitos, foram distribuídos nos três domínios e hierarquizados do robô, no topo, até os componentes e comportamentos, na base. Os mapas foram desenhados no Excalidraw, com uma cor por domínio: vermelho para o mecânico, laranja para o elétrico/eletrônico, azul para o software e verde para o bloco de integrações \citep{grupod2026mapas}. Os quatro mapas foram redesenhados com o projeto final, com a mesma estrutura das versões entregues.
+
+A Figura~\ref{fig:mapa_geral} apresenta o mapa geral, que reúne os três domínios a partir do mesmo conceito raiz, o robô de sumô de 1\,kg. Como a escala reduzida dificulta a leitura dos rótulos, o quadro compartilhado da equipe guarda a versão original, com ampliação de cada trecho \citep{grupod2026mapas}.
+
+\begin{landscape}
+\begin{figure}[p]
+\centering
+\caption{Mapa conceitual geral do robô de sumô autônomo.}
+\label{fig:mapa_geral}
+\includegraphics[width=\linewidth,height=0.75\textwidth,keepaspectratio]{mapa_geral.pdf}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
+\end{landscape}
+
+O mapa mecânico, na Figura~\ref{fig:mapa_mecanico}, divide o subsistema em três estruturas. A estrutura de suporte é o chassi LAB3-B, em dois andares, que fixa os sete sensores de distância, as baterias, a prateleira da eletrônica e, na base, a ponte H e os quatro sensores de borda. A estrutura de locomoção reúne as caixas de redução, os eixos, os cubos e as rodas de 3,2\,cm; o motor elétrico do JGB37-520 aparece em caixa tracejada, porque pertence ao domínio elétrico. A estrutura de ataque é a rampa, com a ponta da lâmina a 0,3\,cm do piso e duas placas inclinadas, que desviam a luz infravermelha dos sensores do oponente.
+
+\begin{figure}[H]
+\centering
+\caption{Mapa conceitual do projeto mecânico.}
+\label{fig:mapa_mecanico}
+\includegraphics[width=\textwidth]{mapa_mecanico.pdf}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
+
+O mapa elétrico/eletrônico, na Figura~\ref{fig:mapa_eletrico}, tem quatro ramos. Na alimentação, a bateria 3S com BMS de 20\,A alimenta a ponte H, e uma célula 18650 independente passa pela chave KCD1 e pelo conversor TPS63070, que entrega 3,3\,V ao ESP32 e a todos os sensores, com terra comum entre os dois circuitos. No processamento, o ESP32 recebe o botão de início e a chave DIP e envia à ponte H o PWM de 1\,kHz e o sentido. No acionamento, a ponte H HW-956 aciona os dois motores. No sensoriamento, os sete VL53L0X detectam o oponente pelo barramento I$^2$C, com um pino XSHUT por sensor, e os quatro TCRT5000 detectam a borda pela saída analógica \citep{st2018vl53l0x,vishay2009tcrt5000}.
+
+\begin{landscape}
+\begin{figure}[p]
+\centering
+\caption{Mapa conceitual do projeto elétrico/eletrônico.}
+\label{fig:mapa_eletrico}
+\includegraphics[width=\linewidth,height=0.75\textwidth,keepaspectratio]{mapa_eletrico.pdf}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
+\end{landscape}
+
+O mapa de software, na Figura~\ref{fig:mapa_software}, segue a ordem de execução do programa em cinco ramos: inicialização e partida, sensoriamento e percepção, decisão e estados, estratégias de combate, acionamento e execução. O bloco de integrações, em verde, explicita três relações entre o software e os outros domínios: a posição e a orientação dos sensores definem os setores de detecção e exigem calibração na altura de montagem definitiva; o ESP32, a ponte H e a chave DIP ligam a lógica às entradas e saídas; e as rodas e a lâmina condicionam os valores de PWM, os tempos de manobra e o alinhamento antes do empurrão. A Tabela~\ref{tab:compartilhados} resume os conceitos que aparecem em mais de um mapa, pontos em que uma mudança em um domínio obriga a revisão dos demais.
+
+\begin{landscape}
+\begin{figure}[p]
+\centering
+\caption{Mapa conceitual do projeto de software, com o bloco de integrações com os projetos elétrico e mecânico.}
+\label{fig:mapa_software}
+\includegraphics[width=\linewidth,height=0.75\textwidth,keepaspectratio]{mapa_software.pdf}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
+\end{landscape}
+
+\begin{table}[H]
+\centering
+\caption{Conceitos compartilhados entre os mapas conceituais.}
+\label{tab:compartilhados}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.19\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Conceito} & \textbf{Mecânico} & \textbf{Elétrico/eletrônico} & \textbf{Software} \\
+\midrule
+Sensores VL53L0X e TCRT5000 & VL53L0X nos sete suportes do chassi e TCRT5000 na base & Detectam o oponente e a borda e enviam leituras ao ESP32 & Aquisição por I$^2$C, rastreador bayesiano e leitura analógica com limiares calibrados \\
+Bateria 3S & Sustentada pela tampa da frente & Fonte de potência protegida pelo BMS e ligada ao \textit{driver} & Sem representação direta \\
+ESP32 e \textit{driver} & ESP32 e placa extensora na prateleira, \textit{driver} na base & Processamento e acionamento dos motores & Configuração dos periféricos, comandos de PWM e sentido \\
+Motores JGB37-520 & Acionam as caixas de redução, que transmitem torque às rodas por eixos e acopladores & Acionados pela ponte H em 12\,V & Recebem comandos independentes por canal \\
+Chave DIP e botão de início & Sem representação direta & Ligados aos 3,3\,V, nas entradas do ESP32 & Seleção da estratégia e do rastreio e espera de 5\,s \\
+Rodas e lâmina & Rodas StickyMAX S20 de 3,2\,cm e lâmina com a ponta a 0,3\,cm do piso & Sem representação direta & Ajuste de PWM, tempo de manobra e alinhamento antes do ataque \\
+\bottomrule
+\end{tabularx}
+\fonte{Elaborado pelos autores (2026).}
+\end{table}
 
 \subsection{Máquinas de estados}
 \label{sec:maquinas}
-% Fonte: ../06_maquinas_de_estados/atualizado/maquinas_de_estado.tex (quíntupla, alfabeto, tabelas de transição,
-% chave DIP e rastreio) e README, seção Máquina de estados. Figuras: diagrama_rush.pdf, diagrama_flank.pdf,
-% diagrama_fanout.pdf, diagrama_rastreio.pdf e estrategia_*.pdf.
+
+Uma máquina de estados representa o comportamento dinâmico de um sistema por meio de estados, de eventos que provocam transições e de ações associadas às mudanças \citep{ibm2020,alvim2021}. O controle do robô é descrito como um autômato finito determinístico (AFD), definido pela quíntupla
+\begin{equation}
+    M = (\Sigma, Q, \delta, q_0, F),
+\end{equation}
+em que $\Sigma$ é o alfabeto de entrada, $Q$ é o conjunto finito de estados, $\delta: Q \times \Sigma \rightarrow Q$ é a função de transição, $q_0$ é o estado inicial e $F \subseteq Q$ é o conjunto de estados finais \citep{menezes2011linguagens,vieira2002}. A cada volta do laço de controle, de cerca de 1\,ms, o firmware monta um símbolo com as leituras tratadas e com os temporizadores e aplica $\delta$ uma vez. Cada estado tem um comportamento fixo nos motores, e a intensidade do giro e do avanço sai das leituras, como em uma máquina de Moore, em que o estado atual define a saída.
+
+O alfabeto $\Sigma$ é formado por 34 condições verdadeiras ou falsas e pela classe da borda, com cinco valores: nenhuma borda ($\beta_0$), só a frente no branco ($\beta_F$), só a traseira ($\beta_T$), um sensor da frente e o de trás do mesmo lado ($\beta_L$) e as demais combinações de frente e trás ($\beta_X$). O alfabeto é finito, com $|\Sigma| = 5 \cdot 2^{34}$ símbolos, parte dos quais nunca ocorre, como o oponente centrado sem o oponente visto. A Tabela~\ref{tab:alfabeto}, no Apêndice~\ref{ap:alfabeto}, define cada condição. O controle completo usa quinze estados:
+\begin{equation}
+\begin{split}
+ Q=\{&\mathrm{ESPERA},\mathrm{CONTAGEM},\mathrm{BUSCA},\mathrm{MIRA},\mathrm{ATAQUE},\mathrm{ATAQUE\_RE},\\
+ &\mathrm{DESTRAVA},\mathrm{FLANCO},\mathrm{LEQUE},\mathrm{RASTREIO},\mathrm{RECUO},\mathrm{GIRO\_BORDA},\\
+ &\mathrm{AVANCO\_BORDA},\mathrm{SAIDA\_LATERAL},\mathrm{DESLIGADO}\}.
+\end{split}
+\end{equation}
+Os catorze primeiros são os estados do firmware. O estado DESLIGADO representa o robô com a chave geral desligada, sem programa em execução e com os motores parados.
+
+As regras de transição são avaliadas em ordem de prioridade, e a primeira regra verdadeira decide o próximo estado; sem regra verdadeira, o estado continua o mesmo, $\delta(q,\sigma)=q$. Como cada lista de regras tem ordem fixa e termina nessa regra, cada par $(q,\sigma)$ tem exatamente um sucessor, e $\delta$ é uma função total. Algumas regras valem em vários estados e vêm antes das demais: a condição \cn{desliga} leva qualquer estado a DESLIGADO; nos estados de luta, o botão de início ou o comando \cn{stop} levam à ESPERA; e a borda leva à manobra de fuga. A decisão com o oponente, $D(\sigma)$, escolhe ATAQUE\_RE com o oponente colado atrás, FLANCO quando a estratégia Flank permite o arco, ATAQUE com o oponente centrado e MIRA nos outros casos. O Apêndice~\ref{ap:delta} apresenta a função de transição completa de cada estratégia.
+
+O estado inicial é $q_0 = \mathrm{ESPERA}$, ocupado logo depois de o robô ser ligado, com os motores desativados. O conjunto de estados finais é $F = \{\mathrm{DESLIGADO}\}$: cada execução começa em ESPERA e termina quando a chave geral corta a alimentação, e nenhuma transição sai de DESLIGADO. O retorno à ESPERA, pelo botão de início apertado por pelo menos 80\,ms ou pelo comando \cn{stop}, encerra apenas a luta. Nenhuma condição de borda, de tempo ou de sensor leva à ESPERA: o robô nunca para sozinho.
+
+As três primeiras vias da chave DIP escolhem a estratégia, e a quarta liga o rastreio em qualquer estratégia. A escolha fica registrada no aperto do botão de início e não muda durante a luta. Sem nenhuma das três primeiras vias ligada vale o Rush, e com mais de uma vale a de menor número. Com as quatro vias desligadas (0000) ou ligadas (1111), o robô usa o Rush com o perfil do oponente escuro, em que os sensores de distância trocam velocidade de medida por sensibilidade para enxergar um robô preto e fosco; o perfil muda só a percepção e não altera as máquinas de estados. A Tabela~\ref{tab:chave_dip} resume as combinações. A via 1 fica no GPIO 12, lido pelo ESP32 na inicialização, e por isso precisa ficar desligada na hora de ligar o robô.
+
+\begin{table}[H]
+\centering
+\caption{Combinações da chave DIP.}
+\label{tab:chave_dip}
+\small
+\begin{tabular}{cllll}
+\toprule
+\textbf{Vias 1234} & \textbf{Estratégia} & \textbf{Perfil do oponente} & \textbf{Ataque} \\
+\midrule
+0000 & Rush & escuro & direto \\
+1000 & Rush & claro & direto \\
+0100 & Flank & claro & direto \\
+0010 & Fan out & claro & direto \\
+0001 & Rush & claro & rastreio \\
+1001 & Rush & claro & rastreio \\
+0101 & Flank & claro & rastreio \\
+0011 & Fan out & claro & rastreio \\
+1111 & Rush & escuro & rastreio \\
+\bottomrule
+\end{tabular}
+\fonte{Elaborado pelos autores (2026).}
+\end{table}
+
+O funcionamento comum às três estratégias começa na ESPERA. O botão de início leva à CONTAGEM, que mantém os motores parados por 5\,s, como exige o regulamento \citep{robocore2008sumo}, enquanto os sensores e o rastreador já leem o oponente. Na luta, a BUSCA procura o oponente, a MIRA alinha a frente com ele e o ATAQUE avança com a potência máxima. Com o oponente colado atrás, detectado pelos dois sensores traseiros e pelo rastreador, o ATAQUE\_RE empurra em marcha à ré, sem gastar o tempo de um giro de $180^\circ$ na frente dele. Quando o alinhamento indica travamento, a DESTRAVA executa um movimento reto de 250\,ms. No ATAQUE, um empurrão travado por 1\,s dispara a manobra recua: ré até um sensor traseiro achar a faixa, curva de $45^\circ$ e saída de 12\,cm fora da linha do oponente, o que evita os motores parados com a corrente de rotor bloqueado.
+
+A recuperação da borda é comum às três estratégias e tem prioridade sobre a aproximação ao oponente. A frente no branco leva ao RECUO, a traseira no branco leva ao AVANCO\_BORDA, um sensor da frente e o de trás do mesmo lado levam à SAIDA\_LATERAL, e as demais combinações levam ao GIRO\_BORDA, que orienta o robô para o centro estimado do dojô. Com a fuga concluída e o oponente fora de vista, o robô avança 15\,cm para dentro antes de voltar à BUSCA, para que o giro da varredura não leve os sensores de borda de volta ao branco.
+
+A estratégia Rush, de máquina $M_R = (\Sigma, Q_R, \delta_R, q_{0,R}, F_R)$, faz a aproximação direta. Como o robô sempre larga de frente para o adversário, a largada considera somente o oponente na metade da frente da linha de largada, e a procura é uma varredura parada de $60^\circ$ para cada lado dessa linha, que cobre cerca de $185^\circ$ com os sensores frontais. Com o oponente achado, o robô alinha e avança em linha reta com a potência máxima. Sem o rastreio, $Q_R$ tem doze estados, os quinze de $Q$ menos FLANCO, LEQUE e RASTREIO. As Figuras~\ref{fig:diag_rush} e~\ref{fig:ilus_rush} apresentam o diagrama de estados e a ilustração da estratégia.
+
+\begin{figure}[p]
+\centering
+\caption{Diagrama de estados da estratégia Rush.}
+\label{fig:diag_rush}
+\includegraphics[width=\textwidth,height=0.82\textheight,keepaspectratio]{diagrama_rush.pdf}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\caption{Ilustração da estratégia Rush no dojô.}
+\label{fig:ilus_rush}
+\includegraphics[width=0.75\textwidth,height=0.4\textheight,keepaspectratio]{estrategia_rush.pdf}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
+
+A estratégia Flank, de máquina $M_F = (\Sigma, Q_F, \delta_F, q_{0,F}, F_F)$, começa pela borda. Ao fim da CONTAGEM, o estado FLANCO faz uma curva de cerca de $70^\circ$ para a esquerda, com a roda interna parada, avança até a faixa, freia, gira para o interior do dojô e varre $60^\circ$ para cada lado; só então o robô vai atrás do oponente, com giro parado até ele ficar a até $8^\circ$ da frente e ataque direto. Depois do primeiro contato, o FLANCO também executa aproximações em arco, com o rumo a $25^\circ$ ao lado do oponente. Sem o rastreio, $Q_F$ tem treze estados, os de $Q$ menos LEQUE e RASTREIO. As Figuras~\ref{fig:diag_flank} e~\ref{fig:ilus_flank} apresentam a estratégia.
+
+\begin{figure}[p]
+\centering
+\caption{Diagrama de estados da estratégia Flank.}
+\label{fig:diag_flank}
+\includegraphics[width=\textwidth,height=0.82\textheight,keepaspectratio]{diagrama_flank.pdf}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\caption{Ilustração da estratégia Flank no dojô.}
+\label{fig:ilus_flank}
+\includegraphics[width=0.75\textwidth,height=0.4\textheight,keepaspectratio]{estrategia_flank.pdf}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
+
+A estratégia Fan out, de máquina $M_Z = (\Sigma, Q_Z, \delta_Z, q_{0,Z}, F_Z)$, aproxima em zigue-zague no estado LEQUE. Sem oponente detectado, o robô faz oito trechos, quatro para cada lado da linha de largada, com giros de $120^\circ$ e retas de cerca de 16\,cm, que avançam cerca de 60\,cm. Com o oponente detectado, a linha de referência passa a apontar para ele e é corrigida no fim de cada trecho, de modo que o oponente fica no centro do caminho mesmo em movimento; a menos de 15\,cm, o robô freia, gira parado até ele e passa ao ATAQUE. O contato ou um sensor colado na frente encerram o zigue-zague na hora, e o robô nunca anda de ré nesse estado. Sem o rastreio, $Q_Z$ tem treze estados, os de $Q$ menos FLANCO e RASTREIO. As Figuras~\ref{fig:diag_fanout} e~\ref{fig:ilus_fanout} apresentam a estratégia.
+
+\begin{figure}[p]
+\centering
+\caption{Diagrama de estados da estratégia Fan out.}
+\label{fig:diag_fanout}
+\includegraphics[width=\textwidth,height=0.82\textheight,keepaspectratio]{diagrama_fanout.pdf}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\caption{Ilustração da estratégia Fan out no dojô.}
+\label{fig:ilus_fanout}
+\includegraphics[width=0.75\textwidth,height=0.4\textheight,keepaspectratio]{estrategia_fanout.pdf}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
+
+O rastreio, ligado pela quarta via da chave, troca o avanço às cegas do ataque direto por um acompanhamento com giro parado. Com a condição \cn{rastreio}, toda entrada na MIRA, e toda entrada no ATAQUE com o oponente a mais de 25\,cm e sem contato, leva ao estado RASTREIO, em que o robô gira parado para manter o oponente na frente. O ataque começa quando o rumo do oponente trava, isto é, quando o oponente fica a até $6^\circ$ da frente com o rumo dele no dojô parado por 250\,ms, ou na hora, com o oponente vindo na direção do robô ou a até 25\,cm. Durante o ataque, um desvio do oponente a mais de $12^\circ$ por 50\,ms, longe e sem contato, devolve o robô ao RASTREIO. A função auxiliar $R(q)$ resume a mudança: com o rastreio, a regra que leva à MIRA leva ao RASTREIO; sem ele, $R(q) = q$. Com o rastreio, $Q_R$ passa a ter treze estados, e $Q_F$ e $Q_Z$, catorze. A Figura~\ref{fig:diag_rastreio} mostra as transições que mudam nas três estratégias.
+
+\begin{figure}[H]
+\centering
+\caption{Transições que o rastreio muda nas três estratégias.}
+\label{fig:diag_rastreio}
+\includegraphics[width=\textwidth,height=0.5\textheight,keepaspectratio]{diagrama_rastreio.pdf}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
 
 % =============================================================================
 \section{Projetos de Engenharia}
 \label{sec:projetos}
 % =============================================================================
-% Parágrafo de introdução da seção antes da 4.1.
+
+Os projetos de engenharia detalham o robô físico a partir dos mapas conceituais: o projeto mecânico define o chassi, a locomoção e a rampa, e o projeto elétrico/eletrônico define a alimentação, o controle, o sensoriamento e o acionamento. Os dois projetos dependem um do outro, porque o chassi precisa alojar cada componente elétrico com sua fixação, e a massa de todos os componentes precisa caber no limite de 1\,kg \citep{robocore2008sumo}. A Subseção~\ref{sec:mecanica} apresenta o projeto mecânico final, e a Subseção~\ref{sec:eletrica}, o projeto elétrico/eletrônico final.
 
 \subsection{Mecânica}
 \label{sec:mecanica}
-% Fonte: ../04_projeto_mecanico/atualizado/projeto_mecanico.tex (seção Chassi final LAB3-B) e cad/README.md.
-% Figuras: cad_montado_iso.png, cad_chassi_iso.png, cad_topo.png, cad_lateral.png, cad_frente.png (cotas em cm),
-% lab3b_base.png, lab3b_frente.png, lab3b_lateral.png e peca_*.pdf.
+
+O subsistema mecânico tem três estruturas: a de suporte, que é o chassi impresso em PLA; a de locomoção, com as caixas de redução, os eixos, os cubos e os pneus; e a de ataque, com a rampa frontal e as placas inclinadas \citep{grupod2026mapas}. O motorredutor JGB37-520 reúne um motor de corrente contínua de 12\,V e uma redução de engrenagens com 319\,rpm na saída \citep{mercadolivre2026jgb37}. O eixo de saída, de 0,60\,cm de diâmetro e perfil em D, é excêntrico em relação ao motor, o que permite rodas menores que a carcaça da redução. Os cubos das rodas, impressos em PLA, prendem o eixo por um parafuso de trava M4, e os pneus StickyMAX S20 têm 3,2\,cm de diâmetro \citep{robocore2026pneus}.
+
+O chassi passou por três versões: a de 18/10/2026, entregue no relatório do projeto mecânico, a de 20/10/2026 e o chassi LAB3-B, de 16/11/2026, que é o modelo final do robô. O LAB3-B tem dois andares. No andar de baixo ficam a ponte H, os motorredutores, os quatro sensores de borda e os sete sensores de distância; na prateleira, a placa extensora com o ESP32; sobre a tampa de trás, a célula da lógica, o conversor, a chave DIP, o botão de início e a chave KCD1; sobre a tampa da frente, as três células da bateria 3S e o BMS. A Figura~\ref{fig:cad_montado} apresenta o robô montado.
+
+\begin{figure}[H]
+\centering
+\caption{Robô montado com o chassi LAB3-B, em vista isométrica.}
+\label{fig:cad_montado}
+\includegraphics[width=\textwidth]{cad_montado_iso.png}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
+
+Em relação à versão de 18/10, a base trocou o apoio plano dos motorredutores por um berço em meia-cana, com 3,30\,cm de diâmetro, centrado no eixo das rodas, e perdeu os pilares da placa extensora, de modo que a altura da peça passou de 2,45\,cm para 1,00\,cm (Figura~\ref{fig:lab3b_base}). A rampa forma cerca de $19^\circ$ com a face inferior da base, e a ponta da lâmina fica a 0,3\,cm do piso, condição que favorece a entrada por baixo do oponente no contato frontal \citep{dede2020blackbook}. As duas placas da rampa ficaram 0,35\,cm mais altas, com a quina de cima a 5,65\,cm do chão, a $62^\circ$ do chão e abertas em V a $17^\circ$ para cada lado da frente (Figura~\ref{fig:lab3b_frente}). As laterais terminam antes da roda, com 5,22\,cm de comprimento no lugar de 10,02\,cm (Figura~\ref{fig:lab3b_lateral}).
+
+\begin{figure}[H]
+\centering
+\caption{Base do chassi LAB3-B, com as vistas no 1º diedro e as cotas em centímetros.}
+\label{fig:lab3b_base}
+\includegraphics[width=\textwidth]{lab3b_base.png}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\caption{Placa esquerda da rampa do chassi LAB3-B, na posição de montagem.}
+\label{fig:lab3b_frente}
+\includegraphics[width=\textwidth]{lab3b_frente.png}
+\fonte{Elaborado pelos autores (2026). A placa direita é simétrica.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\caption{Lateral esquerda do chassi LAB3-B.}
+\label{fig:lab3b_lateral}
+\includegraphics[width=\textwidth]{lab3b_lateral.png}
+\fonte{Elaborado pelos autores (2026). A lateral direita é simétrica.}
+\end{figure}
+
+Os suportes dos três sensores da frente ficaram de 0,55\,cm a 0,60\,cm mais à frente, e os cinco sensores deitados ficaram com a lente a 2,07\,cm do chão. Os sensores frontais esquerdo e direito apontam a $19,9^\circ$ da frente, os laterais a $90^\circ$ e os traseiros a $160^\circ$. A Figura~\ref{fig:cad_topo} mostra a posição da janela de cada sensor, com as coordenadas medidas a partir do meio do eixo das rodas.
+
+\begin{figure}[H]
+\centering
+\caption{Chassi LAB3-B visto de cima, com a posição da janela de cada sensor de distância.}
+\label{fig:cad_topo}
+\includegraphics[width=\textwidth]{cad_topo.png}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
+
+Com os sensores de borda traseiros dentro da face traseira da base, o robô mede 14,90\,cm de comprimento e 14,90\,cm de largura, com 0,30\,cm de folga em cada eixo em relação ao limite de 15,2\,cm \citep{robocore2008sumo}. O eixo das rodas fica a 11,80\,cm da ponta da rampa e a 3,10\,cm da traseira, e a face inferior da base fica 0,30\,cm acima do solo. As Figuras~\ref{fig:cad_lateral} e~\ref{fig:cad_frente} apresentam as vistas cotadas do conjunto.
+
+\begin{figure}[H]
+\centering
+\caption{Robô montado com o chassi LAB3-B, em vista lateral esquerda.}
+\label{fig:cad_lateral}
+\includegraphics[width=\textwidth]{cad_lateral.png}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\caption{Robô montado com o chassi LAB3-B, em vista frontal.}
+\label{fig:cad_frente}
+\includegraphics[width=\textwidth]{cad_frente.png}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
+
+A Tabela~\ref{tab:pecas_finais} relaciona as 17 peças impressas do modelo final, com as dimensões da caixa envolvente na posição de montagem. O volume somado é de 181,5\,cm\textsuperscript{3}, o que corresponde a cerca de 225\,g de PLA maciço, com massa específica de 1,24\,g/cm\textsuperscript{3}; com o preenchimento de 20\,\% adotado no fatiador PrusaSlicer, a massa impressa fica abaixo desse valor \citep{prusa2024prusaslicer}. As peças são presas por 14 parafusos M3 com porca, por encaixe ou por cola, e as células, o BMS e o conversor, por fita isolante sobre as tampas.
+
+\begin{table}[H]
+\centering
+\caption{Peças impressas do modelo final.}
+\label{tab:pecas_finais}
+\footnotesize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X >{\centering\arraybackslash}p{0.05\textwidth} >{\raggedright\arraybackslash}p{0.17\textwidth} >{\centering\arraybackslash}p{0.21\textwidth} >{\centering\arraybackslash}p{0.13\textwidth}}
+\toprule
+\textbf{Peça} & \textbf{Qtd.} & \textbf{Origem} & \textbf{C $\times$ L $\times$ A (cm)} & \textbf{Volume (cm\textsuperscript{3})} \\
+\midrule
+Base & 1 & LAB3-B & 14,90 $\times$ 14,90 $\times$ 1,00 & 89,81 \\
+Placa da rampa (direita e esquerda) & 2 & LAB3-B & 5,05 $\times$ 7,45 $\times$ 4,75 & 7,04 \\
+Lateral (direita e esquerda) & 2 & LAB3-B & 5,22 $\times$ 0,20 $\times$ 3,49 & 2,37 \\
+Suporte do VL53L0X, frontal e lateral & 5 & LAB3-B & 0,35 $\times$ 2,60 $\times$ 1,65 & 0,56 \\
+Suporte do VL53L0X, traseiro & 2 & LAB3-B & 0,77 $\times$ 1,34 $\times$ 3,20 & 0,90 \\
+Topo & 1 & modelo de 20/10 & 10,25 $\times$ 14,90 $\times$ 0,93 & 28,11 \\
+Haste & 2 & modelo de 20/10 & 4,80 $\times$ 3,40 $\times$ 3,39 & 6,31 \\
+Suporte do motor & 2 & modelo de 20/10 & 5,30 $\times$ 2,10 $\times$ 3,17 & 13,76 \\
+\bottomrule
+\end{tabularx}
+\fonte{Elaborado pelos autores (2026), com as malhas do modelo final.}
+\end{table}
+
+A Tabela~\ref{tab:massa} apresenta o balanço de massa estimado do robô completo, com 832,6\,g e margem de 167,4\,g em relação ao limite de 1\,kg \citep{robocore2008sumo}. Os motorredutores concentram a maior parcela, 340\,g, e a soma das estimativas sem medição direta chega a 648,0\,g. A massa das peças impressas vem do fatiador, na versão de 18/10, e a dos demais componentes, de folhas de dados, anúncios e catálogos.
+
+\begin{table}[!htbp]
+\centering
+\caption{Balanço de massa estimado do robô.}
+\label{tab:massa}
+\scriptsize
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X >{\centering\arraybackslash}p{0.06\textwidth} >{\centering\arraybackslash}p{0.12\textwidth} >{\centering\arraybackslash}p{0.11\textwidth} >{\raggedright\arraybackslash}p{0.20\textwidth}}
+\toprule
+\textbf{Componente} & \textbf{Qtd.} & \textbf{Massa unitária (g)} & \textbf{Massa total (g)} & \textbf{Origem do valor} \\
+\midrule
+\multicolumn{5}{l}{\textit{Subsistema mecânico}} \\
+Peças impressas em PLA (versão de 18/10) & 20 &  & 165,8 & Fatiador \\
+Motor DC para mini JGB37-520 & 2 & 170,0 & 340,0 & Anúncio do fornecedor \citep{mercadolivre2026jgb37} \\
+StickyMAX, pneu S20 macio & 2 & 9,1 & 18,2 & Volume do modelo \\
+Parafuso de trava M4 & 2 & 0,3 & 0,6 & Volume do modelo \\
+Parafuso M3 com porca & 14 & 1,0 & 14,0 & Catálogo de parafusos \\
+\textbf{Subtotal mecânico} & & & \textbf{538,6} & \\
+\midrule
+\multicolumn{5}{l}{\textit{Subsistema elétrico/eletrônico}} \\
+Célula LG 3200 do kit de bateria de 12\,V & 3 & 47,0 & 141,0 & Datasheet do fabricante \\
+BMS 3S de 20\,A do kit de bateria & 1 & 8,0 & 8,0 & Anúncio do fornecedor \\
+Bateria de lítio 18650 convencional & 1 & 47,0 & 47,0 & Datasheet do fabricante \\
+Placa de acionamento de motor, ponte H de canal duplo & 1 & 20,0 & 20,0 & Anúncio do fornecedor \\
+Placa de desenvolvimento ESP-WROOM-32 & 1 & 10,0 & 10,0 & Anúncio do fornecedor \\
+Placa de expansão do ESP32-DevKitC-32 & 1 & 20,0 & 20,0 & Anúncio do fornecedor \\
+Módulo regulador TPS63070 & 1 & 4,0 & 4,0 & Anúncio do fornecedor \\
+Chave DIP \textit{switch} com 4 vias & 1 & 1,0 & 1,0 & Anúncio do fornecedor \\
+Botão de início & 1 & 3,0 & 3,0 & Anúncio do fornecedor \\
+Botão liga/desliga KCD1 & 1 & 5,0 & 5,0 & Anúncio do fornecedor \\
+Sensor de distância a laser VL53L0X & 7 & 1,5 & 10,5 & Anúncio do fornecedor \\
+Sensor reflexivo infravermelho TCRT5000 & 4 & 3,0 & 12,0 & Anúncio do fornecedor \\
+Fio de cobre 22\,AWG (3\,m) & 1 & 11,0 & 11,0 & Tabela de bitolas AWG \\
+Fita isolante & 2 & 0,75 & 1,5 & Anúncio do fornecedor \\
+\textbf{Subtotal elétrico/eletrônico} & & & \textbf{294,0} & \\
+\midrule
+\textbf{Massa total estimada} & & & \textbf{832,6} & \\
+Margem em relação ao limite de 1000\,g & & & 167,4 & \\
+\bottomrule
+\end{tabularx}
+\fonte{Elaborado pelos autores (2026).}
+\end{table}
+
+\pendente{massa do robô completo medida em balança, com a foto da pesagem, e a conferência do robô no gabarito de 15,2\,cm por 15,2\,cm.}
 
 \subsection{Elétrica e eletrônica}
 \label{sec:eletrica}
-% Fonte: ../05_projeto_eletrico/atualizado/projeto_eletrico.tex (componentes, pinagem e montagem final) e README,
-% seções Hardware e Ligações e montagem. Figuras: SUMO_Esquematico.pdf e SUMO_bb.pdf, com a nota das diferenças.
+
+O subsistema elétrico/eletrônico fornece energia aos componentes, percebe o oponente e a borda e executa os comandos de movimento. O projeto final usa uma placa ESP32 DevKit V1, com o módulo ESP32-WROOM-32D, sobre uma placa extensora de 30 pinos, sete sensores de distância VL53L0X, quatro sensores de refletância TCRT5000, a ponte H HW-956 e dois motorredutores JGB37-520, organizados em quatro partes: alimentação, controle, sensoriamento e acionamento. A Tabela~\ref{tab:componentes} relaciona os componentes do robô montado. As compras somaram R\$\,342,40 na lista do projeto elétrico, com os motorredutores e uma placa universal que não entrou na montagem final, e R\$\,443,24 na lista do projeto mecânico, com o filamento e os pneus.
+
+\begin{table}[!htbp]
+\centering
+\caption{Componentes elétricos e eletrônicos do robô montado.}
+\label{tab:componentes}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.36\textwidth} >{\centering\arraybackslash}p{0.07\textwidth} X}
+\toprule
+\textbf{Componente} & \textbf{Qtd.} & \textbf{Uso no projeto} \\
+\midrule
+ESP32 DevKit V1 (ESP32-WROOM-32D, 30 pinos) & 1 & controle, com dois núcleos e conversor analógico-digital \\
+Placa extensora do ESP32 de 30 pinos & 1 & recebe o ESP32 e oferece um trio S, V e G por GPIO, no lugar da protoboard \\
+VL53L0X (CJVL53L0X V2) & 7 & distância até o oponente: LE, FE, FC, FD, LD, TE e TD \\
+TCRT5000 com comparador LM393 & 4 & faixa branca da borda, lida pela saída analógica A0 \\
+Motorredutor JGB37-520, 12\,V, 319\,rpm & 2 & tração, com pneus StickyMAX S20 de 3,2\,cm \\
+Células 18650 LG 3200 com BMS 3S de 20\,A & 3 e 1 & bateria 3S dos motores, ligada à ponte H \\
+Célula 18650 da lógica & 1 & alimenta o ESP32 e os sensores pelo TPS63070 \\
+Conversor TPS63070 (saída de 3,3\,V) & 1 & 3,3\,V da lógica, ligados aos pinos V e G da extensora \\
+Chave liga/desliga KCD1 & 1 & liga e desliga só a célula da lógica \\
+Ponte H HW-956, 10\,A, 3 a 18\,V & 1 & ponte H de MOSFET dos dois motores, com PWM de até 2\,kHz \\
+Botão de início de 1,2\,cm $\times$ 1,2\,cm & 1 & partida, entre o GPIO 2 e os 3,3\,V, sem resistor \\
+Chave DIP de quatro vias & 1 & estratégia (vias 1 a 3) e rastreio (via 4) \\
+Jumper fêmea-fêmea & 38 & sensores, ponte H e emendas do barramento I\textsuperscript{2}C \\
+Fio soldado com ponta fêmea & 25 & emendas de SDA e SCL, chave DIP, conversor e botão \\
+Fio 22\,AWG & 15 & motores, bateria 3S, BMS e alimentação da ponte H \\
+\bottomrule
+\end{tabularx}
+\fonte{Elaborado pelos autores (2026).}
+\end{table}
+
+A alimentação tem dois circuitos. O circuito de potência é a bateria 3S, com três células LG 3200 em série e BMS de 20\,A, ligada direto à entrada da ponte H, com 11,1\,V nominais e faixa útil de 12,6\,V a 9,0\,V. O circuito lógico é uma célula 18650 independente, que passa pela chave KCD1 e alimenta o conversor TPS63070, de topologia \textit{buck-boost}, com entrada de 2\,V a 16\,V \citep{ti2019tps63070revb}. O conversor entrega 3,3\,V aos pinos V e G da placa extensora, de onde a tensão segue para o ESP32 e para os onze sensores. A separação isola o microcontrolador das quedas de tensão causadas pela corrente de partida dos motores, e os dois circuitos compartilham o terra, condição necessária para que a ponte H interprete os sinais do ESP32.
+
+O ESP32-WROOM-32D tem dois núcleos de até 240\,MHz e periféricos de GPIO, I$^2$C, PWM e conversão analógico-digital \citep{espressif2026wroom32}. O botão de início e as quatro vias da chave DIP ficam ligados aos 3,3\,V, com o resistor interno de \textit{pull-down} de cada entrada. O botão fica no GPIO 2, onde a placa também liga o LED azul ao terra, e por isso a ligação ao terra com \textit{pull-up} deixaria a leitura no limite entre os níveis lógicos. A via 1 da chave fica no GPIO 12, que o ESP32 lê na inicialização para escolher a tensão da memória \textit{flash}; com essa via ligada na hora de ligar o robô, o ESP32 não inicia.
+
+Os VL53L0X medem a distância pelo tempo de voo da luz, com emissor infravermelho de 940\,nm e interface I$^2$C \citep{st2024vl53l0xrev6}. Os sete sensores compartilham as linhas SDA e SCL, nos GPIO 21 e 22, e saem de fábrica com o mesmo endereço; na inicialização, o firmware mantém todos desligados pelo pino XSHUT e liga um por vez para atribuir endereços distintos, de 0x30 a 0x36, como orienta a nota de aplicação do fabricante \citep{st2016an4846}. O firmware nunca põe nível alto nas entradas XSHUT, que não têm deslocamento de nível: para desligar um sensor, o pino vira saída em nível baixo, e para ligar, entrada com \textit{pull-up}. Os TCRT5000 reúnem um emissor infravermelho e um fototransistor, cuja resposta depende da luz refletida e da distância ao piso \citep{vishay2009tcrt5000rev17}. A saída analógica A0 de cada sensor vai a uma entrada do conversor ADC1 do ESP32, e a saída digital D0 fica sem ligação, porque entrega só 0\,V ou 3,3\,V e não separa um arranhão do piso da faixa branca \citep{dede2020blackbook}.
+
+A ponte H HW-956 é de canal duplo, com transistores MOSFET, alimentação de 3\,V a 18\,V, corrente de 10\,A por canal e PWM de até 2\,kHz. O periférico LEDC do ESP32 gera o PWM de 1\,kHz, aplicado direto nas entradas IN1 a IN4: em cada canal, a entrada do sentido escolhido recebe o PWM e a outra fica em nível baixo. A Tabela~\ref{tab:pinagem} reúne a distribuição final dos pinos, a mesma do firmware. Cada GPIO ocupa um trio da placa extensora, com o sinal no pino S, os 3,3\,V no pino V e o terra no pino G.
+
+\begin{table}[H]
+\centering
+\caption{Distribuição final dos pinos do ESP32.}
+\label{tab:pinagem}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.36\textwidth} X}
+\toprule
+\textbf{Função} & \textbf{GPIO} \\
+\midrule
+Barramento I$^2$C dos VL53L0X (SDA e SCL) & 21 e 22 \\
+XSHUT dos VL53L0X LE, FE, FC, FD, LD, TE e TD & 17, 23, 19, 18, 5, 16 e 4 (endereços 0x30 a 0x36) \\
+Saída A0 dos TCRT5000 frontal esquerdo, frontal direito, traseiro esquerdo e traseiro direito & 34, 35, 39 e 36 (ADC1, só entrada) \\
+Ponte H, IN1 e IN2 (motor esquerdo) & 25 e 26 \\
+Ponte H, IN3 e IN4 (motor direito) & 27 e 13 \\
+Chave DIP, vias 1 a 4 & 12, 14, 32 e 15 (comum nos 3,3\,V) \\
+Botão de início & 2 (outro terminal nos 3,3\,V) \\
+\bottomrule
+\end{tabularx}
+\fonte{Elaborado pelos autores (2026).}
+\end{table}
+
+As Figuras~\ref{fig:esquematico} e~\ref{fig:protoboard} apresentam o esquema elétrico e a representação das conexões feitos no Fritzing na entrega de 11/10/2026. A montagem final difere desses desenhos em cinco pontos, e a Tabela~\ref{tab:pinagem} vale como referência: os sensores de borda usam a saída A0, e não a D0; a chave DIP fica nos GPIO 12, 14, 32 e 15, com o comum nos 3,3\,V; o botão fica entre o GPIO 2 e os 3,3\,V; a ponte H é a HW-956, e não a L298N; e o ESP32 fica na placa extensora, sem protoboard.
+
+\begin{figure}[H]
+\centering
+\caption{Esquema elétrico do robô de sumô, na versão de 11/10/2026.}
+\label{fig:esquematico}
+\includegraphics[width=\textwidth]{SUMO_Esquematico.pdf}
+\fonte{Elaborado pelos autores (2026). As ligações finais estão na Tabela~\ref{tab:pinagem}.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\caption{Representação das conexões do subsistema elétrico/eletrônico, na versão de 11/10/2026.}
+\label{fig:protoboard}
+\includegraphics[width=\textwidth]{SUMO_bb.pdf}
+\fonte{Elaborado pelos autores (2026). A montagem final dispensa a protoboard.}
+\end{figure}
 
 % =============================================================================
 \section{Implementação do protótipo}
 \label{sec:implementacao}
 % =============================================================================
-% Fonte: README, seções Como o robô luta, Cinemática das rodas, Uso e Arquitetura e código; firmware/sumo_esp32/
-% e painel/. Figuras: painel_demo.jpg e radar_*.jpg (doc/img), fotos do robô montado (pendente).
+
+A implementação reuniu o chassi impresso, a eletrônica e o firmware em um robô único, testado em bancada e no dojô ao longo de outubro e novembro de 2026. O firmware foi escrito em C++ na Arduino IDE, com os núcleos 2.0.17 e 3.3.0 da Espressif para o ESP32 \citep{espressif2026arduino}, e o código, o painel e os testes estão no repositório da equipe \citep{grupod2026repositorio}. Esta seção descreve a arquitetura do firmware, a percepção, a cinemática das rodas, o painel de calibração e o protótipo montado.
+
+\subsection{Arquitetura do firmware}
+\label{sec:arquitetura}
+
+O firmware separa a percepção da decisão. Os módulos de sensores escrevem em uma estrutura única de percepção, a máquina de estados lê essa estrutura e comanda os motores, e o terminal e a telemetria mostram tudo. Com essa separação, um sensor novo entra sem mexer na estratégia, e a estratégia pode ser testada com a percepção preenchida à mão. Uma tarefa do FreeRTOS no núcleo 0 lê os sete VL53L0X e atualiza o rastreador do oponente. O laço principal, no núcleo 1, roda a cada 1\,ms, aproximadamente: lê a borda, atualiza a localização no dojô, aplica a função de transição e comanda os motores. Assim, a reação à borda nunca espera o barramento I$^2$C, ponto que o trabalho do Sumo Trap apontou como limitação \citep{cros2026sumotrap}. O firmware compilado ocupa cerca de 1,18\,MB, 60\,\% da partição de 1,97\,MB que permite a gravação pelo Wi-Fi.
+
+\subsection{Percepção}
+\label{sec:percepcao}
+
+O rastreador do oponente é um filtro de Bayes em grade polar em volta do robô, com 120 direções de $3^\circ$ e anéis de 2\,cm \citep{thrun2005probabilistic}. Cada leitura dos sete sensores de distância, com o cone de cada sensor e o alcance escolhido no robô, de 65\,cm na frente e de 20\,cm a 22\,cm nas laterais e na traseira, atualiza a crença sobre a posição do oponente, que inclui a região atrás do robô e persiste por alguns instantes quando o oponente some dos sensores. A localização no dojô é um filtro de 600 partículas que combina o modelo das rodas com os toques na borda e estima o centro do dojô e o espaço livre até a faixa, usado na volta ao centro e no descarte de leituras de pessoas fora do dojô \citep{thrun2005probabilistic}. Os sensores de borda são comparados com limiares calibrados no próprio dojô, e a classe da borda só muda depois de confirmada, o que rejeita arranhões do piso \citep{dede2020blackbook}.
+
+\subsection{Cinemática e acionamento}
+\label{sec:cinematica}
+
+A cinemática converte o avanço e o giro pedidos por cada estado no PWM de cada roda, com o modelo do JGB37-520, de 319\,rpm e redução de 18,8:1 \citep{rcdrone2026jgb37}. A Tabela~\ref{tab:cinematica} apresenta os valores do modelo. Na fuga da borda, a tensão toda vai para o sentido da fuga já na primeira volta do laço, e o pior caso, com a bateria cheia, soma cerca de 0,3\,cm durante a confirmação da borda e 3,5\,cm de frenagem com a roda patinando. A margem é a faixa branca de 2,5\,cm mais os 2,38\,cm entre os sensores de borda traseiros e o eixo, 4,88\,cm no total, e o código confere essa conta na compilação: um motor mais rápido, uma roda maior ou uma bateria de tensão mais alta que quebre a margem impede a compilação do firmware.
+
+\begin{table}[H]
+\centering
+\caption{Valores do modelo cinemático do robô.}
+\label{tab:cinematica}
+\small
+\begin{tabularx}{\textwidth}{X l}
+\toprule
+\textbf{Grandeza} & \textbf{Valor} \\
+\midrule
+Velocidade máxima em linha reta & 47,8\,cm/s (cerca de 55,5\,cm/s com a bateria cheia) \\
+Giro máximo no próprio eixo & $432^\circ$/s, meia volta em 0,42\,s \\
+Distância de parada na borda, no pior caso & 3,8\,cm \\
+Margem até a roda sair do dojô & 4,88\,cm \\
+\bottomrule
+\end{tabularx}
+\fonte{Elaborado pelos autores (2026).}
+\end{table}
+
+\subsection{Painel de calibração e telemetria}
+\label{sec:painel}
+
+O painel é uma página HTML que abre no navegador sem internet e conversa com o robô pela USB ou pelo Wi-Fi do próprio robô. Ele mostra os sete sensores de distância, os quatro sensores de borda, o mapa de probabilidade do rastreador, o rumo e o estado da máquina, em 2D e em 3D, e conduz as calibrações no dojô: os limiares da borda e, para cada sensor de distância, as leituras do dojô vazio, do oponente perto e do oponente longe. A Figura~\ref{fig:painel} apresenta o painel em modo de demonstração. O Wi-Fi liga só fora da luta e desliga no aperto do botão de início, de modo que o robô opera sem comunicação externa durante a partida, como exige o regulamento \citep{robocore2008sumo}. O mesmo Wi-Fi permite gravar o firmware pelo navegador, com os motores parados e só na ESPERA.
+
+\begin{figure}[H]
+\centering
+\caption{Painel de calibração e telemetria em modo de demonstração.}
+\label{fig:painel}
+\includegraphics[width=0.62\textwidth]{painel_demo.jpg}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
+
+\subsection{Versões do firmware}
+\label{sec:versoes}
+
+O firmware evoluiu em versões registradas no repositório, cada uma testada no robô antes de virar a versão estável. A Tabela~\ref{tab:versoes} resume as principais.
+
+\begin{table}[H]
+\centering
+\caption{Principais versões do firmware.}
+\label{tab:versoes}
+\small
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Versão} & \textbf{Data} & \textbf{Mudança principal} \\
+\midrule
+v1.0.0 & 16/10/2026 & primeira versão estável do firmware \\
+v2.1.0 & 06/11/2026 & três estratégias de ataque selecionadas pela chave DIP \\
+v2.2.0 & 10/11/2026 & tarefa dos sensores mais leve, saída da borda para dentro e I$^2$C rápido \\
+v2.3.0 & 10/11/2026 & Wi-Fi fora da luta, gravação pelo navegador e calibração por sensor \\
+v2.4.0 & 15/11/2026 & zigue-zague final do Fan out, testado no dojô \\
+Posterior & 17/11/2026 & rastreio na quarta via da chave e retirada do fim de luta pela borda \\
+Posterior & 24/11/2026 & combinações 0000 e 1111 da chave com o perfil do oponente escuro \\
+\bottomrule
+\end{tabularx}
+\fonte{Elaborado pelos autores (2026).}
+\end{table}
+
+\subsection{Protótipo montado}
+\label{sec:prototipo}
+
+O protótipo final usa o chassi LAB3-B impresso em PLA, com a eletrônica da Tabela~\ref{tab:componentes} e as ligações da Tabela~\ref{tab:pinagem}. Os sensores de distância e de borda usam \textit{jumpers} fêmea-fêmea entre o pino do módulo e o trio do GPIO, as linhas SDA e SCL usam duas emendas soldadas com termorretrátil, e os fios de 22\,AWG dos motores, da bateria 3S e da alimentação da ponte H são soldados nos bornes e terminais. As Figuras~\ref{fig:foto_frente} a~\ref{fig:foto_interno} registram o robô montado.
+
+\begin{figure}[H]
+\centering
+\caption{Protótipo montado, em vista frontal.}
+\label{fig:foto_frente}
+\figpendente{foto do robô montado, em vista frontal}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\caption{Protótipo montado, em vista lateral.}
+\label{fig:foto_lateral}
+\figpendente{foto do robô montado, em vista lateral, com o perfil da rampa}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\caption{Ligações internas do protótipo.}
+\label{fig:foto_interno}
+\figpendente{foto do andar de baixo e da prateleira, com a ponte H, os sensores e a placa extensora}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
 
 % =============================================================================
 \section{Validação experimental e resultados}
 \label{sec:validacao}
 % =============================================================================
-% Fonte: teste/README.md (testes no computador e lutas simuladas) e testes no dojô citados no README.
-% Pendente: demonstrações de 27/10, 17/11 e 01/12 e competição de 01/12.
+
+A validação ocorreu em três frentes: testes do firmware no computador, lutas simuladas com o firmware real e ensaios com o robô no dojô, completados pelas demonstrações e pela competição da disciplina. Os testes no computador e as lutas simuladas comparam versões do firmware e conferem as regras da máquina de estados, mas não provam o comportamento do robô real: sem \textit{encoder}, o robô não mede o próprio movimento, e os parâmetros finais saem da calibração no dojô. A Subseção~\ref{sec:verificacao_req} relaciona os resultados aos requisitos de maior risco.
+
+\subsection{Testes no computador}
+\label{sec:testes_computador}
+
+Os testes de unidade compilam os módulos do firmware com o compilador g++ e uma versão simulada das bibliotecas do Arduino, e conferem a cinemática, a máquina de estados com a localização e a chave DIP, a contagem de 5\,s, o filtro do botão, a calibração da borda, o PWM em cada pino da ponte H, a pinagem sem conflitos e o servidor Wi-Fi do painel \citep{grupod2026repositorio}. O painel também é testado em um navegador real, contra um robô simulado e contra o servidor de telemetria do firmware compilado no computador. A Tabela~\ref{tab:localizacao} apresenta o desempenho da localização no dojô em 150 lutas de um robô simulado que anda até a borda, recua, gira para o centro estimado e repete cinco vezes, com o modelo das rodas certo ou errado em 15\,\%, em 9000 medidas.
+
+\begin{table}[H]
+\centering
+\caption{Desempenho da localização no dojô em 9000 medidas simuladas.}
+\label{tab:localizacao}
+\small
+\begin{tabularx}{\textwidth}{X l}
+\toprule
+\textbf{Medida} & \textbf{Resultado} \\
+\midrule
+Erro do centro depois de 5 toques na borda, mediana & 1,9\,cm a 2,3\,cm \\
+Erro do centro depois de 5 toques, em 90\,\% das lutas & 4,6\,cm a 6,0\,cm \\
+Incerteza coerente com o erro & 99\,\% a 100\,\% \\
+Localização marcada como confiável com erro acima de 10\,cm & 1,2\,\% a 4,5\,\% \\
+Leitura do oponente a 6\,cm da borda descartada como fora & 3 em 9000 (0,03\,\%) \\
+\bottomrule
+\end{tabularx}
+\fonte{Elaborado pelos autores (2026).}
+\end{table}
+
+\subsection{Lutas simuladas}
+\label{sec:lutas_simuladas}
+
+O simulador de lutas compila o firmware real, com percepção, rastreador, localização, borda, estados, cinemática e motores, junto com um mundo simulado: física das rodas com atrito e tração, sensores de distância com cone, ruído e leituras falsas, sensores de borda analógicos e um oponente com comportamento próprio \citep{grupod2026repositorio}. Os robôs largam como no regulamento, cada um na sua metade, atrás da linha Shikiri, e a luta dura até um robô sair do dojô ou até 90\,s, com pessoas paradas em volta do dojô. Em 576 lutas, as 15628 transições registradas, em 54 pares diferentes de estados, estão todas na tabela de $\delta$, e nenhuma luta da Rush mostra FLANCO ou LEQUE, nenhuma da Flank mostra LEQUE e nenhuma da Fan out mostra FLANCO, como pedem $Q_R$, $Q_F$ e $Q_Z$.
+
+A Tabela~\ref{tab:rastreio_sim} compara o ataque direto com o rastreio em 1008 lutas de 90\,s, com 12 sementes, contra seis tipos de oponente. Com a quarta via desligada, o firmware com o rastreio produziu a mesma saída, linha por linha, do firmware anterior em 630 lutas, o que confirma que o rastreio não altera as estratégias quando desligado. Os oponentes do simulador atacam ou ficam parados e quase não desviam, caso em que o ataque direto leva vantagem; o rastreio foi pensado para o oponente que desvia, e sua avaliação depende do dojô.
+
+\begin{table}[H]
+\centering
+\caption{Resultado das lutas simuladas sem e com o rastreio.}
+\label{tab:rastreio_sim}
+\small
+\begin{tabularx}{\textwidth}{X l l}
+\toprule
+\textbf{Oponente} & \textbf{Ataque direto} & \textbf{Com rastreio} \\
+\midrule
+Parado e pesado & 144 vitórias em 144 & 144 vitórias em 144 \\
+Rápido & 53 vitórias e 19 derrotas & 49 vitórias e 23 derrotas \\
+Lento, com muito torque & 72 derrotas & 72 derrotas \\
+Errante & 46 vitórias, 24 derrotas e 2 empates & 43 vitórias, 27 derrotas e 2 empates \\
+Toureiro, que desvia & 71 vitórias e 1 derrota & 72 vitórias \\
+Espelho, igual ao Grupo D & 54 derrotas e 18 empates & 53 derrotas e 19 empates \\
+\midrule
+\textbf{Total} & \textbf{314 vitórias, 170 derrotas e 20 empates} & \textbf{308 vitórias, 175 derrotas e 21 empates} \\
+\bottomrule
+\end{tabularx}
+\fonte{Elaborado pelos autores (2026). Nenhuma luta terminou com queda própria do robô do Grupo D.}
+\end{table}
+
+\subsection{Ensaios no robô}
+\label{sec:ensaios_robo}
+
+Os ensaios no dojô ajustaram o firmware ao robô real. Em 29/10, uma leitura falsa firme de 12,6\,cm no sensor frontal esquerdo, causada pelo próprio chassi e pelo piso no cone do sensor, deu origem à calibração dos sensores de distância com o dojô vazio. Em 30/10, os alcances dos sensores laterais e traseiros foram escolhidos no robô, com as pessoas da plateia a mais de 60\,cm da borda. Em 05/11, o teste do empurrão até a borda originou a regra da frente livre, e em 09/11 o desligamento do Wi-Fi no aperto do botão foi ajustado. Em 10/11, o robô executou a primeira perna do zigue-zague, e em 15/11 a estratégia Fan out final foi testada no dojô e tornou a versão v2.4.0 a versão estável. Os ensaios também revelaram problemas de hardware, tratados na Subseção~\ref{sec:licoes}.
+
+\pendente{tempo medido entre o aperto do botão e o primeiro movimento dos motores, corrente dos motores medida em bancada, duração da bateria em uso contínuo e registros em vídeo dos ensaios no dojô.}
+
+\subsection{Demonstrações e competição}
+\label{sec:demonstracoes}
+
+O cronograma da disciplina previu a demonstração da parte elétrica e do chassi em 27/10, a demonstração do modo autônomo em 17/11 e a demonstração dos protótipos e a competição em 01/12 \citep{freitas2026ele635}. Na demonstração final, o professor pede três estratégias distintas selecionadas por chave no robô, a largada só depois de 5\,s, a detecção da borda com prioridade sobre o ataque e a detecção do oponente em volta do robô \citep{freitas2026ele635}.
+
+\pendente{resultado de cada demonstração (27/10, 17/11 e 01/12), com as observações do professor, e o resultado da competição de 01/12: lutas, adversários, placar de cada luta, estratégia usada em cada uma e colocação final, com fotos e vídeos.}
+
+\subsection{Verificação dos requisitos}
+\label{sec:verificacao_req}
+
+A Tabela~\ref{tab:verificacao} relaciona os requisitos de risco alto mais ligados ao combate ao meio de verificação e à situação na data deste relatório.
+
+\begin{table}[H]
+\centering
+\caption{Verificação dos principais requisitos de risco alto.}
+\label{tab:verificacao}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.12\textwidth} X >{\raggedright\arraybackslash}p{0.24\textwidth}}
+\toprule
+\textbf{Requisito} & \textbf{Verificação} & \textbf{Situação} \\
+\midrule
+RF01, RF08 & CONTAGEM de 5\,s com os motores parados, conferida nos testes de unidade da contagem e do modo autônomo & atendido no firmware; medição no robô a inserir \\
+RF02, RF03 & prioridade da borda em todos os estados de luta, testes da máquina de estados e lutas simuladas sem queda própria & atendido \\
+RF11 & Wi-Fi desligado no aperto do botão de início e Bluetooth desabilitado & atendido \\
+RF12 & robô nunca parado por 5\,s na luta: busca, destrava e manobra recua & atendido no firmware \\
+RRF01 & balanço de massa estimado em 832,6\,g & pesagem a inserir \\
+RRF02 & 14,90\,cm por 14,90\,cm no CAD, com 0,30\,cm de folga & conferência no gabarito físico a inserir \\
+RRF03 & bateria 3S só para os motores e célula separada para a lógica & atendido \\
+RRF04 & sem ímãs, vácuo ou adesivos; pneus de borracha macia & atendido; teste do cartão a inserir \\
+\bottomrule
+\end{tabularx}
+\fonte{Elaborado pelos autores (2026).}
+\end{table}
 
 % =============================================================================
 \section{Discussão e conclusões}
 \label{sec:conclusao}
 % =============================================================================
-% Parágrafo de discussão e conclusões antes da 7.1.
+
+O projeto cumpriu os objetivos de engenharia propostos na Seção~\ref{sec:objetivos}. Os 37 requisitos, rastreados até as regras da competição, orientaram as decisões dos três subsistemas, e os mapas conceituais tornaram visíveis as dependências entre eles. A máquina de estados, formalizada como autômato finito determinístico, virou a especificação do firmware: cada regra das tabelas de transição corresponde a uma regra do código, e as lutas simuladas confirmaram que todas as transições observadas pertencem à função de transição. O robô final cabe no gabarito com 0,30\,cm de folga em cada eixo, tem massa estimada de 832,6\,g, oferece três estratégias e o rastreio na chave DIP e dá prioridade à borda em todos os estados de luta.
+
+O projeto também tem limitações. Sem \textit{encoder} nem unidade de medida inercial, o robô estima o próprio movimento pelo modelo das rodas, e a localização depende dos toques na borda e da calibração no dojô. O simulador compara versões do firmware, mas os oponentes simulados quase não desviam, e os resultados não substituem os ensaios no robô real. O esquema do Fritzing ficou diferente da montagem final, e a massa, a corrente dos motores e a duração da bateria ainda dependem de medição. O integrador contínuo do GitHub deixou de executar os testes a partir de 11/11, por um problema de cobrança da conta, e os testes passaram a rodar fora da plataforma.
+
+\pendente{discussão do desempenho do robô nas demonstrações e na competição de 01/12, com a comparação entre as três estratégias e o rastreio no dojô, e as conclusões finais a partir desses resultados.}
 
 \subsection{Lições aprendidas}
 \label{sec:licoes}
-% contexto_projeto.md, seção 7.
+
+As lições de hardware vieram, em sua maioria, dos ensaios no robô. A saída digital D0 dos TCRT5000 entrega só dois níveis e não separa arranhão de faixa, e a leitura analógica, com limiares calibrados no dojô, resolveu o problema. O GPIO 12 decide a tensão da memória \textit{flash} na partida, e a via da chave DIP ligada nele impede o ESP32 de iniciar, detalhe que só a folha de dados explica. O LED do DevKit no GPIO 2 deixava a leitura do botão no limite, e a troca para o botão nos 3,3\,V com \textit{pull-down} eliminou o problema. O ruído dos fios dos motores produzia apertos falsos no botão, e a exigência de 80\,ms seguidos para parar a luta filtrou esses pulsos.
+
+Na percepção, o VL53L0X enxerga o piso e quinas do próprio chassi dentro do cone, e uma leitura falsa firme pode parecer um oponente parado. A calibração com o dojô vazio, feita no próprio robô, tirou essas leituras, e o painel de calibração tornou a operação repetível por qualquer integrante. No software, o fim de luta pela borda parava o robô sozinho em situações indesejadas e saiu do firmware: o robô só para pelo botão ou pelo comando \cn{stop}. O rastreio da quarta via nasceu da observação do robô de outro grupo, que acompanha o oponente com giro parado, e mostrou o valor de observar os concorrentes antes de alterar a estratégia \citep{dede2020blackbook}.
+
+No processo, a documentação versionada no repositório, com o firmware, o CAD, os testes e os relatórios, permitiu rastrear cada mudança até o motivo e voltar a uma versão estável quando um teste falhava. O quadro Kanban organizou o início do projeto, mas o acompanhamento migrou para o repositório quando o trabalho passou a ser de código e de ensaio. O chassi precisou de três versões até acomodar os sensores e os motorredutores com folga, o que confirma a recomendação de resolver a mecânica antes da eletrônica e da programação \citep{dede2020blackbook}. Por fim, a integração entre mecânica, elétrica e software mostrou que uma decisão em um domínio, como a altura dos sensores, altera os outros dois, como a calibração da borda e a lógica de percepção, e que essas dependências precisam aparecer cedo, nos mapas conceituais, e não na montagem.
 
 \newpage
-\renewcommand{\refname}{Bibliografia}
-\addcontentsline{toc}{section}{Bibliografia}
+\renewcommand{\bibsection}{\section{Bibliografia}\label{sec:bibliografia}}
 \bibliographystyle{unsrtnat}
 \bibliography{referencias}
+
+\newpage
+\appendix
+
+\section{Alfabeto de entrada}
+\label{ap:alfabeto}
+
+Este apêndice define as condições que formam os símbolos do alfabeto de entrada das máquinas de estados. Cada condição é avaliada uma vez por volta do laço de controle, e os nomes curtos aparecem nas tabelas de transição do Apêndice~\ref{ap:delta} e nos diagramas das estratégias. Os ângulos são medidos a partir da frente do robô e as distâncias, do sensor até a face do oponente, exceto quando a tabela indica outra referência.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.1}
+\begin{xltabular}{\textwidth}{>{\ttfamily}l X}
+\caption{Condições que formam os símbolos do alfabeto de entrada.}
+\label{tab:alfabeto}\\
+\toprule
+\normalfont\textbf{Condição} & \textbf{Verdadeira quando} \\
+\midrule
+\endfirsthead
+\toprule
+\normalfont\textbf{Condição} & \textbf{Verdadeira quando} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+desliga & a chave geral (KCD1) corta a alimentação da lógica do robô \\
+bot & o botão de início foi apertado (aperto filtrado em 20\,ms na ESPERA e em 80\,ms na CONTAGEM e nos estados de luta) \\
+stop & chegou o comando \cn{stop}, pelo cabo USB ou pelo painel \\
+go & chegou o comando \cn{go} ou a partida automática do modo autônomo \\
+tempo & o tempo do estado acabou: 5\,s na CONTAGEM, 250\,ms na DESTRAVA, 3\,s no total do giro e da varredura da abertura do Flank, 1,5\,s no arco do Flank no meio da luta, 9\,s no LEQUE sem oponente seguido e 15\,s com ele, 0,9\,s no GIRO\_BORDA, 0,7\,s na saída para dentro do AVANCO\_BORDA e 8\,s na \cn{procura} da largada do Rush \\
+borda & classe da borda confirmada: $\beta_0$ nenhuma; $\beta_F$ só sensores da frente no branco; $\beta_T$ só os de trás; $\beta_L$ um sensor da frente e o de trás do mesmo lado; $\beta_X$ frente e trás em qualquer outra combinação \\
+fim & a manobra de fuga acabou: no RECUO, frente fora do branco há 10\,ms e ré mínima feita (6\,cm ou 0,4\,s); no AVANCO\_BORDA e na SAIDA\_LATERAL, traseira ou lado fora do branco há 10\,ms; no GIRO\_BORDA, giro até o ângulo alvo; na saída para dentro, avanço de 15\,cm; no LEQUE, depois de \cn{chegou}, giro parado até o oponente \\
+visto & o rastreador confirma o oponente \\
+centro & o sensor central da frente vê o oponente a até $7^\circ$ da frente \\
+atras & o oponente está colado atrás: a até $35^\circ$ do eixo traseiro, com o centro dele a até 26\,cm do eixo das rodas, ou a até $50^\circ$, com o centro a até 20\,cm e os dois sensores traseiros (TE e TD) vendo o oponente; no primeiro segundo da luta, a condição fica falsa \\
+caixa & o oponente sumiu dos sensores há até 0,5\,s e a posição estimada dele continua no mapa do rastreador \\
+contato & o oponente está encostado na frente (leitura de até 6\,cm, a até $30^\circ$ da frente), agora ou há até 0,4\,s \\
+empurra & houve contato ou sensor colado na frente há até 1,5\,s \\
+aberto & no ataque, fora do empurrão e sem contato, o oponente aparece a mais de $13^\circ$ do centro por 80\,ms seguidos ou a mais de $35^\circ$; durante o empurrão (\cn{empurra}), só a mais de $60^\circ$ e a mais de 12\,cm, e nunca com \cn{contato} \\
+segura & no ataque, o oponente foi visto a até $13^\circ$ da frente, ou em contato, há até 250\,ms \\
+flanco & na estratégia Flank, o oponente está pronto para o arco: visto a mais de 24\,cm, a até $60^\circ$ da frente, sem investida, 4\,s depois do último contato, 2\,s depois do último arco, depois do primeiro contato da luta e, com a localização confiável, 22\,cm livres até a borda de um dos lados \\
+leque & a estratégia Fan out foi escolhida pela chave DIP no início da luta \\
+fecha & hora de encerrar a aproximação: no arco do FLANCO, oponente a até 18\,cm, a $75^\circ$ ou mais da frente, ou investida; no LEQUE, fora do giro até o oponente, os oito trechos concluídos ou 75\,cm percorridos à frente da largada sem oponente seguido, 24 trechos com ele ou o oponente seguido sumido há 1,5\,s depois de oito trechos e, numa reta, a borda a menos de 18\,cm na frente \\
+adiante & o oponente visto na metade da frente da linha de largada, a até $90^\circ$ dela; no LEQUE, a linha é a de referência do zigue-zague, que aponta para o oponente seguido, e o oponente precisa estar visto sem interrupção há 60\,ms; vale no LEQUE e na \cn{procura} do Rush; leitura de trás não conta \\
+chegou & no LEQUE, com \cn{adiante}, o oponente está a até 15\,cm há 40\,ms \\
+preso & na MIRA ou no RASTREIO, com o oponente visto a mais de $40^\circ$, o giro estimado passou de $90^\circ$ em 0,6\,s e o ângulo do oponente melhorou menos de $15^\circ$ \\
+manobra & a manobra do empurrão travado (recua) acabou \\
+largada & a luta começou há menos de 1\,s; nesse intervalo, \cn{atras} fica falsa e a DESTRAVA só avança \\
+saiu & no ATAQUE\_RE, o oponente aparece $15^\circ$ além da tolerância de \cn{atras} ou com o centro a mais de 34\,cm do eixo das rodas \\
+arrancada & a arrancada do Rush, desligada na configuração de fábrica desde 10/11, está em curso: começa no fim da CONTAGEM e acaba com \cn{contato}, \cn{confirmado}, 2\,s de arrancada ou a borda; com a arrancada ligada, ela vale no lugar da \cn{procura} \\
+confirmado & o rastreador confirma o oponente sem interrupção há pelo menos 250\,ms, em qualquer sensor \\
+procura & a largada do Rush está em curso: do fim da CONTAGEM até o primeiro oponente visto na frente, o contato, 8\,s ou a borda \\
+alinhado & na abertura do Flank, depois do freio na faixa ou da reta sem achar a faixa, o oponente visto está a até $8^\circ$ da frente \\
+varrido & na abertura do Flank, a varredura de $60^\circ$ para cada lado acabou sem o oponente visto \\
+livre & os sensores da frente não medem nada no alcance há pelo menos 90\,ms \\
+rastreio & o rastreio está ligado: quarta via da chave DIP ligada, ou comando \cn{rastreio 1}, com a escolha travada no comando de início \\
+perto & o oponente visto está a até 25\,cm \\
+vindo & o oponente vem na direção do robô a 15\,cm/s ou mais \\
+travou & no RASTREIO, depois do contrapulso: o oponente a até $12^\circ$ da frente com \cn{perto}, com \cn{vindo} ou nos primeiros 0,4\,s da luta; a até $6^\circ$ com o rumo dele no dojô parado dentro de $6^\circ$ por 250\,ms; ou a até $6^\circ$ depois de 4\,s no RASTREIO \\
+desviou & no ATAQUE, com \cn{rastreio}, sem \cn{contato}, sem \cn{empurra}, sem sensor colado na frente, sem \cn{vindo} e com a última medida do oponente a mais de 25\,cm: o oponente a mais de $12^\circ$ da frente por 50\,ms, ou sumido \\
+\end{xltabular}
+\fonte{Elaborado pelos autores (2026).}
+\endgroup
+\medskip
+
+
+\section{Funções de transição}
+\label{ap:delta}
+
+Este apêndice apresenta a função de transição completa de cada estratégia, com as regras globais, avaliadas antes das regras de cada estado, e as regras de cada estado em ordem de prioridade. As Tabelas~\ref{tab:delta_rush}, \ref{tab:delta_flank} e~\ref{tab:delta_fanout} apresentam as estratégias Rush, Flank e Fan out, e a Tabela~\ref{tab:delta_rastreio} reúne as regras que o rastreio acrescenta às três.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.1}
+\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash}p{3.3cm} X >{\raggedright\arraybackslash}p{3.6cm}}
+\caption{Função de transição $\delta_R$ da estratégia Rush.}
+\label{tab:delta_rush}\\
+\toprule
+\textbf{Estado atual} & \textbf{Condição} & \textbf{Próximo estado} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Estado atual} & \textbf{Condição} & \textbf{Próximo estado} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\footnotesize Continua na próxima página.}\\
+\endfoot
+\bottomrule
+\multicolumn{3}{p{\dimexpr\textwidth-2\tabcolsep}}{\footnotesize \textsuperscript{a} A regra da borda não vale no RECUO, na SAIDA\_LATERAL, no AVANCO\_BORDA com a traseira no branco (na saída para dentro ela vale), no GIRO\_BORDA com frente e trás no branco ($\beta_L$ ou $\beta_X$) e na borda de trás durante a manobra recua, porque esses estados e essa manobra já tratam a borda. Sem regra verdadeira, o estado continua o mesmo. $D(\sigma)$: ATAQUE\_RE com \cn{atras}, ATAQUE com \cn{centro} e MIRA nos outros casos. Com \cn{rastreio}, o próximo estado de cada regra é $R$ do estado escrito, e valem também as regras da Tabela~\ref{tab:delta_rastreio}.}\\
+\endlastfoot
+\multicolumn{3}{l}{\textit{Regras globais, avaliadas antes das regras de cada estado}}\\
+Qualquer estado & \cn{desliga} & DESLIGADO \\
+Estados de luta & \cn{bot} $\lor$ \cn{stop} & ESPERA \\
+& \cn{go}, com o modo autônomo ligado & CONTAGEM \\
+Estados de luta fora da fuga\textsuperscript{a} & \cn{borda} $=\beta_L$ & SAIDA\_LATERAL \\
+ & \cn{borda} $=\beta_X$ & GIRO\_BORDA \\
+ & \cn{borda} $=\beta_F$ & RECUO \\
+ & \cn{borda} $=\beta_T$ & AVANCO\_BORDA \\
+\midrule
+\multicolumn{3}{l}{\textit{Regras de cada estado, em ordem de prioridade}}\\
+ESPERA & \cn{bot} $\lor$ \cn{go} & CONTAGEM \\
+CONTAGEM & \cn{bot} $\lor$ \cn{stop} & ESPERA \\
+ & \cn{go} & CONTAGEM, com os 5\,s recomeçando \\
+ & \cn{tempo} & BUSCA, com \cn{procura} \\
+BUSCA, com \cn{procura} & \cn{contato} $\lor$ (\cn{adiante} $\land$ \cn{centro}) & ATAQUE \\
+& \cn{adiante} & MIRA \\
+BUSCA, sem \cn{procura} & \cn{visto} $\lor$ \cn{atras} & $D(\sigma)$ \\
+MIRA & \cn{preso} & DESTRAVA \\
+& $\lnot$\cn{visto} $\land$ \cn{contato} & ATAQUE \\
+& $\lnot$\cn{visto} & BUSCA \\
+& \cn{atras} & ATAQUE\_RE \\
+& \cn{centro} & ATAQUE \\
+ATAQUE & \cn{manobra} $\land$ \cn{visto} & $D(\sigma)$ \\
+ & \cn{manobra} & BUSCA \\
+ & \cn{empurra} $\land$ $\lnot$\cn{visto} $\land$ \cn{livre} & RECUO (com \cn{largada}, BUSCA) \\
+ & $\lnot$\cn{visto} $\land$ $\lnot$\cn{contato} $\land$ $\lnot$\cn{empurra} $\land$ $\lnot$\cn{segura} & BUSCA \\
+ & \cn{aberto} & MIRA \\
+ATAQUE\_RE & $\lnot$\cn{visto} $\land$ \cn{atras} falsa há mais de 0,4\,s & BUSCA \\
+& \cn{visto} $\land$ \cn{saiu} & MIRA \\
+DESTRAVA & \cn{tempo} $\land$ \cn{visto} & $D(\sigma)$ \\
+ & \cn{tempo} & BUSCA \\
+RECUO & traseira no branco & GIRO\_BORDA \\
+& \cn{atras} $\land$ frente fora do branco há 10\,ms & ATAQUE\_RE \\
+& \cn{fim} & GIRO\_BORDA \\
+AVANCO\_BORDA, com a traseira no branco & frente no branco & GIRO\_BORDA \\
+ & \cn{fim} & AVANCO\_BORDA, saída para dentro \\
+AVANCO\_BORDA, saída para dentro & \cn{visto} & $D(\sigma)$ \\
+& \cn{contato} & ATAQUE \\
+& \cn{fim} $\lor$ \cn{tempo} & BUSCA \\
+SAIDA\_LATERAL & \cn{fim} & GIRO\_BORDA \\
+ & frente no branco com o lado limpo & RECUO \\
+GIRO\_BORDA & \cn{visto} & $D(\sigma)$ \\
+& \cn{fim} $\lor$ \cn{tempo} & AVANCO\_BORDA, saída para dentro \\
+DESLIGADO & qualquer símbolo & DESLIGADO \\
+\end{xltabular}
+\fonte{Elaborado pelos autores (2026).}
+\endgroup
+\medskip
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.1}
+\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash}p{3.3cm} X >{\raggedright\arraybackslash}p{3.6cm}}
+\caption{Função de transição $\delta_F$ da estratégia Flank.}
+\label{tab:delta_flank}\\
+\toprule
+\textbf{Estado atual} & \textbf{Condição} & \textbf{Próximo estado} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Estado atual} & \textbf{Condição} & \textbf{Próximo estado} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\footnotesize Continua na próxima página.}\\
+\endfoot
+\bottomrule
+\multicolumn{3}{p{\dimexpr\textwidth-2\tabcolsep}}{\footnotesize \textsuperscript{a} A regra da borda não vale no RECUO, na SAIDA\_LATERAL, no AVANCO\_BORDA com a traseira no branco (na saída para dentro ela vale), no GIRO\_BORDA com frente e trás no branco ($\beta_L$ ou $\beta_X$) e na borda de trás durante a manobra recua, porque esses estados e essa manobra já tratam a borda; na abertura do Flank, também não vale a borda só da frente durante a curva, a reta e o freio, porque ali a faixa marca o fim da reta. Sem regra verdadeira, o estado continua o mesmo. $D(\sigma)$: ATAQUE\_RE com \cn{atras}, FLANCO com \cn{flanco}, ATAQUE com \cn{centro} e MIRA nos outros casos. Com \cn{rastreio}, o próximo estado de cada regra é $R$ do estado escrito, e valem também as regras da Tabela~\ref{tab:delta_rastreio}.}\\
+\endlastfoot
+\multicolumn{3}{l}{\textit{Regras globais, avaliadas antes das regras de cada estado}}\\
+Qualquer estado & \cn{desliga} & DESLIGADO \\
+Estados de luta & \cn{bot} $\lor$ \cn{stop} & ESPERA \\
+& \cn{go}, com o modo autônomo ligado & CONTAGEM \\
+Estados de luta fora da fuga\textsuperscript{a} & \cn{borda} $=\beta_L$ & SAIDA\_LATERAL \\
+ & \cn{borda} $=\beta_X$ & GIRO\_BORDA \\
+ & \cn{borda} $=\beta_F$ & RECUO \\
+ & \cn{borda} $=\beta_T$ & AVANCO\_BORDA \\
+\midrule
+\multicolumn{3}{l}{\textit{Regras de cada estado, em ordem de prioridade}}\\
+ESPERA & \cn{bot} $\lor$ \cn{go} & CONTAGEM \\
+CONTAGEM & \cn{bot} $\lor$ \cn{stop} & ESPERA \\
+ & \cn{go} & CONTAGEM, com os 5\,s recomeçando \\
+ & \cn{tempo} & FLANCO, abertura até a linha \\
+BUSCA & \cn{visto} $\lor$ \cn{atras} & $D(\sigma)$ \\
+MIRA & \cn{preso} & DESTRAVA \\
+ & $\lnot$\cn{visto} $\land$ \cn{contato} & ATAQUE \\
+ & $\lnot$\cn{visto} & BUSCA \\
+ & \cn{atras} & ATAQUE\_RE \\
+ & \cn{flanco} & FLANCO \\
+ & \cn{centro} & ATAQUE \\
+FLANCO, abertura até a linha & \cn{contato}, fora do freio & ATAQUE \\
+& \cn{alinhado} & ATAQUE \\
+& \cn{tempo} $\land$ \cn{visto} & MIRA \\
+& \cn{varrido} $\lor$ \cn{tempo} & GIRO\_BORDA, com a frente de volta para o centro (AVANCO\_BORDA, saída para dentro, com a frente já a até $15^\circ$ do centro) \\
+FLANCO, arco no meio da luta & $\lnot$\cn{visto} $\land$ $\lnot$\cn{caixa} & BUSCA \\
+ & $(\cn{fecha} \lor \cn{tempo}) \land \cn{centro}$ & ATAQUE \\
+ & \cn{fecha} $\lor$ \cn{tempo} & MIRA \\
+ATAQUE & \cn{manobra} $\land$ \cn{visto} & $D(\sigma)$ \\
+& \cn{manobra} & BUSCA \\
+& \cn{empurra} $\land$ $\lnot$\cn{visto} $\land$ \cn{livre} & RECUO (com \cn{largada}, BUSCA) \\
+& $\lnot$\cn{visto} $\land$ $\lnot$\cn{contato} $\land$ $\lnot$\cn{empurra} $\land$ $\lnot$\cn{segura} & BUSCA \\
+& \cn{aberto} & MIRA \\
+ATAQUE\_RE & $\lnot$\cn{visto} $\land$ \cn{atras} falsa há mais de 0,4\,s & BUSCA \\
+ & \cn{visto} $\land$ \cn{saiu} & MIRA \\
+DESTRAVA & \cn{tempo} $\land$ \cn{visto} & $D(\sigma)$ \\
+& \cn{tempo} & BUSCA \\
+RECUO & traseira no branco & GIRO\_BORDA \\
+ & \cn{atras} $\land$ frente fora do branco há 10\,ms & ATAQUE\_RE \\
+ & \cn{fim} & GIRO\_BORDA \\
+AVANCO\_BORDA, com a traseira no branco & frente no branco & GIRO\_BORDA \\
+& \cn{fim} & AVANCO\_BORDA, saída para dentro \\
+AVANCO\_BORDA, saída para dentro & \cn{visto} & $D(\sigma)$ \\
+ & \cn{contato} & ATAQUE \\
+ & \cn{fim} $\lor$ \cn{tempo} & BUSCA \\
+SAIDA\_LATERAL & \cn{fim} & GIRO\_BORDA \\
+& frente no branco com o lado limpo & RECUO \\
+GIRO\_BORDA & \cn{visto} & $D(\sigma)$ \\
+ & \cn{fim} $\lor$ \cn{tempo} & AVANCO\_BORDA, saída para dentro \\
+DESLIGADO & qualquer símbolo & DESLIGADO \\
+\end{xltabular}
+\fonte{Elaborado pelos autores (2026).}
+\endgroup
+\medskip
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.1}
+\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash}p{3.3cm} X >{\raggedright\arraybackslash}p{3.6cm}}
+\caption{Função de transição $\delta_Z$ da estratégia Fan out.}
+\label{tab:delta_fanout}\\
+\toprule
+\textbf{Estado atual} & \textbf{Condição} & \textbf{Próximo estado} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Estado atual} & \textbf{Condição} & \textbf{Próximo estado} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\footnotesize Continua na próxima página.}\\
+\endfoot
+\bottomrule
+\multicolumn{3}{p{\dimexpr\textwidth-2\tabcolsep}}{\footnotesize \textsuperscript{a} A regra da borda não vale no RECUO, na SAIDA\_LATERAL, no AVANCO\_BORDA com a traseira no branco (na saída para dentro ela vale), no GIRO\_BORDA com frente e trás no branco ($\beta_L$ ou $\beta_X$) e na borda de trás durante a manobra recua, porque esses estados e essa manobra já tratam a borda; no LEQUE, a leitura de trás não conta, e não há saída para ATAQUE\_RE. Sem regra verdadeira, o estado continua o mesmo. $D(\sigma)$: ATAQUE\_RE com \cn{atras}, ATAQUE com \cn{centro} e MIRA nos outros casos. Com \cn{rastreio}, o próximo estado de cada regra é $R$ do estado escrito, e valem também as regras da Tabela~\ref{tab:delta_rastreio}.}\\
+\endlastfoot
+\multicolumn{3}{l}{\textit{Regras globais, avaliadas antes das regras de cada estado}}\\
+Qualquer estado & \cn{desliga} & DESLIGADO \\
+Estados de luta & \cn{bot} $\lor$ \cn{stop} & ESPERA \\
+& \cn{go}, com o modo autônomo ligado & CONTAGEM \\
+Estados de luta fora da fuga\textsuperscript{a} & \cn{borda} $=\beta_L$ & SAIDA\_LATERAL \\
+ & \cn{borda} $=\beta_X$ & GIRO\_BORDA \\
+ & \cn{borda} $=\beta_F$ & RECUO \\
+ & \cn{borda} $=\beta_T$ & AVANCO\_BORDA \\
+\midrule
+\multicolumn{3}{l}{\textit{Regras de cada estado, em ordem de prioridade}}\\
+ESPERA & \cn{bot} $\lor$ \cn{go} & CONTAGEM \\
+CONTAGEM & \cn{bot} $\lor$ \cn{stop} & ESPERA \\
+ & \cn{go} & CONTAGEM, com os 5\,s recomeçando \\
+ & \cn{tempo} $\land$ \cn{leque} & LEQUE, zigue-zague da largada \\
+BUSCA & \cn{visto} $\lor$ \cn{atras} & $D(\sigma)$ \\
+MIRA & \cn{preso} & DESTRAVA \\
+ & $\lnot$\cn{visto} $\land$ \cn{contato} & ATAQUE \\
+ & $\lnot$\cn{visto} & BUSCA \\
+ & \cn{atras} & ATAQUE\_RE \\
+ & \cn{centro} & ATAQUE \\
+LEQUE & \cn{contato} $\lor$ sensor colado na frente $\lor$ medida de sensor a até 8\,cm, a até $30^\circ$ da frente & ATAQUE \\
+& \cn{chegou} $\land$ \cn{centro} & ATAQUE \\
+& \cn{chegou} & LEQUE, freio e giro parado até o oponente \\
+& \cn{fim}, depois de \cn{chegou} & ATAQUE \\
+& $(\cn{fecha} \lor \cn{tempo}) \land \cn{adiante} \land \cn{centro}$ & ATAQUE \\
+& $(\cn{fecha} \lor \cn{tempo}) \land \cn{adiante}$ & MIRA \\
+& \cn{fecha} $\lor$ \cn{tempo} & BUSCA \\
+ATAQUE & \cn{manobra} $\land$ \cn{visto} & $D(\sigma)$ \\
+ & \cn{manobra} & BUSCA \\
+ & \cn{empurra} $\land$ $\lnot$\cn{visto} $\land$ \cn{livre} & RECUO (com \cn{largada}, BUSCA) \\
+ & $\lnot$\cn{visto} $\land$ $\lnot$\cn{contato} $\land$ $\lnot$\cn{empurra} $\land$ $\lnot$\cn{segura} & BUSCA \\
+ & \cn{aberto} & MIRA \\
+ATAQUE\_RE & $\lnot$\cn{visto} $\land$ \cn{atras} falsa há mais de 0,4\,s & BUSCA \\
+& \cn{visto} $\land$ \cn{saiu} & MIRA \\
+DESTRAVA & \cn{tempo} $\land$ \cn{visto} & $D(\sigma)$ \\
+ & \cn{tempo} & BUSCA \\
+RECUO & traseira no branco & GIRO\_BORDA \\
+& \cn{atras} $\land$ frente fora do branco há 10\,ms & ATAQUE\_RE \\
+& \cn{fim} & GIRO\_BORDA \\
+AVANCO\_BORDA, com a traseira no branco & frente no branco & GIRO\_BORDA \\
+ & \cn{fim} & AVANCO\_BORDA, saída para dentro \\
+AVANCO\_BORDA, saída para dentro & \cn{visto} & $D(\sigma)$ \\
+& \cn{contato} & ATAQUE \\
+& \cn{fim} $\lor$ \cn{tempo} & BUSCA \\
+SAIDA\_LATERAL & \cn{fim} & GIRO\_BORDA \\
+ & frente no branco com o lado limpo & RECUO \\
+GIRO\_BORDA & \cn{visto} & $D(\sigma)$ \\
+& \cn{fim} $\lor$ \cn{tempo} & AVANCO\_BORDA, saída para dentro \\
+DESLIGADO & qualquer símbolo & DESLIGADO \\
+\end{xltabular}
+\fonte{Elaborado pelos autores (2026).}
+\endgroup
+\medskip
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.1}
+\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash}p{3.3cm} X >{\raggedright\arraybackslash}p{3.6cm}}
+\caption{Regras de transição acrescentadas pelo rastreio às três estratégias.}
+\label{tab:delta_rastreio}\\
+\toprule
+\textbf{Estado atual} & \textbf{Condição} & \textbf{Próximo estado} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Estado atual} & \textbf{Condição} & \textbf{Próximo estado} \\
+\midrule
+\endhead
+\bottomrule
+\multicolumn{3}{p{\dimexpr\textwidth-2\tabcolsep}}{\footnotesize As regras globais das Tabelas~\ref{tab:delta_rush}, \ref{tab:delta_flank} e~\ref{tab:delta_fanout} valem antes destas, inclusive a da borda. A regra \cn{flanco} só existe na estratégia Flank.}\\
+\endlastfoot
+ATAQUE, com \cn{rastreio} & \cn{desviou}, antes das demais regras do ATAQUE & RASTREIO, com contrapulso \\
+RASTREIO & \cn{preso} & DESTRAVA \\
+& \cn{contato} $\lor$ sensor colado na frente & ATAQUE \\
+& \cn{atras} & ATAQUE\_RE \\
+& $\lnot$\cn{visto} $\land$ $\lnot$\cn{caixa} & BUSCA \\
+& $\lnot$\cn{visto} & RASTREIO, com giro parado para a posição do mapa \\
+& \cn{flanco} & FLANCO \\
+& \cn{travou} & ATAQUE \\
+\end{xltabular}
+\fonte{Elaborado pelos autores (2026).}
+\endgroup
+\medskip
+
+
 
 \end{document}
