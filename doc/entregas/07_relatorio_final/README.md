@@ -9,7 +9,7 @@ Pasta do relatório final, a última entrega escrita da disciplina (20 pontos). 
 | [`contexto_projeto.md`](contexto_projeto.md) | os fatos do projeto final, seção por seção, com os números e o lugar de cada um no repositório |
 | `referencias.bib` | a bibliografia única: as referências das entregas, as do README e cinco novas (IFR, Fórum Econômico Mundial, Acemoglu e Restrepo, Benitti e o artigo Sumo Trap), das quais o relatório cita só as que o texto usa |
 | `Logo_UFMG.pdf` e as figuras (`*.pdf`, `*.png`, `painel_demo.jpg`) | o logotipo da capa e as figuras do relatório, ao lado do `.tex` |
-| `requisitos_*.svg/.pdf`, `kanban_final.svg/.pdf` e `eletrico_*.svg/.pdf` | figuras refeitas em vetor para o relatório: os três diagramas SysML com a redação atual dos 37 requisitos, a situação final dos 39 cartões do Kanban e os diagramas de alimentação e de ligações de sinal conferidos com o `config.h` do firmware (no lugar do Fritzing de 11/10); saem do `python3 ferramentas/entregas/relatorio/figuras.py doc/entregas/ doc/entregas/07_relatorio_final`, com Graphviz e `rsvg-convert` |
+| `eletrico_alimentacao.svg/.pdf` e `eletrico_sinais.svg/.pdf` | diagramas de alimentação e de ligações de sinal conferidos com o `config.h` do firmware, no lugar do Fritzing de 11/10; saem do `python3 ferramentas/entregas/relatorio/figuras.py doc/entregas/ doc/entregas/07_relatorio_final`, com `rsvg-convert` |
 
 ## Diretrizes do professor
 

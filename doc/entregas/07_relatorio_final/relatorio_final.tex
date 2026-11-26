@@ -258,35 +258,25 @@ RRF08 & Dispor de carregador compatível com o pack 3S, bateria reserva e ferram
 
 A latência do \texttt{RP01} decorre da cinemática do robô. À rotação nominal de 319\,rpm do JGB37-520, com pneus de 3,2\,cm de diâmetro, a velocidade máxima teórica é de cerca de 53\,cm/s, o que corresponde a cerca de 1,1\,cm percorrido em 20\,ms, valor inferior à largura da faixa de borda. No firmware final, a borda é lida a cada volta do laço principal, de cerca de 1\,ms. Dos 37 requisitos, 12 são funcionais e 25 não funcionais, e 15 são de risco alto: as restrições de massa, de dimensões, de alimentação e de materiais, verificáveis por inspeção, e o comportamento diante da borda, da largada e da imobilidade, verificável apenas por teste no dojô.
 
-Os requisitos foram modelados em diagramas SysML, com o estereótipo \texttt{<<requirement>>} e os atributos de texto, identificador, fonte, método de verificação e risco \citep{omg2019sysml}. A relação \texttt{<<trace>>} liga cada requisito às fontes de onde ele vem: oito blocos com os itens 2, 3, 4, 5.1, 5.2, 6 a 8, 9 e 10 das regras, um bloco com as decisões registradas no Kanban e um bloco com a documentação dos componentes. Os diagramas foram refeitos com a redação atual da Tabela~\ref{tab:req}, em três vistas: os requisitos funcionais (Figura~\ref{fig:req_funcionais}), os de qualidade e de performance (Figura~\ref{fig:req_qp}) e os de ambiente, interface, recurso e físicos (Figura~\ref{fig:req_af}). A Tabela~\ref{tab:rastreio} apresenta a cobertura das regras pelos requisitos. Os itens 1, 11 e 12 das regras não originam requisitos, porque o primeiro é introdutório e os outros dois tratam de acidentes com competidores e de objeções aos juízes.
+Os requisitos foram modelados em diagramas SysML, com o estereótipo \texttt{<<requirement>>} e os atributos de texto, identificador, fonte, tipo, método de verificação, risco e situação \citep{omg2019sysml}. A relação \texttt{<<trace>>} liga cada requisito a uma das nove fontes do diagrama: oito blocos com os itens 2, 3, 4, 5.1, 5.2, 6 a 8, 9 e 10 das regras e um bloco com as decisões registradas no Kanban. Os requisitos estão agrupados em cinco pacotes, correspondentes às categorias da Tabela~\ref{tab:req}. As Figuras~\ref{fig:req_funcionais} e~\ref{fig:req_nao_funcionais} apresentam os diagramas da versão final corrigida, e a Tabela~\ref{tab:rastreio} apresenta a cobertura das regras pelos requisitos. Os itens 1, 11 e 12 das regras não originam requisitos, porque o primeiro é introdutório e os outros dois tratam de acidentes com competidores e de objeções aos juízes.
 
 \begin{landscape}
 \begin{figure}[p]
 \centering
-\caption{Diagrama de requisitos funcionais em SysML, com a relação de rastreabilidade até as fontes.}
+\caption{Diagrama de requisitos funcionais em SysML, com a indicação das fontes.}
 \label{fig:req_funcionais}
-\includegraphics[width=\linewidth,height=0.74\textwidth,keepaspectratio]{requisitos_funcionais.pdf}
-\fonte{Elaborado pelos autores (2026).}
+\includegraphics[width=\linewidth,height=0.72\textwidth,keepaspectratio]{diagrama_requisitos_funcionais_corrigido.pdf}
+\fonte{Elaborado pelos autores (2026). Nos blocos RF04, RF05, RF06, RF10 e RF11, a redação atual é a da Tabela~\ref{tab:req}.}
 \end{figure}
 \end{landscape}
 
 \begin{landscape}
 \begin{figure}[p]
 \centering
-\caption{Diagrama de requisitos de qualidade e de performance em SysML, com a relação de rastreabilidade até as fontes.}
-\label{fig:req_qp}
-\includegraphics[width=\linewidth,height=0.74\textwidth,keepaspectratio]{requisitos_qualidade_performance.pdf}
-\fonte{Elaborado pelos autores (2026).}
-\end{figure}
-\end{landscape}
-
-\begin{landscape}
-\begin{figure}[p]
-\centering
-\caption{Diagrama de requisitos de ambiente, interface, recurso e físicos em SysML, com a relação de rastreabilidade até as fontes.}
-\label{fig:req_af}
-\includegraphics[width=\linewidth,height=0.74\textwidth,keepaspectratio]{requisitos_ambiente_fisicos.pdf}
-\fonte{Elaborado pelos autores (2026).}
+\caption{Diagrama de requisitos não funcionais em SysML, com a indicação das fontes.}
+\label{fig:req_nao_funcionais}
+\includegraphics[width=\linewidth,height=0.72\textwidth,keepaspectratio]{diagrama_requisitos_nao_funcionais_corrigido.pdf}
+\fonte{Elaborado pelos autores (2026). Nos blocos RP02, RP04, RAI06, RAI07, RRF03, RRF05 e RRF06, a redação atual é a da Tabela~\ref{tab:req}.}
 \end{figure}
 \end{landscape}
 
@@ -328,14 +318,14 @@ Os requisitos foram modelados em diagramas SysML, com o estereótipo \texttt{<<r
 
 A gestão do projeto usou o método Kanban, que nasceu como subsistema do Sistema Toyota de Produção e foi adaptado ao trabalho do conhecimento como um método evolutivo de gestão do fluxo \citep{ohno1997sistema,anderson2010kanban}. Suas práticas são a visualização do fluxo, o limite do trabalho em progresso, a medição do fluxo, as políticas explícitas e a melhoria contínua \citep{anderson2010kanban}. O quadro da equipe, no Trello, teve quatro colunas (Backlog, Tarefas Não Iniciadas, Tarefas Iniciadas e Tarefas Concluídas) e 39 cartões, cada um com a frente de trabalho, a complexidade relativa na sequência de Fibonacci e os responsáveis \citep{atlassian2026trello,grupod2026kanban}. O quadro foi revisado nas reuniões semanais da equipe até meados de setembro.
 
-A partir de outubro, o acompanhamento passou para o repositório da equipe no GitHub, com o histórico de alterações, os ramos de desenvolvimento e as versões do firmware, do painel e do CAD, que somou 394 registros de alteração (\textit{commits}) entre 2 de outubro e 26 de novembro de 2026 \citep{grupod2026repositorio}. A Figura~\ref{fig:kanban} apresenta os 39 cartões do quadro agrupados pela situação no fim do projeto, com a cor da frente de trabalho, a complexidade e os responsáveis, e a Tabela~\ref{tab:kanban_situacao} resume a mesma situação por frente. A situação ``sem registro'' indica tarefa cujo resultado não ficou documentado no repositório, o que não significa que não tenha sido feita.
+A partir de outubro, o acompanhamento passou para o repositório da equipe no GitHub, com o histórico de alterações, os ramos de desenvolvimento e as versões do firmware, do painel e do CAD, que somou 394 registros de alteração (\textit{commits}) entre 2 de outubro e 26 de novembro de 2026 \citep{grupod2026repositorio}. A Figura~\ref{fig:kanban} apresenta o quadro no fim do projeto, com os cartões reorganizados de acordo com o trabalho realizado e as tarefas acrescentadas ao longo do semestre, e a Tabela~\ref{tab:kanban_situacao} resume a situação dos 39 cartões originais por frente de trabalho. A situação ``sem registro'' indica tarefa cujo resultado não ficou documentado no repositório, o que não significa que não tenha sido feita.
 
 \begin{figure}[H]
 \centering
-\caption{Situação final dos cartões do quadro Kanban do projeto.}
+\caption{Quadro Kanban do projeto no Trello no fim do projeto.}
 \label{fig:kanban}
-\includegraphics[width=\linewidth,height=0.72\textheight,keepaspectratio]{kanban_final.pdf}
-\fonte{Elaborado pelos autores (2026), com os cartões do quadro disponível em \url{https://trello.com/b/gOB1PkuV/robo-sumo-grupo-d}.}
+\figpendente{quadro do Trello exportado em vetor, com os cartões na situação final}
+\fonte{Elaborado pelos autores (2026). Disponível em: \url{https://trello.com/b/gOB1PkuV/robo-sumo-grupo-d}.}
 \end{figure}
 
 \begin{table}[H]
