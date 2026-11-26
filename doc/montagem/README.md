@@ -9,7 +9,7 @@ as laterais e os suportes de sensor, e as demais peças do STEP final de 20/10. 
 e o LD 8 mm mais para a frente, o TE e o TD juntos no meio da traseira, de pé, e os TCRT5000 da
 frente a 71 mm do eixo. A conferência de espaço e as pendências abaixo valem para o editor v11.
 
-Os dados: `montagem.json` (modelos, peças, pinos de cada modelo, as duas emendas do barramento de
+Os dados: `montagem.json` (modelos, peças, pinos de cada modelo, as duas barras de pinos do barramento de
 I2C, passa-fios propostos, contorno do chassi e diferenças do esquema), `pecas.js` e `editor.json`
 (malhas com a cor de cada peça e matriz de cada peça repetida, gerados a partir do HTML do editor),
 `rotas_fios.json` (caminho de cada fio no volume das peças, com folga de 1,5 mm, gerado),
@@ -30,9 +30,10 @@ espelhar).
 | Tampa de trás (z de 46 a 47 mm, x de -26 a 15 mm) | furos A (chave DIP, x de 2 a 10 mm), B (botão de início, x de -8 a -2 mm) e C (x de -22 a -12 mm, previsto para uma chave liga e desliga que saiu da montagem); por cima, a célula 18650 da lógica (y de 6 a 75 mm) no módulo 18650 Battery Shield V3, sem modelo 3D, ligado à entrada USB-C da extensora por um cabo USB-A para USB-C |
 | Tampa da frente (z de 53 a 55 mm, x de 16 a 77 mm) | as três células 18650 da bateria 3S (z de 55 a 74 mm), o BMS por cima (z até 78 mm) |
 
-As duas emendas soldadas do SDA e do SCL (6 x 4 x 4 mm, em x = 17,5 mm, z de 39,5 a 43,5 mm) ficam
-no vão atrás da fileira de trás da extensora, cada uma com oito pontas: sete fios de sensor (jumper
-cortado ao meio, com a fêmea no pino do sensor) e um jumper curto até o pino S do GPIO 21 ou 22.
+As duas barras de pinos do SDA e do SCL (6 x 4 x 4 mm no modelo, em x = 17,5 mm, z de 39,5 a 43,5 mm) ficam
+no vão atrás da fileira de trás da extensora. Cada barra é um pedaço da barrinha plástica de pinos macho
+que vem com os módulos, com a base dos pinos soldada entre si, e recebe oito jumpers fêmea-fêmea: sete
+dos sensores e um curto até o pino S do GPIO 21 ou 22.
 
 ## Suporte dos sete VL53L0X no editor v11
 

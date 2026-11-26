@@ -2,7 +2,7 @@
 """Monta a página da montagem 3D (site/montagem.html) a partir do editor 3D do chassi, do config.h e do montagem.json.
 
 O editor 3D (exporta_pecas.py) dá as malhas (pecas.js) e a matriz de cada peça repetida (editor.json);
-o montagem.json dá os pinos de cada modelo, as emendas do barramento de I2C e os
+o montagem.json dá os pinos de cada modelo, as barras de pinos do barramento de I2C e os
 passa-fios propostos; o config.h dá o GPIO de cada ligação e a tabela de posições dos sensores, que
 precisa bater com a posição e o ângulo de cada sensor no editor (a conferência para a geração se
 a diferença passar de 2 mm ou 1 grau). Daqui sai, para a página: a matriz de cada peça, cada fio com
@@ -219,19 +219,19 @@ def ligacoes(conf, cfg):
                   "cor": cor or COR.get(rede.split()[0], "#888"), "obs": obs})
 
     # sensores de oponente: três fios no trio S, V e G do GPIO do XSHUT na extensora; o SDA e o SCL dos sete
-    # sensores se juntam em duas emendas soldadas (termorretrátil) atrás da fileira de trás da extensora, e
-    # um jumper curto leva cada emenda ao pino S do GPIO 21 ou 22
+    # sensores se juntam em duas barras de pinos macho com a base soldada, atrás da fileira de trás da extensora,
+    # e um jumper fêmea-fêmea curto leva cada barra ao pino S do GPIO 21 ou 22
     for s in conf["tof"]:
         n, g = s["nome"], s["xshut"]
         liga(f"{n}:XSHUT", f"ext:S{g}", f"XSHUT {n}", "Sensores de oponente", COR["XSHUT"], f"GPIO {g}: pino S do trio")
         liga(f"{n}:VIN", f"ext:V{g}", "3V3", "Sensores de oponente", COR["3V3"], f"GPIO {g}: pino V do trio (3,3 V)")
         liga(f"{n}:GND", f"ext:G{g}", "GND", "Sensores de oponente", COR["GND"], f"GPIO {g}: pino G do trio")
-        liga(f"{n}:SDA", "emenda_sda:P", "SDA", "I2C", None, "jumper cortado ao meio: fêmea no pino do sensor, ponta soldada na emenda do SDA")
-        liga(f"{n}:SCL", "emenda_scl:P", "SCL", "I2C", None, "jumper cortado ao meio: fêmea no pino do sensor, ponta soldada na emenda do SCL")
+        liga(f"{n}:SDA", "emenda_sda:P", "SDA", "I2C", None, "jumper fêmea-fêmea do pino do sensor a um pino da barra do SDA")
+        liga(f"{n}:SCL", "emenda_scl:P", "SCL", "I2C", None, "jumper fêmea-fêmea do pino do sensor a um pino da barra do SCL")
     liga("emenda_sda:E", f"ext:S{conf['sda']}", "SDA", "I2C", None,
-         f"jumper curto da emenda ao GPIO {conf['sda']} (pino S do trio)")
+         f"jumper curto da barra ao GPIO {conf['sda']} (pino S do trio)")
     liga("emenda_scl:E", f"ext:S{conf['scl']}", "SCL", "I2C", None,
-         f"jumper curto da emenda ao GPIO {conf['scl']} (pino S do trio)")
+         f"jumper curto da barra ao GPIO {conf['scl']} (pino S do trio)")
 
     # sensores de borda: VCC, GND e A0 no trio do GPIO; o D0 fica sem fio
     for b in conf["borda"]:
@@ -271,7 +271,7 @@ def ligacoes(conf, cfg):
     liga("cel2:+", "bms:B2", "BAT+ B2", "Bateria 3S", "#e0a01e", "fio de equilíbrio")
     liga("cel3:+", "bms:B+", "BAT+ B+", "Bateria 3S", COR["BAT+"])
     liga("bms:P+", "ponte:VCC", "BAT+ 12 V", "Bateria 3S", COR["BAT+"],
-         "P+ do BMS no borne de alimentação, pela tampa da frente (o esquema não tem chave neste ramo)")
+         "P+ do BMS no borne de alimentação, pela tampa da frente, passando pela chave liga/desliga dos motores (sem modelo 3D)")
     liga("bms:P-", "ponte:PGND", "BAT- 0 V", "Bateria 3S", COR["BAT-"], "P- do BMS no borne de alimentação, pela tampa da frente")
 
     # lógica: a célula fica no módulo 18650 Battery Shield V3, por cima da tampa de trás, e um cabo USB-A para
@@ -396,7 +396,7 @@ def interferencias(pecas, malhas, cfg, passo=1.0):
 
 # ---------------------------------------------------------------- rótulos
 def rotulos_gpio(L, P, cfg, M):
-    """Rótulos da cena: sensores, GPIO de cada trio da extensora usado, emendas do SDA e do SCL e peças da tampa."""
+    """Rótulos da cena: sensores, GPIO de cada trio da extensora usado, barras de pinos do SDA e do SCL e peças da tampa."""
     pe = cfg["pinos"]["extensora"]
     usados = sorted({r.split(":", 1)[1][1:] for f in L for r in (f["de"], f["para"]) if r.startswith("ext:")})
     inicio = {f["para"] for f in L if f["de"] == "botao:A"}
@@ -422,7 +422,7 @@ def rotulos_gpio(L, P, cfg, M):
         out.append({"txt": txt, "pos": arred([x + (-6.5 if x < 40 else 7.0), y, 46.0], 2), "cor": "#cfe0ff"})
     for nome in ("SDA", "SCL"):
         q = aplica(M["emenda_" + nome.lower()], [0, 0, 4])
-        out.append({"txt": "emenda " + nome, "pos": arred([q[0], q[1], q[2] + 4.0], 2), "cor": "#ffe9a8"})
+        out.append({"txt": "barra " + nome, "pos": arred([q[0], q[1], q[2] + 4.0], 2), "cor": "#ffe9a8"})
     return out
 
 

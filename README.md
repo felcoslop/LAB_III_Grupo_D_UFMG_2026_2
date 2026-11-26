@@ -58,9 +58,10 @@ A senha do Wi-Fi é a do computador ou do celular para entrar na rede do robô. 
 |---|---|
 | Botão de início | um fio no S e o outro no V (3,3 V) do trio do GPIO 2; não no G |
 | Chave DIP | as 4 pernas de um lado unidas e ligadas no V; do outro lado, as vias 1 a 4 no S dos GPIO 12, 14, 32 e 15 |
+| Chave liga/desliga dos motores | em série no P+ do BMS, antes do borne VM da ponte H; o P− vai direto ao GND da ponte |
 | Módulo 18650 Battery Shield V3 (lógica) | saída USB-A de 5 V, por um cabo USB-A para USB-C, na entrada USB-C da extensora; o regulador da extensora dá os 3,3 V dos pinos V |
 | Sensores de linha BFE, BFD, BTE e BTD | trios dos GPIO 34, 35, 39 (VN) e 36 (VP): A0 no S, VCC no V, GND no G; o D0 fica sem fio |
-| ToF LE, FE, FC, FD e LD (TE e TD com 7 ou com o 5t) | trios dos GPIO 17, 23, 19, 18 e 5 (16 e 4): XSHUT no S, VIN no V, GND no G; SDA e SCL pelas emendas até os GPIO 21 e 22 |
+| ToF LE, FE, FC, FD e LD (TE e TD com 7 ou com o 5t) | trios dos GPIO 17, 23, 19, 18 e 5 (16 e 4): XSHUT no S, VIN no V, GND no G; SDA e SCL pelas barras de pinos até os GPIO 21 e 22 |
 | Ponte H | IN1 a IN4 no S dos GPIO 25, 26, 27 e 13; GND no G |
 | Livre | GPIO 33 |
 
@@ -79,9 +80,9 @@ A pinagem completa e a ligação fio a fio estão em [Hardware](#hardware).
 
 1. Nos testes, rodas no ar e, para o robô ficar parado, o modo autônomo desligado no painel. DIP 1 desligada.
 2. Ligue a lógica na chave ON/OFF do módulo 18650 Battery Shield V3 e espere o boot: o robô fica em ESPERA.
-3. Conecte a bateria dos motores (3S).
+3. Ligue os motores na chave liga/desliga dos motores (bateria 3S).
 
-Para desligar: botão de início, `stop` ou o botão PARAR do painel, depois desconecte a bateria dos motores e desligue a chave do módulo da lógica. A luta e a contagem ficam só na memória do ESP32: desligar o módulo no meio da luta zera tudo, e na ligada seguinte o robô fica em ESPERA até o próximo aperto (com o modo autônomo ligado, ele larga sozinho). A desconexão só da bateria dos motores não para a luta, porque o firmware não mede a tensão dela: o ESP32 continua lutando e o robô sai andando quando a bateria volta. O robô deve ser parado antes, com o botão ou o `stop`. O cabo USB do computador no ESP32 deve ser evitado com o módulo da lógica ligado, porque as duas fontes de 5 V ficam na mesma placa: para usar a USB, desligue a chave do módulo, ou use o Wi-Fi. A célula da lógica carrega pela micro-USB do próprio módulo.
+Para desligar: botão de início, `stop` ou o botão PARAR do painel, depois desligue a chave dos motores e a chave do módulo da lógica. A luta e a contagem ficam só na memória do ESP32: desligar o módulo no meio da luta zera tudo, e na ligada seguinte o robô fica em ESPERA até o próximo aperto (com o modo autônomo ligado, ele larga sozinho). Desligar só a chave dos motores, ou desconectar a bateria deles, não para a luta, porque o firmware não mede a tensão dela: o ESP32 continua lutando e o robô sai andando quando a bateria volta. O robô deve ser parado antes, com o botão ou o `stop`. O cabo USB do computador no ESP32 deve ser evitado com o módulo da lógica ligado, porque as duas fontes de 5 V ficam na mesma placa: para usar a USB, desligue a chave do módulo, ou use o Wi-Fi. A célula da lógica carrega pela micro-USB do próprio módulo.
 
 ### Primeira vez com o robô montado
 
@@ -115,12 +116,14 @@ O robô segue a classe de 1000 g (Lego/Vex Sumô) das regras de sumô da RoboCor
 | Módulo HW-956 de ponte H dupla de 10 A (3 a 18 V, entradas IN1 a IN4) | 1 | ponte H de MOSFET dos dois motores, com PWM de até 2 kHz |
 | Botão de início de 12 x 12 mm | 1 | start, entre o S e o V (3,3 V) do trio do GPIO 2, sem resistor (furo B da tampa de trás) |
 | Chave DIP de 4 vias | 1 | estratégia (DIP 1 a 3) e rastreio (DIP 4; com `DIP4_FUNCAO 0`, o perfil do oponente escuro) (furo A da tampa de trás) |
-| Jumper fêmea-fêmea | 38 | sensores, ponte H e emendas do I2C |
-| Fio soldado com ponta fêmea, com termorretrátil nas emendas | 23 | duas emendas do SDA e do SCL, chave DIP e botão |
-| Fio 22 AWG | 12 | motores, bateria 3S, BMS e alimentação da ponte H, soldados nos bornes e terminais |
+| Jumper fêmea-fêmea | 54 | sensores, ponte H e barras de pinos do I2C |
+| Barra de pinos macho com a base soldada | 2 | oito pinos no mesmo sinal: uma barra para o SDA e outra para o SCL dos VL53L0X |
+| Fio soldado com ponta fêmea | 7 | chave DIP e botão |
+| Chave liga/desliga dos motores | 1 | no positivo da bateria 3S, entre o P+ do BMS e a ponte H |
+| Fio 22 AWG | 13 | motores, bateria 3S, BMS, chave dos motores e alimentação da ponte H, soldados nos bornes e terminais |
 | Peças impressas em PLA | 17 | Base, Frente1 e Frente2, Laterais e sete suportes de sensor SS_* (chassi LAB3-B), Topo, Hastes e suportes dos motores ([`cad/`](cad/README.md)) |
 
-Os interruptores são três: a chave DIP, a chave ON/OFF do módulo 18650 Battery Shield V3 (só a lógica) e o botão de início. O ramo dos motores não tem chave própria.
+Os interruptores são quatro: a chave DIP, a chave ON/OFF do módulo 18650 Battery Shield V3 (só a lógica), a chave liga/desliga dos motores (só a potência) e o botão de início.
 
 | Função | GPIO | Observação |
 |---|---|---|
@@ -170,18 +173,18 @@ O único GPIO livre é o 33, que poderia acionar o XSHUT de um 8º sensor, mas d
 
 ### Ligações e montagem
 
-Não há protoboard. Embaixo ficam a ponte H, os motorredutores, os TCRT5000 e os sensores; na prateleira, a extensora do ESP32 e o ESP32; por cima da tampa de trás, o módulo 18650 Battery Shield V3 com a célula da lógica, a chave DIP (furo A) e o botão de início (furo B); por cima da tampa da frente, as três células da bateria 3S e o BMS. O SDA e o SCL dos sete VL53L0X se juntam em duas emendas soldadas, com termorretrátil, no vão atrás da fileira de trás da extensora, e um jumper curto leva cada emenda ao pino S do GPIO 21 ou 22. Todo o resto vai nos trios S, V e G da extensora, um trio por GPIO.
+Não há protoboard. Embaixo ficam a ponte H, os motorredutores, os TCRT5000 e os sensores; na prateleira, a extensora do ESP32 e o ESP32; por cima da tampa de trás, o módulo 18650 Battery Shield V3 com a célula da lógica, a chave DIP (furo A) e o botão de início (furo B); por cima da tampa da frente, as três células da bateria 3S e o BMS. O SDA e o SCL dos sete VL53L0X se juntam em duas barras de pinos, no vão atrás da fileira de trás da extensora: cada barra é um pedaço da barrinha de pinos macho que vem com os módulos, com a base dos pinos soldada entre si, de modo que os oito pinos ficam no mesmo sinal. Os jumpers dos sensores encaixam na barra, e um jumper curto leva cada barra ao pino S do GPIO 21 ou 22. Todo o resto vai nos trios S, V e G da extensora, um trio por GPIO.
 
 | Ligação | Jumper | Pontas |
 |---|---|---|
 | XSHUT, VIN e GND de cada VL53L0X | fêmea-fêmea | pino do sensor e trio S, V e G do GPIO 17, 23, 19, 18, 5, 16 ou 4 |
 | A0, VCC e GND de cada TCRT5000 | fêmea-fêmea | pino do módulo e trio S, V e G do GPIO 34, 35, 39 ou 36 (o D0 fica sem fio) |
-| SDA e SCL de cada VL53L0X | jumper cortado ao meio, soldado | fêmea no pino do sensor e ponta soldada na emenda do SDA ou do SCL |
-| Emenda do SDA e do SCL até o ESP32 | jumper curto, soldado | ponta soldada na emenda e fêmea no pino S do GPIO 21 ou 22 |
+| SDA e SCL de cada VL53L0X | fêmea-fêmea | pino do sensor e um pino da barra do SDA ou do SCL |
+| Barra do SDA e do SCL até o ESP32 | fêmea-fêmea, curto | um pino da barra e o pino S do GPIO 21 ou 22 |
 | GND, IN1, IN2, IN3 e IN4 da ponte H | fêmea-fêmea | pino da ponte, pino G do GND e pino S do GPIO 25, 26, 27 e 13 |
 | Chave DIP | fio soldado com ponta fêmea | quatro pernas do lado A unidas por fio nu e um fio para o pino V; cada perna do lado B no pino S do GPIO 12, 14, 32 e 15 |
 | Botão de início | fio com ponta fêmea | uma perna no pino S do trio do GPIO 2 e a outra no pino V (3,3 V) do mesmo trio, não no G; sem resistor |
-| Motores, bateria 3S, BMS e alimentação da ponte H | fio 22 AWG soldado | bornes da ponte H e terminais soldados |
+| Motores, bateria 3S, BMS, chave dos motores e alimentação da ponte H | fio 22 AWG soldado | bornes da ponte H e terminais soldados; o P+ do BMS passa pela chave dos motores |
 | Módulo 18650 Battery Shield V3 da lógica | cabo USB-A para USB-C | saída USB-A do módulo e entrada USB-C da extensora |
 
 O botão vai no V, e não no G, porque o LED azul do DevKit, ligado ao GND no GPIO 2, puxa o pino para baixo: com o pull-up interno a leitura ficaria no limite entre 0 e 1. Os GPIO 34 a 39 não têm resistor interno, então o botão neles precisaria de um resistor de 10 kΩ. O firmware só aceita o aperto depois de 20 ms seguidos (`START_SEGURA_MS`), o que segura o ruído dos fios dos motores, e só depois de ver o botão solto desde o boot; com o pino preso em nível de apertado, o terminal avisa uns 2 s depois do boot.
