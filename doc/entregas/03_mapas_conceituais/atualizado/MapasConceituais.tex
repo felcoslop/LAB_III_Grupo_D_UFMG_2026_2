@@ -282,10 +282,11 @@ dividido em quatro ramos: alimentação, processamento, acionamento e sensoriame
 O ramo de alimentação possui duas fontes. A fonte de potência é a bateria 3S,
 formada por três células LG 3200, protegida por um BMS 3S de 20\,A e ligada
 diretamente ao \textit{driver} em ponte H, que recebe 12\,V. A fonte do
-circuito lógico é uma célula 18650 de íon de lítio independente, que passa pela
-chave liga/desliga KCD1 e alimenta o conversor TPS63070, responsável por
-entregar 3,3\,V aos pinos V e G da placa extensora, de onde a tensão segue
-para o ESP32 e para todos os sensores. A separação entre o circuito de potência e o circuito lógico
+circuito lógico é uma célula 18650 de íon de lítio independente, encaixada no
+módulo 18650 Battery Shield V3, que reúne a chave liga/desliga, a entrada
+micro-USB de carga e uma saída USB-A de 5\,V. Um cabo USB leva esses 5\,V à
+entrada USB-C da placa extensora, cujo regulador alimenta o ESP32 e entrega
+3,3\,V aos pinos V e G, de onde a tensão segue para todos os sensores. A separação entre o circuito de potência e o circuito lógico
 tende a isolar o microcontrolador das quedas de tensão provocadas pela corrente
 de partida dos motores. Uma nota de projeto registra que todos os circuitos
 compartilham o mesmo terra, condição necessária para que o \textit{driver}

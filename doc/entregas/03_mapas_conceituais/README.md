@@ -12,10 +12,10 @@ Prazo no cronograma: 27/09/2026. Versão final entregue: `MapasConceituais_corri
 Os quatro mapas (geral, mecânico, elétrico/eletrônico e software) foram redesenhados no Excalidraw, com a mesma estrutura, as mesmas cores por domínio e a mesma fonte dos entregues, e com o projeto final:
 
 - **Mecânico:** chassi LAB3-B em PLA, de dois andares, com os sete suportes dos VL53L0X, as tampas sobre as baterias (3S e célula da lógica), a prateleira do ESP32 com a placa extensora e a base com o HW-956 e os TCRT5000; rampa com a ponta da lâmina a 3 mm do chão e placas em V no lugar dos painéis laterais.
-- **Elétrico/eletrônico:** sete VL53L0X (3 na frente, 2 nos lados, 2 atrás), TCRT5000 pela saída A0, bateria 3S ligada direto ao HW-956, chave KCD1 só na célula da lógica (o fusível saiu), TPS63070 nos pinos V e G da placa extensora, chave DIP de 4 vias e PWM de 1 kHz.
+- **Elétrico/eletrônico:** sete VL53L0X (3 na frente, 2 nos lados, 2 atrás), TCRT5000 pela saída A0, bateria 3S ligada direto ao HW-956, célula da lógica no módulo 18650 Battery Shield V3, com chave liga/desliga e carga por micro-USB, ligado por cabo USB à entrada USB-C da placa extensora (o fusível saiu), chave DIP de 4 vias e PWM de 1 kHz.
 - **Software:** chave DIP com o rastreio na via 4, Wi-Fi só fora da luta, rastreador bayesiano, localização no dojô, sequência espera, contagem, busca, mira ou rastreio e ataque, fuga da borda com prioridade, as estratégias como estão no firmware (Rush, Flank até a linha e Fan out em zigue-zague), PWM nas entradas IN1 a IN4 e os dois núcleos do ESP32.
 
-O texto acompanha os mapas: chassi LAB3-B, rampa e placas em V, alimentação sem fusível e com a KCD1 na lógica, sete VL53L0X, rastreador, localização, Wi-Fi, rastreio e as estratégias atuais. A tabela de conceitos compartilhados e a conclusão foram acertadas do mesmo jeito.
+O texto acompanha os mapas: chassi LAB3-B, rampa e placas em V, alimentação sem fusível e com o módulo 18650 Battery Shield V3 na lógica, sete VL53L0X, rastreador, localização, Wi-Fi, rastreio e as estratégias atuais. A tabela de conceitos compartilhados e a conclusão foram acertadas do mesmo jeito.
 
 ## Figuras refeitas
 

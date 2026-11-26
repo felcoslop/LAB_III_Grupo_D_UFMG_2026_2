@@ -21,7 +21,7 @@ Os 37 requisitos, os identificadores, as fontes e a classificação continuam os
 | RP04 | nove sensores, entrada de 12,6 V a 9,0 V | onze sensores, alimentados pela célula 18650 da lógica (4,2 V a 3,0 V) em 3,3 V, pelos pinos V e G da placa extensora |
 | RAI06 | PWM de até 2 kHz | PWM de até 2 kHz, com 1 kHz no firmware |
 | RAI07 | cinco VL53L0X | sete VL53L0X |
-| RRF03 | pack 3S para tudo | pack 3S para os motores e célula 18650 com o TPS63070 para a lógica |
+| RRF03 | pack 3S para tudo | pack 3S para os motores e célula 18650 no módulo 18650 Battery Shield V3, com saída USB de 5 V até a placa extensora, para a lógica |
 | RRF05 | cinco XSHUT, quatro saídas digitais dos TCRT5000 | sete XSHUT, quatro saídas analógicas no ADC1, quatro vias da chave DIP, botão de início e IN1 a IN4 |
 | RRF06 | impressão 3D e usinagem | impressão 3D em PLA, com a célula da lógica no gabarito |
 

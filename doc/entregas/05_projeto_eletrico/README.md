@@ -5,7 +5,7 @@ Prazo no cronograma: 11/10/2026. Versão final entregue: `projeto_eletrico.tex` 
 | Pasta | Arquivos |
 |---|---|
 | `entregue/` | `projeto_eletrico.tex` (sem alteração), `SUMO_Esquemático.pdf`, `SUMO_bb.pdf`, `ProjetoEletrico/references.bib`, `imgs/0_default/Logo_UFMG.pdf` e o PDF compilado, [`projeto_eletrico.pdf`](entregue/projeto_eletrico.pdf) |
-| `atualizado/` | `projeto_eletrico.tex`, as figuras ao lado dele (logo, `SUMO_Esquematico.pdf` e `SUMO_bb.pdf`), `referencias.bib` e o PDF compilado, [`projeto_eletrico.pdf`](atualizado/projeto_eletrico.pdf) |
+| `atualizado/` | `projeto_eletrico.tex`, as figuras ao lado dele (logo, `eletrico_alimentacao.pdf` e `eletrico_sinais.pdf`), `referencias.bib` e o PDF compilado, [`projeto_eletrico.pdf`](atualizado/projeto_eletrico.pdf) |
 
 ## O que mudou na versão atualizada
 
@@ -19,10 +19,10 @@ A versão de 11/10 trazia a distribuição de pinos proposta naquela data. A rev
 | VL53L0X | VCC/VIN em branco, sensores numerados de 1 a 7 | 3,3 V pelo pino V do trio de cada XSHUT, nomes LE, FE, FC, FD, LD, TE e TD e endereços 0x30 a 0x36 |
 | Ponte H | "ponte H de canal duplo", PWM a definir | HW-956 de 10 A, PWM de 1 kHz do LEDC no próprio IN, IN1 e IN2 no motor esquerdo e IN3 e IN4 no direito |
 | Montagem | protoboard, placa de expansão e placa universal ilhada | só a placa extensora, com um trio S, V e G por GPIO, e as emendas soldadas do SDA e do SCL |
-| Alimentação da lógica | célula 18650, chave e TPS63070 | o mesmo, com a KCD1 só na lógica e os 3,3 V nos pinos V e G da extensora |
+| Alimentação da lógica | célula 18650, chave e TPS63070 | célula 18650 no módulo 18650 Battery Shield V3 (chave liga/desliga, carga por micro-USB e saída USB-A de 5 V), com um cabo USB-A para USB-C até a entrada USB-C da extensora, cujo regulador dá os 3,3 V dos pinos V; o TPS63070 e a KCD1 saíram |
 
 Também entraram: o total da lista de compras (R$ 342,40), a nota de que a placa universal ilhada não foi usada, a tabela dos componentes do robô montado, o motivo de o botão ficar no 3,3 V (LED azul do DevKit no GPIO 2), o cuidado com o XSHUT (nunca em nível alto) e as ferramentas de verificação do firmware (`lista`, painel e calibrações no dojô).
 
-## Figuras mantidas como entregues
+## Figuras refeitas
 
-- Esquema elétrico (`SUMO_Esquemático.pdf`) e representação das conexões (`SUMO_bb.pdf`), do Fritzing: o arquivo `.fzz` de origem não está no Overleaf. Cada figura ganhou uma nota da revisão com as cinco diferenças para a montagem final: sensores de borda no D0 dos GPIO 36, 39, 34 e 35 (no robô, A0 nos 34, 35, 39 e 36), chave DIP nos GPIO 15, 14, 33 e 32 com o comum no GND (no robô, 12, 14, 32 e 15 com o comum nos 3,3 V), botão de início entre o GPIO 2 e o GND (no robô, nos 3,3 V), ponte H desenhada como L298N (no robô, HW-956) e ESP32 numa protoboard (no robô, na placa extensora).
+- O esquema elétrico (`SUMO_Esquemático.pdf`) e a representação das conexões (`SUMO_bb.pdf`), do Fritzing, ficam só em `entregue/`. Na versão atualizada, os dois deram lugar ao diagrama de alimentação (`eletrico_alimentacao.pdf`) e ao diagrama de ligações de sinal (`eletrico_sinais.pdf`), feitos a partir da pinagem do firmware por [`ferramentas/entregas/relatorio/figuras.py`](../../../ferramentas/entregas/relatorio/figuras.py), os mesmos do relatório final. Os desenhos do Fritzing tinham cinco diferenças para a montagem final: sensores de borda no D0 dos GPIO 36, 39, 34 e 35 (no robô, A0 nos 34, 35, 39 e 36), chave DIP nos GPIO 15, 14, 33 e 32 com o comum no GND (no robô, 12, 14, 32 e 15 com o comum nos 3,3 V), botão de início entre o GPIO 2 e o GND (no robô, nos 3,3 V), ponte H desenhada como L298N (no robô, HW-956) e ESP32 numa protoboard (no robô, na placa extensora).

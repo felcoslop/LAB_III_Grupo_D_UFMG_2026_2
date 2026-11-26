@@ -360,8 +360,8 @@ documentado no repositório, o que não significa que não tenha sido feita.
 \endlastfoot
 \multicolumn{3}{l}{\textit{Projeto Mecânico}}\\
 Ajustar centro de massa & Parcial & centro de massa calculado no balanço de massa do projeto mecânico; ajuste no robô sem registro no repositório \\
-\rowcolor{lightgray} Fixação da eletrônica no chassi & Concluída & ESP32 e placa extensora na prateleira, baterias, conversor, chave DIP, botão e chave KCD1 sobre as tampas \\
-Instalar chave geral + Seletor de Estratégia de Combate & Concluída & chave KCD1 e chave DIP nos furos da tampa traseira \\
+\rowcolor{lightgray} Fixação da eletrônica no chassi & Concluída & ESP32 e placa extensora na prateleira; bateria 3S, módulo 18650 Battery Shield V3 com a célula da lógica, chave DIP e botão sobre as tampas \\
+Instalar chave geral + Seletor de Estratégia de Combate & Concluída com mudança & chave DIP no furo da tampa traseira; a chave geral da lógica é a do módulo 18650 Battery Shield V3, no lugar da KCD1 prevista \\
 \rowcolor{lightgray} Verificar peso $\leq$1\,kg e gabarito $\leq$15$\times$15\,cm & Parcial & gabarito conferido no CAD, com 149\,mm $\times$ 149\,mm; massa estimada no projeto mecânico, sem pesagem registrada \\
 Montagem do chassi (base + laterais + tampa) & Concluída & robô montado e testado no dojô \\
 \rowcolor{lightgray} Modelar e testar suportes dos sensores & Concluída & sete suportes SS\_* no chassi LAB3-B \\
@@ -374,7 +374,7 @@ Resolver encaixe do motor nos limites & Concluída & berço dos motorredutores n
 Impressão do chassi & Concluída & chassi impresso em PLA \\
 \midrule
 \multicolumn{3}{l}{\textit{Projeto Elétrico}}\\
-Projetar a ponte de energia (12\,V $\rightarrow$ driver / TPS63070 $\rightarrow$ 3,3\,V) & Concluída com mudança & bateria 3S direto na ponte H e célula 18650 separada, com o TPS63070 em 3,3\,V, para a lógica \\
+Projetar a ponte de energia (12\,V $\rightarrow$ driver / TPS63070 $\rightarrow$ 3,3\,V) & Concluída com mudança & bateria 3S direto na ponte H e célula 18650 separada, no módulo 18650 Battery Shield V3, com saída USB de 5\,V até a placa extensora, que dá os 3,3\,V da lógica; o TPS63070 saiu \\
 \rowcolor{lightgray} Testar BMS & Sem registro no repositório & -- \\
 Medir corrente de stall dos motores & Sem registro no repositório & -- \\
 \rowcolor{lightgray} Montar chicote/placa de integração + teste de continuidade & Concluída com mudança & ligações nos trios S, V e G da placa extensora, sem placa de integração; teste de continuidade sem registro \\

@@ -1,21 +1,9 @@
 [
  {
-  "a": "Chave liga e desliga da lógica KCD1 (furo C da tampa de trás)",
-  "b": "Botão de início de 12 x 12 mm (furo B da tampa de trás)",
-  "mm3": 80,
+  "a": "Rampa da frente: placas D e E (PLA)",
+  "b": "Célula 3 da bateria 3S (LG 3200)",
+  "mm3": 399,
   "encaixe": false
- },
- {
-  "a": "Rampa da frente: placas D e E (PLA)",
-  "b": "VL53L0X FE (frente esquerdo) com suporte (XSHUT no GPIO 23, endereço 0x31)",
-  "mm3": 756,
-  "encaixe": true
- },
- {
-  "a": "Rampa da frente: placas D e E (PLA)",
-  "b": "VL53L0X FD (frente direito) com suporte (XSHUT no GPIO 18, endereço 0x33)",
-  "mm3": 746,
-  "encaixe": true
  },
  {
   "a": "Extensora do ESP32 (trios S, V e G)",
@@ -27,6 +15,30 @@
   "a": "Calço em V do sensor central (PLA)",
   "b": "VL53L0X FC (frente central) com suporte (XSHUT no GPIO 19, endereço 0x32)",
   "mm3": 555,
+  "encaixe": true
+ },
+ {
+  "a": "Rampa da frente: placas D e E (PLA)",
+  "b": "VL53L0X FE (frente esquerdo) com suporte (XSHUT no GPIO 23, endereço 0x31)",
+  "mm3": 455,
+  "encaixe": true
+ },
+ {
+  "a": "Rampa da frente: placas D e E (PLA)",
+  "b": "VL53L0X FD (frente direito) com suporte (XSHUT no GPIO 18, endereço 0x33)",
+  "mm3": 443,
+  "encaixe": true
+ },
+ {
+  "a": "Base do chassi (PLA)",
+  "b": "TCRT5000 BFD (frente direito) (A0 no GPIO 35)",
+  "mm3": 252,
+  "encaixe": true
+ },
+ {
+  "a": "Base do chassi (PLA)",
+  "b": "TCRT5000 BFE (frente esquerdo) (A0 no GPIO 34)",
+  "mm3": 252,
   "encaixe": true
  },
  {
@@ -44,7 +56,7 @@
  {
   "a": "Rampa da frente: placas D e E (PLA)",
   "b": "VL53L0X FC (frente central) com suporte (XSHUT no GPIO 19, endereço 0x32)",
-  "mm3": 117,
+  "mm3": 120,
   "encaixe": true
  }
 ]

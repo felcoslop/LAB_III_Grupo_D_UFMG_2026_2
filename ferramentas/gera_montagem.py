@@ -274,12 +274,8 @@ def ligacoes(conf, cfg):
          "P+ do BMS no borne de alimentação, pela tampa da frente (o esquema não tem chave neste ramo)")
     liga("bms:P-", "ponte:PGND", "BAT- 0 V", "Bateria 3S", COR["BAT-"], "P- do BMS no borne de alimentação, pela tampa da frente")
 
-    # lógica: 18650 e TPS63070 por cima da tampa de trás, chave KCD1 (furo C) e extensora por dentro
-    liga("cel_logica:+", "chave_liga:C", "BAT+ lógica", "Lógica", COR["BAT+"], "pelo passa-fios da tampa de trás")
-    liga("chave_liga:NA", "tps:VIN", "BAT+ chaveado", "Lógica", COR["BAT+"], "pelo passa-fios da tampa de trás")
-    liga("cel_logica:-", "tps:GNDI", "BAT- lógica", "Lógica", COR["BAT-"])
-    liga("tps:VOUT", "ext:V3V3", "3V3", "Lógica", COR["3V3"], "saída do TPS63070 em 3,3 V no trilho V da extensora")
-    liga("tps:GNDO", "ext:GGND", "GND", "Lógica", COR["GND"], "GND do TPS63070 no trilho G da extensora")
+    # lógica: a célula fica no módulo 18650 Battery Shield V3, por cima da tampa de trás, e um cabo USB-A para
+    # USB-C leva os 5 V do módulo à entrada USB-C da extensora; o cabo não é jumper e não entra na lista
     return L
 
 
@@ -414,7 +410,7 @@ def rotulos_gpio(L, P, cfg, M):
             q = aplica(M[pc["id"]], pm["face"])
             out.append({"txt": pc["id"], "pos": arred([q[0], q[1], q[2] + 9.0], 2), "cor": "#ffffff", "fundo": "rgba(28,84,150,0.9)", "escala": 1.0})
     for txt, pos, cor in (("DIP 1 2 3 4", [7.0, 0.0, 51.5], "#cfe0ff"),
-                          ("Botão de início", [-5.0, 0.0, 50.5], "#ffe9a8"), ("KCD1 liga e desliga", [-17.0, 0.0, 56.5], "#ffe9a8")):
+                          ("Botão de início", [-5.0, 0.0, 50.5], "#ffe9a8")):
         out.append({"txt": txt, "pos": arred([pos[0], pos[1], pos[2] + 4.0], 2), "cor": cor})
     for g in usados:
         if "S" + g not in pe:

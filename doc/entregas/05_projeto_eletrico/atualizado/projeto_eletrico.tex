@@ -98,10 +98,10 @@ potência e lógica, e as interfaces são registradas no esquema elétrico
 e nas tabelas de pinos.
 
 A documentação técnica dos fabricantes fundamenta a descrição dos
-componentes e de suas interfaces. Foram consultadas as folhas de dados
-do ESP32-WROOM-32, do VL53L0X, do TCRT5000 e do TPS63070, além da nota de
-aplicação sobre o uso de vários VL53L0X no mesmo barramento
-\cite{espressif2026wroom32,st2024vl53l0xrev6,vishay2009tcrt5000rev17,ti2019tps63070revb,st2016an4846}.
+componentes e de suas interfaces: as folhas de dados do ESP32-WROOM-32, do
+VL53L0X e do TCRT5000 e a nota de aplicação sobre o uso de vários VL53L0X
+no mesmo barramento
+\cite{espressif2026wroom32,st2024vl53l0xrev6,vishay2009tcrt5000rev17,st2016an4846}.
 Os desenhos e a distribuição de pinos registram as escolhas da equipe
 para a integração desses componentes.
 
@@ -156,16 +156,16 @@ de canal duplo HW-956. Esta versão revisada, de 24/11/2026, segue a
 montagem final do robô; a versão entregue em 11/10/2026 descrevia a
 distribuição de pinos proposta naquela data.
 A alimentação é dividida em dois conjuntos: três células em série
-para o acionamento dos motores e uma célula independente, associada
-a um conversor TPS63070, para o circuito lógico. Os desenhos apresentam
+para o acionamento dos motores e uma célula independente, encaixada
+no módulo 18650 Battery Shield V3, para o circuito lógico. Os desenhos apresentam
 essa organização e orientam a montagem do protótipo.
 
 \subsection{Organização do subsistema e materiais}
 \label{sec:organizacao_eletrica}
 
 O subsistema está organizado em quatro partes. A alimentação reúne
-as baterias, o módulo de proteção do conjunto de três células, o
-conversor de tensão e a chave liga/desliga. O controle compreende a
+as baterias, o módulo de proteção do conjunto de três células e o
+módulo 18650 Battery Shield V3 da lógica, com a chave liga/desliga. O controle compreende a
 placa ESP32, o botão de início e a chave DIP de quatro vias. O
 sensoriamento reúne os módulos de distância, utilizados na detecção
 do oponente, e os módulos de refletância, utilizados na identificação
@@ -249,8 +249,9 @@ Chave DIP de quatro vias
 A montagem final usa sete módulos VL53L0X, dois a mais que a compra
 registrada na Tabela~\ref{tab:materiais_robo}, dispensa a placa
 universal ilhada e acrescenta itens que a equipe já tinha: a célula
-18650 da lógica, a chave liga/desliga KCD1, o botão de início, os
-jumpers e os fios soldados. A Tabela~\ref{tab:componentes_finais}
+18650 da lógica, o módulo 18650 Battery Shield V3 com o cabo USB, o
+botão de início, os jumpers e os fios soldados. O conversor TPS63070 da
+compra ficou fora da montagem final. A Tabela~\ref{tab:componentes_finais}
 relaciona os componentes elétricos e eletrônicos do robô montado.
 
 \begingroup
@@ -271,15 +272,15 @@ VL53L0X (CJVL53L0X V2) & 7 & distância até o oponente: LE, FE, FC, FD, LD, TE 
 TCRT5000 com comparador LM393 & 4 & faixa branca da borda, lida pela saída analógica A0 \\
 Motorredutor JGB37-520, 12\,V, 319\,rpm & 2 & tração, com pneus StickyMAX S20 de 3,2\,cm \\
 Células 18650 LG 3200 com BMS 3S de 20\,A & 3 e 1 & bateria 3S dos motores, ligada à ponte H \\
-Célula 18650 da lógica & 1 & alimenta o ESP32 e os sensores pelo TPS63070 \\
-Conversor TPS63070 (saída de 3,3\,V) & 1 & 3,3\,V da lógica, ligados aos pinos V e G da extensora \\
-Chave liga/desliga KCD1 & 1 & liga e desliga só a célula da lógica \\
+Célula 18650 da lógica & 1 & alimenta o ESP32 e os sensores pelo módulo 18650 Battery Shield V3 \\
+Módulo 18650 Battery Shield V3 & 1 & suporte da célula, carregamento por micro-USB, chave liga/desliga e saída USB-A de 5\,V \\
+Cabo USB-A para USB-C & 1 & leva os 5\,V do módulo à entrada USB-C da placa extensora \\
 Ponte H HW-956, 10\,A, 3 a 18\,V & 1 & ponte H de MOSFET dos dois motores, com PWM de até 2\,kHz \\
 Botão de início de 1,2\,cm $\times$ 1,2\,cm & 1 & partida, entre o GPIO 2 e os 3,3\,V, sem resistor \\
 Chave DIP de quatro vias & 1 & estratégia (vias 1 a 3) e rastreio (via 4) \\
 Jumper fêmea-fêmea & 38 & sensores, ponte H e emendas do barramento I\textsuperscript{2}C \\
-Fio soldado com ponta fêmea & 25 & emendas de SDA e SCL, chave DIP, conversor e botão \\
-Fio 22\,AWG & 15 & motores, bateria 3S, BMS e alimentação da ponte H \\
+Fio soldado com ponta fêmea & 23 & emendas de SDA e SCL, chave DIP e botão \\
+Fio 22\,AWG & 12 & motores, bateria 3S, BMS e alimentação da ponte H \\
 \bottomrule
 \end{tabularx}
 \fonte{Elaborado pelos autores (2026).}
@@ -289,30 +290,32 @@ Fio 22\,AWG & 15 & motores, bateria 3S, BMS e alimentação da ponte H \\
 \subsection{Esquema elétrico}
 \label{sec:esquema_eletrico}
 
-A Figura~\ref{fig:esquema_eletrico} apresenta as ligações entre os
-componentes. Os sinais dos sensores e das interfaces de operação
-chegam ao ESP32, que envia os comandos à ponte H. A corrente dos
-motores é fornecida pelo conjunto de baterias de potência, sem
-atravessar os pinos do microcontrolador.
+Os desenhos do Fritzing da versão entregue em 11/10/2026 deixaram de
+representar a montagem em cinco pontos: os sensores de borda usavam a saída
+D0, a chave DIP ficava em outros pinos com o comum no terra, o botão de início
+ia ao terra, a ponte H aparecia como L298N e o ESP32 ficava numa protoboard.
+Nesta revisão, a equipe refez os dois desenhos a partir da pinagem do
+firmware. A Figura~\ref{fig:esquema_eletrico} apresenta os dois circuitos de
+alimentação, com o terra comum, e a Figura~\ref{fig:sinais_eletricos}
+apresenta a ligação de cada pino do ESP32, na ordem física dos pinos da
+placa. Os sinais dos sensores e das interfaces de operação chegam ao ESP32,
+que envia os comandos à ponte H, e a corrente dos motores sai do conjunto de
+baterias de potência, sem atravessar os pinos do microcontrolador.
 
 \begin{figure}[H]
 \centering
-\caption{Esquema elétrico do robô de sumô.}
+\caption{Diagrama de alimentação do robô, com o circuito de potência, o circuito lógico e o terra comum.}
 \label{fig:esquema_eletrico}
-\includegraphics[width=\textwidth]{SUMO_Esquematico.pdf}
+\includegraphics[width=\textwidth]{eletrico_alimentacao.pdf}
 \fonte{Elaborado pelos autores (2026).}
-\par\medskip
-\begin{minipage}{0.95\linewidth}\footnotesize
-Nota da revisão de 24/11/2026: esquema mantido como na versão entregue em
-11/10/2026. Nele, os sensores de borda saem do D0 nos GPIO 36, 39, 34 e 35, a
-chave DIP vai nos GPIO 15, 14, 33 e 32 com o comum no GND, o botão de início
-vai entre o GPIO 2 e o GND, a ponte H aparece como L298N e o ESP32 fica numa
-protoboard. Na montagem final, valem as Tabelas~\ref{tab:pinagem_borda},
-\ref{tab:pinagem_dip} e~\ref{tab:pinagem_botao}: saída A0 dos sensores de
-borda nos GPIO 34, 35, 39 e 36, chave DIP nos GPIO 12, 14, 32 e 15 com o comum
-nos 3,3\,V, botão entre o GPIO 2 e os 3,3\,V, ponte H HW-956 e ESP32 sobre a
-placa extensora.
-\end{minipage}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\caption{Diagrama de ligações de sinal ao ESP32 DevKit V1 na placa extensora.}
+\label{fig:sinais_eletricos}
+\includegraphics[width=\textwidth]{eletrico_sinais.pdf}
+\fonte{Elaborado pelos autores (2026), com a pinagem do firmware.}
 \end{figure}
 
 \subsection{Alimentação e distribuição de energia}
@@ -325,15 +328,16 @@ BMS aos terminais e aos pontos intermediários do conjunto. Sua
 saída alimenta a entrada de potência da ponte H, responsável pelo
 acionamento dos dois motores.
 
-O circuito lógico usa uma quarta célula 18650, conectada ao
-conversor TPS63070 por meio da chave liga/desliga KCD1. O conversor
-fornece 3,3\,V aos pinos V e G da placa extensora, que distribuem essa
-tensão ao ESP32 e a todos os sensores. A chave KCD1 corta apenas a
-célula da lógica, e o ramo dos motores não tem chave própria. O TPS63070 utiliza
-uma topologia \textit{buck-boost}, capaz de elevar ou reduzir a tensão
-de entrada. O circuito integrado admite entradas entre 2 e 16\,V
-e saídas ajustáveis entre 2,5 e 9\,V, conforme a configuração do
-circuito de realimentação~\cite{ti2019tps63070revb}.
+O circuito lógico usa uma quarta célula 18650, encaixada em um módulo
+18650 Battery Shield V3. O módulo reúne o suporte da célula, a entrada
+micro-USB para o carregamento, a chave liga/desliga e uma saída USB-A de
+5\,V. Um cabo USB-A para USB-C leva esses 5\,V até a entrada USB-C da
+placa extensora, cujo regulador alimenta o ESP32 e fornece os 3,3\,V dos
+pinos V e G, de onde a tensão segue para todos os sensores. A chave do
+módulo liga e desliga toda a lógica do robô, e o ramo dos motores não tem
+chave própria. A célula da lógica carrega no próprio robô, pela micro-USB
+do módulo, sem sair do suporte. O conversor TPS63070 previsto na versão
+entregue em 11/10/2026 e a chave KCD1 ficaram fora da montagem final.
 
 A utilização de fontes distintas separa o fornecimento de energia
 dos motores daquele destinado ao controle e ao sensoriamento. Os
@@ -581,42 +585,24 @@ Segundo terminal & pino V (3,3\,V) do mesmo trio, sem resistor \\
 \section{Montagem e verificação}
 \label{sec:montagem_eletrica}
 
-A Figura~\ref{fig:montagem_eletrica} apresenta a representação
-das conexões entre os módulos. O desenho utiliza uma protoboard
-para organizar a distribuição da alimentação e dos sinais.
 A montagem final dispensa a protoboard e a placa universal ilhada:
 todas as ligações seguem para os trios S, V e G da placa extensora,
 um trio por GPIO. No andar de baixo do chassi ficam a ponte H, os
 motorredutores, os TCRT5000 e os VL53L0X; na prateleira, a placa
-extensora com o ESP32; sobre a tampa traseira, a célula da lógica, o
-TPS63070, a chave DIP, o botão de início e a chave KCD1; sobre a tampa
+extensora com o ESP32; sobre a tampa traseira, o módulo 18650 Battery
+Shield V3 com a célula da lógica, a chave DIP e o botão de início; sobre a tampa
 dianteira, as três células da bateria 3S e o BMS. Os VL53L0X e os
 TCRT5000 usam \textit{jumpers} fêmea-fêmea entre o pino do módulo e o
 trio do GPIO, e os fios de 22\,AWG dos motores, da bateria 3S e da
-alimentação da ponte H são soldados nos bornes e terminais.
-
-\begin{figure}[H]
-\centering
-\caption{Representação das conexões do subsistema elétrico e eletrônico.}
-\label{fig:montagem_eletrica}
-\includegraphics[width=\textwidth]{SUMO_bb.pdf}
-\fonte{Elaborado pelos autores (2026).}
-\par\medskip
-\begin{minipage}{0.95\linewidth}\footnotesize
-Nota da revisão de 24/11/2026: desenho mantido como na versão entregue em
-11/10/2026, com a protoboard, a ponte H representada como L298N e as ligações
-dos sensores de borda, da chave DIP e do botão de início anteriores às
-Tabelas~\ref{tab:pinagem_borda}, \ref{tab:pinagem_dip}
-e~\ref{tab:pinagem_botao}, que valem para a montagem final.
-\end{minipage}
-\end{figure}
+alimentação da ponte H são soldados nos bornes e terminais. O cabo USB-A para USB-C sai da saída USB-A do módulo
+da lógica e entra na entrada USB-C da placa extensora.
 
 Foram adquiridos 3\,m de fio de cobre 22\,AWG para as
 interligações.
 
 A verificação será realizada por etapas. Inicialmente, serão
 conferidas a continuidade das conexões, a polaridade das fontes
-e a tensão de saída do conversor. Em seguida, serão verificadas
+e os 3,3\,V dos pinos V da placa extensora. Em seguida, serão verificadas
 a alimentação do ESP32, a leitura das interfaces de operação
 e a resposta individual dos sensores. O acionamento dos motores
 será avaliado após a confirmação do funcionamento do circuito

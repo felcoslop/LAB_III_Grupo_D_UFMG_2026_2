@@ -47,7 +47,7 @@ def casca_e_feixes(ocup, pecas, cfg, passo):
     c = cfg["contorno"]
     fora = (gx < c["x_min"]) | (gx > c["x_max"]) | (np.abs(gy) > c["y"])
     ocup |= fora & (gz < c["z_tampa"])
-    # as duas tampas sem furos (os da chave KCD1, do botão e da DIP já têm peça dentro): só os passa-fios abrem
+    # as duas tampas sem furos (os do botão e da DIP já têm peça dentro): só os passa-fios abrem
     for t in c["tampas"]:
         ocup |= (gx >= t["x"][0]) & (gx <= t["x"][1]) & (np.abs(gy) <= c["y"]) & (gz >= t["z"][0]) & (gz <= t["z"][1])
     for pc in pecas:

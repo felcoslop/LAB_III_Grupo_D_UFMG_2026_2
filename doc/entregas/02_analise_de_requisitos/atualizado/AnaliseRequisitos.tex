@@ -131,8 +131,8 @@ a placa ESP32 DevKit V1, com o módulo ESP32-WROOM-32D, sobre uma placa extensor
 de 30 pinos, sete sensores VL53L0X, quatro módulos TCRT5000 com comparador
 LM393, lidos pela saída analógica, o módulo HW-956 de ponte H dupla de 10\,A,
 dois motorredutores JGB37-520 de 319\,rpm com pneus StickyMAX S20 de 3,2\,cm, um
-pack 3S com BMS de 20\,A para os motores e uma célula 18650 com o conversor
-TPS63070 para a lógica. A documentação técnica desses componentes é fonte secundária dos requisitos de
+pack 3S com BMS de 20\,A para os motores e uma célula 18650 no módulo 18650
+Battery Shield V3 para a lógica. A documentação técnica desses componentes é fonte secundária dos requisitos de
 performance e de interface, por fixar os limites elétricos de operação.
 
 \section{Requisitos}
@@ -215,10 +215,10 @@ RAI07 & Reatribuir na inicialização os endereços I\textsuperscript{2}C dos se
 \grupo{Requisitos de Recurso e Físicos}
 RRF01 & Massa total menor ou igual a 1000\,g no início da partida, conforme a classe Lego/Vex Sumô. & R2.2 & I & A \\
 \rowcolor{lightgray} RRF02 & Caber em um quadrado de 15,2\,cm $\times$ 15,2\,cm, com altura ilimitada, podendo expandir após o início da partida desde que não se separe fisicamente. & R2.1, 2.2, 5.1.1 & I & A \\
-RRF03 & Alimentação exclusivamente embarcada: pack 3S de 11,1\,V nominais, com faixa útil de 12,6\,V a 9,0\,V, para os motores, ligados ao pack pelo driver, e uma célula 18650 separada, com o conversor TPS63070 em 3,3\,V, para o microcontrolador e os sensores. Os motores nunca são alimentados pela saída do conversor, que não admite carga indutiva. & R2.3, 5.1.2; D & I & A \\
+RRF03 & Alimentação exclusivamente embarcada: pack 3S de 11,1\,V nominais, com faixa útil de 12,6\,V a 9,0\,V, para os motores, ligados ao pack pelo driver, e uma célula 18650 separada, no módulo 18650 Battery Shield V3, cuja saída USB de 5\,V alimenta a placa extensora, que fornece 3,3\,V ao microcontrolador e aos sensores. Os motores nunca são alimentados pela saída do módulo da lógica. & R2.3, 5.1.2; D & I & A \\
 \rowcolor{lightgray} RRF04 & Não utilizar ímãs, bombas de vácuo ou substâncias de aderência. As rodas não podem ser capazes de segurar um cartão de 76,2\,mm $\times$ 127\,mm por mais de 2\,s. & R5.2.6, 5.2.7 & I & A \\
 RRF05 & Dispor de pinos para o barramento I\textsuperscript{2}C, as sete linhas XSHUT, as quatro saídas analógicas dos TCRT5000 em pinos do ADC1, as quatro vias da chave DIP, o botão de início e as entradas IN1 a IN4 do driver, que recebem o PWM e o sentido. & K, mapa de pinos; D & I & B \\
-\rowcolor{lightgray} RRF06 & Fabricar o chassi por impressão 3D em PLA, alojando ESP32, driver, pack 3S, célula da lógica e conversor dentro do gabarito de 15,2\,cm $\times$ 15,2\,cm. & K, CAD do chassi & I & M \\
+\rowcolor{lightgray} RRF06 & Fabricar o chassi por impressão 3D em PLA, alojando ESP32, driver, pack 3S e célula da lógica no módulo 18650 Battery Shield V3 dentro do gabarito de 15,2\,cm $\times$ 15,2\,cm. & K, CAD do chassi & I & M \\
 RRF07 & Designar operador treinado para posicionar e acionar o robô, deixar a área do dojô dentro dos 5\,s e retomar a partida em até 30\,s, evitando o acúmulo de violações brandas. & R3.1, 7.1, 9.7.1, 9.7.2.2, 10.2 & I & M \\
 \rowcolor{lightgray} RRF08 & Dispor de carregador compatível com o pack 3S, bateria reserva e ferramental de reparo entre partidas. & K, plano de operação & I & B \\
 \end{xltabular}
