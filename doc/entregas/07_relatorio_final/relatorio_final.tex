@@ -22,6 +22,8 @@
 \usepackage{pdflscape}
 \usepackage[table]{xcolor}
 \definecolor{lightgray}{gray}{0.9}
+\definecolor{linhaclara}{gray}{0.93}
+\definecolor{cabecalho}{RGB}{200,214,229}
 \usepackage{microtype}
 \usepackage[labelsep=colon]{caption}
 \usepackage[numbers]{natbib}
@@ -150,9 +152,10 @@ O firmware do Grupo D usa as duas formas. O rastreador do oponente é um filtro 
 \caption{Contribuição dos trabalhos relacionados ao projeto.}
 \label{tab:trabalhos}
 \small
+\rowcolors{2}{white}{linhaclara}
 \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.26\textwidth} X}
 \toprule
-\textbf{Trabalho} & \textbf{Uso no projeto do Grupo D} \\
+\rowcolor{cabecalho} \textbf{Trabalho} & \textbf{Uso no projeto do Grupo D} \\
 \midrule
 Sumo Robot Blackbook \citep{dede2020blackbook} & número ímpar de sensores na frente, com um central; borda lida pela saída analógica, com confirmação por tempo; recuo pela leitura dos sensores; rampa baixa e placas inclinadas; zigue-zague do Fan out \\
 Sumo Trap \citep{cros2026sumotrap} & validação do JGB37-520 e do VL53L0X na classe de 1\,kg; foco no tempo de reação, com leitura dos sensores e decisão em núcleos separados \\
@@ -183,15 +186,16 @@ A Tabela~\ref{tab:req} reúne os 37 requisitos, na versão revisada com o projet
 \footnotesize
 \setlength{\tabcolsep}{2.5pt}
 \renewcommand{\arraystretch}{1.1}
+\rowcolors{2}{white}{linhaclara}
 \begin{xltabular}{\textwidth}{I X F V V}
 \caption{Requisitos do robô de sumô autônomo do Grupo D.}\label{tab:req}\\
 \toprule
-\textbf{ID} & \textbf{Descrição} & \textbf{Fonte} & \textbf{Ver.} & \textbf{Ris.} \\
+\rowcolor{cabecalho} \textbf{ID} & \textbf{Descrição} & \textbf{Fonte} & \textbf{Ver.} & \textbf{Ris.} \\
 \midrule
 \endfirsthead
 \multicolumn{5}{c}{\tablename\ \thetable{} (continuação)}\\
 \toprule
-\textbf{ID} & \textbf{Descrição} & \textbf{Fonte} & \textbf{Ver.} & \textbf{Ris.} \\
+\rowcolor{cabecalho} \textbf{ID} & \textbf{Descrição} & \textbf{Fonte} & \textbf{Ver.} & \textbf{Ris.} \\
 \midrule
 \endhead
 \midrule
@@ -254,25 +258,35 @@ RRF08 & Dispor de carregador compatível com o pack 3S, bateria reserva e ferram
 
 A latência do \texttt{RP01} decorre da cinemática do robô. À rotação nominal de 319\,rpm do JGB37-520, com pneus de 3,2\,cm de diâmetro, a velocidade máxima teórica é de cerca de 53\,cm/s, o que corresponde a cerca de 1,1\,cm percorrido em 20\,ms, valor inferior à largura da faixa de borda. No firmware final, a borda é lida a cada volta do laço principal, de cerca de 1\,ms. Dos 37 requisitos, 12 são funcionais e 25 não funcionais, e 15 são de risco alto: as restrições de massa, de dimensões, de alimentação e de materiais, verificáveis por inspeção, e o comportamento diante da borda, da largada e da imobilidade, verificável apenas por teste no dojô.
 
-Os requisitos foram modelados em diagramas SysML, com o estereótipo \texttt{<<requirement>>} e os atributos de texto, identificador, fonte, tipo, método de verificação, risco e situação \citep{omg2019sysml}. A relação \texttt{<<trace>>} liga cada requisito a uma das nove fontes do diagrama: oito blocos com os itens 2, 3, 4, 5.1, 5.2, 6 a 8, 9 e 10 das regras e um bloco com as decisões registradas no Kanban. As Figuras~\ref{fig:req_funcionais} e~\ref{fig:req_nao_funcionais} apresentam os diagramas, e a Tabela~\ref{tab:rastreio} apresenta a cobertura das regras pelos requisitos. Os itens 1, 11 e 12 das regras não originam requisitos, porque o primeiro é introdutório e os outros dois tratam de acidentes com competidores e de objeções aos juízes.
+Os requisitos foram modelados em diagramas SysML, com o estereótipo \texttt{<<requirement>>} e os atributos de texto, identificador, fonte, método de verificação e risco \citep{omg2019sysml}. A relação \texttt{<<trace>>} liga cada requisito às fontes de onde ele vem: oito blocos com os itens 2, 3, 4, 5.1, 5.2, 6 a 8, 9 e 10 das regras, um bloco com as decisões registradas no Kanban e um bloco com a documentação dos componentes. Os diagramas foram refeitos com a redação atual da Tabela~\ref{tab:req}, em três vistas: os requisitos funcionais (Figura~\ref{fig:req_funcionais}), os de qualidade e de performance (Figura~\ref{fig:req_qp}) e os de ambiente, interface, recurso e físicos (Figura~\ref{fig:req_af}). A Tabela~\ref{tab:rastreio} apresenta a cobertura das regras pelos requisitos. Os itens 1, 11 e 12 das regras não originam requisitos, porque o primeiro é introdutório e os outros dois tratam de acidentes com competidores e de objeções aos juízes.
 
 \begin{landscape}
 \begin{figure}[p]
 \centering
-\caption{Diagrama de requisitos funcionais em SysML, com a indicação das fontes.}
+\caption{Diagrama de requisitos funcionais em SysML, com a relação de rastreabilidade até as fontes.}
 \label{fig:req_funcionais}
-\includegraphics[width=\linewidth,height=0.72\textwidth,keepaspectratio]{diagrama_requisitos_funcionais_corrigido.pdf}
-\fonte{Elaborado pelos autores (2026). Nos blocos RF04, RF05, RF06, RF10 e RF11, a redação atual é a da Tabela~\ref{tab:req}.}
+\includegraphics[width=\linewidth,height=0.74\textwidth,keepaspectratio]{requisitos_funcionais.pdf}
+\fonte{Elaborado pelos autores (2026).}
 \end{figure}
 \end{landscape}
 
 \begin{landscape}
 \begin{figure}[p]
 \centering
-\caption{Diagrama de requisitos não funcionais em SysML, com a indicação das fontes.}
-\label{fig:req_nao_funcionais}
-\includegraphics[width=\linewidth,height=0.72\textwidth,keepaspectratio]{diagrama_requisitos_nao_funcionais_corrigido.pdf}
-\fonte{Elaborado pelos autores (2026). Nos blocos RP02, RP04, RAI06, RAI07, RRF03, RRF05 e RRF06, a redação atual é a da Tabela~\ref{tab:req}.}
+\caption{Diagrama de requisitos de qualidade e de performance em SysML, com a relação de rastreabilidade até as fontes.}
+\label{fig:req_qp}
+\includegraphics[width=\linewidth,height=0.74\textwidth,keepaspectratio]{requisitos_qualidade_performance.pdf}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
+\end{landscape}
+
+\begin{landscape}
+\begin{figure}[p]
+\centering
+\caption{Diagrama de requisitos de ambiente, interface, recurso e físicos em SysML, com a relação de rastreabilidade até as fontes.}
+\label{fig:req_af}
+\includegraphics[width=\linewidth,height=0.74\textwidth,keepaspectratio]{requisitos_ambiente_fisicos.pdf}
+\fonte{Elaborado pelos autores (2026).}
 \end{figure}
 \end{landscape}
 
@@ -280,15 +294,16 @@ Os requisitos foram modelados em diagramas SysML, com o estereótipo \texttt{<<r
 \footnotesize
 \setlength{\tabcolsep}{4pt}
 \renewcommand{\arraystretch}{1.1}
+\rowcolors{2}{white}{linhaclara}
 \begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash}p{0.17\textwidth} X >{\raggedright\arraybackslash}p{0.225\textwidth}}
 \caption{Cobertura das Regras Oficiais de Sumô pelos requisitos.}\label{tab:rastreio}\\
 \toprule
-\textbf{Item} & \textbf{Conteúdo normativo} & \textbf{Requisitos} \\
+\rowcolor{cabecalho} \textbf{Item} & \textbf{Conteúdo normativo} & \textbf{Requisitos} \\
 \midrule
 \endfirsthead
 \multicolumn{3}{c}{\tablename\ \thetable{} (continuação)}\\
 \toprule
-\textbf{Item} & \textbf{Conteúdo normativo} & \textbf{Requisitos} \\
+\rowcolor{cabecalho} \textbf{Item} & \textbf{Conteúdo normativo} & \textbf{Requisitos} \\
 \midrule
 \endhead
 \midrule
@@ -311,26 +326,27 @@ Os requisitos foram modelados em diagramas SysML, com o estereótipo \texttt{<<r
 \medskip
 
 
-A gestão do projeto usou o método Kanban, que nasceu como subsistema do Sistema Toyota de Produção e foi adaptado ao trabalho do conhecimento como um método evolutivo de gestão do fluxo \citep{ohno1997sistema,anderson2010kanban}. Suas práticas são a visualização do fluxo, o limite do trabalho em progresso, a medição do fluxo, as políticas explícitas e a melhoria contínua \citep{anderson2010kanban}. O quadro da equipe, no Trello, teve quatro colunas (Backlog, Tarefas Não Iniciadas, Tarefas Iniciadas e Tarefas Concluídas) e 39 cartões em 13 de setembro de 2026, cada um com a frente de trabalho, a complexidade na sequência de Fibonacci e os responsáveis \citep{atlassian2026trello,grupod2026kanban}. A Figura~\ref{fig:kanban} apresenta o quadro nessa data.
+A gestão do projeto usou o método Kanban, que nasceu como subsistema do Sistema Toyota de Produção e foi adaptado ao trabalho do conhecimento como um método evolutivo de gestão do fluxo \citep{ohno1997sistema,anderson2010kanban}. Suas práticas são a visualização do fluxo, o limite do trabalho em progresso, a medição do fluxo, as políticas explícitas e a melhoria contínua \citep{anderson2010kanban}. O quadro da equipe, no Trello, teve quatro colunas (Backlog, Tarefas Não Iniciadas, Tarefas Iniciadas e Tarefas Concluídas) e 39 cartões, cada um com a frente de trabalho, a complexidade relativa na sequência de Fibonacci e os responsáveis \citep{atlassian2026trello,grupod2026kanban}. O quadro foi revisado nas reuniões semanais da equipe até meados de setembro.
+
+A partir de outubro, o acompanhamento passou para o repositório da equipe no GitHub, com o histórico de alterações, os ramos de desenvolvimento e as versões do firmware, do painel e do CAD, que somou 394 registros de alteração (\textit{commits}) entre 2 de outubro e 26 de novembro de 2026 \citep{grupod2026repositorio}. A Figura~\ref{fig:kanban} apresenta os 39 cartões do quadro agrupados pela situação no fim do projeto, com a cor da frente de trabalho, a complexidade e os responsáveis, e a Tabela~\ref{tab:kanban_situacao} resume a mesma situação por frente. A situação ``sem registro'' indica tarefa cujo resultado não ficou documentado no repositório, o que não significa que não tenha sido feita.
 
 \begin{figure}[H]
 \centering
-\caption{Quadro Kanban do projeto no Trello em 13 de setembro de 2026.}
+\caption{Situação final dos cartões do quadro Kanban do projeto.}
 \label{fig:kanban}
-\includegraphics[page=1,trim=0cm 0cm 20cm 0cm,clip,width=\linewidth,height=0.75\textheight,keepaspectratio]{trello-kanban.pdf}
-\fonte{Elaborado pelos autores (2026). Disponível em: \url{https://trello.com/b/gOB1PkuV/robo-sumo-grupo-d}.}
+\includegraphics[width=\linewidth,height=0.72\textheight,keepaspectratio]{kanban_final.pdf}
+\fonte{Elaborado pelos autores (2026), com os cartões do quadro disponível em \url{https://trello.com/b/gOB1PkuV/robo-sumo-grupo-d}.}
 \end{figure}
-
-A partir de outubro, o acompanhamento passou para o repositório da equipe no GitHub, com o histórico de alterações, os ramos de desenvolvimento e as versões do firmware, do painel e do CAD, que somou 394 registros de alteração (\textit{commits}) entre 2 de outubro e 26 de novembro de 2026 \citep{grupod2026repositorio}. A Tabela~\ref{tab:kanban_situacao} resume o desfecho dos 39 cartões do quadro no fim do projeto. A situação ``sem registro'' indica tarefa cujo resultado não ficou documentado no repositório, o que não significa que não tenha sido feita.
 
 \begin{table}[H]
 \centering
 \caption{Situação dos cartões do quadro Kanban no fim do projeto, por frente de trabalho.}
 \label{tab:kanban_situacao}
 \small
+\rowcolors{2}{white}{linhaclara}
 \begin{tabularx}{\textwidth}{X c c c c c}
 \toprule
-\textbf{Frente} & \textbf{Cartões} & \textbf{Concluídos} & \textbf{Com mudança} & \textbf{Parciais} & \textbf{Sem registro} \\
+\rowcolor{cabecalho} \textbf{Frente} & \textbf{Cartões} & \textbf{Concluídos} & \textbf{Com mudança} & \textbf{Parciais} & \textbf{Sem registro} \\
 \midrule
 Projeto mecânico & 13 & 8 & 1 & 2 & 2 \\
 Projeto elétrico & 9 & 5 & 2 & 0 & 2 \\
@@ -401,9 +417,10 @@ O mapa de software, na Figura~\ref{fig:mapa_software}, segue a ordem de execuç�
 \caption{Conceitos compartilhados entre os mapas conceituais.}
 \label{tab:compartilhados}
 \small
+\rowcolors{2}{white}{linhaclara}
 \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.19\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
 \toprule
-\textbf{Conceito} & \textbf{Mecânico} & \textbf{Elétrico/eletrônico} & \textbf{Software} \\
+\rowcolor{cabecalho} \textbf{Conceito} & \textbf{Mecânico} & \textbf{Elétrico/eletrônico} & \textbf{Software} \\
 \midrule
 Sensores VL53L0X e TCRT5000 & VL53L0X nos sete suportes do chassi e TCRT5000 na base & Detectam o oponente e a borda e enviam leituras ao ESP32 & Aquisição por I$^2$C, rastreador bayesiano e leitura analógica com limiares calibrados \\
 Bateria 3S & Sustentada pela tampa da frente & Fonte de potência protegida pelo BMS e ligada ao \textit{driver} & Sem representação direta \\
@@ -425,7 +442,7 @@ Uma máquina de estados representa o comportamento dinâmico de um sistema por m
 \end{equation}
 em que $\Sigma$ é o alfabeto de entrada, $Q$ é o conjunto finito de estados, $\delta: Q \times \Sigma \rightarrow Q$ é a função de transição, $q_0$ é o estado inicial e $F \subseteq Q$ é o conjunto de estados finais \citep{menezes2011linguagens,vieira2002}. A cada volta do laço de controle, de cerca de 1\,ms, o firmware monta um símbolo com as leituras tratadas e com os temporizadores e aplica $\delta$ uma vez. Cada estado tem um comportamento fixo nos motores, e a intensidade do giro e do avanço sai das leituras, como em uma máquina de Moore, em que o estado atual define a saída.
 
-O alfabeto $\Sigma$ é formado por 34 condições verdadeiras ou falsas e pela classe da borda, com cinco valores: nenhuma borda ($\beta_0$), só a frente no branco ($\beta_F$), só a traseira ($\beta_T$), um sensor da frente e o de trás do mesmo lado ($\beta_L$) e as demais combinações de frente e trás ($\beta_X$). O alfabeto é finito, com $|\Sigma| = 5 \cdot 2^{34}$ símbolos, parte dos quais nunca ocorre, como o oponente centrado sem o oponente visto. A Tabela~\ref{tab:alfabeto}, no Apêndice~\ref{ap:alfabeto}, define cada condição. O controle completo usa quinze estados:
+O alfabeto $\Sigma$ é formado por 34 condições verdadeiras ou falsas e pela classe da borda, com cinco valores: nenhuma borda ($\beta_0$), só a frente no branco ($\beta_F$), só a traseira ($\beta_T$), um sensor da frente e o de trás do mesmo lado ($\beta_L$) e as demais combinações de frente e trás ($\beta_X$). O alfabeto é finito, com $|\Sigma| = 5 \cdot 2^{34}$ símbolos, parte dos quais nunca ocorre, como o oponente centrado sem o oponente visto. A Tabela~\ref{tab:alfabeto}, no fim desta subseção, define cada condição. O controle completo usa quinze estados:
 \begin{equation}
 \begin{split}
  Q=\{&\mathrm{ESPERA},\mathrm{CONTAGEM},\mathrm{BUSCA},\mathrm{MIRA},\mathrm{ATAQUE},\mathrm{ATAQUE\_RE},\\
@@ -435,7 +452,7 @@ O alfabeto $\Sigma$ é formado por 34 condições verdadeiras ou falsas e pela c
 \end{equation}
 Os catorze primeiros são os estados do firmware. O estado DESLIGADO representa o robô com a chave geral desligada, sem programa em execução e com os motores parados.
 
-As regras de transição são avaliadas em ordem de prioridade, e a primeira regra verdadeira decide o próximo estado; sem regra verdadeira, o estado continua o mesmo, $\delta(q,\sigma)=q$. Como cada lista de regras tem ordem fixa e termina nessa regra, cada par $(q,\sigma)$ tem exatamente um sucessor, e $\delta$ é uma função total. Algumas regras valem em vários estados e vêm antes das demais: a condição \cn{desliga} leva qualquer estado a DESLIGADO; nos estados de luta, o botão de início ou o comando \cn{stop} levam à ESPERA; e a borda leva à manobra de fuga. A decisão com o oponente, $D(\sigma)$, escolhe ATAQUE\_RE com o oponente colado atrás, FLANCO quando a estratégia Flank permite o arco, ATAQUE com o oponente centrado e MIRA nos outros casos. O Apêndice~\ref{ap:delta} apresenta a função de transição completa de cada estratégia.
+As regras de transição são avaliadas em ordem de prioridade, e a primeira regra verdadeira decide o próximo estado; sem regra verdadeira, o estado continua o mesmo, $\delta(q,\sigma)=q$. Como cada lista de regras tem ordem fixa e termina nessa regra, cada par $(q,\sigma)$ tem exatamente um sucessor, e $\delta$ é uma função total. Algumas regras valem em vários estados e vêm antes das demais: a condição \cn{desliga} leva qualquer estado a DESLIGADO; nos estados de luta, o botão de início ou o comando \cn{stop} levam à ESPERA; e a borda leva à manobra de fuga. A decisão com o oponente, $D(\sigma)$, escolhe ATAQUE\_RE com o oponente colado atrás, FLANCO quando a estratégia Flank permite o arco, ATAQUE com o oponente centrado e MIRA nos outros casos. As Tabelas~\ref{tab:delta_rush}, \ref{tab:delta_flank} e~\ref{tab:delta_fanout}, no fim desta subseção, apresentam a função de transição completa de cada estratégia, e a Tabela~\ref{tab:delta_rastreio} reúne as regras que o rastreio acrescenta às três.
 
 O estado inicial é $q_0 = \mathrm{ESPERA}$, ocupado logo depois de o robô ser ligado, com os motores desativados. O conjunto de estados finais é $F = \{\mathrm{DESLIGADO}\}$: cada execução começa em ESPERA e termina quando a chave geral corta a alimentação, e nenhuma transição sai de DESLIGADO. O retorno à ESPERA, pelo botão de início apertado por pelo menos 80\,ms ou pelo comando \cn{stop}, encerra apenas a luta. Nenhuma condição de borda, de tempo ou de sensor leva à ESPERA: o robô nunca para sozinho.
 
@@ -446,9 +463,10 @@ As três primeiras vias da chave DIP escolhem a estratégia, e a quarta liga o r
 \caption{Combinações da chave DIP.}
 \label{tab:chave_dip}
 \small
+\rowcolors{2}{white}{linhaclara}
 \begin{tabular}{cllll}
 \toprule
-\textbf{Vias 1234} & \textbf{Estratégia} & \textbf{Perfil do oponente} & \textbf{Ataque} \\
+\rowcolor{cabecalho} \textbf{Vias 1234} & \textbf{Estratégia} & \textbf{Perfil do oponente} & \textbf{Ataque} \\
 \midrule
 0000 & Rush & escuro & direto \\
 1000 & Rush & claro & direto \\
@@ -531,6 +549,325 @@ O rastreio, ligado pela quarta via da chave, troca o avanço às cegas do ataque
 \includegraphics[width=\textwidth,height=0.5\textheight,keepaspectratio]{diagrama_rastreio.pdf}
 \fonte{Elaborado pelos autores (2026).}
 \end{figure}
+
+As tabelas a seguir completam a definição formal das máquinas. A Tabela~\ref{tab:alfabeto} define as condições que formam os símbolos do alfabeto de entrada, com os ângulos medidos a partir da frente do robô e as distâncias, do sensor até a face do oponente. As Tabelas~\ref{tab:delta_rush}, \ref{tab:delta_flank} e~\ref{tab:delta_fanout} apresentam as funções de transição, com as regras globais antes das regras de cada estado, em ordem de prioridade, e a Tabela~\ref{tab:delta_rastreio} apresenta as regras do rastreio.
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.1}
+\rowcolors{2}{white}{linhaclara}
+\begin{xltabular}{\textwidth}{>{\ttfamily}l X}
+\caption{Condições que formam os símbolos do alfabeto de entrada.}
+\label{tab:alfabeto}\\
+\toprule
+\rowcolor{cabecalho} \normalfont\textbf{Condição} & \textbf{Verdadeira quando} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{cabecalho} \normalfont\textbf{Condição} & \textbf{Verdadeira quando} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+desliga & a chave geral (KCD1) corta a alimentação da lógica do robô \\
+bot & o botão de início foi apertado (aperto filtrado em 20\,ms na ESPERA e em 80\,ms na CONTAGEM e nos estados de luta) \\
+stop & chegou o comando \cn{stop}, pelo cabo USB ou pelo painel \\
+go & chegou o comando \cn{go} ou a partida automática do modo autônomo \\
+tempo & o tempo do estado acabou: 5\,s na CONTAGEM, 250\,ms na DESTRAVA, 3\,s no total do giro e da varredura da abertura do Flank, 1,5\,s no arco do Flank no meio da luta, 9\,s no LEQUE sem oponente seguido e 15\,s com ele, 0,9\,s no GIRO\_BORDA, 0,7\,s na saída para dentro do AVANCO\_BORDA e 8\,s na \cn{procura} da largada do Rush \\
+borda & classe da borda confirmada: $\beta_0$ nenhuma; $\beta_F$ só sensores da frente no branco; $\beta_T$ só os de trás; $\beta_L$ um sensor da frente e o de trás do mesmo lado; $\beta_X$ frente e trás em qualquer outra combinação \\
+fim & a manobra de fuga acabou: no RECUO, frente fora do branco há 10\,ms e ré mínima feita (6\,cm ou 0,4\,s); no AVANCO\_BORDA e na SAIDA\_LATERAL, traseira ou lado fora do branco há 10\,ms; no GIRO\_BORDA, giro até o ângulo alvo; na saída para dentro, avanço de 15\,cm; no LEQUE, depois de \cn{chegou}, giro parado até o oponente \\
+visto & o rastreador confirma o oponente \\
+centro & o sensor central da frente vê o oponente a até $7^\circ$ da frente \\
+atras & o oponente está colado atrás: a até $35^\circ$ do eixo traseiro, com o centro dele a até 26\,cm do eixo das rodas, ou a até $50^\circ$, com o centro a até 20\,cm e os dois sensores traseiros (TE e TD) vendo o oponente; no primeiro segundo da luta, a condição fica falsa \\
+caixa & o oponente sumiu dos sensores há até 0,5\,s e a posição estimada dele continua no mapa do rastreador \\
+contato & o oponente está encostado na frente (leitura de até 6\,cm, a até $30^\circ$ da frente), agora ou há até 0,4\,s \\
+empurra & houve contato ou sensor colado na frente há até 1,5\,s \\
+aberto & no ataque, fora do empurrão e sem contato, o oponente aparece a mais de $13^\circ$ do centro por 80\,ms seguidos ou a mais de $35^\circ$; durante o empurrão (\cn{empurra}), só a mais de $60^\circ$ e a mais de 12\,cm, e nunca com \cn{contato} \\
+segura & no ataque, o oponente foi visto a até $13^\circ$ da frente, ou em contato, há até 250\,ms \\
+flanco & na estratégia Flank, o oponente está pronto para o arco: visto a mais de 24\,cm, a até $60^\circ$ da frente, sem investida, 4\,s depois do último contato, 2\,s depois do último arco, depois do primeiro contato da luta e, com a localização confiável, 22\,cm livres até a borda de um dos lados \\
+leque & a estratégia Fan out foi escolhida pela chave DIP no início da luta \\
+fecha & hora de encerrar a aproximação: no arco do FLANCO, oponente a até 18\,cm, a $75^\circ$ ou mais da frente, ou investida; no LEQUE, fora do giro até o oponente, os oito trechos concluídos ou 75\,cm percorridos à frente da largada sem oponente seguido, 24 trechos com ele ou o oponente seguido sumido há 1,5\,s depois de oito trechos e, numa reta, a borda a menos de 18\,cm na frente \\
+adiante & o oponente visto na metade da frente da linha de largada, a até $90^\circ$ dela; no LEQUE, a linha é a de referência do zigue-zague, que aponta para o oponente seguido, e o oponente precisa estar visto sem interrupção há 60\,ms; vale no LEQUE e na \cn{procura} do Rush; leitura de trás não conta \\
+chegou & no LEQUE, com \cn{adiante}, o oponente está a até 15\,cm há 40\,ms \\
+preso & na MIRA ou no RASTREIO, com o oponente visto a mais de $40^\circ$, o giro estimado passou de $90^\circ$ em 0,6\,s e o ângulo do oponente melhorou menos de $15^\circ$ \\
+manobra & a manobra do empurrão travado (recua) acabou \\
+largada & a luta começou há menos de 1\,s; nesse intervalo, \cn{atras} fica falsa e a DESTRAVA só avança \\
+saiu & no ATAQUE\_RE, o oponente aparece $15^\circ$ além da tolerância de \cn{atras} ou com o centro a mais de 34\,cm do eixo das rodas \\
+arrancada & a arrancada do Rush, desligada na configuração de fábrica desde 10/11, está em curso: começa no fim da CONTAGEM e acaba com \cn{contato}, \cn{confirmado}, 2\,s de arrancada ou a borda; com a arrancada ligada, ela vale no lugar da \cn{procura} \\
+confirmado & o rastreador confirma o oponente sem interrupção há pelo menos 250\,ms, em qualquer sensor \\
+procura & a largada do Rush está em curso: do fim da CONTAGEM até o primeiro oponente visto na frente, o contato, 8\,s ou a borda \\
+alinhado & na abertura do Flank, depois do freio na faixa ou da reta sem achar a faixa, o oponente visto está a até $8^\circ$ da frente \\
+varrido & na abertura do Flank, a varredura de $60^\circ$ para cada lado acabou sem o oponente visto \\
+livre & os sensores da frente não medem nada no alcance há pelo menos 90\,ms \\
+rastreio & o rastreio está ligado: quarta via da chave DIP ligada, ou comando \cn{rastreio 1}, com a escolha travada no comando de início \\
+perto & o oponente visto está a até 25\,cm \\
+vindo & o oponente vem na direção do robô a 15\,cm/s ou mais \\
+travou & no RASTREIO, depois do contrapulso: o oponente a até $12^\circ$ da frente com \cn{perto}, com \cn{vindo} ou nos primeiros 0,4\,s da luta; a até $6^\circ$ com o rumo dele no dojô parado dentro de $6^\circ$ por 250\,ms; ou a até $6^\circ$ depois de 4\,s no RASTREIO \\
+desviou & no ATAQUE, com \cn{rastreio}, sem \cn{contato}, sem \cn{empurra}, sem sensor colado na frente, sem \cn{vindo} e com a última medida do oponente a mais de 25\,cm: o oponente a mais de $12^\circ$ da frente por 50\,ms, ou sumido \\
+\end{xltabular}
+\fonte{Elaborado pelos autores (2026).}
+\endgroup
+\medskip
+
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.1}
+\rowcolors{2}{white}{linhaclara}
+\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash}p{3.3cm} X >{\raggedright\arraybackslash}p{3.6cm}}
+\caption{Função de transição $\delta_R$ da estratégia Rush.}
+\label{tab:delta_rush}\\
+\toprule
+\rowcolor{cabecalho} \textbf{Estado atual} & \textbf{Condição} & \textbf{Próximo estado} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{cabecalho} \textbf{Estado atual} & \textbf{Condição} & \textbf{Próximo estado} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\footnotesize Continua na próxima página.}\\
+\endfoot
+\bottomrule
+\multicolumn{3}{p{\dimexpr\textwidth-2\tabcolsep}}{\footnotesize \textsuperscript{a} A regra da borda não vale no RECUO, na SAIDA\_LATERAL, no AVANCO\_BORDA com a traseira no branco (na saída para dentro ela vale), no GIRO\_BORDA com frente e trás no branco ($\beta_L$ ou $\beta_X$) e na borda de trás durante a manobra recua, porque esses estados e essa manobra já tratam a borda. Sem regra verdadeira, o estado continua o mesmo. $D(\sigma)$: ATAQUE\_RE com \cn{atras}, ATAQUE com \cn{centro} e MIRA nos outros casos. Com \cn{rastreio}, o próximo estado de cada regra é $R$ do estado escrito, e valem também as regras da Tabela~\ref{tab:delta_rastreio}.}\\
+\endlastfoot
+\multicolumn{3}{l}{\textit{Regras globais, avaliadas antes das regras de cada estado}}\\
+Qualquer estado & \cn{desliga} & DESLIGADO \\
+Estados de luta & \cn{bot} $\lor$ \cn{stop} & ESPERA \\
+& \cn{go}, com o modo autônomo ligado & CONTAGEM \\
+Estados de luta fora da fuga\textsuperscript{a} & \cn{borda} $=\beta_L$ & SAIDA\_LATERAL \\
+ & \cn{borda} $=\beta_X$ & GIRO\_BORDA \\
+ & \cn{borda} $=\beta_F$ & RECUO \\
+ & \cn{borda} $=\beta_T$ & AVANCO\_BORDA \\
+\midrule
+\multicolumn{3}{l}{\textit{Regras de cada estado, em ordem de prioridade}}\\
+ESPERA & \cn{bot} $\lor$ \cn{go} & CONTAGEM \\
+CONTAGEM & \cn{bot} $\lor$ \cn{stop} & ESPERA \\
+ & \cn{go} & CONTAGEM, com os 5\,s recomeçando \\
+ & \cn{tempo} & BUSCA, com \cn{procura} \\
+BUSCA, com \cn{procura} & \cn{contato} $\lor$ (\cn{adiante} $\land$ \cn{centro}) & ATAQUE \\
+& \cn{adiante} & MIRA \\
+BUSCA, sem \cn{procura} & \cn{visto} $\lor$ \cn{atras} & $D(\sigma)$ \\
+MIRA & \cn{preso} & DESTRAVA \\
+& $\lnot$\cn{visto} $\land$ \cn{contato} & ATAQUE \\
+& $\lnot$\cn{visto} & BUSCA \\
+& \cn{atras} & ATAQUE\_RE \\
+& \cn{centro} & ATAQUE \\
+ATAQUE & \cn{manobra} $\land$ \cn{visto} & $D(\sigma)$ \\
+ & \cn{manobra} & BUSCA \\
+ & \cn{empurra} $\land$ $\lnot$\cn{visto} $\land$ \cn{livre} & RECUO (com \cn{largada}, BUSCA) \\
+ & $\lnot$\cn{visto} $\land$ $\lnot$\cn{contato} $\land$ $\lnot$\cn{empurra} $\land$ $\lnot$\cn{segura} & BUSCA \\
+ & \cn{aberto} & MIRA \\
+ATAQUE\_RE & $\lnot$\cn{visto} $\land$ \cn{atras} falsa há mais de 0,4\,s & BUSCA \\
+& \cn{visto} $\land$ \cn{saiu} & MIRA \\
+DESTRAVA & \cn{tempo} $\land$ \cn{visto} & $D(\sigma)$ \\
+ & \cn{tempo} & BUSCA \\
+RECUO & traseira no branco & GIRO\_BORDA \\
+& \cn{atras} $\land$ frente fora do branco há 10\,ms & ATAQUE\_RE \\
+& \cn{fim} & GIRO\_BORDA \\
+AVANCO\_BORDA, com a traseira no branco & frente no branco & GIRO\_BORDA \\
+ & \cn{fim} & AVANCO\_BORDA, saída para dentro \\
+AVANCO\_BORDA, saída para dentro & \cn{visto} & $D(\sigma)$ \\
+& \cn{contato} & ATAQUE \\
+& \cn{fim} $\lor$ \cn{tempo} & BUSCA \\
+SAIDA\_LATERAL & \cn{fim} & GIRO\_BORDA \\
+ & frente no branco com o lado limpo & RECUO \\
+GIRO\_BORDA & \cn{visto} & $D(\sigma)$ \\
+& \cn{fim} $\lor$ \cn{tempo} & AVANCO\_BORDA, saída para dentro \\
+DESLIGADO & qualquer símbolo & DESLIGADO \\
+\end{xltabular}
+\fonte{Elaborado pelos autores (2026).}
+\endgroup
+\medskip
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.1}
+\rowcolors{2}{white}{linhaclara}
+\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash}p{3.3cm} X >{\raggedright\arraybackslash}p{3.6cm}}
+\caption{Função de transição $\delta_F$ da estratégia Flank.}
+\label{tab:delta_flank}\\
+\toprule
+\rowcolor{cabecalho} \textbf{Estado atual} & \textbf{Condição} & \textbf{Próximo estado} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{cabecalho} \textbf{Estado atual} & \textbf{Condição} & \textbf{Próximo estado} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\footnotesize Continua na próxima página.}\\
+\endfoot
+\bottomrule
+\multicolumn{3}{p{\dimexpr\textwidth-2\tabcolsep}}{\footnotesize \textsuperscript{a} A regra da borda não vale no RECUO, na SAIDA\_LATERAL, no AVANCO\_BORDA com a traseira no branco (na saída para dentro ela vale), no GIRO\_BORDA com frente e trás no branco ($\beta_L$ ou $\beta_X$) e na borda de trás durante a manobra recua, porque esses estados e essa manobra já tratam a borda; na abertura do Flank, também não vale a borda só da frente durante a curva, a reta e o freio, porque ali a faixa marca o fim da reta. Sem regra verdadeira, o estado continua o mesmo. $D(\sigma)$: ATAQUE\_RE com \cn{atras}, FLANCO com \cn{flanco}, ATAQUE com \cn{centro} e MIRA nos outros casos. Com \cn{rastreio}, o próximo estado de cada regra é $R$ do estado escrito, e valem também as regras da Tabela~\ref{tab:delta_rastreio}.}\\
+\endlastfoot
+\multicolumn{3}{l}{\textit{Regras globais, avaliadas antes das regras de cada estado}}\\
+Qualquer estado & \cn{desliga} & DESLIGADO \\
+Estados de luta & \cn{bot} $\lor$ \cn{stop} & ESPERA \\
+& \cn{go}, com o modo autônomo ligado & CONTAGEM \\
+Estados de luta fora da fuga\textsuperscript{a} & \cn{borda} $=\beta_L$ & SAIDA\_LATERAL \\
+ & \cn{borda} $=\beta_X$ & GIRO\_BORDA \\
+ & \cn{borda} $=\beta_F$ & RECUO \\
+ & \cn{borda} $=\beta_T$ & AVANCO\_BORDA \\
+\midrule
+\multicolumn{3}{l}{\textit{Regras de cada estado, em ordem de prioridade}}\\
+ESPERA & \cn{bot} $\lor$ \cn{go} & CONTAGEM \\
+CONTAGEM & \cn{bot} $\lor$ \cn{stop} & ESPERA \\
+ & \cn{go} & CONTAGEM, com os 5\,s recomeçando \\
+ & \cn{tempo} & FLANCO, abertura até a linha \\
+BUSCA & \cn{visto} $\lor$ \cn{atras} & $D(\sigma)$ \\
+MIRA & \cn{preso} & DESTRAVA \\
+ & $\lnot$\cn{visto} $\land$ \cn{contato} & ATAQUE \\
+ & $\lnot$\cn{visto} & BUSCA \\
+ & \cn{atras} & ATAQUE\_RE \\
+ & \cn{flanco} & FLANCO \\
+ & \cn{centro} & ATAQUE \\
+FLANCO, abertura até a linha & \cn{contato}, fora do freio & ATAQUE \\
+& \cn{alinhado} & ATAQUE \\
+& \cn{tempo} $\land$ \cn{visto} & MIRA \\
+& \cn{varrido} $\lor$ \cn{tempo} & GIRO\_BORDA, com a frente de volta para o centro (AVANCO\_BORDA, saída para dentro, com a frente já a até $15^\circ$ do centro) \\
+FLANCO, arco no meio da luta & $\lnot$\cn{visto} $\land$ $\lnot$\cn{caixa} & BUSCA \\
+ & $(\cn{fecha} \lor \cn{tempo}) \land \cn{centro}$ & ATAQUE \\
+ & \cn{fecha} $\lor$ \cn{tempo} & MIRA \\
+ATAQUE & \cn{manobra} $\land$ \cn{visto} & $D(\sigma)$ \\
+& \cn{manobra} & BUSCA \\
+& \cn{empurra} $\land$ $\lnot$\cn{visto} $\land$ \cn{livre} & RECUO (com \cn{largada}, BUSCA) \\
+& $\lnot$\cn{visto} $\land$ $\lnot$\cn{contato} $\land$ $\lnot$\cn{empurra} $\land$ $\lnot$\cn{segura} & BUSCA \\
+& \cn{aberto} & MIRA \\
+ATAQUE\_RE & $\lnot$\cn{visto} $\land$ \cn{atras} falsa há mais de 0,4\,s & BUSCA \\
+ & \cn{visto} $\land$ \cn{saiu} & MIRA \\
+DESTRAVA & \cn{tempo} $\land$ \cn{visto} & $D(\sigma)$ \\
+& \cn{tempo} & BUSCA \\
+RECUO & traseira no branco & GIRO\_BORDA \\
+ & \cn{atras} $\land$ frente fora do branco há 10\,ms & ATAQUE\_RE \\
+ & \cn{fim} & GIRO\_BORDA \\
+AVANCO\_BORDA, com a traseira no branco & frente no branco & GIRO\_BORDA \\
+& \cn{fim} & AVANCO\_BORDA, saída para dentro \\
+AVANCO\_BORDA, saída para dentro & \cn{visto} & $D(\sigma)$ \\
+ & \cn{contato} & ATAQUE \\
+ & \cn{fim} $\lor$ \cn{tempo} & BUSCA \\
+SAIDA\_LATERAL & \cn{fim} & GIRO\_BORDA \\
+& frente no branco com o lado limpo & RECUO \\
+GIRO\_BORDA & \cn{visto} & $D(\sigma)$ \\
+ & \cn{fim} $\lor$ \cn{tempo} & AVANCO\_BORDA, saída para dentro \\
+DESLIGADO & qualquer símbolo & DESLIGADO \\
+\end{xltabular}
+\fonte{Elaborado pelos autores (2026).}
+\endgroup
+\medskip
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.1}
+\rowcolors{2}{white}{linhaclara}
+\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash}p{3.3cm} X >{\raggedright\arraybackslash}p{3.6cm}}
+\caption{Função de transição $\delta_Z$ da estratégia Fan out.}
+\label{tab:delta_fanout}\\
+\toprule
+\rowcolor{cabecalho} \textbf{Estado atual} & \textbf{Condição} & \textbf{Próximo estado} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{cabecalho} \textbf{Estado atual} & \textbf{Condição} & \textbf{Próximo estado} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\footnotesize Continua na próxima página.}\\
+\endfoot
+\bottomrule
+\multicolumn{3}{p{\dimexpr\textwidth-2\tabcolsep}}{\footnotesize \textsuperscript{a} A regra da borda não vale no RECUO, na SAIDA\_LATERAL, no AVANCO\_BORDA com a traseira no branco (na saída para dentro ela vale), no GIRO\_BORDA com frente e trás no branco ($\beta_L$ ou $\beta_X$) e na borda de trás durante a manobra recua, porque esses estados e essa manobra já tratam a borda; no LEQUE, a leitura de trás não conta, e não há saída para ATAQUE\_RE. Sem regra verdadeira, o estado continua o mesmo. $D(\sigma)$: ATAQUE\_RE com \cn{atras}, ATAQUE com \cn{centro} e MIRA nos outros casos. Com \cn{rastreio}, o próximo estado de cada regra é $R$ do estado escrito, e valem também as regras da Tabela~\ref{tab:delta_rastreio}.}\\
+\endlastfoot
+\multicolumn{3}{l}{\textit{Regras globais, avaliadas antes das regras de cada estado}}\\
+Qualquer estado & \cn{desliga} & DESLIGADO \\
+Estados de luta & \cn{bot} $\lor$ \cn{stop} & ESPERA \\
+& \cn{go}, com o modo autônomo ligado & CONTAGEM \\
+Estados de luta fora da fuga\textsuperscript{a} & \cn{borda} $=\beta_L$ & SAIDA\_LATERAL \\
+ & \cn{borda} $=\beta_X$ & GIRO\_BORDA \\
+ & \cn{borda} $=\beta_F$ & RECUO \\
+ & \cn{borda} $=\beta_T$ & AVANCO\_BORDA \\
+\midrule
+\multicolumn{3}{l}{\textit{Regras de cada estado, em ordem de prioridade}}\\
+ESPERA & \cn{bot} $\lor$ \cn{go} & CONTAGEM \\
+CONTAGEM & \cn{bot} $\lor$ \cn{stop} & ESPERA \\
+ & \cn{go} & CONTAGEM, com os 5\,s recomeçando \\
+ & \cn{tempo} $\land$ \cn{leque} & LEQUE, zigue-zague da largada \\
+BUSCA & \cn{visto} $\lor$ \cn{atras} & $D(\sigma)$ \\
+MIRA & \cn{preso} & DESTRAVA \\
+ & $\lnot$\cn{visto} $\land$ \cn{contato} & ATAQUE \\
+ & $\lnot$\cn{visto} & BUSCA \\
+ & \cn{atras} & ATAQUE\_RE \\
+ & \cn{centro} & ATAQUE \\
+LEQUE & \cn{contato} $\lor$ sensor colado na frente $\lor$ medida de sensor a até 8\,cm, a até $30^\circ$ da frente & ATAQUE \\
+& \cn{chegou} $\land$ \cn{centro} & ATAQUE \\
+& \cn{chegou} & LEQUE, freio e giro parado até o oponente \\
+& \cn{fim}, depois de \cn{chegou} & ATAQUE \\
+& $(\cn{fecha} \lor \cn{tempo}) \land \cn{adiante} \land \cn{centro}$ & ATAQUE \\
+& $(\cn{fecha} \lor \cn{tempo}) \land \cn{adiante}$ & MIRA \\
+& \cn{fecha} $\lor$ \cn{tempo} & BUSCA \\
+ATAQUE & \cn{manobra} $\land$ \cn{visto} & $D(\sigma)$ \\
+ & \cn{manobra} & BUSCA \\
+ & \cn{empurra} $\land$ $\lnot$\cn{visto} $\land$ \cn{livre} & RECUO (com \cn{largada}, BUSCA) \\
+ & $\lnot$\cn{visto} $\land$ $\lnot$\cn{contato} $\land$ $\lnot$\cn{empurra} $\land$ $\lnot$\cn{segura} & BUSCA \\
+ & \cn{aberto} & MIRA \\
+ATAQUE\_RE & $\lnot$\cn{visto} $\land$ \cn{atras} falsa há mais de 0,4\,s & BUSCA \\
+& \cn{visto} $\land$ \cn{saiu} & MIRA \\
+DESTRAVA & \cn{tempo} $\land$ \cn{visto} & $D(\sigma)$ \\
+ & \cn{tempo} & BUSCA \\
+RECUO & traseira no branco & GIRO\_BORDA \\
+& \cn{atras} $\land$ frente fora do branco há 10\,ms & ATAQUE\_RE \\
+& \cn{fim} & GIRO\_BORDA \\
+AVANCO\_BORDA, com a traseira no branco & frente no branco & GIRO\_BORDA \\
+ & \cn{fim} & AVANCO\_BORDA, saída para dentro \\
+AVANCO\_BORDA, saída para dentro & \cn{visto} & $D(\sigma)$ \\
+& \cn{contato} & ATAQUE \\
+& \cn{fim} $\lor$ \cn{tempo} & BUSCA \\
+SAIDA\_LATERAL & \cn{fim} & GIRO\_BORDA \\
+ & frente no branco com o lado limpo & RECUO \\
+GIRO\_BORDA & \cn{visto} & $D(\sigma)$ \\
+& \cn{fim} $\lor$ \cn{tempo} & AVANCO\_BORDA, saída para dentro \\
+DESLIGADO & qualquer símbolo & DESLIGADO \\
+\end{xltabular}
+\fonte{Elaborado pelos autores (2026).}
+\endgroup
+\medskip
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.1}
+\rowcolors{2}{white}{linhaclara}
+\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash}p{3.3cm} X >{\raggedright\arraybackslash}p{3.6cm}}
+\caption{Regras de transição acrescentadas pelo rastreio às três estratégias.}
+\label{tab:delta_rastreio}\\
+\toprule
+\rowcolor{cabecalho} \textbf{Estado atual} & \textbf{Condição} & \textbf{Próximo estado} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{cabecalho} \textbf{Estado atual} & \textbf{Condição} & \textbf{Próximo estado} \\
+\midrule
+\endhead
+\bottomrule
+\multicolumn{3}{p{\dimexpr\textwidth-2\tabcolsep}}{\footnotesize As regras globais das Tabelas~\ref{tab:delta_rush}, \ref{tab:delta_flank} e~\ref{tab:delta_fanout} valem antes destas, inclusive a da borda. A regra \cn{flanco} só existe na estratégia Flank.}\\
+\endlastfoot
+ATAQUE, com \cn{rastreio} & \cn{desviou}, antes das demais regras do ATAQUE & RASTREIO, com contrapulso \\
+RASTREIO & \cn{preso} & DESTRAVA \\
+& \cn{contato} $\lor$ sensor colado na frente & ATAQUE \\
+& \cn{atras} & ATAQUE\_RE \\
+& $\lnot$\cn{visto} $\land$ $\lnot$\cn{caixa} & BUSCA \\
+& $\lnot$\cn{visto} & RASTREIO, com giro parado para a posição do mapa \\
+& \cn{flanco} & FLANCO \\
+& \cn{travou} & ATAQUE \\
+\end{xltabular}
+\fonte{Elaborado pelos autores (2026).}
+\endgroup
+\medskip
+
+
 
 % =============================================================================
 \section{Projetos de Engenharia}
@@ -615,9 +952,10 @@ A Tabela~\ref{tab:pecas_finais} relaciona as 17 peças impressas do modelo final
 \caption{Peças impressas do modelo final.}
 \label{tab:pecas_finais}
 \footnotesize
+\rowcolors{2}{white}{linhaclara}
 \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X >{\centering\arraybackslash}p{0.05\textwidth} >{\raggedright\arraybackslash}p{0.17\textwidth} >{\centering\arraybackslash}p{0.21\textwidth} >{\centering\arraybackslash}p{0.13\textwidth}}
 \toprule
-\textbf{Peça} & \textbf{Qtd.} & \textbf{Origem} & \textbf{C $\times$ L $\times$ A (cm)} & \textbf{Volume (cm\textsuperscript{3})} \\
+\rowcolor{cabecalho} \textbf{Peça} & \textbf{Qtd.} & \textbf{Origem} & \textbf{C $\times$ L $\times$ A (cm)} & \textbf{Volume (cm\textsuperscript{3})} \\
 \midrule
 Base & 1 & LAB3-B & 14,90 $\times$ 14,90 $\times$ 1,00 & 89,81 \\
 Placa da rampa (direita e esquerda) & 2 & LAB3-B & 5,05 $\times$ 7,45 $\times$ 4,75 & 7,04 \\
@@ -639,9 +977,10 @@ A Tabela~\ref{tab:massa} apresenta o balanço de massa estimado do robô complet
 \caption{Balanço de massa estimado do robô.}
 \label{tab:massa}
 \scriptsize
+\rowcolors{2}{white}{linhaclara}
 \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X >{\centering\arraybackslash}p{0.06\textwidth} >{\centering\arraybackslash}p{0.12\textwidth} >{\centering\arraybackslash}p{0.11\textwidth} >{\raggedright\arraybackslash}p{0.20\textwidth}}
 \toprule
-\textbf{Componente} & \textbf{Qtd.} & \textbf{Massa unitária (g)} & \textbf{Massa total (g)} & \textbf{Origem do valor} \\
+\rowcolor{cabecalho} \textbf{Componente} & \textbf{Qtd.} & \textbf{Massa unitária (g)} & \textbf{Massa total (g)} & \textbf{Origem do valor} \\
 \midrule
 \multicolumn{5}{l}{\textit{Subsistema mecânico}} \\
 Peças impressas em PLA (versão de 18/10) & 20 &  & 165,8 & Fatiador \\
@@ -687,9 +1026,10 @@ O subsistema elétrico/eletrônico fornece energia aos componentes, percebe o op
 \caption{Componentes elétricos e eletrônicos do robô montado.}
 \label{tab:componentes}
 \small
+\rowcolors{2}{white}{linhaclara}
 \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.36\textwidth} >{\centering\arraybackslash}p{0.07\textwidth} X}
 \toprule
-\textbf{Componente} & \textbf{Qtd.} & \textbf{Uso no projeto} \\
+\rowcolor{cabecalho} \textbf{Componente} & \textbf{Qtd.} & \textbf{Uso no projeto} \\
 \midrule
 ESP32 DevKit V1 (ESP32-WROOM-32D, 30 pinos) & 1 & controle, com dois núcleos e conversor analógico-digital \\
 Placa extensora do ESP32 de 30 pinos & 1 & recebe o ESP32 e oferece um trio S, V e G por GPIO, no lugar da protoboard \\
@@ -724,9 +1064,10 @@ A ponte H HW-956 é de canal duplo, com transistores MOSFET, alimentação de 3\
 \caption{Distribuição final dos pinos do ESP32.}
 \label{tab:pinagem}
 \small
+\rowcolors{2}{white}{linhaclara}
 \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.36\textwidth} X}
 \toprule
-\textbf{Função} & \textbf{GPIO} \\
+\rowcolor{cabecalho} \textbf{Função} & \textbf{GPIO} \\
 \midrule
 Barramento I$^2$C dos VL53L0X (SDA e SCL) & 21 e 22 \\
 XSHUT dos VL53L0X LE, FE, FC, FD, LD, TE e TD & 17, 23, 19, 18, 5, 16 e 4 (endereços 0x30 a 0x36) \\
@@ -740,22 +1081,22 @@ Botão de início & 2 (outro terminal nos 3,3\,V) \\
 \fonte{Elaborado pelos autores (2026).}
 \end{table}
 
-As Figuras~\ref{fig:esquematico} e~\ref{fig:protoboard} apresentam o esquema elétrico e a representação das conexões feitos no Fritzing na entrega de 11/10/2026. A montagem final difere desses desenhos em cinco pontos, e a Tabela~\ref{tab:pinagem} vale como referência: os sensores de borda usam a saída A0, e não a D0; a chave DIP fica nos GPIO 12, 14, 32 e 15, com o comum nos 3,3\,V; o botão fica entre o GPIO 2 e os 3,3\,V; a ponte H é a HW-956, e não a L298N; e o ESP32 fica na placa extensora, sem protoboard.
+Os desenhos do Fritzing da entrega de 11/10/2026 deixaram de representar a montagem em cinco pontos: os sensores de borda usavam a saída D0, a chave DIP ficava em outros pinos com o comum no terra, o botão ia ao terra, a ponte H aparecia como L298N e o ESP32 ficava numa protoboard. Por isso, os diagramas elétricos foram refeitos a partir da pinagem do firmware, conferida no arquivo de configuração \texttt{config.h} e na tabela de ligações do repositório \citep{grupod2026repositorio}. A Figura~\ref{fig:eletrico_alim} apresenta os dois circuitos de alimentação, com o terra comum, e a Figura~\ref{fig:eletrico_sinais} apresenta a ligação de cada pino do ESP32, na ordem física dos pinos da placa.
 
 \begin{figure}[H]
 \centering
-\caption{Esquema elétrico do robô de sumô, na versão de 11/10/2026.}
-\label{fig:esquematico}
-\includegraphics[width=\textwidth]{SUMO_Esquematico.pdf}
-\fonte{Elaborado pelos autores (2026). As ligações finais estão na Tabela~\ref{tab:pinagem}.}
+\caption{Diagrama de alimentação do robô, com o circuito de potência, o circuito lógico e o terra comum.}
+\label{fig:eletrico_alim}
+\includegraphics[width=\textwidth]{eletrico_alimentacao.pdf}
+\fonte{Elaborado pelos autores (2026).}
 \end{figure}
 
 \begin{figure}[H]
 \centering
-\caption{Representação das conexões do subsistema elétrico/eletrônico, na versão de 11/10/2026.}
-\label{fig:protoboard}
-\includegraphics[width=\textwidth]{SUMO_bb.pdf}
-\fonte{Elaborado pelos autores (2026). A montagem final dispensa a protoboard.}
+\caption{Diagrama de ligações de sinal ao ESP32 DevKit V1 na placa extensora.}
+\label{fig:eletrico_sinais}
+\includegraphics[width=\textwidth]{eletrico_sinais.pdf}
+\fonte{Elaborado pelos autores (2026), com a pinagem do firmware.}
 \end{figure}
 
 % =============================================================================
@@ -785,9 +1126,10 @@ A cinemática converte o avanço e o giro pedidos por cada estado no PWM de cada
 \caption{Valores do modelo cinemático do robô.}
 \label{tab:cinematica}
 \small
+\rowcolors{2}{white}{linhaclara}
 \begin{tabularx}{\textwidth}{X l}
 \toprule
-\textbf{Grandeza} & \textbf{Valor} \\
+\rowcolor{cabecalho} \textbf{Grandeza} & \textbf{Valor} \\
 \midrule
 Velocidade máxima em linha reta & 47,8\,cm/s (cerca de 55,5\,cm/s com a bateria cheia) \\
 Giro máximo no próprio eixo & $432^\circ$/s, meia volta em 0,42\,s \\
@@ -821,9 +1163,10 @@ O firmware evoluiu em versões registradas no repositório, cada uma testada no 
 \caption{Principais versões do firmware.}
 \label{tab:versoes}
 \small
+\rowcolors{2}{white}{linhaclara}
 \begin{tabularx}{\textwidth}{l l X}
 \toprule
-\textbf{Versão} & \textbf{Data} & \textbf{Mudança principal} \\
+\rowcolor{cabecalho} \textbf{Versão} & \textbf{Data} & \textbf{Mudança principal} \\
 \midrule
 v1.0.0 & 16/10/2026 & primeira versão estável do firmware \\
 v2.1.0 & 06/11/2026 & três estratégias de ataque selecionadas pela chave DIP \\
@@ -836,6 +1179,29 @@ Posterior & 24/11/2026 & combinações 0000 e 1111 da chave com o perfil do opon
 \end{tabularx}
 \fonte{Elaborado pelos autores (2026).}
 \end{table}
+
+\subsection{Dificuldades e soluções}
+\label{sec:dificuldades}
+
+A passagem do projeto para o robô real trouxe problemas que os modelos não previam, nos sensores, na mecânica, na calibração e no código. Esta subseção registra cada dificuldade, a causa identificada pela equipe e a solução adotada, porque essas soluções definem o robô final tanto quanto o projeto inicial.
+
+Os sensores de borda foram a primeira dificuldade. Os módulos TCRT5000 têm um comparador LM393 com saída digital D0, ajustada por um potenciômetro, e essa saída alucinava: os arranhões e as manchas do piso do dojô passavam do limiar e apareciam como faixa branca, e o ajuste do potenciômetro não separava os dois casos, porque a saída só tem dois níveis \citep{dede2020blackbook}. A equipe passou a usar a versão analógica do sensor, com a saída A0 ligada ao conversor ADC1 do ESP32 nos GPIO 34, 35, 39 e 36, e o firmware compara a tensão de cada sensor com limiares calibrados no próprio dojô. O assistente de calibração da pista, no painel, mede o pior preto e o pior branco de cada sensor e calcula o limiar, e a classe da borda só muda depois de confirmada por tempo, o que rejeita os arranhões.
+
+Os sensores de distância também alucinavam, por um motivo inesperado: o chassi foi impresso em PLA vermelho, e a superfície das placas em volta das janelas dos sensores refletia a luz infravermelha de 940\,nm emitida pelos próprios VL53L0X \citep{st2024vl53l0xrev6}. O reflexo voltava ao receptor e aparecia como um oponente perto do robô, sem nada na frente. A solução foi uma fita isolante preta colada sobre essa superfície, na frente dos sensores, que absorve o infravermelho e eliminou as leituras falsas. Esse resultado confirma a recomendação de superfícies foscas e escuras em volta dos sensores \citep{dede2020blackbook}.
+
+Mesmo com a fita, cada VL53L0X ainda enxergava parte do piso e quinas do próprio chassi dentro do cone de medida. Em 29/10, o sensor frontal esquerdo mediu uma leitura falsa firme de 12,6\,cm com o dojô vazio. A calibração dos sensores de distância resolveu o problema: com o robô no centro do dojô, o firmware mede o fundo de cada sensor com o dojô vazio e, depois, o sinal do oponente perto e longe, e grava os limites de cada sensor na memória não volátil do ESP32. A calibração pode ser refeita sensor por sensor e continua do ponto em que parou depois de uma queda do Wi-Fi ou de um reinício do robô.
+
+O centro de massa causou uma dificuldade mecânica. Pelo balanço de massa, o centro de massa ficava cerca de 2,7\,cm à frente do eixo das rodas e 2,4\,cm acima do chão, e o robô dava uma empinadinha para a frente nas frenagens e nas inversões de sentido, com a traseira levantando, o que podia tirar tração das rodas. A equipe reposicionou as baterias na parte de cima do chassi, em posição que aproxima o centro de massa do eixo das rodas, e o robô deixou de empinar.
+
+A calibração do giro foi necessária porque o robô não tem \textit{encoder} nem unidade de medida inercial: o quanto o robô gira sai do modelo das rodas, e o giro real dependia do atrito dos pneus, do piso e da tensão da bateria. O procedimento ficou simples: com o robô parado no dojô, o comando \cn{mov 0 360 1000} gira o robô por 1\,s, a equipe mede quantos graus ele girou de verdade e informa o valor pelo comando \cn{giro real}, que grava a escala do giro na memória do robô. Essa escala acerta a varredura da busca, a mira e o giro de volta ao centro. No Fan out, as retas curtas com a potência máxima andavam mais que o modelo calculava, e uma segunda escala, das retas, medida no dojô e gravada pelo comando \cn{zig}, corrigiu o tamanho dos trechos do zigue-zague.
+
+No código, a leitura sequencial dos sete VL53L0X no mesmo barramento I$^2$C atrasava o laço de controle e, com ele, a reação à borda. A solução foi a divisão do firmware nos dois núcleos do ESP32, com os sensores de distância e o rastreador em uma tarefa própria, a tarefa dos sensores mais leve e o barramento I$^2$C a 400\,kHz, de modo que a borda passou a ser lida a cada 1\,ms. Um sensor de distância às vezes parava de medir sem sair do barramento, e o firmware passou a religar o sensor travado pelo pino XSHUT. A memória também exigiu cuidado: o firmware, com o painel embutido, ocupa cerca de 1,18\,MB, e a partição que permite a gravação pelo Wi-Fi tem 1,97\,MB; um programa maior que a partição não inicia, e por isso o painel vai comprimido no firmware.
+
+Os pinos de inicialização do ESP32 causaram falhas difíceis de entender. Com a via 1 da chave DIP ligada no GPIO 12 na hora de ligar o robô, o ESP32 não iniciava, porque esse pino escolhe a tensão da memória \textit{flash} na partida; a regra de operação passou a ser ligar o robô com essa via desligada. O botão de início, no GPIO 2, ficava com a leitura no limite por causa do LED azul da placa, ligado ao terra no mesmo pino, e passou a ser ligado aos 3,3\,V, com o resistor interno de \textit{pull-down}. O ruído dos fios dos motores produzia apertos falsos do botão durante a luta, e o firmware passou a exigir 80\,ms seguidos de aperto para parar o robô.
+
+Dois comportamentos do firmware precisaram de revisão depois dos testes no dojô. No empurrão contra um oponente que não cede, os motores ficavam parados com a corrente de rotor bloqueado e aqueciam; a manobra recua, descrita na Subseção~\ref{sec:maquinas}, tira o robô dessa situação depois de 1\,s. O fim de luta pela borda, que parava o robô depois de empurrar o oponente para fora, também parava o robô sozinho em situações indesejadas e saiu do firmware: o robô só para pelo botão de início ou pelo comando \cn{stop}.
+
+Por fim, duas dificuldades de processo. O esquema do Fritzing ficou desatualizado em relação à montagem, e os diagramas elétricos foram refeitos a partir do firmware (Subseção~\ref{sec:eletrica}). O integrador contínuo do GitHub deixou de executar os testes a partir de 11/11, por um problema de cobrança da conta, e a equipe passou a rodar os testes fora da plataforma antes de cada versão.
 
 \subsection{Protótipo montado}
 \label{sec:prototipo}
@@ -883,9 +1249,10 @@ Os testes de unidade compilam os módulos do firmware com o compilador g++ e uma
 \caption{Desempenho da localização no dojô em 9000 medidas simuladas.}
 \label{tab:localizacao}
 \small
+\rowcolors{2}{white}{linhaclara}
 \begin{tabularx}{\textwidth}{X l}
 \toprule
-\textbf{Medida} & \textbf{Resultado} \\
+\rowcolor{cabecalho} \textbf{Medida} & \textbf{Resultado} \\
 \midrule
 Erro do centro depois de 5 toques na borda, mediana & 1,9\,cm a 2,3\,cm \\
 Erro do centro depois de 5 toques, em 90\,\% das lutas & 4,6\,cm a 6,0\,cm \\
@@ -909,9 +1276,10 @@ A Tabela~\ref{tab:rastreio_sim} compara o ataque direto com o rastreio em 1008 l
 \caption{Resultado das lutas simuladas sem e com o rastreio.}
 \label{tab:rastreio_sim}
 \small
+\rowcolors{2}{white}{linhaclara}
 \begin{tabularx}{\textwidth}{X l l}
 \toprule
-\textbf{Oponente} & \textbf{Ataque direto} & \textbf{Com rastreio} \\
+\rowcolor{cabecalho} \textbf{Oponente} & \textbf{Ataque direto} & \textbf{Com rastreio} \\
 \midrule
 Parado e pesado & 144 vitórias em 144 & 144 vitórias em 144 \\
 Rápido & 53 vitórias e 19 derrotas & 49 vitórias e 23 derrotas \\
@@ -929,7 +1297,7 @@ Espelho, igual ao Grupo D & 54 derrotas e 18 empates & 53 derrotas e 19 empates 
 \subsection{Ensaios no robô}
 \label{sec:ensaios_robo}
 
-Os ensaios no dojô ajustaram o firmware ao robô real. Em 29/10, uma leitura falsa firme de 12,6\,cm no sensor frontal esquerdo, causada pelo próprio chassi e pelo piso no cone do sensor, deu origem à calibração dos sensores de distância com o dojô vazio. Em 30/10, os alcances dos sensores laterais e traseiros foram escolhidos no robô, com as pessoas da plateia a mais de 60\,cm da borda. Em 05/11, o teste do empurrão até a borda originou a regra da frente livre, e em 09/11 o desligamento do Wi-Fi no aperto do botão foi ajustado. Em 10/11, o robô executou a primeira perna do zigue-zague, e em 15/11 a estratégia Fan out final foi testada no dojô e tornou a versão v2.4.0 a versão estável. Os ensaios também revelaram problemas de hardware, tratados na Subseção~\ref{sec:licoes}.
+Os ensaios no dojô ajustaram o firmware ao robô real. Em 29/10, uma leitura falsa firme de 12,6\,cm no sensor frontal esquerdo, causada pelo próprio chassi e pelo piso no cone do sensor, deu origem à calibração dos sensores de distância com o dojô vazio. Em 30/10, os alcances dos sensores laterais e traseiros foram escolhidos no robô, com as pessoas da plateia a mais de 60\,cm da borda. Em 05/11, o teste do empurrão até a borda originou a regra da frente livre, e em 09/11 o desligamento do Wi-Fi no aperto do botão foi ajustado. Em 10/11, o robô executou a primeira perna do zigue-zague, e em 15/11 a estratégia Fan out final foi testada no dojô e tornou a versão v2.4.0 a versão estável. Os problemas revelados nesses ensaios e as soluções adotadas estão na Subseção~\ref{sec:dificuldades}.
 
 \pendente{tempo medido entre o aperto do botão e o primeiro movimento dos motores, corrente dos motores medida em bancada, duração da bateria em uso contínuo e registros em vídeo dos ensaios no dojô.}
 
@@ -950,9 +1318,10 @@ A Tabela~\ref{tab:verificacao} relaciona os requisitos de risco alto mais ligado
 \caption{Verificação dos principais requisitos de risco alto.}
 \label{tab:verificacao}
 \small
+\rowcolors{2}{white}{linhaclara}
 \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.12\textwidth} X >{\raggedright\arraybackslash}p{0.24\textwidth}}
 \toprule
-\textbf{Requisito} & \textbf{Verificação} & \textbf{Situação} \\
+\rowcolor{cabecalho} \textbf{Requisito} & \textbf{Verificação} & \textbf{Situação} \\
 \midrule
 RF01, RF08 & CONTAGEM de 5\,s com os motores parados, conferida nos testes de unidade da contagem e do modo autônomo & atendido no firmware; medição no robô a inserir \\
 RF02, RF03 & prioridade da borda em todos os estados de luta, testes da máquina de estados e lutas simuladas sem queda própria & atendido \\
@@ -962,6 +1331,7 @@ RRF01 & balanço de massa estimado em 832,6\,g & pesagem a inserir \\
 RRF02 & 14,90\,cm por 14,90\,cm no CAD, com 0,30\,cm de folga & conferência no gabarito físico a inserir \\
 RRF03 & bateria 3S só para os motores e célula separada para a lógica & atendido \\
 RRF04 & sem ímãs, vácuo ou adesivos; pneus de borracha macia & atendido; teste do cartão a inserir \\
+RAI05 & nome do robô afixado no corpo & nome a definir \\
 \bottomrule
 \end{tabularx}
 \fonte{Elaborado pelos autores (2026).}
@@ -974,16 +1344,16 @@ RRF04 & sem ímãs, vácuo ou adesivos; pneus de borracha macia & atendido; test
 
 O projeto cumpriu os objetivos de engenharia propostos na Seção~\ref{sec:objetivos}. Os 37 requisitos, rastreados até as regras da competição, orientaram as decisões dos três subsistemas, e os mapas conceituais tornaram visíveis as dependências entre eles. A máquina de estados, formalizada como autômato finito determinístico, virou a especificação do firmware: cada regra das tabelas de transição corresponde a uma regra do código, e as lutas simuladas confirmaram que todas as transições observadas pertencem à função de transição. O robô final cabe no gabarito com 0,30\,cm de folga em cada eixo, tem massa estimada de 832,6\,g, oferece três estratégias e o rastreio na chave DIP e dá prioridade à borda em todos os estados de luta.
 
-O projeto também tem limitações. Sem \textit{encoder} nem unidade de medida inercial, o robô estima o próprio movimento pelo modelo das rodas, e a localização depende dos toques na borda e da calibração no dojô. O simulador compara versões do firmware, mas os oponentes simulados quase não desviam, e os resultados não substituem os ensaios no robô real. O esquema do Fritzing ficou diferente da montagem final, e a massa, a corrente dos motores e a duração da bateria ainda dependem de medição. O integrador contínuo do GitHub deixou de executar os testes a partir de 11/11, por um problema de cobrança da conta, e os testes passaram a rodar fora da plataforma.
+O projeto também tem limitações. Sem \textit{encoder} nem unidade de medida inercial, o robô estima o próprio movimento pelo modelo das rodas, e a localização depende dos toques na borda e da calibração no dojô. O simulador compara versões do firmware, mas os oponentes simulados quase não desviam, e os resultados não substituem os ensaios no robô real. A massa, a corrente dos motores e a duração da bateria ainda dependem de medição. O integrador contínuo do GitHub deixou de executar os testes a partir de 11/11, por um problema de cobrança da conta, e os testes passaram a rodar fora da plataforma.
 
 \pendente{discussão do desempenho do robô nas demonstrações e na competição de 01/12, com a comparação entre as três estratégias e o rastreio no dojô, e as conclusões finais a partir desses resultados.}
 
 \subsection{Lições aprendidas}
 \label{sec:licoes}
 
-As lições de hardware vieram, em sua maioria, dos ensaios no robô. A saída digital D0 dos TCRT5000 entrega só dois níveis e não separa arranhão de faixa, e a leitura analógica, com limiares calibrados no dojô, resolveu o problema. O GPIO 12 decide a tensão da memória \textit{flash} na partida, e a via da chave DIP ligada nele impede o ESP32 de iniciar, detalhe que só a folha de dados explica. O LED do DevKit no GPIO 2 deixava a leitura do botão no limite, e a troca para o botão nos 3,3\,V com \textit{pull-down} eliminou o problema. O ruído dos fios dos motores produzia apertos falsos no botão, e a exigência de 80\,ms seguidos para parar a luta filtrou esses pulsos.
+A lição técnica mais clara do projeto é que o robô real difere do modelo, e que o comportamento certo só aparece com medida e calibração no próprio dojô. As dificuldades da Subseção~\ref{sec:dificuldades} mostram esse padrão: a saída digital dos sensores de borda parecia suficiente na bancada e alucinava no dojô; o PLA vermelho, escolhido sem relação com os sensores, gerava leituras falsas de oponente; o giro calculado pelo modelo das rodas diferia do giro real; e a posição das baterias, decidida pelo espaço disponível, deslocava o centro de massa e fazia o robô empinar. Em todos os casos, a solução veio da observação do robô, de uma medida simples e de um procedimento de calibração repetível, e não de um modelo mais sofisticado.
 
-Na percepção, o VL53L0X enxerga o piso e quinas do próprio chassi dentro do cone, e uma leitura falsa firme pode parecer um oponente parado. A calibração com o dojô vazio, feita no próprio robô, tirou essas leituras, e o painel de calibração tornou a operação repetível por qualquer integrante. No software, o fim de luta pela borda parava o robô sozinho em situações indesejadas e saiu do firmware: o robô só para pelo botão ou pelo comando \cn{stop}. O rastreio da quarta via nasceu da observação do robô de outro grupo, que acompanha o oponente com giro parado, e mostrou o valor de observar os concorrentes antes de alterar a estratégia \citep{dede2020blackbook}.
+A segunda lição é o valor de ferramentas de diagnóstico. O painel de calibração e telemetria, que mostra os sensores, o mapa do rastreador e o estado da máquina em tempo real, tornou visíveis as leituras falsas e os erros de giro, e transformou as calibrações em operações que qualquer integrante consegue repetir. No software, a retirada do fim de luta pela borda mostrou que uma regra correta no papel pode ser ruim na luta, e o rastreio da quarta via nasceu da observação do robô de outro grupo, que acompanha o oponente com giro parado, o que mostrou o valor de observar os concorrentes antes de alterar a estratégia \citep{dede2020blackbook}.
 
 No processo, a documentação versionada no repositório, com o firmware, o CAD, os testes e os relatórios, permitiu rastrear cada mudança até o motivo e voltar a uma versão estável quando um teste falhava. O quadro Kanban organizou o início do projeto, mas o acompanhamento migrou para o repositório quando o trabalho passou a ser de código e de ensaio. O chassi precisou de três versões até acomodar os sensores e os motorredutores com folga, o que confirma a recomendação de resolver a mecânica antes da eletrônica e da programação \citep{dede2020blackbook}. Por fim, a integração entre mecânica, elétrica e software mostrou que uma decisão em um domínio, como a altura dos sensores, altera os outros dois, como a calibração da borda e a lógica de percepção, e que essas dependências precisam aparecer cedo, nos mapas conceituais, e não na montagem.
 
@@ -991,330 +1361,5 @@ No processo, a documentação versionada no repositório, com o firmware, o CAD,
 \renewcommand{\bibsection}{\section{Bibliografia}\label{sec:bibliografia}}
 \bibliographystyle{unsrtnat}
 \bibliography{referencias}
-
-\newpage
-\appendix
-
-\section{Alfabeto de entrada}
-\label{ap:alfabeto}
-
-Este apêndice define as condições que formam os símbolos do alfabeto de entrada das máquinas de estados. Cada condição é avaliada uma vez por volta do laço de controle, e os nomes curtos aparecem nas tabelas de transição do Apêndice~\ref{ap:delta} e nos diagramas das estratégias. Os ângulos são medidos a partir da frente do robô e as distâncias, do sensor até a face do oponente, exceto quando a tabela indica outra referência.
-
-\begingroup
-\footnotesize
-\setlength{\tabcolsep}{4pt}
-\renewcommand{\arraystretch}{1.1}
-\begin{xltabular}{\textwidth}{>{\ttfamily}l X}
-\caption{Condições que formam os símbolos do alfabeto de entrada.}
-\label{tab:alfabeto}\\
-\toprule
-\normalfont\textbf{Condição} & \textbf{Verdadeira quando} \\
-\midrule
-\endfirsthead
-\toprule
-\normalfont\textbf{Condição} & \textbf{Verdadeira quando} \\
-\midrule
-\endhead
-\bottomrule
-\endfoot
-desliga & a chave geral (KCD1) corta a alimentação da lógica do robô \\
-bot & o botão de início foi apertado (aperto filtrado em 20\,ms na ESPERA e em 80\,ms na CONTAGEM e nos estados de luta) \\
-stop & chegou o comando \cn{stop}, pelo cabo USB ou pelo painel \\
-go & chegou o comando \cn{go} ou a partida automática do modo autônomo \\
-tempo & o tempo do estado acabou: 5\,s na CONTAGEM, 250\,ms na DESTRAVA, 3\,s no total do giro e da varredura da abertura do Flank, 1,5\,s no arco do Flank no meio da luta, 9\,s no LEQUE sem oponente seguido e 15\,s com ele, 0,9\,s no GIRO\_BORDA, 0,7\,s na saída para dentro do AVANCO\_BORDA e 8\,s na \cn{procura} da largada do Rush \\
-borda & classe da borda confirmada: $\beta_0$ nenhuma; $\beta_F$ só sensores da frente no branco; $\beta_T$ só os de trás; $\beta_L$ um sensor da frente e o de trás do mesmo lado; $\beta_X$ frente e trás em qualquer outra combinação \\
-fim & a manobra de fuga acabou: no RECUO, frente fora do branco há 10\,ms e ré mínima feita (6\,cm ou 0,4\,s); no AVANCO\_BORDA e na SAIDA\_LATERAL, traseira ou lado fora do branco há 10\,ms; no GIRO\_BORDA, giro até o ângulo alvo; na saída para dentro, avanço de 15\,cm; no LEQUE, depois de \cn{chegou}, giro parado até o oponente \\
-visto & o rastreador confirma o oponente \\
-centro & o sensor central da frente vê o oponente a até $7^\circ$ da frente \\
-atras & o oponente está colado atrás: a até $35^\circ$ do eixo traseiro, com o centro dele a até 26\,cm do eixo das rodas, ou a até $50^\circ$, com o centro a até 20\,cm e os dois sensores traseiros (TE e TD) vendo o oponente; no primeiro segundo da luta, a condição fica falsa \\
-caixa & o oponente sumiu dos sensores há até 0,5\,s e a posição estimada dele continua no mapa do rastreador \\
-contato & o oponente está encostado na frente (leitura de até 6\,cm, a até $30^\circ$ da frente), agora ou há até 0,4\,s \\
-empurra & houve contato ou sensor colado na frente há até 1,5\,s \\
-aberto & no ataque, fora do empurrão e sem contato, o oponente aparece a mais de $13^\circ$ do centro por 80\,ms seguidos ou a mais de $35^\circ$; durante o empurrão (\cn{empurra}), só a mais de $60^\circ$ e a mais de 12\,cm, e nunca com \cn{contato} \\
-segura & no ataque, o oponente foi visto a até $13^\circ$ da frente, ou em contato, há até 250\,ms \\
-flanco & na estratégia Flank, o oponente está pronto para o arco: visto a mais de 24\,cm, a até $60^\circ$ da frente, sem investida, 4\,s depois do último contato, 2\,s depois do último arco, depois do primeiro contato da luta e, com a localização confiável, 22\,cm livres até a borda de um dos lados \\
-leque & a estratégia Fan out foi escolhida pela chave DIP no início da luta \\
-fecha & hora de encerrar a aproximação: no arco do FLANCO, oponente a até 18\,cm, a $75^\circ$ ou mais da frente, ou investida; no LEQUE, fora do giro até o oponente, os oito trechos concluídos ou 75\,cm percorridos à frente da largada sem oponente seguido, 24 trechos com ele ou o oponente seguido sumido há 1,5\,s depois de oito trechos e, numa reta, a borda a menos de 18\,cm na frente \\
-adiante & o oponente visto na metade da frente da linha de largada, a até $90^\circ$ dela; no LEQUE, a linha é a de referência do zigue-zague, que aponta para o oponente seguido, e o oponente precisa estar visto sem interrupção há 60\,ms; vale no LEQUE e na \cn{procura} do Rush; leitura de trás não conta \\
-chegou & no LEQUE, com \cn{adiante}, o oponente está a até 15\,cm há 40\,ms \\
-preso & na MIRA ou no RASTREIO, com o oponente visto a mais de $40^\circ$, o giro estimado passou de $90^\circ$ em 0,6\,s e o ângulo do oponente melhorou menos de $15^\circ$ \\
-manobra & a manobra do empurrão travado (recua) acabou \\
-largada & a luta começou há menos de 1\,s; nesse intervalo, \cn{atras} fica falsa e a DESTRAVA só avança \\
-saiu & no ATAQUE\_RE, o oponente aparece $15^\circ$ além da tolerância de \cn{atras} ou com o centro a mais de 34\,cm do eixo das rodas \\
-arrancada & a arrancada do Rush, desligada na configuração de fábrica desde 10/11, está em curso: começa no fim da CONTAGEM e acaba com \cn{contato}, \cn{confirmado}, 2\,s de arrancada ou a borda; com a arrancada ligada, ela vale no lugar da \cn{procura} \\
-confirmado & o rastreador confirma o oponente sem interrupção há pelo menos 250\,ms, em qualquer sensor \\
-procura & a largada do Rush está em curso: do fim da CONTAGEM até o primeiro oponente visto na frente, o contato, 8\,s ou a borda \\
-alinhado & na abertura do Flank, depois do freio na faixa ou da reta sem achar a faixa, o oponente visto está a até $8^\circ$ da frente \\
-varrido & na abertura do Flank, a varredura de $60^\circ$ para cada lado acabou sem o oponente visto \\
-livre & os sensores da frente não medem nada no alcance há pelo menos 90\,ms \\
-rastreio & o rastreio está ligado: quarta via da chave DIP ligada, ou comando \cn{rastreio 1}, com a escolha travada no comando de início \\
-perto & o oponente visto está a até 25\,cm \\
-vindo & o oponente vem na direção do robô a 15\,cm/s ou mais \\
-travou & no RASTREIO, depois do contrapulso: o oponente a até $12^\circ$ da frente com \cn{perto}, com \cn{vindo} ou nos primeiros 0,4\,s da luta; a até $6^\circ$ com o rumo dele no dojô parado dentro de $6^\circ$ por 250\,ms; ou a até $6^\circ$ depois de 4\,s no RASTREIO \\
-desviou & no ATAQUE, com \cn{rastreio}, sem \cn{contato}, sem \cn{empurra}, sem sensor colado na frente, sem \cn{vindo} e com a última medida do oponente a mais de 25\,cm: o oponente a mais de $12^\circ$ da frente por 50\,ms, ou sumido \\
-\end{xltabular}
-\fonte{Elaborado pelos autores (2026).}
-\endgroup
-\medskip
-
-
-\section{Funções de transição}
-\label{ap:delta}
-
-Este apêndice apresenta a função de transição completa de cada estratégia, com as regras globais, avaliadas antes das regras de cada estado, e as regras de cada estado em ordem de prioridade. As Tabelas~\ref{tab:delta_rush}, \ref{tab:delta_flank} e~\ref{tab:delta_fanout} apresentam as estratégias Rush, Flank e Fan out, e a Tabela~\ref{tab:delta_rastreio} reúne as regras que o rastreio acrescenta às três.
-
-\begingroup
-\footnotesize
-\setlength{\tabcolsep}{4pt}
-\renewcommand{\arraystretch}{1.1}
-\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash}p{3.3cm} X >{\raggedright\arraybackslash}p{3.6cm}}
-\caption{Função de transição $\delta_R$ da estratégia Rush.}
-\label{tab:delta_rush}\\
-\toprule
-\textbf{Estado atual} & \textbf{Condição} & \textbf{Próximo estado} \\
-\midrule
-\endfirsthead
-\toprule
-\textbf{Estado atual} & \textbf{Condição} & \textbf{Próximo estado} \\
-\midrule
-\endhead
-\midrule
-\multicolumn{3}{r}{\footnotesize Continua na próxima página.}\\
-\endfoot
-\bottomrule
-\multicolumn{3}{p{\dimexpr\textwidth-2\tabcolsep}}{\footnotesize \textsuperscript{a} A regra da borda não vale no RECUO, na SAIDA\_LATERAL, no AVANCO\_BORDA com a traseira no branco (na saída para dentro ela vale), no GIRO\_BORDA com frente e trás no branco ($\beta_L$ ou $\beta_X$) e na borda de trás durante a manobra recua, porque esses estados e essa manobra já tratam a borda. Sem regra verdadeira, o estado continua o mesmo. $D(\sigma)$: ATAQUE\_RE com \cn{atras}, ATAQUE com \cn{centro} e MIRA nos outros casos. Com \cn{rastreio}, o próximo estado de cada regra é $R$ do estado escrito, e valem também as regras da Tabela~\ref{tab:delta_rastreio}.}\\
-\endlastfoot
-\multicolumn{3}{l}{\textit{Regras globais, avaliadas antes das regras de cada estado}}\\
-Qualquer estado & \cn{desliga} & DESLIGADO \\
-Estados de luta & \cn{bot} $\lor$ \cn{stop} & ESPERA \\
-& \cn{go}, com o modo autônomo ligado & CONTAGEM \\
-Estados de luta fora da fuga\textsuperscript{a} & \cn{borda} $=\beta_L$ & SAIDA\_LATERAL \\
- & \cn{borda} $=\beta_X$ & GIRO\_BORDA \\
- & \cn{borda} $=\beta_F$ & RECUO \\
- & \cn{borda} $=\beta_T$ & AVANCO\_BORDA \\
-\midrule
-\multicolumn{3}{l}{\textit{Regras de cada estado, em ordem de prioridade}}\\
-ESPERA & \cn{bot} $\lor$ \cn{go} & CONTAGEM \\
-CONTAGEM & \cn{bot} $\lor$ \cn{stop} & ESPERA \\
- & \cn{go} & CONTAGEM, com os 5\,s recomeçando \\
- & \cn{tempo} & BUSCA, com \cn{procura} \\
-BUSCA, com \cn{procura} & \cn{contato} $\lor$ (\cn{adiante} $\land$ \cn{centro}) & ATAQUE \\
-& \cn{adiante} & MIRA \\
-BUSCA, sem \cn{procura} & \cn{visto} $\lor$ \cn{atras} & $D(\sigma)$ \\
-MIRA & \cn{preso} & DESTRAVA \\
-& $\lnot$\cn{visto} $\land$ \cn{contato} & ATAQUE \\
-& $\lnot$\cn{visto} & BUSCA \\
-& \cn{atras} & ATAQUE\_RE \\
-& \cn{centro} & ATAQUE \\
-ATAQUE & \cn{manobra} $\land$ \cn{visto} & $D(\sigma)$ \\
- & \cn{manobra} & BUSCA \\
- & \cn{empurra} $\land$ $\lnot$\cn{visto} $\land$ \cn{livre} & RECUO (com \cn{largada}, BUSCA) \\
- & $\lnot$\cn{visto} $\land$ $\lnot$\cn{contato} $\land$ $\lnot$\cn{empurra} $\land$ $\lnot$\cn{segura} & BUSCA \\
- & \cn{aberto} & MIRA \\
-ATAQUE\_RE & $\lnot$\cn{visto} $\land$ \cn{atras} falsa há mais de 0,4\,s & BUSCA \\
-& \cn{visto} $\land$ \cn{saiu} & MIRA \\
-DESTRAVA & \cn{tempo} $\land$ \cn{visto} & $D(\sigma)$ \\
- & \cn{tempo} & BUSCA \\
-RECUO & traseira no branco & GIRO\_BORDA \\
-& \cn{atras} $\land$ frente fora do branco há 10\,ms & ATAQUE\_RE \\
-& \cn{fim} & GIRO\_BORDA \\
-AVANCO\_BORDA, com a traseira no branco & frente no branco & GIRO\_BORDA \\
- & \cn{fim} & AVANCO\_BORDA, saída para dentro \\
-AVANCO\_BORDA, saída para dentro & \cn{visto} & $D(\sigma)$ \\
-& \cn{contato} & ATAQUE \\
-& \cn{fim} $\lor$ \cn{tempo} & BUSCA \\
-SAIDA\_LATERAL & \cn{fim} & GIRO\_BORDA \\
- & frente no branco com o lado limpo & RECUO \\
-GIRO\_BORDA & \cn{visto} & $D(\sigma)$ \\
-& \cn{fim} $\lor$ \cn{tempo} & AVANCO\_BORDA, saída para dentro \\
-DESLIGADO & qualquer símbolo & DESLIGADO \\
-\end{xltabular}
-\fonte{Elaborado pelos autores (2026).}
-\endgroup
-\medskip
-
-\begingroup
-\footnotesize
-\setlength{\tabcolsep}{4pt}
-\renewcommand{\arraystretch}{1.1}
-\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash}p{3.3cm} X >{\raggedright\arraybackslash}p{3.6cm}}
-\caption{Função de transição $\delta_F$ da estratégia Flank.}
-\label{tab:delta_flank}\\
-\toprule
-\textbf{Estado atual} & \textbf{Condição} & \textbf{Próximo estado} \\
-\midrule
-\endfirsthead
-\toprule
-\textbf{Estado atual} & \textbf{Condição} & \textbf{Próximo estado} \\
-\midrule
-\endhead
-\midrule
-\multicolumn{3}{r}{\footnotesize Continua na próxima página.}\\
-\endfoot
-\bottomrule
-\multicolumn{3}{p{\dimexpr\textwidth-2\tabcolsep}}{\footnotesize \textsuperscript{a} A regra da borda não vale no RECUO, na SAIDA\_LATERAL, no AVANCO\_BORDA com a traseira no branco (na saída para dentro ela vale), no GIRO\_BORDA com frente e trás no branco ($\beta_L$ ou $\beta_X$) e na borda de trás durante a manobra recua, porque esses estados e essa manobra já tratam a borda; na abertura do Flank, também não vale a borda só da frente durante a curva, a reta e o freio, porque ali a faixa marca o fim da reta. Sem regra verdadeira, o estado continua o mesmo. $D(\sigma)$: ATAQUE\_RE com \cn{atras}, FLANCO com \cn{flanco}, ATAQUE com \cn{centro} e MIRA nos outros casos. Com \cn{rastreio}, o próximo estado de cada regra é $R$ do estado escrito, e valem também as regras da Tabela~\ref{tab:delta_rastreio}.}\\
-\endlastfoot
-\multicolumn{3}{l}{\textit{Regras globais, avaliadas antes das regras de cada estado}}\\
-Qualquer estado & \cn{desliga} & DESLIGADO \\
-Estados de luta & \cn{bot} $\lor$ \cn{stop} & ESPERA \\
-& \cn{go}, com o modo autônomo ligado & CONTAGEM \\
-Estados de luta fora da fuga\textsuperscript{a} & \cn{borda} $=\beta_L$ & SAIDA\_LATERAL \\
- & \cn{borda} $=\beta_X$ & GIRO\_BORDA \\
- & \cn{borda} $=\beta_F$ & RECUO \\
- & \cn{borda} $=\beta_T$ & AVANCO\_BORDA \\
-\midrule
-\multicolumn{3}{l}{\textit{Regras de cada estado, em ordem de prioridade}}\\
-ESPERA & \cn{bot} $\lor$ \cn{go} & CONTAGEM \\
-CONTAGEM & \cn{bot} $\lor$ \cn{stop} & ESPERA \\
- & \cn{go} & CONTAGEM, com os 5\,s recomeçando \\
- & \cn{tempo} & FLANCO, abertura até a linha \\
-BUSCA & \cn{visto} $\lor$ \cn{atras} & $D(\sigma)$ \\
-MIRA & \cn{preso} & DESTRAVA \\
- & $\lnot$\cn{visto} $\land$ \cn{contato} & ATAQUE \\
- & $\lnot$\cn{visto} & BUSCA \\
- & \cn{atras} & ATAQUE\_RE \\
- & \cn{flanco} & FLANCO \\
- & \cn{centro} & ATAQUE \\
-FLANCO, abertura até a linha & \cn{contato}, fora do freio & ATAQUE \\
-& \cn{alinhado} & ATAQUE \\
-& \cn{tempo} $\land$ \cn{visto} & MIRA \\
-& \cn{varrido} $\lor$ \cn{tempo} & GIRO\_BORDA, com a frente de volta para o centro (AVANCO\_BORDA, saída para dentro, com a frente já a até $15^\circ$ do centro) \\
-FLANCO, arco no meio da luta & $\lnot$\cn{visto} $\land$ $\lnot$\cn{caixa} & BUSCA \\
- & $(\cn{fecha} \lor \cn{tempo}) \land \cn{centro}$ & ATAQUE \\
- & \cn{fecha} $\lor$ \cn{tempo} & MIRA \\
-ATAQUE & \cn{manobra} $\land$ \cn{visto} & $D(\sigma)$ \\
-& \cn{manobra} & BUSCA \\
-& \cn{empurra} $\land$ $\lnot$\cn{visto} $\land$ \cn{livre} & RECUO (com \cn{largada}, BUSCA) \\
-& $\lnot$\cn{visto} $\land$ $\lnot$\cn{contato} $\land$ $\lnot$\cn{empurra} $\land$ $\lnot$\cn{segura} & BUSCA \\
-& \cn{aberto} & MIRA \\
-ATAQUE\_RE & $\lnot$\cn{visto} $\land$ \cn{atras} falsa há mais de 0,4\,s & BUSCA \\
- & \cn{visto} $\land$ \cn{saiu} & MIRA \\
-DESTRAVA & \cn{tempo} $\land$ \cn{visto} & $D(\sigma)$ \\
-& \cn{tempo} & BUSCA \\
-RECUO & traseira no branco & GIRO\_BORDA \\
- & \cn{atras} $\land$ frente fora do branco há 10\,ms & ATAQUE\_RE \\
- & \cn{fim} & GIRO\_BORDA \\
-AVANCO\_BORDA, com a traseira no branco & frente no branco & GIRO\_BORDA \\
-& \cn{fim} & AVANCO\_BORDA, saída para dentro \\
-AVANCO\_BORDA, saída para dentro & \cn{visto} & $D(\sigma)$ \\
- & \cn{contato} & ATAQUE \\
- & \cn{fim} $\lor$ \cn{tempo} & BUSCA \\
-SAIDA\_LATERAL & \cn{fim} & GIRO\_BORDA \\
-& frente no branco com o lado limpo & RECUO \\
-GIRO\_BORDA & \cn{visto} & $D(\sigma)$ \\
- & \cn{fim} $\lor$ \cn{tempo} & AVANCO\_BORDA, saída para dentro \\
-DESLIGADO & qualquer símbolo & DESLIGADO \\
-\end{xltabular}
-\fonte{Elaborado pelos autores (2026).}
-\endgroup
-\medskip
-
-\begingroup
-\footnotesize
-\setlength{\tabcolsep}{4pt}
-\renewcommand{\arraystretch}{1.1}
-\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash}p{3.3cm} X >{\raggedright\arraybackslash}p{3.6cm}}
-\caption{Função de transição $\delta_Z$ da estratégia Fan out.}
-\label{tab:delta_fanout}\\
-\toprule
-\textbf{Estado atual} & \textbf{Condição} & \textbf{Próximo estado} \\
-\midrule
-\endfirsthead
-\toprule
-\textbf{Estado atual} & \textbf{Condição} & \textbf{Próximo estado} \\
-\midrule
-\endhead
-\midrule
-\multicolumn{3}{r}{\footnotesize Continua na próxima página.}\\
-\endfoot
-\bottomrule
-\multicolumn{3}{p{\dimexpr\textwidth-2\tabcolsep}}{\footnotesize \textsuperscript{a} A regra da borda não vale no RECUO, na SAIDA\_LATERAL, no AVANCO\_BORDA com a traseira no branco (na saída para dentro ela vale), no GIRO\_BORDA com frente e trás no branco ($\beta_L$ ou $\beta_X$) e na borda de trás durante a manobra recua, porque esses estados e essa manobra já tratam a borda; no LEQUE, a leitura de trás não conta, e não há saída para ATAQUE\_RE. Sem regra verdadeira, o estado continua o mesmo. $D(\sigma)$: ATAQUE\_RE com \cn{atras}, ATAQUE com \cn{centro} e MIRA nos outros casos. Com \cn{rastreio}, o próximo estado de cada regra é $R$ do estado escrito, e valem também as regras da Tabela~\ref{tab:delta_rastreio}.}\\
-\endlastfoot
-\multicolumn{3}{l}{\textit{Regras globais, avaliadas antes das regras de cada estado}}\\
-Qualquer estado & \cn{desliga} & DESLIGADO \\
-Estados de luta & \cn{bot} $\lor$ \cn{stop} & ESPERA \\
-& \cn{go}, com o modo autônomo ligado & CONTAGEM \\
-Estados de luta fora da fuga\textsuperscript{a} & \cn{borda} $=\beta_L$ & SAIDA\_LATERAL \\
- & \cn{borda} $=\beta_X$ & GIRO\_BORDA \\
- & \cn{borda} $=\beta_F$ & RECUO \\
- & \cn{borda} $=\beta_T$ & AVANCO\_BORDA \\
-\midrule
-\multicolumn{3}{l}{\textit{Regras de cada estado, em ordem de prioridade}}\\
-ESPERA & \cn{bot} $\lor$ \cn{go} & CONTAGEM \\
-CONTAGEM & \cn{bot} $\lor$ \cn{stop} & ESPERA \\
- & \cn{go} & CONTAGEM, com os 5\,s recomeçando \\
- & \cn{tempo} $\land$ \cn{leque} & LEQUE, zigue-zague da largada \\
-BUSCA & \cn{visto} $\lor$ \cn{atras} & $D(\sigma)$ \\
-MIRA & \cn{preso} & DESTRAVA \\
- & $\lnot$\cn{visto} $\land$ \cn{contato} & ATAQUE \\
- & $\lnot$\cn{visto} & BUSCA \\
- & \cn{atras} & ATAQUE\_RE \\
- & \cn{centro} & ATAQUE \\
-LEQUE & \cn{contato} $\lor$ sensor colado na frente $\lor$ medida de sensor a até 8\,cm, a até $30^\circ$ da frente & ATAQUE \\
-& \cn{chegou} $\land$ \cn{centro} & ATAQUE \\
-& \cn{chegou} & LEQUE, freio e giro parado até o oponente \\
-& \cn{fim}, depois de \cn{chegou} & ATAQUE \\
-& $(\cn{fecha} \lor \cn{tempo}) \land \cn{adiante} \land \cn{centro}$ & ATAQUE \\
-& $(\cn{fecha} \lor \cn{tempo}) \land \cn{adiante}$ & MIRA \\
-& \cn{fecha} $\lor$ \cn{tempo} & BUSCA \\
-ATAQUE & \cn{manobra} $\land$ \cn{visto} & $D(\sigma)$ \\
- & \cn{manobra} & BUSCA \\
- & \cn{empurra} $\land$ $\lnot$\cn{visto} $\land$ \cn{livre} & RECUO (com \cn{largada}, BUSCA) \\
- & $\lnot$\cn{visto} $\land$ $\lnot$\cn{contato} $\land$ $\lnot$\cn{empurra} $\land$ $\lnot$\cn{segura} & BUSCA \\
- & \cn{aberto} & MIRA \\
-ATAQUE\_RE & $\lnot$\cn{visto} $\land$ \cn{atras} falsa há mais de 0,4\,s & BUSCA \\
-& \cn{visto} $\land$ \cn{saiu} & MIRA \\
-DESTRAVA & \cn{tempo} $\land$ \cn{visto} & $D(\sigma)$ \\
- & \cn{tempo} & BUSCA \\
-RECUO & traseira no branco & GIRO\_BORDA \\
-& \cn{atras} $\land$ frente fora do branco há 10\,ms & ATAQUE\_RE \\
-& \cn{fim} & GIRO\_BORDA \\
-AVANCO\_BORDA, com a traseira no branco & frente no branco & GIRO\_BORDA \\
- & \cn{fim} & AVANCO\_BORDA, saída para dentro \\
-AVANCO\_BORDA, saída para dentro & \cn{visto} & $D(\sigma)$ \\
-& \cn{contato} & ATAQUE \\
-& \cn{fim} $\lor$ \cn{tempo} & BUSCA \\
-SAIDA\_LATERAL & \cn{fim} & GIRO\_BORDA \\
- & frente no branco com o lado limpo & RECUO \\
-GIRO\_BORDA & \cn{visto} & $D(\sigma)$ \\
-& \cn{fim} $\lor$ \cn{tempo} & AVANCO\_BORDA, saída para dentro \\
-DESLIGADO & qualquer símbolo & DESLIGADO \\
-\end{xltabular}
-\fonte{Elaborado pelos autores (2026).}
-\endgroup
-\medskip
-
-\begingroup
-\footnotesize
-\setlength{\tabcolsep}{4pt}
-\renewcommand{\arraystretch}{1.1}
-\begin{xltabular}{\textwidth}{>{\raggedright\arraybackslash}p{3.3cm} X >{\raggedright\arraybackslash}p{3.6cm}}
-\caption{Regras de transição acrescentadas pelo rastreio às três estratégias.}
-\label{tab:delta_rastreio}\\
-\toprule
-\textbf{Estado atual} & \textbf{Condição} & \textbf{Próximo estado} \\
-\midrule
-\endfirsthead
-\toprule
-\textbf{Estado atual} & \textbf{Condição} & \textbf{Próximo estado} \\
-\midrule
-\endhead
-\bottomrule
-\multicolumn{3}{p{\dimexpr\textwidth-2\tabcolsep}}{\footnotesize As regras globais das Tabelas~\ref{tab:delta_rush}, \ref{tab:delta_flank} e~\ref{tab:delta_fanout} valem antes destas, inclusive a da borda. A regra \cn{flanco} só existe na estratégia Flank.}\\
-\endlastfoot
-ATAQUE, com \cn{rastreio} & \cn{desviou}, antes das demais regras do ATAQUE & RASTREIO, com contrapulso \\
-RASTREIO & \cn{preso} & DESTRAVA \\
-& \cn{contato} $\lor$ sensor colado na frente & ATAQUE \\
-& \cn{atras} & ATAQUE\_RE \\
-& $\lnot$\cn{visto} $\land$ $\lnot$\cn{caixa} & BUSCA \\
-& $\lnot$\cn{visto} & RASTREIO, com giro parado para a posição do mapa \\
-& \cn{flanco} & FLANCO \\
-& \cn{travou} & ATAQUE \\
-\end{xltabular}
-\fonte{Elaborado pelos autores (2026).}
-\endgroup
-\medskip
-
-
 
 \end{document}
