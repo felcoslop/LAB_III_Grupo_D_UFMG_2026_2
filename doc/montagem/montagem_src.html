@@ -104,7 +104,7 @@ ol.passos code, .mono code { font-family: var(--f-mono); font-size: 0.82rem; bac
   <header class="topo">
     <h3>UFMG · ELE635 · Grupo D · robô de sumô de 1 kg</h3>
     <h1>Montagem do robô com os jumpers</h1>
-    <p class="local">O chassi de dois andares do editor 3D v11, peça por peça, e cada fio do esquema elétrico com a ponta de cada jumper: <b>fêmea</b> nos pinos machos dos módulos e da extensora, <b>soldado</b> nas duas emendas (com termorretrátil) onde o SDA e o SCL dos sete VL53L0X se juntam antes de ir ao pino da extensora; não há protoboard. Embaixo ficam a ponte H, os motores, os sensores e a prateleira com a extensora e o ESP32; por cima da tampa ficam a bateria 3S, o BMS, a célula da lógica no módulo 18650 Battery Shield V3, a chave DIP e o botão de início. As posições e os ângulos dos sensores são os do editor v11; o robô final segue o CAD da pasta <span class="mono">cad/</span>, como o <span class="mono">config.h</span>, e o aviso abaixo lista os sensores que ficam em outro lugar. Os GPIOs de cada fio saem do <span class="mono">config.h</span>, então a pinagem acompanha o firmware. Os caminhos dos fios são calculados no modelo 3D, com folga de 1,5 mm.</p>
+    <p class="local">O chassi de dois andares do editor 3D v11, peça por peça, e cada fio do esquema elétrico com a ponta de cada jumper: <b>fêmea</b> nos pinos machos dos módulos e da extensora, nas duas <b>barras de pinos</b> macho, com a base soldada, onde o SDA e o SCL dos sete VL53L0X se juntam antes de ir ao pino da extensora; não há protoboard. Embaixo ficam a ponte H, os motores, os sensores e a prateleira com a extensora e o ESP32; por cima da tampa ficam a bateria 3S, o BMS, a célula da lógica no módulo 18650 Battery Shield V3, a chave DIP e o botão de início. As posições e os ângulos dos sensores são os do editor v11; o robô final segue o CAD da pasta <span class="mono">cad/</span>, como o <span class="mono">config.h</span>, e o aviso abaixo lista os sensores que ficam em outro lugar. Os GPIOs de cada fio saem do <span class="mono">config.h</span>, então a pinagem acompanha o firmware. Os caminhos dos fios são calculados no modelo 3D, com folga de 1,5 mm.</p>
     <p class="aviso" id="provisorio"></p>
   </header>
 
@@ -205,7 +205,7 @@ function curto(id) {
 }
 function nomePonto(ref) {
   const [id, pino] = ref.split(":");
-  if (id.startsWith("emenda")) return `Emenda soldada do ${id.slice(7).toUpperCase()} · lado ${pino === "P" ? "dos sensores" : "da extensora"}`;
+  if (id.startsWith("emenda")) return `Barra de pinos do ${id.slice(7).toUpperCase()} · lado ${pino === "P" ? "dos sensores" : "da extensora"}`;
   if (id === "ext") {
     const g = pino.replace(/^[SVG]/, "");
     const letra = {S: "S (sinal)", V: "V (3,3 V)", G: "G (GND)"}[pino[0]];
@@ -374,10 +374,10 @@ const SVG = {
   S: '<svg viewBox="0 0 96 22"><circle cx="7" cy="11" r="4" fill="#c8ccd0"/><path d="M11 11 H82" stroke="#c62828" stroke-width="3.6"/><rect x="82" y="9.5" width="12" height="3" fill="#c07a3c"/></svg>',
 };
 const TXT = {
-  FF: "<b>fêmea-fêmea</b>: entre dois pinos machos (sensor e extensora, ponte H e extensora).",
+  FF: "<b>fêmea-fêmea</b>: entre dois pinos machos (sensor e extensora, sensor e barra de pinos do I2C, ponte H e extensora).",
   MF: "<b>macho-fêmea</b>: a fêmea no pino do sensor ou da extensora, o macho num furo.",
   MM: "<b>macho-macho</b>: entre dois furos.",
-  SF: "<b>soldado + fêmea</b>: jumper fêmea cortado ao meio e soldado (emendas do SDA e do SCL, chave DIP, regulador), com a fêmea no pino do sensor ou da extensora.",
+  SF: "<b>soldado + fêmea</b>: jumper fêmea cortado ao meio e soldado (chave DIP e botão de início), com a fêmea no pino do sensor ou da extensora.",
   SM: "<b>soldado + macho</b>: fio soldado com a ponta macho num furo.",
   S: "<b>soldado ou borne</b>: bateria, BMS, motores, botão de início e alimentação da ponte H.",
 };
@@ -400,7 +400,7 @@ const corGrupo = {"I2C": "#d81b9a", "Sensores de oponente": "#2e9e44", "Sensores
 marcas("marcasFios", grupoFio, Object.keys(grupoFio).map((g) => [g, grupoFio[g].length, corGrupo[g]]), () => true,
   (g, v) => { grupoFio[g].forEach((o) => (o.visible = v)); pede(); });
 const NOMES_P = {chassi: ["Chassi, motores e rodas", "#3b414b"], tampas: ["Tampas", "#565e6b"], potencia: ["Bateria 3S, BMS e ponte H", "#b3261e"],
-  logica: ["Bateria da lógica", "#7b2a8f"], controle: ["Extensora, ESP32, emendas, DIP e botão", "#1f4e8c"], sensores: ["Sensores e suportes", "#2b7a3a"],
+  logica: ["Bateria da lógica", "#7b2a8f"], controle: ["Extensora, ESP32, barras do I2C, DIP e botão", "#1f4e8c"], sensores: ["Sensores e suportes", "#2b7a3a"],
   passafios: ["Passa-fios propostos", "#f08c00"]};
 const ordemP = ["sensores", "controle", "potencia", "logica", "passafios", "chassi", "tampas"];
 marcas("marcasPecas", grupoPeca, ordemP.filter((g) => grupoPeca[g]).map((g) => [NOMES_P[g][0], grupoPeca[g].length, NOMES_P[g][1]]),

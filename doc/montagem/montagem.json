@@ -1,6 +1,6 @@
 {
  "sobre": "Montagem 3D do robô do Grupo D no chassi de dois andares (base, rampa e laterais do chassi final LAB3-B, de 16/11/2026; topo, hastes, suportes e prateleira do editor 3D v11): modelos, posição de cada peça e ligações. As posições dos sensores (ToF e borda) são as do editor; o config.h segue o STEP final (cad/), e o gerador põe no aviso da página os sensores que mudaram de lugar. Os GPIOs das ligações saem do config.h; o resto sai daqui e do editor.json (matrizes das peças idênticas, geradas por ferramentas/exporta_pecas.py). Referencial do robô em mm: origem no meio do eixo das rodas, no chão, x para a frente, y para a esquerda e z para cima. rot é [rx, ry, rz] em graus, aplicados na ordem z, y, x; R, quando existe, é a matriz 3 x 3 da peça. Depois de mudar este arquivo: python ferramentas/gera_montagem.py. Depois de trocar o editor 3D: python ferramentas/exporta_pecas.py robo_3d_editor.html e depois o gera_montagem.py.",
- "provisorio": "Chassi de dois andares (base, rampa e laterais do LAB3-B de 16/11/2026, demais peças do editor 3D v11): a base com a ponte H, os motores e os TCRT5000; a prateleira com a extensora e o ESP32; e, por cima da tampa, a bateria 3S com o BMS, a célula da lógica no módulo 18650 Battery Shield V3, as duas emendas do barramento de I2C, a chave DIP e o botão de início. O módulo da lógica não tem modelo 3D, e só a célula aparece; a ligação dele à extensora é um cabo USB-A para USB-C, da saída USB-A de 5 V do módulo à entrada USB-C da extensora, e por isso não entra na lista de jumpers. Os modelos 3D da extensora e do ESP32 são os do editor (placa de 44 pinos): o DevKit de 30 pinos tem 15 pinos por lado, então os trios S, V e G foram colocados nas 15 últimas fileiras, do lado do USB. Os passa-fios laranja (PF1, PF2, PS-E e PS-D) não existem no chassi e são uma proposta: o projetista precisa abri-los. Os caminhos dos fios são indicativos; o que falta decidir está em doc/montagem/README (seção Espaço no chassi).",
+ "provisorio": "Chassi de dois andares (base, rampa e laterais do LAB3-B de 16/11/2026, demais peças do editor 3D v11): a base com a ponte H, os motores e os TCRT5000; a prateleira com a extensora e o ESP32; e, por cima da tampa, a bateria 3S com o BMS, a célula da lógica no módulo 18650 Battery Shield V3, as duas barras de pinos do barramento de I2C, a chave DIP e o botão de início. O módulo da lógica não tem modelo 3D, e só a célula aparece; a ligação dele à extensora é um cabo USB-A para USB-C, da saída USB-A de 5 V do módulo à entrada USB-C da extensora, e por isso não entra na lista de jumpers. Os modelos 3D da extensora e do ESP32 são os do editor (placa de 44 pinos): o DevKit de 30 pinos tem 15 pinos por lado, então os trios S, V e G foram colocados nas 15 últimas fileiras, do lado do USB. Os passa-fios laranja (PF1, PF2, PS-E e PS-D) não existem no chassi e são uma proposta: o projetista precisa abri-los. Os caminhos dos fios são indicativos; o que falta decidir está em doc/montagem/README (seção Espaço no chassi).",
  "modelos": {
   "base": {
    "editor": [
@@ -510,7 +510,7 @@
   {
    "id": "emenda_sda",
    "modelo": "emenda",
-   "nome": "Emenda soldada do SDA (sete VL53L0X e GPIO 21)",
+   "nome": "Barra de pinos do SDA, com a base soldada (sete VL53L0X e GPIO 21)",
    "grupo": "controle",
    "cor": "#e8a317",
    "pos": [
@@ -522,7 +522,7 @@
   {
    "id": "emenda_scl",
    "modelo": "emenda",
-   "nome": "Emenda soldada do SCL (sete VL53L0X e GPIO 22)",
+   "nome": "Barra de pinos do SCL, com a base soldada (sete VL53L0X e GPIO 22)",
    "grupo": "controle",
    "cor": "#e8a317",
    "pos": [
@@ -2891,7 +2891,7 @@
    }
   },
   "emenda": {
-   "_nota": "emenda soldada com termorretrátil (6 x 4 x 4 mm): do lado de trás chegam os sete fios dos VL53L0X, do lado da frente sai o jumper curto até o pino S da extensora",
+   "_nota": "barra de pinos macho com a base dos pinos soldada entre si (a barrinha plástica que vem com os módulos, 6 x 4 x 4 mm no modelo): os sete jumpers fêmea-fêmea dos VL53L0X chegam de um lado, e do outro sai o jumper fêmea-fêmea até o pino S da extensora",
    "P": {
     "p": [
      -3,
@@ -2908,7 +2908,7 @@
      0,
      0
     ],
-    "tipo": "solda"
+    "tipo": "macho"
    },
    "E": {
     "p": [
@@ -2926,7 +2926,7 @@
      0,
      0
     ],
-    "tipo": "solda"
+    "tipo": "macho"
    }
   }
  },
@@ -3031,7 +3031,7 @@
     "item": "Ligação ao ESP32",
     "fritzing": "jumpers do ESP32 na protoboard",
     "firmware": "-",
-    "porque": "o DevKit vai na extensora (trios S, V e G de cada GPIO), na prateleira; não há protoboard: o SDA e o SCL dos sete VL53L0X se juntam em duas emendas soldadas, cada uma com um jumper curto até o pino S do GPIO 21 ou 22"
+    "porque": "o DevKit vai na extensora (trios S, V e G de cada GPIO), na prateleira; não há protoboard: o SDA e o SCL dos sete VL53L0X se juntam em duas barras de pinos macho com a base soldada, cada uma com um jumper curto até o pino S do GPIO 21 ou 22"
    }
   ]
  }

@@ -541,7 +541,9 @@ uma saída USB-A de 5\,V, e fica sobre a tampa de trás do topo, com a célula
 encaixada no próprio suporte. Um cabo USB-A para USB-C leva os 5\,V do módulo
 à entrada USB-C da placa de expansão. O módulo, cedido pelo laboratório de um
 dos integrantes, entrou no lugar do regulador TPS63070 e do botão liga/desliga
-KCD1 previstos no modelo e não tem modelo tridimensional.
+KCD1 previstos no modelo e não tem modelo tridimensional. A chave liga/desliga
+dos motores, no positivo da bateria de 12\,V, entre o BMS e a placa de
+acionamento, também não tem modelo tridimensional.
 
 A Figura~\ref{fig:chave_dip} apresenta a chave DIP de 4 vias, com 1,18\,cm de
 comprimento, 0,98\,cm de largura e 1,04\,cm de altura. A chave tem quatro
@@ -883,8 +885,8 @@ soma as peças impressas, os demais componentes do projeto mecânico e os
 componentes elétricos montados no chassi. As peças impressas, produzidas com o
 filamento adquirido, respondem por 165,8\,g, e os componentes elétricos, por
 285,0\,g. A massa estimada do robô completo é de 823,6\,g, com margem de
-176,4\,g em relação ao limite de 1\,kg, sem o módulo 18650 Battery Shield V3
-e o cabo USB da lógica, que entram na pesagem do robô montado
+176,4\,g em relação ao limite de 1\,kg, sem o módulo 18650 Battery Shield V3,
+o cabo USB da lógica e a chave dos motores, que entram na pesagem do robô montado
 \citep{robocore2008sumo}. Os
 motorredutores concentram a maior parcela, 340\,g, e a soma das estimativas sem
 medição direta chega a 639,0\,g, o que torna a pesagem desses componentes a
@@ -920,13 +922,14 @@ Módulo 18650 Battery Shield V3 & 1 & -- & -- & Pesagem do robô montado \\
 \rowcolor{lightgray} Chave DIP \textit{switch} com 4 vias & 1 & 1,0 & 1,0 & Anúncio do fornecedor \\
 Botão de início & 1 & 3,0 & 3,0 & Anúncio do fornecedor \\
 \rowcolor{lightgray} Cabo USB-A para USB-C & 1 & -- & -- & Pesagem do robô montado \\
+Chave liga/desliga dos motores & 1 & -- & -- & Pesagem do robô montado \\
 \rowcolor{lightgray} Sensor de distância a laser VL53L0X & 7 & 1,5 & 10,5 & Anúncio do fornecedor \\
 Sensor reflexivo infravermelho TCRT5000 & 4 & 3,0 & 12,0 & Anúncio do fornecedor \\
 \rowcolor{lightgray} Fio de cobre 22\,AWG (3\,m) & 1 & 11,0 & 11,0 & Tabela de bitolas AWG \\
 Fita isolante & 2 & 0,75 & 1,5 & Anúncio do fornecedor \\
 \rowcolor{lightgray} \textbf{Subtotal elétrico/eletrônico} & & & \textbf{285,0} & \\
 \midrule
-\textbf{Massa total estimada, sem o módulo da lógica e o cabo USB} & & & \textbf{823,6} & \\
+\textbf{Massa total estimada, sem o módulo da lógica, o cabo USB e a chave dos motores} & & & \textbf{823,6} & \\
 \rowcolor{lightgray} Margem em relação ao limite de 1000\,g & & & 176,4 & \\
 \bottomrule
 \end{tabularx}
@@ -1108,7 +1111,7 @@ genéricos das chaves.
 A impressão das 20 peças em PLA consome cerca de 166\,g de filamento e 16\,h de
 máquina, valores compatíveis com o rolo adquirido e com o cronograma do
 semestre. O balanço de massa indica 823,6\,g para o robô completo, sem o módulo da
-lógica, com margem de 176,4\,g, mas a maior parte desse valor ainda corresponde a estimativas. A
+lógica e a chave dos motores, com margem de 176,4\,g, mas a maior parte desse valor ainda corresponde a estimativas. A
 pesagem dos motorredutores e das baterias, a impressão das peças e a montagem do
 protótipo constituem as próximas etapas do projeto mecânico, e as alterações
 decorrentes serão registradas no quadro Kanban da equipe.

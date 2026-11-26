@@ -275,12 +275,14 @@ Células 18650 LG 3200 com BMS 3S de 20\,A & 3 e 1 & bateria 3S dos motores, lig
 Célula 18650 da lógica & 1 & alimenta o ESP32 e os sensores pelo módulo 18650 Battery Shield V3 \\
 Módulo 18650 Battery Shield V3 & 1 & suporte da célula, carregamento por micro-USB, chave liga/desliga e saída USB-A de 5\,V \\
 Cabo USB-A para USB-C & 1 & leva os 5\,V do módulo à entrada USB-C da placa extensora \\
+Chave liga/desliga dos motores & 1 & corta o positivo da bateria 3S entre a saída P+ do BMS e a ponte H \\
 Ponte H HW-956, 10\,A, 3 a 18\,V & 1 & ponte H de MOSFET dos dois motores, com PWM de até 2\,kHz \\
 Botão de início de 1,2\,cm $\times$ 1,2\,cm & 1 & partida, entre o GPIO 2 e os 3,3\,V, sem resistor \\
 Chave DIP de quatro vias & 1 & estratégia (vias 1 a 3) e rastreio (via 4) \\
-Jumper fêmea-fêmea & 38 & sensores, ponte H e emendas do barramento I\textsuperscript{2}C \\
-Fio soldado com ponta fêmea & 23 & emendas de SDA e SCL, chave DIP e botão \\
-Fio 22\,AWG & 12 & motores, bateria 3S, BMS e alimentação da ponte H \\
+Jumper fêmea-fêmea & 54 & sensores, ponte H e barras de pinos do barramento I\textsuperscript{2}C \\
+Barra de pinos macho com a base soldada & 2 & oito pinos no mesmo sinal: uma barra para o SDA e outra para o SCL dos VL53L0X \\
+Fio soldado com ponta fêmea & 7 & chave DIP e botão \\
+Fio 22\,AWG & 13 & motores, bateria 3S, BMS, chave dos motores e alimentação da ponte H \\
 \bottomrule
 \end{tabularx}
 \fonte{Elaborado pelos autores (2026).}
@@ -296,7 +298,7 @@ D0, a chave DIP ficava em outros pinos com o comum no terra, o botão de início
 ia ao terra, a ponte H aparecia como L298N e o ESP32 ficava numa protoboard.
 Nesta revisão, a equipe refez os dois desenhos a partir da pinagem do
 firmware. A Figura~\ref{fig:esquema_eletrico} apresenta os dois circuitos de
-alimentação, com o terra comum, e a Figura~\ref{fig:sinais_eletricos}
+alimentação, com as duas chaves e o terra comum, e a Figura~\ref{fig:sinais_eletricos}
 apresenta a ligação de cada pino do ESP32, na ordem física dos pinos da
 placa. Os sinais dos sensores e das interfaces de operação chegam ao ESP32,
 que envia os comandos à ponte H, e a corrente dos motores sai do conjunto de
@@ -324,9 +326,10 @@ baterias de potência, sem atravessar os pinos do microcontrolador.
 O circuito de potência utiliza o kit adquirido com três células LG
 3200 e um módulo BMS 3S de 20\,A, conforme a identificação comercial
 do conjunto. As células são associadas em série, com conexões do
-BMS aos terminais e aos pontos intermediários do conjunto. Sua
-saída alimenta a entrada de potência da ponte H, responsável pelo
-acionamento dos dois motores.
+BMS aos terminais e aos pontos intermediários do conjunto. A saída P+
+do BMS passa por uma chave liga/desliga dos motores antes do borne VM da
+ponte H, responsável pelo acionamento dos dois motores, e a saída P$-$
+vai direto ao borne GND.
 
 O circuito lógico usa uma quarta célula 18650, encaixada em um módulo
 18650 Battery Shield V3. O módulo reúne o suporte da célula, a entrada
@@ -334,8 +337,9 @@ micro-USB para o carregamento, a chave liga/desliga e uma saída USB-A de
 5\,V. Um cabo USB-A para USB-C leva esses 5\,V até a entrada USB-C da
 placa extensora, cujo regulador alimenta o ESP32 e fornece os 3,3\,V dos
 pinos V e G, de onde a tensão segue para todos os sensores. A chave do
-módulo liga e desliga toda a lógica do robô, e o ramo dos motores não tem
-chave própria. A célula da lógica carrega no próprio robô, pela micro-USB
+módulo liga e desliga toda a lógica do robô, e a chave dos motores corta
+só a potência, o que permite ligar o ESP32 e conferir os sensores com os
+motores sem energia. A célula da lógica carrega no próprio robô, pela micro-USB
 do módulo, sem sair do suporte. O conversor TPS63070 previsto na versão
 entregue em 11/10/2026 e a chave KCD1 ficaram fora da montagem final.
 
@@ -446,9 +450,11 @@ sensores de borda, são pinos exclusivamente de entrada do ADC1, sem
 resistores internos \cite{espressif2026wroom32}.
 
 Os sensores VL53L0X compartilham as linhas SDA e SCL, conectadas
-aos GPIOs 21 e 22, respectivamente, por duas emendas soldadas, com
-termorretrátil, e um \textit{jumper} curto de cada emenda até o pino S
-do GPIO correspondente. A
+aos GPIOs 21 e 22, respectivamente, por duas barras de pinos macho
+com a base dos pinos soldada entre si, de modo que os oito pinos de cada
+barra ficam no mesmo sinal. Os \textit{jumpers} fêmea-fêmea dos sete
+sensores encaixam nos pinos da barra, e um oitavo \textit{jumper} leva
+cada barra ao pino S do GPIO correspondente. A
 Tabela~\ref{tab:barramento_distancia} apresenta as conexões comuns,
 e a Tabela~\ref{tab:pinagem_distancia} apresenta os sinais
 individuais XSHUT.
@@ -594,8 +600,22 @@ Shield V3 com a célula da lógica, a chave DIP e o botão de início; sobre a t
 dianteira, as três células da bateria 3S e o BMS. Os VL53L0X e os
 TCRT5000 usam \textit{jumpers} fêmea-fêmea entre o pino do módulo e o
 trio do GPIO, e os fios de 22\,AWG dos motores, da bateria 3S e da
-alimentação da ponte H são soldados nos bornes e terminais. O cabo USB-A para USB-C sai da saída USB-A do módulo
-da lógica e entra na entrada USB-C da placa extensora.
+alimentação da ponte H são soldados nos bornes e terminais, com a chave
+dos motores no positivo da bateria 3S. O cabo USB-A para USB-C sai da
+saída USB-A do módulo da lógica e entra na entrada USB-C da placa
+extensora. A Figura~\ref{fig:ligacoes_eletricas} reúne todos os módulos,
+com os pinos e os fios da montagem final, no lugar da representação em
+protoboard da versão entregue em 11/10/2026.
+
+\begin{landscape}
+\begin{figure}[p]
+\centering
+\caption{Diagrama de ligações do robô, com todos os módulos, os pinos e os fios da montagem final.}
+\label{fig:ligacoes_eletricas}
+\includegraphics[width=19.2cm,height=14cm,keepaspectratio]{eletrico_ligacoes.pdf}
+\fonte{Elaborado pelos autores (2026), com a pinagem do firmware.}
+\end{figure}
+\end{landscape}
 
 Foram adquiridos 3\,m de fio de cobre 22\,AWG para as
 interligações.

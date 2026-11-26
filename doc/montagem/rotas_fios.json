@@ -174,9 +174,14 @@
 33.8
 ],
 [
-8.2,
 6.8,
-38.2
+5.2,
+35.2
+],
+[
+6.8,
+6.8,
+39.8
 ]
 ],
 "LE:SCL>emenda_scl:P": [
@@ -226,7 +231,7 @@
 33.8
 ],
 [
-8.2,
+6.8,
 -0.8,
 38.2
 ]
@@ -589,9 +594,14 @@
 33.8
 ],
 [
-8.2,
 6.8,
-38.2
+5.2,
+35.2
+],
+[
+6.8,
+6.8,
+39.8
 ]
 ],
 "FE:SCL>emenda_scl:P": [
@@ -646,7 +656,7 @@
 33.8
 ],
 [
-8.2,
+6.8,
 -0.8,
 38.2
 ]
@@ -1034,9 +1044,9 @@
 24.8
 ],
 [
-15.8,
+18.8,
 3.8,
-26.2
+24.8
 ],
 [
 8.2,
@@ -1044,9 +1054,14 @@
 33.8
 ],
 [
-8.2,
 6.8,
-38.2
+5.2,
+35.2
+],
+[
+6.8,
+6.8,
+39.8
 ]
 ],
 "FC:SCL>emenda_scl:P": [
@@ -1091,9 +1106,9 @@
 24.8
 ],
 [
-15.8,
+18.8,
 3.8,
-26.2
+24.8
 ],
 [
 8.2,
@@ -1101,7 +1116,7 @@
 33.8
 ],
 [
-8.2,
+6.8,
 -0.8,
 38.2
 ]
@@ -1484,9 +1499,9 @@
 24.8
 ],
 [
-18.8,
+15.8,
 3.8,
-24.8
+26.2
 ],
 [
 8.2,
@@ -1494,9 +1509,14 @@
 33.8
 ],
 [
-8.2,
 6.8,
-38.2
+5.2,
+35.2
+],
+[
+6.8,
+6.8,
+39.8
 ]
 ],
 "FD:SCL>emenda_scl:P": [
@@ -1531,9 +1551,9 @@
 24.8
 ],
 [
-18.8,
+15.8,
 3.8,
-24.8
+26.2
 ],
 [
 8.2,
@@ -1541,7 +1561,7 @@
 33.8
 ],
 [
-8.2,
+6.8,
 -0.8,
 38.2
 ]
@@ -1964,9 +1984,14 @@
 33.8
 ],
 [
-8.2,
 6.8,
-38.2
+5.2,
+35.2
+],
+[
+6.8,
+6.8,
+39.8
 ]
 ],
 "LD:SCL>emenda_scl:P": [
@@ -2016,7 +2041,7 @@
 33.8
 ],
 [
-8.2,
+6.8,
 -0.8,
 38.2
 ]
@@ -2319,9 +2344,14 @@
 33.8
 ],
 [
-8.2,
 6.8,
-38.2
+5.2,
+35.2
+],
+[
+6.8,
+6.8,
+39.8
 ]
 ],
 "TE:SCL>emenda_scl:P": [
@@ -2381,12 +2411,12 @@
 30.8
 ],
 [
-8.2,
-3.8,
-33.8
+6.8,
+2.2,
+35.2
 ],
 [
-8.2,
+6.8,
 -0.8,
 38.2
 ]
@@ -2799,9 +2829,14 @@
 33.8
 ],
 [
-8.2,
 6.8,
-38.2
+5.2,
+35.2
+],
+[
+6.8,
+6.8,
+39.8
 ]
 ],
 "TD:SCL>emenda_scl:P": [
@@ -2871,12 +2906,12 @@
 30.8
 ],
 [
-8.2,
-3.8,
-33.8
+6.8,
+2.2,
+35.2
 ],
 [
-8.2,
+6.8,
 -0.8,
 38.2
 ]
@@ -2884,7 +2919,7 @@
 "emenda_sda:E>ext:S21": [
 [
 29.2,
-6.8,
+5.2,
 41.2
 ],
 [
@@ -2975,9 +3010,24 @@
 ],
 "emenda_scl:E>ext:S22": [
 [
-20.2,
+29.2,
 -5.2,
 41.2
+],
+[
+27.8,
+-6.8,
+42.8
+],
+[
+21.8,
+-6.8,
+42.8
+],
+[
+18.8,
+-5.2,
+39.8
 ],
 [
 14.2,
@@ -5228,6 +5278,18 @@
 "mm3": 152
 },
 {
+"fio": "LE:SDA>emenda_sda:P",
+"lado": "para",
+"ponto": "emenda_sda:P",
+"mm3": 71
+},
+{
+"fio": "LE:SCL>emenda_scl:P",
+"lado": "para",
+"ponto": "emenda_scl:P",
+"mm3": 108
+},
+{
 "fio": "FE:XSHUT>ext:S23",
 "lado": "de",
 "ponto": "FE:XSHUT",
@@ -5252,6 +5314,18 @@
 "mm3": 152
 },
 {
+"fio": "FE:SDA>emenda_sda:P",
+"lado": "para",
+"ponto": "emenda_sda:P",
+"mm3": 71
+},
+{
+"fio": "FE:SCL>emenda_scl:P",
+"lado": "para",
+"ponto": "emenda_scl:P",
+"mm3": 108
+},
+{
 "fio": "FC:XSHUT>ext:S19",
 "lado": "para",
 "ponto": "ext:S19",
@@ -5268,6 +5342,18 @@
 "lado": "para",
 "ponto": "ext:G19",
 "mm3": 152
+},
+{
+"fio": "FC:SDA>emenda_sda:P",
+"lado": "para",
+"ponto": "emenda_sda:P",
+"mm3": 71
+},
+{
+"fio": "FC:SCL>emenda_scl:P",
+"lado": "para",
+"ponto": "emenda_scl:P",
+"mm3": 108
 },
 {
 "fio": "FD:XSHUT>ext:S18",
@@ -5294,6 +5380,18 @@
 "mm3": 152
 },
 {
+"fio": "FD:SDA>emenda_sda:P",
+"lado": "para",
+"ponto": "emenda_sda:P",
+"mm3": 71
+},
+{
+"fio": "FD:SCL>emenda_scl:P",
+"lado": "para",
+"ponto": "emenda_scl:P",
+"mm3": 108
+},
+{
 "fio": "LD:XSHUT>ext:S5",
 "lado": "para",
 "ponto": "ext:S5",
@@ -5312,6 +5410,18 @@
 "mm3": 152
 },
 {
+"fio": "LD:SDA>emenda_sda:P",
+"lado": "para",
+"ponto": "emenda_sda:P",
+"mm3": 71
+},
+{
+"fio": "LD:SCL>emenda_scl:P",
+"lado": "para",
+"ponto": "emenda_scl:P",
+"mm3": 108
+},
+{
 "fio": "TE:XSHUT>ext:S16",
 "lado": "para",
 "ponto": "ext:S16",
@@ -5328,6 +5438,18 @@
 "lado": "para",
 "ponto": "ext:G16",
 "mm3": 152
+},
+{
+"fio": "TE:SDA>emenda_sda:P",
+"lado": "para",
+"ponto": "emenda_sda:P",
+"mm3": 71
+},
+{
+"fio": "TE:SCL>emenda_scl:P",
+"lado": "para",
+"ponto": "emenda_scl:P",
+"mm3": 108
 },
 {
 "fio": "TD:XSHUT>ext:S4",
@@ -5354,10 +5476,34 @@
 "mm3": 152
 },
 {
+"fio": "TD:SDA>emenda_sda:P",
+"lado": "para",
+"ponto": "emenda_sda:P",
+"mm3": 71
+},
+{
+"fio": "TD:SCL>emenda_scl:P",
+"lado": "para",
+"ponto": "emenda_scl:P",
+"mm3": 108
+},
+{
+"fio": "emenda_sda:E>ext:S21",
+"lado": "de",
+"ponto": "emenda_sda:E",
+"mm3": 91
+},
+{
 "fio": "emenda_sda:E>ext:S21",
 "lado": "para",
 "ponto": "ext:S21",
 "mm3": 61
+},
+{
+"fio": "emenda_scl:E>ext:S22",
+"lado": "de",
+"ponto": "emenda_scl:E",
+"mm3": 51
 },
 {
 "fio": "emenda_scl:E>ext:S22",
