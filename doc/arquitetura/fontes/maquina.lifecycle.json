@@ -1,0 +1,191 @@
+{
+ "schema_version": 3,
+ "diagram_type": "lifecycle",
+ "meta": {
+  "title": "Máquina de estados do robô (resumo)",
+  "output": "doc/arquitetura/maquina.html",
+  "quality_profile": "standard",
+  "locale": "pt-BR"
+ },
+ "mainPath": [
+  "espera",
+  "contagem",
+  "busca",
+  "mira",
+  "ataque"
+ ],
+ "states": [
+  {
+   "id": "espera",
+   "type": "start",
+   "label": "ESPERA",
+   "sublabel": "q0",
+   "step": "01"
+  },
+  {
+   "id": "contagem",
+   "type": "waiting",
+   "label": "CONTAGEM",
+   "sublabel": "5 s",
+   "step": "02"
+  },
+  {
+   "id": "busca",
+   "type": "active",
+   "label": "BUSCA",
+   "sublabel": "procura",
+   "step": "03"
+  },
+  {
+   "id": "mira",
+   "type": "decision",
+   "label": "MIRA",
+   "sublabel": "alinha",
+   "step": "04"
+  },
+  {
+   "id": "ataque",
+   "type": "success",
+   "label": "ATAQUE",
+   "sublabel": "PWM 100%",
+   "step": "05"
+  },
+  {
+   "id": "flanco",
+   "type": "active",
+   "label": "FLANCO",
+   "sublabel": "Flank"
+  },
+  {
+   "id": "leque",
+   "type": "active",
+   "label": "LEQUE",
+   "sublabel": "Fan out"
+  },
+  {
+   "id": "rastreio",
+   "type": "waiting",
+   "label": "RASTREIO",
+   "sublabel": "DIP 4"
+  },
+  {
+   "id": "fuga",
+   "type": "failure",
+   "label": "FUGA DA BORDA",
+   "sublabel": "prioridade"
+  }
+ ],
+ "transitions": [
+  {
+   "id": "t1",
+   "from": "espera",
+   "to": "contagem",
+   "label": "botão"
+  },
+  {
+   "id": "t2",
+   "from": "contagem",
+   "to": "busca",
+   "label": "5 s Rush"
+  },
+  {
+   "id": "t3",
+   "from": "busca",
+   "to": "mira",
+   "label": "visto"
+  },
+  {
+   "id": "t4",
+   "from": "mira",
+   "to": "ataque",
+   "label": "centro"
+  },
+  {
+   "id": "t5",
+   "from": "contagem",
+   "to": "flanco",
+   "label": "5 s Flank"
+  },
+  {
+   "id": "t6",
+   "from": "contagem",
+   "to": "leque",
+   "label": "5 s Fan out"
+  },
+  {
+   "id": "t7",
+   "from": "flanco",
+   "to": "mira",
+   "label": "alinhado"
+  },
+  {
+   "id": "t8",
+   "from": "leque",
+   "to": "ataque",
+   "label": "a 15 cm"
+  },
+  {
+   "id": "t9",
+   "from": "mira",
+   "to": "rastreio",
+   "label": "rastreio",
+   "variant": "dashed"
+  },
+  {
+   "id": "t10",
+   "from": "rastreio",
+   "to": "ataque",
+   "label": "travou",
+   "variant": "emphasis"
+  },
+  {
+   "id": "t23",
+   "from": "ataque",
+   "to": "espera",
+   "label": "botão ou stop"
+  },
+  {
+   "id": "t17",
+   "from": "ataque",
+   "to": "fuga",
+   "label": "borda",
+   "variant": "security"
+  },
+  {
+   "id": "t20",
+   "from": "fuga",
+   "to": "busca",
+   "label": "volta"
+  }
+ ],
+ "cards": [
+  {
+   "dot": "cyan",
+   "title": "Regras globais",
+   "items": [
+    "Borda tem prioridade sobre qualquer estado",
+    "Botão por 80 ms ou stop leva qualquer estado à ESPERA",
+    "Chave geral leva qualquer estado ao DESLIGADO (F)"
+   ]
+  },
+  {
+   "dot": "amber",
+   "title": "Chave DIP",
+   "items": [
+    "Vias 1 a 3: Rush, Flank, Fan out",
+    "Via 4: rastreio; MIRA vira RASTREIO e o ATAQUE volta ao RASTREIO quando o oponente desvia",
+    "0000 e 1111: Rush com perfil escuro"
+   ]
+  },
+  {
+   "dot": "emerald",
+   "title": "Modelo formal",
+   "items": [
+    "M = (Σ, Q, δ, q0, F), 15 estados",
+    "Σ: 34 condições e a classe da borda",
+    "Fuga da borda: RECUO, GIRO_BORDA, AVANCO_BORDA e SAIDA_LATERAL; tabelas completas em doc/entregas/06",
+    "Também: DESTRAVA (giro preso), ATAQUE_RE (oponente atrás) e ATAQUE para MIRA quando perde o centro"
+   ]
+  }
+ ]
+}

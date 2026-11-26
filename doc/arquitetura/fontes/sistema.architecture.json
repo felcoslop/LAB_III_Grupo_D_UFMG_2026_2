@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Robô de sumô autônomo do Grupo D: arquitetura do sistema",
+    "output": "doc/arquitetura/sistema.html",
+    "quality_profile": "showcase",
+    "locale": "pt-BR"
+  },
+  "layout": { "mode": "auto" },
+  "components": [
+    { "id": "oponente", "type": "external", "label": "Oponente e dojô", "sublabel": "robô de 1 kg, faixa branca" },
+    { "id": "tof", "type": "frontend", "label": "7 VL53L0X", "sublabel": "I2C 21/22, XSHUT próprio" },
+    { "id": "tcrt", "type": "frontend", "label": "4 TCRT5000", "sublabel": "saída A0 no ADC1" },
+    { "id": "chave", "type": "frontend", "label": "Chave DIP e botão", "sublabel": "estratégia, rastreio, início" },
+    { "id": "rastreador", "type": "backend", "label": "Rastreador bayesiano", "sublabel": "núcleo 0, grade 120 × 3°" },
+    { "id": "borda", "type": "backend", "label": "Borda e localização", "sublabel": "núcleo 1, 600 partículas" },
+    { "id": "fsm", "type": "security", "label": "Máquina de estados", "sublabel": "AFD de 15 estados", "tag": "laço de ~1 ms" },
+    { "id": "cinematica", "type": "backend", "label": "Cinemática das rodas", "sublabel": "avanço e giro → PWM" },
+    { "id": "ponte", "type": "cloud", "label": "Ponte H HW-956", "sublabel": "PWM de 1 kHz em IN1 a IN4" },
+    { "id": "motores", "type": "cloud", "label": "2 JGB37-520", "sublabel": "319 rpm, pneus de 32 mm" },
+    { "id": "painel", "type": "external", "label": "Painel no navegador", "sublabel": "calibração, telemetria, OTA" },
+    { "id": "bateria", "type": "database", "label": "Bateria 3S + BMS 20 A", "sublabel": "potência dos motores" },
+    { "id": "logica", "type": "database", "label": "18650 + TPS63070", "sublabel": "3,3 V da lógica, chave KCD1" }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "ESP32 DevKit V1 na placa extensora", "wraps": ["rastreador", "borda", "fsm", "cinematica"] }
+  ],
+  "connections": [
+    { "id": "op-tof", "from": "oponente", "to": "tof", "label": "distância", "variant": "emphasis" },
+    { "id": "op-tcrt", "from": "oponente", "to": "tcrt", "label": "reflexo do piso" },
+    { "id": "tof-rast", "from": "tof", "to": "rastreador", "label": "7 leituras", "variant": "emphasis" },
+    { "id": "tcrt-borda", "from": "tcrt", "to": "borda", "label": "tensão" },
+    { "id": "rast-fsm", "from": "rastreador", "to": "fsm", "label": "ângulo e distância", "variant": "emphasis" },
+    { "id": "borda-fsm", "from": "borda", "to": "fsm", "label": "classe da borda", "variant": "security" },
+    { "id": "chave-fsm", "from": "chave", "to": "fsm", "label": "modo e partida" },
+    { "id": "fsm-cin", "from": "fsm", "to": "cinematica", "label": "avanço e giro", "variant": "emphasis" },
+    { "id": "cin-ponte", "from": "cinematica", "to": "ponte", "label": "PWM", "variant": "emphasis" },
+    { "id": "ponte-mot", "from": "ponte", "to": "motores", "label": "12 V", "variant": "emphasis" },
+    { "id": "bat-ponte", "from": "bateria", "to": "ponte", "label": "11,1 V" },
+    { "id": "log-fsm", "from": "logica", "to": "fsm", "label": "3,3 V" },
+    { "id": "painel-fsm", "from": "painel", "to": "fsm", "label": "Wi-Fi só fora da luta", "variant": "dashed" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "Percepção", "items": ["Sete VL53L0X a 0°, ±20°, ±90° e ±160°", "Rastreador bayesiano estima o oponente em volta do robô", "Borda analógica com limiares calibrados no dojô"] },
+    { "dot": "emerald", "title": "Decisão", "items": ["Rush, Flank e Fan out nas vias 1 a 3 da chave DIP", "Via 4: rastreio com giro parado até o rumo travar", "Borda tem prioridade sobre todos os estados"] },
+    { "dot": "amber", "title": "Energia", "items": ["Motores na bateria 3S, sem chave própria", "Lógica em célula separada, desligada pela KCD1", "GND comum entre os dois ramos"] }
+  ]
+}

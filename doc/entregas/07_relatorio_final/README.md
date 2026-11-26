@@ -58,6 +58,7 @@ O texto segue as mesmas regras das entregas: português, sem primeira pessoa, se
 | Diagramas de requisitos (SysML) | `../02_analise_de_requisitos/atualizado/diagrama_requisitos_*_corrigido.pdf` |
 | Esquema e montagem do Fritzing (com as diferenças da nota) | `../05_projeto_eletrico/atualizado/SUMO_Esquematico.pdf` e `SUMO_bb.pdf` |
 | Quadro Kanban | `../01_kanban/atualizado/trello-kanban.pdf` |
+| Arquitetura do sistema e caminho principal da máquina de estados (Archify) | `../../arquitetura/sistema.svg` e `maquina.svg` |
 | Painel de calibração e telemetria | `../../img/painel_demo.jpg`, `radar_7_sensores.jpg`, `radar_procurar.jpg` e `radar_atacar.jpg` |
 
 Pela regra da equipe, as figuras usadas no relatório vão para esta pasta, ao lado do `.tex`.
