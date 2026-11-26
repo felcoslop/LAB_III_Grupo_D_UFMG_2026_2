@@ -29,16 +29,6 @@ struct Config {
   double   pessoasMax = 1.3;
   double   ruidoRumo  = 0.03;  // desvio (rad) do rumo na largada: o operador não alinha perfeito
   double   massa    = 0.98;
-  double   massaA   = -1;      // massa do Grupo D (-1: massa)
-  double   massaB   = -1;      // massa do adversário (-1: massa)
-  int      materialB = 0;      // corpo do adversário: 0 PLA (padrão), 1 chapa de MDF (atrito e restituição próprios, ponta mais baixa)
-  double   reflB    = -1;      // refletância IR do adversário (-1: 0,05 preto ou 0,6 branco)
-  double   bandeiraA = 0;      // bandeiras laterais do Grupo D abertas depois da largada: mm a mais por lado
-  double   bandeiraB = 0;      // o mesmo para o adversário
-  double   cgA[3]   = {-1000, -1, -1};   // centro de massa do Grupo D: x à frente do eixo (mm), altura (mm), Izz (g.m²); -1 = o do projeto
-  double   cgB[3]   = {-1000, -1, -1};
-  int      dipA     = -1;      // chave DIP crua (bit 0 = DIP 1 ... bit 3 = DIP 4); -1: monta a partir de estrA e das cores
-  int      dipB     = -1;
   bool     mujoco   = false;   // física do MuJoCo no lugar da física à mão (compilar com MUJOCO=1)
 };
 

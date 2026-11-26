@@ -131,7 +131,7 @@ static Caixa caixa(const Robo& rb) {
   rb.paraMundo(mx, 0, c.cx, c.cy);
   c.ux = std::cos(rb.th); c.uy = std::sin(rb.th);
   c.vx = -c.uy; c.vy = c.ux;
-  c.hx = 0.5 * (X_PONTA - X_TRAS); c.hy = Y_LADO + rb.p.flag;
+  c.hx = 0.5 * (X_PONTA - X_TRAS); c.hy = Y_LADO;
   return c;
 }
 
@@ -406,7 +406,6 @@ static int facesRobo(const Robo& rb, Face* f) {
     f[n++] = {-X_PNEU, sg * Y_PNEU_IN, -X_PNEU, sg * ypn, pneu, 1};
   }
   f[n++] = {X_TRAS, -Y_PNEU_IN, X_TRAS, Y_PNEU_IN, tras, 1};
-  if (rb.p.flag > 0) for (int sg = -1; sg <= 1; sg += 2) f[n++] = {X_TRAS, sg * (Y_LADO + rb.p.flag), X_FACE, sg * (Y_LADO + rb.p.flag), rb.p.reflFlag, 1};
   return n;
 }
 

@@ -1,4 +1,0 @@
-numpy
-trimesh
-usd-core
-ziglang==0.14.0

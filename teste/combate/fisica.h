@@ -86,8 +86,6 @@ struct Param {
   double vAberta = 12.3;    // bateria 3S sem carga (V)
   double rBat   = 0.15;     // resistência da bateria, do BMS e dos fios (ohm)
   double queda  = 0.2;      // queda na ponte H de MOSFET (V)
-  double flag   = 0;        // bandeiras laterais abertas: meia-largura a mais de cada lado (m); 0 = fechadas
-  double reflFlag = 0.05;   // refletância das bandeiras
   double ponta  = 0.3e-3;   // altura da ponta da rampa sobre o dojô (m), varia na impressão
   // diferença de fábrica entre os dois motorredutores (fração da rotação livre e do torque)
   double varRpm[2] = {0, 0}, varTorque[2] = {0, 0};

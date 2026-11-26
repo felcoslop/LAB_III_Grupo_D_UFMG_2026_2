@@ -108,22 +108,12 @@ void inicia(const Config& c) {
   for (int k = 0; k < 2; k++) {
     Robo& rb = M->r[k];
     rb = Robo();
-    rb.p.massa = (k == 0 ? c.massaA : c.massaB) > 0 ? (k == 0 ? c.massaA : c.massaB) : c.massa;
-    rb.p.izz *= rb.p.massa / 0.98;
-    { const double* g = k == 0 ? c.cgA : c.cgB;
-      if (g[0] > -999) rb.p.xCg = g[0] / 1000.0;
-      if (g[1] > 0) rb.p.hCg = g[1] / 1000.0;
-      if (g[2] > 0) rb.p.izz = g[2] / 1000.0; }
+    rb.p.massa = c.massa;
     rb.p.muEst *= c.atrito; rb.p.muDin *= c.atrito;
     rb.p.restit = c.restit;
-    if (k == 1 && c.materialB == 1) {       // chapa de MDF: mais atrito contra o PLA, menos retorno, borda fina rente ao chão
-      rb.p.muPP = 0.38; rb.p.restit = c.restit * 0.75; rb.p.ponta = 0.1e-3;
-    }
     rb.p.refl = (k == 0 ? c.brancoA : c.brancoB) ? 0.6 : 0.05;
-    if (k == 1 && c.reflB >= 0) rb.p.refl = c.reflB;
-    rb.p.reflFlag = rb.p.refl;
     rb.p.motor = k == 1 ? (c.rpmB == 1000 ? motor1000() : c.rpmB == 600 ? motor600() : motor319()) : motor319();
-    { double sorteio = M->uniforme(0.1e-3, 0.6e-3); if (!(k == 1 && c.materialB == 1)) rb.p.ponta = sorteio; }   // ponta da rampa impressa
+    rb.p.ponta = M->uniforme(0.1e-3, 0.6e-3);           // ponta da rampa impressa
     rb.p.vAberta = M->uniforme(12.0, 12.5);             // bateria carregada antes da luta
     rb.vBat = rb.p.vAberta;
     // motorredutores baratos variam alguns por cento entre si na rotação e no torque
@@ -149,8 +139,6 @@ void inicia(const Config& c) {
   int eB = c.estrB >= 0 ? c.estrB : (int)M->uniforme(0, 3);
   HR[0].dip = (uint8_t)((1 << c.estrA) | (c.brancoB ? 0 : 8));
   HR[1].dip = (uint8_t)((1 << eB) | (c.brancoA ? 0 : 8));
-  if (c.dipA >= 0) HR[0].dip = (uint8_t)(c.dipA & 15);
-  if (c.dipB >= 0) HR[1].dip = (uint8_t)(c.dipB & 15);
   // boot dos dois firmwares, com os robôs parados no dojô
   for (int k = 0; k < 2; k++) { atual = k; api(k).init(); api(k).manobra(k == 0 ? c.manobraA : c.manobraB); }
   // sinal do juiz 1 s depois do boot; cada operador aperta com o próprio tempo de reação
@@ -194,11 +182,6 @@ bool passo(double ms) {
         M->r[k].dutyE = livre ? manualDuty[k][0] : 0;
         M->r[k].dutyD = livre ? manualDuty[k][1] : 0;
       }
-    }
-    // bandeiras laterais abrem na largada
-    if (tLib > 0 && M->t >= tLib) {
-      if (C.bandeiraA > 0) M->r[0].p.flag = C.bandeiraA / 1000.0;
-      if (C.bandeiraB > 0) M->r[1].p.flag = C.bandeiraB / 1000.0;
     }
     // física até o próximo loop
     for (int q = 0; q < 8; q++) { M->passo(DT_FIS); us += 125; }
