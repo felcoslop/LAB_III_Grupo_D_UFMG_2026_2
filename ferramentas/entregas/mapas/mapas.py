@@ -75,10 +75,10 @@ e.seta('sub', 'b', 'ali', 't', 'dividido em', fa=0.2); e.seta('sub', 'b', 'pro',
 e.no('b3s', 190, 420, W, H, 'Bateria 3S\n(3 células LG 3200)'); e.seta('ali', 'b', 'b3s', 't', 'feita por')
 e.no('bms', 190, 550, W, 56, 'BMS 3S 20 A'); e.seta('b3s', 'b', 'bms', 't', 'protegida por')
 e.no('c18', -60, 420, 170, H, 'Célula 18650\nda lógica'); e.seta('ali', 'l', 'c18', 't', 'feita por', via=[(25, 328)], rot=(40, 305))
-e.no('kcd', -60, 550, 170, H, 'Chave liga/desliga\nKCD1'); e.seta('c18', 'b', 'kcd', 't', 'passa pela')
-e.no('tps', -70, 680, 190, H, 'Conversor TPS63070\n3,3 V'); e.seta('kcd', 'b', 'tps', 't', 'alimenta o')
+e.no('shd', -70, 550, 190, H, 'Módulo 18650\nBattery Shield V3'); e.seta('c18', 'b', 'shd', 't', 'encaixada no')
+e.no('usb', -70, 680, 190, H, 'Chave liga/desliga\ne carga micro-USB'); e.seta('shd', 'b', 'usb', 't', 'com')
 e.no('esp', 530, 420, 240, H, 'ESP32-WROOM-32D\nna placa extensora'); e.seta('pro', 'b', 'esp', 't', 'feito pelo')
-e.seta('tps', 'r', 'esp', 'l', '3,3 V (pinos V e G)', via=[(490, 712), (490, 452)], rot=(300, 690))
+e.seta('shd', 'r', 'esp', 'l', '5 V por cabo USB\n(USB-C da extensora)', via=[(150, 582), (150, 760), (490, 760), (490, 452)], rot=(300, 716))
 e.no('bot', 540, 560, 140, 56, 'Botão de início'); e.seta('bot', 't', 'esp', 'b', 'inicia o', fb=0.25)
 e.no('dip', 745, 560, 140, 56, 'Chave DIP\n4 vias'); e.seta('dip', 't', 'esp', 'b', 'escolhe a\nestratégia', fb=0.93)
 e.no('drv', 960, 420, 220, H, 'Driver ponte H HW-956\n3-18 V / 10 A'); e.seta('aci', 'b', 'drv', 't', 'composto de')
@@ -92,7 +92,7 @@ e.no('xs', 1205, 670, 280, H, '1 XSHUT por sensor: 3 na\nfrente, 2 nos lados, 2 
 e.no('bd', 1490, 550, 190, H, 'Borda do dojô\n(leitura analógica)'); e.seta('tc', 'b', 'bd', 't', 'detecta a')
 e.seta('xs', 'b', 'esp', 'b', 'enviam leituras ao', via=[(1345, 800), (712, 800)], trac=True, fb=(712 - 530) / 240, rot=(900, 806))
 e.seta('bd', 'b', 'esp', 'b', None, via=[(1585, 800), (712, 800)], trac=True, fb=(712 - 530) / 240)
-e.no('gnd', 190, 760, 190, 56, 'GND comum a\ntodos os circuitos', 'trac', fs=15)
+e.no('gnd', 190, 790, 190, 56, 'GND comum a\ntodos os circuitos', 'trac', fs=15)
 ELE = e
 
 # ---------------- Mapa 3: software ----------------

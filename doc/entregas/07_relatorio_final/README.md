@@ -57,7 +57,7 @@ O texto segue as mesmas regras das entregas: português, sem primeira pessoa, se
 | Diagramas das estratégias e do rastreio | `../06_maquinas_de_estados/atualizado/diagrama_rush.pdf`, `diagrama_flank.pdf`, `diagrama_fanout.pdf` e `diagrama_rastreio.pdf` |
 | Ilustrações das estratégias | `../06_maquinas_de_estados/atualizado/estrategia_rush.pdf`, `estrategia_flank.pdf` e `estrategia_fanout.pdf` |
 | Diagramas de requisitos (SysML) | `../02_analise_de_requisitos/atualizado/diagrama_requisitos_*_corrigido.pdf` |
-| Esquema e montagem do Fritzing (com as diferenças da nota) | `../05_projeto_eletrico/atualizado/SUMO_Esquematico.pdf` e `SUMO_bb.pdf` |
+| Diagramas de alimentação e de ligações de sinal, refeitos a partir do firmware | `eletrico_alimentacao.pdf` e `eletrico_sinais.pdf`, gerados por [`ferramentas/entregas/relatorio/figuras.py`](../../../ferramentas/entregas/relatorio/figuras.py) (as mesmas figuras estão em `../05_projeto_eletrico/atualizado/`) |
 | Quadro Kanban | `../01_kanban/atualizado/trello-kanban.pdf` |
 | Painel de calibração e telemetria | `../../img/painel_demo.jpg`, `radar_7_sensores.jpg`, `radar_procurar.jpg` e `radar_atacar.jpg` |
 

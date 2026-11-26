@@ -80,7 +80,7 @@ Nathan Caldeira Silva Ramos 2020098940\\[1.5cm]
 
 O robô de sumô autônomo é um sistema pequeno, mas completo: percebe o ambiente, decide sozinho e age sobre o mundo físico em frações de segundo, dentro de limites rígidos de massa, de tamanho e de regras de conduta. Este relatório apresenta o desenvolvimento do robô de sumô do Grupo D na disciplina ELE635 Laboratório de Sistemas III, do curso de Engenharia de Sistemas da Universidade Federal de Minas Gerais (UFMG), no semestre 2026/2. A disciplina percorre o ciclo de vida completo de um projeto de engenharia, da concepção à validação de um protótipo funcional, com o uso encadeado de ferramentas formais de Engenharia de Sistemas: análise e gestão de requisitos, mapas conceituais, máquinas de estados e gestão ágil \citep{nesio2020laboratorio}.
 
-O documento reúne as seis entregas parciais do semestre, revisadas com as correções do professor e com o projeto final do robô, e acrescenta a implementação, a validação experimental e as lições aprendidas. Todo o material do projeto, com o firmware, o painel de calibração, os modelos tridimensionais, os testes e o histórico de alterações, está no repositório da equipe \citep{grupod2026repositorio}. A Seção~\ref{sec:introducao} apresenta a motivação, os impactos da robotização na sociedade e os objetivos. A Seção~\ref{sec:trabalhos} discute os trabalhos relacionados. A Seção~\ref{sec:descricao} descreve os requisitos, os mapas conceituais e as máquinas de estados. A Seção~\ref{sec:projetos} apresenta os projetos mecânico e elétrico. As Seções~\ref{sec:implementacao} e~\ref{sec:validacao} tratam da implementação e da validação, e a Seção~\ref{sec:conclusao} reúne a discussão, as conclusões e as lições aprendidas.
+O documento reúne as seis entregas parciais do semestre, revisadas com as correções do professor e com o projeto final do robô, e acrescenta a implementação, a validação experimental e as lições aprendidas. Todo o material do projeto, com o firmware, o painel de calibração, os modelos tridimensionais, os testes e o histórico de alterações, está no repositório da equipe no GitHub, disponível em \url{https://github.com/felcoslop/LAB_III_Grupo_D_UFMG_2026_2/} \citep{grupod2026repositorio}. A Seção~\ref{sec:introducao} apresenta a motivação, os impactos da robotização na sociedade e os objetivos. A Seção~\ref{sec:trabalhos} discute os trabalhos relacionados. A Seção~\ref{sec:descricao} descreve os requisitos, os mapas conceituais e as máquinas de estados. A Seção~\ref{sec:projetos} apresenta os projetos mecânico e elétrico. As Seções~\ref{sec:implementacao} e~\ref{sec:validacao} tratam da implementação e da validação, e a Seção~\ref{sec:conclusao} reúne a discussão, as conclusões e as lições aprendidas.
 
 \subsection{Motivação}
 \label{sec:motivacao}
@@ -380,7 +380,7 @@ O mapa mecânico, na Figura~\ref{fig:mapa_mecanico}, divide o subsistema em trê
 \fonte{Elaborado pelos autores (2026).}
 \end{figure}
 
-O mapa elétrico/eletrônico, na Figura~\ref{fig:mapa_eletrico}, tem quatro ramos. Na alimentação, a bateria 3S com BMS de 20\,A alimenta a ponte H, e uma célula 18650 independente alimenta o ESP32 e todos os sensores, com terra comum entre os dois circuitos. O mapa mostra a célula com a chave KCD1 e o conversor TPS63070, previstos no projeto; na montagem final, os dois deram lugar ao módulo 18650 Battery Shield V3, descrito na Subseção~\ref{sec:eletrica}. No processamento, o ESP32 recebe o botão de início e a chave DIP e envia à ponte H o PWM de 1\,kHz e o sentido. No acionamento, a ponte H HW-956 aciona os dois motores. No sensoriamento, os sete VL53L0X detectam o oponente pelo barramento I$^2$C, com um pino XSHUT por sensor, e os quatro TCRT5000 detectam a borda pela saída analógica \citep{st2018vl53l0x,vishay2009tcrt5000}.
+O mapa elétrico/eletrônico, na Figura~\ref{fig:mapa_eletrico}, tem quatro ramos. Na alimentação, a bateria 3S com BMS de 20\,A alimenta a ponte H, e uma célula 18650 independente alimenta o ESP32 e todos os sensores, com terra comum entre os dois circuitos. A célula fica no módulo 18650 Battery Shield V3, com a chave liga/desliga e a carga por micro-USB, e alimenta o ESP32 por um cabo USB ligado à entrada USB-C da placa extensora, como detalha a Subseção~\ref{sec:eletrica}. No processamento, o ESP32 recebe o botão de início e a chave DIP e envia à ponte H o PWM de 1\,kHz e o sentido. No acionamento, a ponte H HW-956 aciona os dois motores. No sensoriamento, os sete VL53L0X detectam o oponente pelo barramento I$^2$C, com um pino XSHUT por sensor, e os quatro TCRT5000 detectam a borda pela saída analógica \citep{st2018vl53l0x,vishay2009tcrt5000}.
 
 \begin{landscape}
 \begin{figure}[p]
@@ -562,7 +562,7 @@ As tabelas a seguir completam a definição formal das máquinas. A Tabela~\ref{
 \endhead
 \bottomrule
 \endfoot
-desliga & a chave liga/desliga do módulo da bateria da lógica corta a alimentação da lógica do robô \\
+desliga & a chave geral, a chave liga/desliga do módulo 18650 Battery Shield V3, corta a alimentação da lógica do robô \\
 bot & o botão de início foi apertado (aperto filtrado em 20\,ms na ESPERA e em 80\,ms na CONTAGEM e nos estados de luta) \\
 stop & chegou o comando \cn{stop}, pelo cabo USB ou pelo painel \\
 go & chegou o comando \cn{go} ou a partida automática do modo autônomo \\
@@ -962,7 +962,7 @@ Suporte do motor & 2 & modelo de 20/10 & 5,30 $\times$ 2,10 $\times$ 3,17 & 13,7
 \fonte{Elaborado pelos autores (2026), com as malhas do modelo final.}
 \end{table}
 
-A Tabela~\ref{tab:massa} apresenta o balanço de massa estimado do robô completo, com 832,6\,g e margem de 167,4\,g em relação ao limite de 1\,kg \citep{robocore2008sumo}. Os motorredutores concentram a maior parcela, 340\,g, e a soma das estimativas sem medição direta chega a 648,0\,g. A massa das peças impressas vem do fatiador, na versão de 18/10, e a dos demais componentes, de folhas de dados, anúncios e catálogos.
+A Tabela~\ref{tab:massa} apresenta o balanço de massa estimado do robô completo, com 823,6\,g e margem de 176,4\,g em relação ao limite de 1\,kg, sem o módulo 18650 Battery Shield V3 e o cabo USB da lógica, que entram na pesagem do robô montado \citep{robocore2008sumo}. Os motorredutores concentram a maior parcela, 340\,g, e a soma das estimativas sem medição direta chega a 639,0\,g. A massa das peças impressas vem do fatiador, na versão de 18/10, e a dos demais componentes, de folhas de dados, anúncios e catálogos.
 
 \begin{table}[!htbp]
 \centering
@@ -989,21 +989,21 @@ Bateria de lítio 18650 convencional & 1 & 47,0 & 47,0 & Datasheet do fabricante
 Placa de acionamento de motor, ponte H de canal duplo & 1 & 20,0 & 20,0 & Anúncio do fornecedor \\
 Placa de desenvolvimento ESP-WROOM-32 & 1 & 10,0 & 10,0 & Anúncio do fornecedor \\
 Placa de expansão do ESP32-DevKitC-32 & 1 & 20,0 & 20,0 & Anúncio do fornecedor \\
-Módulo regulador TPS63070 & 1 & 4,0 & 4,0 & Anúncio do fornecedor \\
+Módulo 18650 Battery Shield V3 & 1 & -- & -- & Pesagem do robô montado \\
 Chave DIP \textit{switch} com 4 vias & 1 & 1,0 & 1,0 & Anúncio do fornecedor \\
 Botão de início & 1 & 3,0 & 3,0 & Anúncio do fornecedor \\
-Botão liga/desliga KCD1 & 1 & 5,0 & 5,0 & Anúncio do fornecedor \\
+Cabo USB-A para USB-C & 1 & -- & -- & Pesagem do robô montado \\
 Sensor de distância a laser VL53L0X & 7 & 1,5 & 10,5 & Anúncio do fornecedor \\
 Sensor reflexivo infravermelho TCRT5000 & 4 & 3,0 & 12,0 & Anúncio do fornecedor \\
 Fio de cobre 22\,AWG (3\,m) & 1 & 11,0 & 11,0 & Tabela de bitolas AWG \\
 Fita isolante & 2 & 0,75 & 1,5 & Anúncio do fornecedor \\
-\textbf{Subtotal elétrico/eletrônico} & & & \textbf{294,0} & \\
+\textbf{Subtotal elétrico/eletrônico} & & & \textbf{285,0} & \\
 \midrule
-\textbf{Massa total estimada} & & & \textbf{832,6} & \\
-Margem em relação ao limite de 1000\,g & & & 167,4 & \\
+\textbf{Massa total estimada, sem o módulo da lógica e o cabo USB} & & & \textbf{823,6} & \\
+Margem em relação ao limite de 1000\,g & & & 176,4 & \\
 \bottomrule
 \end{tabularx}
-\fonte{Elaborado pelos autores (2026). O balanço vem do projeto mecânico, que previa o conversor TPS63070 e a chave KCD1 na lógica; a montagem final usa o módulo 18650 Battery Shield V3, e a massa real sai da pesagem.}
+\fonte{Elaborado pelos autores (2026). O balanço vem do projeto mecânico; a massa do módulo 18650 Battery Shield V3 e do cabo USB da lógica, sem dado do fornecedor, entra na pesagem do robô montado.}
 \end{table}
 
 \pendente{massa do robô completo medida em balança, com a foto da pesagem, e a conferência do robô no gabarito de 15,2\,cm por 15,2\,cm.}
@@ -1036,8 +1036,8 @@ Ponte H HW-956, 10\,A, 3 a 18\,V & 1 & ponte H de MOSFET dos dois motores, com P
 Botão de início de 1,2\,cm $\times$ 1,2\,cm & 1 & partida, entre o GPIO 2 e os 3,3\,V, sem resistor \\
 Chave DIP de quatro vias & 1 & estratégia (vias 1 a 3) e rastreio (via 4) \\
 Jumper fêmea-fêmea & 38 & sensores, ponte H e emendas do barramento I\textsuperscript{2}C \\
-Fio soldado com ponta fêmea & 25 & emendas de SDA e SCL, chave DIP e botão \\
-Fio 22\,AWG & 15 & motores, bateria 3S, BMS e alimentação da ponte H \\
+Fio soldado com ponta fêmea & 23 & emendas de SDA e SCL, chave DIP e botão \\
+Fio 22\,AWG & 12 & motores, bateria 3S, BMS e alimentação da ponte H \\
 \bottomrule
 \end{tabularx}
 \fonte{Elaborado pelos autores (2026).}
@@ -1344,7 +1344,7 @@ RF01, RF08 & CONTAGEM de 5\,s com os motores parados, fixada no firmware e confe
 RF02, RF03 & prioridade da borda em todos os estados de luta, testes da máquina de estados e lutas simuladas sem queda própria & atendido \\
 RF11 & Wi-Fi desligado no aperto do botão de início e Bluetooth desabilitado & atendido \\
 RF12 & robô nunca parado por 5\,s na luta: busca, destrava e manobra recua & atendido no firmware \\
-RRF01 & balanço de massa estimado em 832,6\,g & pesagem a inserir \\
+RRF01 & balanço de massa estimado em 823,6\,g, sem o módulo da lógica & pesagem a inserir \\
 RRF02 & 14,90\,cm por 14,90\,cm no CAD, com 0,30\,cm de folga & conferência no gabarito físico a inserir \\
 RRF03 & bateria 3S só para os motores e célula separada para a lógica & atendido \\
 RRF04 & sem ímãs, vácuo ou adesivos; pneus de borracha macia & atendido; teste do cartão a inserir \\
@@ -1359,7 +1359,7 @@ RAI05 & nome do robô afixado no corpo & nome a definir \\
 \label{sec:conclusao}
 % =============================================================================
 
-O projeto cumpriu os objetivos de engenharia propostos na Seção~\ref{sec:objetivos}. Os 37 requisitos, rastreados até as regras da competição, orientaram as decisões dos três subsistemas, e os mapas conceituais tornaram visíveis as dependências entre eles. A máquina de estados, formalizada como autômato finito determinístico, virou a especificação do firmware: cada regra das tabelas de transição corresponde a uma regra do código, e as lutas simuladas confirmaram que todas as transições observadas pertencem à função de transição. O robô final cabe no gabarito com 0,30\,cm de folga em cada eixo, tem massa estimada de 832,6\,g, oferece três estratégias e o rastreio na chave DIP e dá prioridade à borda em todos os estados de luta.
+O projeto cumpriu os objetivos de engenharia propostos na Seção~\ref{sec:objetivos}. Os 37 requisitos, rastreados até as regras da competição, orientaram as decisões dos três subsistemas, e os mapas conceituais tornaram visíveis as dependências entre eles. A máquina de estados, formalizada como autômato finito determinístico, virou a especificação do firmware: cada regra das tabelas de transição corresponde a uma regra do código, e as lutas simuladas confirmaram que todas as transições observadas pertencem à função de transição. O robô final cabe no gabarito com 0,30\,cm de folga em cada eixo, tem massa estimada de 823,6\,g, sem o módulo da lógica, oferece três estratégias e o rastreio na chave DIP e dá prioridade à borda em todos os estados de luta.
 
 O projeto também tem limitações. Sem \textit{encoder} nem unidade de medida inercial, o robô estima o próprio movimento pelo modelo das rodas, e a localização depende dos toques na borda e da calibração no dojô. O simulador compara versões do firmware, mas os oponentes simulados quase não desviam, e os resultados não substituem os ensaios no robô real. A massa, a corrente dos motores e a duração da bateria ainda dependem de medição. O integrador contínuo do GitHub deixou de executar os testes a partir de 11/11, por um problema de cobrança da conta, e os testes passaram a rodar fora da plataforma.
 

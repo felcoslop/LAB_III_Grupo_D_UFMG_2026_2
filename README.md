@@ -58,7 +58,7 @@ A senha do Wi-Fi é a do computador ou do celular para entrar na rede do robô. 
 |---|---|
 | Botão de início | um fio no S e o outro no V (3,3 V) do trio do GPIO 2; não no G |
 | Chave DIP | as 4 pernas de um lado unidas e ligadas no V; do outro lado, as vias 1 a 4 no S dos GPIO 12, 14, 32 e 15 |
-| Chave liga e desliga KCD1 | em série no + da célula 18650 da lógica, antes do TPS63070 |
+| Módulo 18650 Battery Shield V3 (lógica) | saída USB-A de 5 V, por um cabo USB-A para USB-C, na entrada USB-C da extensora; o regulador da extensora dá os 3,3 V dos pinos V |
 | Sensores de linha BFE, BFD, BTE e BTD | trios dos GPIO 34, 35, 39 (VN) e 36 (VP): A0 no S, VCC no V, GND no G; o D0 fica sem fio |
 | ToF LE, FE, FC, FD e LD (TE e TD com 7 ou com o 5t) | trios dos GPIO 17, 23, 19, 18 e 5 (16 e 4): XSHUT no S, VIN no V, GND no G; SDA e SCL pelas emendas até os GPIO 21 e 22 |
 | Ponte H | IN1 a IN4 no S dos GPIO 25, 26, 27 e 13; GND no G |
@@ -78,10 +78,10 @@ A pinagem completa e a ligação fio a fio estão em [Hardware](#hardware).
 ### Ligar e desligar
 
 1. Nos testes, rodas no ar e, para o robô ficar parado, o modo autônomo desligado no painel. DIP 1 desligada.
-2. Ligue a lógica na KCD1 e espere o boot: o robô fica em ESPERA.
+2. Ligue a lógica na chave ON/OFF do módulo 18650 Battery Shield V3 e espere o boot: o robô fica em ESPERA.
 3. Conecte a bateria dos motores (3S).
 
-Para desligar: botão de início, `stop` ou o botão PARAR do painel, depois desconecte a bateria dos motores e desligue a KCD1. A luta e a contagem ficam só na memória do ESP32: desligar a KCD1 no meio da luta zera tudo, e na ligada seguinte o robô fica em ESPERA até o próximo aperto (com o modo autônomo ligado, ele larga sozinho). A desconexão só da bateria dos motores não para a luta, porque o firmware não mede a tensão dela: o ESP32 continua lutando e o robô sai andando quando a bateria volta. O robô deve ser parado antes, com o botão ou o `stop`. O cabo USB deve ser evitado com a KCD1 ligada, porque as duas fontes ficam no mesmo 3,3 V da placa: para usar a USB, desligue a KCD1, ou use o Wi-Fi.
+Para desligar: botão de início, `stop` ou o botão PARAR do painel, depois desconecte a bateria dos motores e desligue a chave do módulo da lógica. A luta e a contagem ficam só na memória do ESP32: desligar o módulo no meio da luta zera tudo, e na ligada seguinte o robô fica em ESPERA até o próximo aperto (com o modo autônomo ligado, ele larga sozinho). A desconexão só da bateria dos motores não para a luta, porque o firmware não mede a tensão dela: o ESP32 continua lutando e o robô sai andando quando a bateria volta. O robô deve ser parado antes, com o botão ou o `stop`. O cabo USB do computador no ESP32 deve ser evitado com o módulo da lógica ligado, porque as duas fontes de 5 V ficam na mesma placa: para usar a USB, desligue a chave do módulo, ou use o Wi-Fi. A célula da lógica carrega pela micro-USB do próprio módulo.
 
 ### Primeira vez com o robô montado
 
@@ -92,7 +92,7 @@ Para desligar: botão de início, `stop` ou o botão PARAR do painel, depois des
 5. Conferência: o botão de início acende o LED azul do ESP32 e começa a contagem de 5 s (com `USAR_MOTORES 1` o robô luta depois dela; faça com as rodas no ar e mande `stop`), a DIP 3 ligada mostra a estratégia Fan out no painel e os 4 sensores de linha leem perto de 1000 mV ou mais no preto e uns 260 mV no branco.
 6. Na competição: contagem "Parado". O Wi-Fi desliga sozinho no aperto do botão de início, com os 5 s da contagem de folga até a largada e com o painel conectado ou não (o regulamento proíbe rádio durante a luta), e volta 1 s depois de o robô voltar para a ESPERA.
 
-O painel abre no PC e no celular pelo Wi-Fi: na rede `SUMO-ROBO`, abra `http://192.168.4.1` no navegador, e ele conecta sozinho ([Painel pelo celular](#painel-pelo-celular)). Pelo Wi-Fi o painel faz tudo o que faz pela USB: terminal com os mesmos comandos, sensores ao vivo, calibrações, opções do robô, controle remoto e gravação do firmware. Se a rede não aparecer, o rádio está desligado: firmware gravado sem `USAR_WIFI 1` (só a USB grava de novo), robô ainda na luta (o rádio volta 1 s depois da ESPERA) ou o rádio desligado de propósito: `wifi off` no terminal, ou o painel aberto pela USB sem nenhum aparelho na rede `SUMO-ROBO`, que passa o robô ao modo USB. Nos dois casos, `wifi on` pelo terminal da USB liga o rádio de novo, com o robô em ESPERA (ou desligue e ligue a KCD1).
+O painel abre no PC e no celular pelo Wi-Fi: na rede `SUMO-ROBO`, abra `http://192.168.4.1` no navegador, e ele conecta sozinho ([Painel pelo celular](#painel-pelo-celular)). Pelo Wi-Fi o painel faz tudo o que faz pela USB: terminal com os mesmos comandos, sensores ao vivo, calibrações, opções do robô, controle remoto e gravação do firmware. Se a rede não aparecer, o rádio está desligado: firmware gravado sem `USAR_WIFI 1` (só a USB grava de novo), robô ainda na luta (o rádio volta 1 s depois da ESPERA) ou o rádio desligado de propósito: `wifi off` no terminal, ou o painel aberto pela USB sem nenhum aparelho na rede `SUMO-ROBO`, que passa o robô ao modo USB. Nos dois casos, `wifi on` pelo terminal da USB liga o rádio de novo, com o robô em ESPERA (ou desligue e ligue a chave do módulo da lógica).
 
 ## Hardware
 
@@ -109,18 +109,18 @@ O robô segue a classe de 1000 g (Lego/Vex Sumô) das regras de sumô da RoboCor
 | Motor JGB37-520, 12 V, 319 rpm (redução de 18,8:1) | 2 | tração, com pneu StickyMAX S20 de 32 mm [ROBOCORE, s.d.b] |
 | Células 18650 (LG 3200) | 3 | bateria 3S, que alimenta os motores pela ponte H |
 | BMS 3S de 20 A | 1 | proteção e carga da bateria 3S |
-| Célula 18650 sozinha, da lógica | 1 | alimenta o ESP32 e os sensores, pelo regulador TPS63070 |
-| Regulador TPS63070 (saída de 3,3 V) | 1 | 3,3 V da lógica, ligado nos pinos V e G da extensora |
-| Chave liga e desliga KCD1 | 1 | liga e desliga a célula da lógica (furo C da tampa de trás) |
+| Célula 18650 sozinha, da lógica | 1 | alimenta o ESP32 e os sensores, pelo módulo 18650 Battery Shield V3 |
+| Módulo 18650 Battery Shield V3 | 1 | suporte da célula da lógica, carga pela micro-USB, chave ON/OFF e saída USB-A de 5 V |
+| Cabo USB-A para USB-C | 1 | leva os 5 V do módulo à entrada USB-C da extensora, cujo regulador dá os 3,3 V dos pinos V |
 | Módulo HW-956 de ponte H dupla de 10 A (3 a 18 V, entradas IN1 a IN4) | 1 | ponte H de MOSFET dos dois motores, com PWM de até 2 kHz |
 | Botão de início de 12 x 12 mm | 1 | start, entre o S e o V (3,3 V) do trio do GPIO 2, sem resistor (furo B da tampa de trás) |
 | Chave DIP de 4 vias | 1 | estratégia (DIP 1 a 3) e rastreio (DIP 4; com `DIP4_FUNCAO 0`, o perfil do oponente escuro) (furo A da tampa de trás) |
 | Jumper fêmea-fêmea | 38 | sensores, ponte H e emendas do I2C |
-| Fio soldado com ponta fêmea, com termorretrátil nas emendas | 25 | duas emendas do SDA e do SCL, chave DIP, TPS63070 e botão |
-| Fio 22 AWG | 15 | motores, bateria 3S, BMS e alimentação da ponte H, soldados nos bornes e terminais |
+| Fio soldado com ponta fêmea, com termorretrátil nas emendas | 23 | duas emendas do SDA e do SCL, chave DIP e botão |
+| Fio 22 AWG | 12 | motores, bateria 3S, BMS e alimentação da ponte H, soldados nos bornes e terminais |
 | Peças impressas em PLA | 17 | Base, Frente1 e Frente2, Laterais e sete suportes de sensor SS_* (chassi LAB3-B), Topo, Hastes e suportes dos motores ([`cad/`](cad/README.md)) |
 
-Os interruptores são três: a chave DIP, a chave liga e desliga KCD1 (só a lógica) e o botão de início. O ramo dos motores não tem chave própria.
+Os interruptores são três: a chave DIP, a chave ON/OFF do módulo 18650 Battery Shield V3 (só a lógica) e o botão de início. O ramo dos motores não tem chave própria.
 
 | Função | GPIO | Observação |
 |---|---|---|
@@ -170,7 +170,7 @@ O único GPIO livre é o 33, que poderia acionar o XSHUT de um 8º sensor, mas d
 
 ### Ligações e montagem
 
-Não há protoboard. Embaixo ficam a ponte H, os motorredutores, os TCRT5000 e os sensores; na prateleira, a extensora do ESP32 e o ESP32; por cima da tampa de trás, a célula da lógica, o TPS63070, a chave DIP (furo A), o botão de início (furo B) e a chave liga e desliga (furo C); por cima da tampa da frente, as três células da bateria 3S e o BMS. O SDA e o SCL dos sete VL53L0X se juntam em duas emendas soldadas, com termorretrátil, no vão atrás da fileira de trás da extensora, e um jumper curto leva cada emenda ao pino S do GPIO 21 ou 22. Todo o resto vai nos trios S, V e G da extensora, um trio por GPIO.
+Não há protoboard. Embaixo ficam a ponte H, os motorredutores, os TCRT5000 e os sensores; na prateleira, a extensora do ESP32 e o ESP32; por cima da tampa de trás, o módulo 18650 Battery Shield V3 com a célula da lógica, a chave DIP (furo A) e o botão de início (furo B); por cima da tampa da frente, as três células da bateria 3S e o BMS. O SDA e o SCL dos sete VL53L0X se juntam em duas emendas soldadas, com termorretrátil, no vão atrás da fileira de trás da extensora, e um jumper curto leva cada emenda ao pino S do GPIO 21 ou 22. Todo o resto vai nos trios S, V e G da extensora, um trio por GPIO.
 
 | Ligação | Jumper | Pontas |
 |---|---|---|
@@ -182,11 +182,11 @@ Não há protoboard. Embaixo ficam a ponte H, os motorredutores, os TCRT5000 e o
 | Chave DIP | fio soldado com ponta fêmea | quatro pernas do lado A unidas por fio nu e um fio para o pino V; cada perna do lado B no pino S do GPIO 12, 14, 32 e 15 |
 | Botão de início | fio com ponta fêmea | uma perna no pino S do trio do GPIO 2 e a outra no pino V (3,3 V) do mesmo trio, não no G; sem resistor |
 | Motores, bateria 3S, BMS e alimentação da ponte H | fio 22 AWG soldado | bornes da ponte H e terminais soldados |
-| Bateria 18650 da lógica, chave KCD1 e TPS63070 | fio soldado | o 3,3 V e o GND do TPS63070 vão com ponta fêmea nos pinos V e G da extensora |
+| Módulo 18650 Battery Shield V3 da lógica | cabo USB-A para USB-C | saída USB-A do módulo e entrada USB-C da extensora |
 
 O botão vai no V, e não no G, porque o LED azul do DevKit, ligado ao GND no GPIO 2, puxa o pino para baixo: com o pull-up interno a leitura ficaria no limite entre 0 e 1. Os GPIO 34 a 39 não têm resistor interno, então o botão neles precisaria de um resistor de 10 kΩ. O firmware só aceita o aperto depois de 20 ms seguidos (`START_SEGURA_MS`), o que segura o ruído dos fios dos motores, e só depois de ver o botão solto desde o boot; com o pino preso em nível de apertado, o terminal avisa uns 2 s depois do boot.
 
-O esquema do Fritzing (`SUMO_Esquemático` e `SUMO_bb`) difere do firmware em cinco pontos, e vale o firmware: os sensores de borda saem do D0 nos GPIO 36, 39, 34 e 35, mas o firmware lê o A0 nos 34, 35, 39 e 36; a chave DIP vai nos GPIO 15, 14, 33 e 32 com o comum no GND, mas o firmware lê os 12, 14, 32 e 15 com o pull-down interno e o comum no 3V3; o botão S1 vai entre o GPIO 2 e o GND, e no firmware ele fica ligado ao 3,3 V; a ponte H aparece como L298N; e o ESP32 vai na extensora, não numa protoboard.
+O esquema do Fritzing da entrega de 11/10 (`SUMO_Esquemático` e `SUMO_bb`, em `doc/entregas/05_projeto_eletrico/entregue/`) difere do firmware em cinco pontos, e vale o firmware: os sensores de borda saem do D0 nos GPIO 36, 39, 34 e 35, mas o firmware lê o A0 nos 34, 35, 39 e 36; a chave DIP vai nos GPIO 15, 14, 33 e 32 com o comum no GND, mas o firmware lê os 12, 14, 32 e 15 com o pull-down interno e o comum no 3V3; o botão S1 vai entre o GPIO 2 e o GND, e no firmware ele fica ligado ao 3,3 V; a ponte H aparece como L298N; e o ESP32 vai na extensora, não numa protoboard.
 
 Os PDFs de `doc/pdf/` (gabaritos em escala 1:1, mapa de ligação na protoboard e lista de conferência antes de energizar; o `guia_montagem_sensores_7.pdf` com a versão de 7 sensores e a pinagem completa do ESP32) são da bancada com protoboard.
 
@@ -693,7 +693,7 @@ em que Σ é o alfabeto de símbolos de entrada, Q é o conjunto finito de estad
 
 ### Q: estados
 
-Q = {ESPERA, CONTAGEM, BUSCA, MIRA, ATAQUE, FLANCO, ATAQUE_RE, DESTRAVA, RECUO, GIRO_BORDA, AVANCO_BORDA, SAIDA_LATERAL, LEQUE, RASTREIO, DESLIGADO}, com 15 estados. Os 14 primeiros são o `enum Estado` do `estados.h`; DESLIGADO é o robô com a KCD1 desligada, sem nenhum programa rodando, e por isso não aparece no código. Os estados depois da CONTAGEM, menos o DESLIGADO, são os estados de luta.
+Q = {ESPERA, CONTAGEM, BUSCA, MIRA, ATAQUE, FLANCO, ATAQUE_RE, DESTRAVA, RECUO, GIRO_BORDA, AVANCO_BORDA, SAIDA_LATERAL, LEQUE, RASTREIO, DESLIGADO}, com 15 estados. Os 14 primeiros são o `enum Estado` do `estados.h`; DESLIGADO é o robô com o módulo da lógica desligado, sem nenhum programa rodando, e por isso não aparece no código. Os estados depois da CONTAGEM, menos o DESLIGADO, são os estados de luta.
 
 | Estado | Ação nos motores |
 |---|---|
@@ -719,7 +719,7 @@ Cada símbolo σ ∈ Σ é o vetor das condições abaixo, avaliadas uma vez por
 
 | Condição | Verdadeira quando |
 |---|---|
-| `desliga` | a KCD1 cortou a alimentação da lógica do robô |
+| `desliga` | a chave ON/OFF do módulo da lógica cortou a alimentação da lógica do robô |
 | `bot` | o botão de início foi apertado nesta volta (aperto filtrado em 20 ms na ESPERA e em 80 ms na contagem e na luta) |
 | `stop` | chegou o comando `stop` |
 | `go` | chegou o comando `go` ou a partida automática; na luta, só com o modo autônomo ligado |
@@ -797,7 +797,7 @@ Na CONTAGEM, na DESTRAVA e no fim da manobra, o firmware passa pela BUSCA na mes
 
 ### q₀ e F
 
-q₀ = ESPERA: o robô liga parado, com os motores desligados antes de qualquer outro módulo. F = {DESLIGADO}: na definição formal F é um conjunto, porque um AFD pode ter mais de um estado final, e aqui ele tem um só, o robô desligado. Cada execução começa em ESPERA, logo depois de ligar a KCD1, e termina em DESLIGADO, quando a KCD1 é desligada. A volta à ESPERA, pelo botão de início ou pelo `stop`, encerra só a luta, e o robô fica pronto para outra contagem; por isso o estado final é diferente do inicial. Uma sequência de símbolos (uma execução, um símbolo por volta) é aceita quando leva M ao DESLIGADO.
+q₀ = ESPERA: o robô liga parado, com os motores desligados antes de qualquer outro módulo. F = {DESLIGADO}: na definição formal F é um conjunto, porque um AFD pode ter mais de um estado final, e aqui ele tem um só, o robô desligado. Cada execução começa em ESPERA, logo depois de ligar o módulo da lógica, e termina em DESLIGADO, quando o módulo é desligado. A volta à ESPERA, pelo botão de início ou pelo `stop`, encerra só a luta, e o robô fica pronto para outra contagem; por isso o estado final é diferente do inicial. Uma sequência de símbolos (uma execução, um símbolo por volta) é aceita quando leva M ao DESLIGADO.
 
 ### O que fica dentro dos estados
 

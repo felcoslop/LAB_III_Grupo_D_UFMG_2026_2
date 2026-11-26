@@ -1,6 +1,6 @@
 {
  "sobre": "Montagem 3D do robô do Grupo D no chassi de dois andares (base, rampa e laterais do chassi final LAB3-B, de 16/11/2026; topo, hastes, suportes e prateleira do editor 3D v11): modelos, posição de cada peça e ligações. As posições dos sensores (ToF e borda) são as do editor; o config.h segue o STEP final (cad/), e o gerador põe no aviso da página os sensores que mudaram de lugar. Os GPIOs das ligações saem do config.h; o resto sai daqui e do editor.json (matrizes das peças idênticas, geradas por ferramentas/exporta_pecas.py). Referencial do robô em mm: origem no meio do eixo das rodas, no chão, x para a frente, y para a esquerda e z para cima. rot é [rx, ry, rz] em graus, aplicados na ordem z, y, x; R, quando existe, é a matriz 3 x 3 da peça. Depois de mudar este arquivo: python ferramentas/gera_montagem.py. Depois de trocar o editor 3D: python ferramentas/exporta_pecas.py robo_3d_editor.html e depois o gera_montagem.py.",
- "provisorio": "Chassi de dois andares (base, rampa e laterais do LAB3-B de 16/11/2026, demais peças do editor 3D v11): a base com a ponte H, os motores e os TCRT5000; a prateleira com a extensora e o ESP32; e, por cima da tampa, a bateria 3S com o BMS, a célula da lógica com o TPS63070, as duas emendas do barramento de I2C, a chave DIP, o botão de início e a chave liga e desliga. Os modelos 3D da extensora e do ESP32 são os do editor (placa de 44 pinos): o DevKit de 30 pinos tem 15 pinos por lado, então os trios S, V e G foram colocados nas 15 últimas fileiras, do lado do USB. Os passa-fios laranja (PF1, PF2, PS-E e PS-D) não existem no chassi e são uma proposta: o projetista precisa abri-los. Os caminhos dos fios são indicativos; o que falta decidir está em doc/montagem/README (seção Espaço no chassi).",
+ "provisorio": "Chassi de dois andares (base, rampa e laterais do LAB3-B de 16/11/2026, demais peças do editor 3D v11): a base com a ponte H, os motores e os TCRT5000; a prateleira com a extensora e o ESP32; e, por cima da tampa, a bateria 3S com o BMS, a célula da lógica no módulo 18650 Battery Shield V3, as duas emendas do barramento de I2C, a chave DIP e o botão de início. O módulo da lógica não tem modelo 3D, e só a célula aparece; a ligação dele à extensora é um cabo USB-A para USB-C, da saída USB-A de 5 V do módulo à entrada USB-C da extensora, e por isso não entra na lista de jumpers. Os modelos 3D da extensora e do ESP32 são os do editor (placa de 44 pinos): o DevKit de 30 pinos tem 15 pinos por lado, então os trios S, V e G foram colocados nas 15 últimas fileiras, do lado do USB. Os passa-fios laranja (PF1, PF2, PS-E e PS-D) não existem no chassi e são uma proposta: o projetista precisa abri-los. Os caminhos dos fios são indicativos; o que falta decidir está em doc/montagem/README (seção Espaço no chassi).",
  "modelos": {
   "base": {
    "editor": [
@@ -152,14 +152,6 @@
    "tol": 1.0,
    "faces": 3000
   },
-  "tps63070": {
-   "editor": [
-    39
-   ],
-   "cores": true,
-   "tol": 3,
-   "faces": 1500
-  },
   "celula": {
    "editor": [
     33
@@ -179,14 +171,6 @@
    ],
    "cores": true,
    "faces": 1500
-  },
-  "chave_liga": {
-   "editor": [
-    43
-   ],
-   "cores": true,
-   "tol": 3,
-   "faces": 2500
   },
   "botao": {
    "editor": [
@@ -504,24 +488,10 @@
   {
    "id": "cel_logica",
    "modelo": "celula",
-   "nome": "Bateria 18650 da lógica",
+   "nome": "Bateria 18650 da lógica, no módulo 18650 Battery Shield V3",
    "grupo": "logica",
    "cor": "#d9533c",
    "editor_item": 38
-  },
-  {
-   "id": "tps",
-   "modelo": "tps63070",
-   "nome": "Regulador TPS63070 (saída 3,3 V)",
-   "grupo": "logica",
-   "cor": "#7b2a8f"
-  },
-  {
-   "id": "chave_liga",
-   "modelo": "chave_liga",
-   "nome": "Chave liga e desliga da lógica KCD1 (furo C da tampa de trás)",
-   "grupo": "logica",
-   "cor": "#151515"
   },
   {
    "id": "botao",
@@ -1046,60 +1016,6 @@
     "tipo": "solda"
    }
   },
-  "tps63070": {
-   "VIN": {
-    "p": [
-     6.0,
-     53.89,
-     67.87
-    ],
-    "d": [
-     0,
-     0,
-     1
-    ],
-    "tipo": "solda"
-   },
-   "GNDI": {
-    "p": [
-     -2.0,
-     53.89,
-     67.87
-    ],
-    "d": [
-     0,
-     0,
-     1
-    ],
-    "tipo": "solda"
-   },
-   "VOUT": {
-    "p": [
-     6.0,
-     27.89,
-     67.87
-    ],
-    "d": [
-     0,
-     0,
-     1
-    ],
-    "tipo": "solda"
-   },
-   "GNDO": {
-    "p": [
-     -2.0,
-     27.89,
-     67.87
-    ],
-    "d": [
-     0,
-     0,
-     1
-    ],
-    "tipo": "solda"
-   }
-  },
   "celula": {
    "_nota": "célula 18650 do editor: polo + (bico de 0,8 mm) no lado de y menor, polo - no lado de y maior; terminais no centro de cada tampa",
    "+": {
@@ -1125,35 +1041,6 @@
      0,
      1,
      0
-    ],
-    "tipo": "solda"
-   }
-  },
-  "chave_liga": {
-   "_nota": "terminais de solda da chave KCD1, embaixo da tampa de trás (dentro do chassi)",
-   "C": {
-    "p": [
-     -17.0,
-     7.0,
-     27.7
-    ],
-    "d": [
-     0,
-     0,
-     -1
-    ],
-    "tipo": "solda"
-   },
-   "NA": {
-    "p": [
-     -17.0,
-     -5.8,
-     34.5
-    ],
-    "d": [
-     0,
-     0,
-     -1
     ],
     "tipo": "solda"
    }
@@ -3044,7 +2931,7 @@
   }
  },
  "encaixes_esperados": {
-  "_nota": "Pares que se tocam de propósito (módulo no suporte, suporte contra a parede, pinos do ESP32 na extensora, chaves e botão nos furos da tampa, peças presas na prateleira). Aparecem na lista como encaixe, não como interferência. Peças do chassi entre si não entram na conferência.",
+  "_nota": "Pares que se tocam de propósito (módulo no suporte, suporte contra a parede, pinos do ESP32 na extensora, chave DIP e botão nos furos da tampa, peças presas na prateleira). Aparecem na lista como encaixe, não como interferência. Peças do chassi entre si não entram na conferência.",
   "pares": [
    [
     "esp32",
@@ -3052,10 +2939,6 @@
    ],
    [
     "dip4",
-    "topo"
-   ],
-   [
-    "chave_liga",
     "topo"
    ],
    [

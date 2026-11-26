@@ -91,7 +91,7 @@ O STL não diz o material. As peças seguem o PLA do chassi do grupo. O volume s
 | `expansion_board_esp_32_shield_CAD211.stl` | extensora do ESP32 de 30 pinos (montagem), na posição do STEP de 20/10 | x -25,6 a 27,8; y -38,8 a 32,9; z 22,2 a 37,1 | 60074 | 9,18 |
 | `esp32_wroom_32D_kitV1.stl` | ESP32 DevKit V1 com o ESP32-WROOM-32D (montagem), na posição do STEP de 20/10 | x -13,3 a 15,3; y -38,1 a 15,2; z 28,4 a 42,0 | 51918 | 2,89 |
 
-O CAD não traz a ponte H HW-956, o BMS e as três células da bateria 3S, a célula 18650 da lógica, o regulador TPS63070, a chave KCD1, o botão de início, a chave DIP, os módulos VL53L0X nem os fios. Esses itens estão no modelo do editor 3D v11, em `doc/montagem/`.
+O CAD não traz a ponte H HW-956, o BMS e as três células da bateria 3S, a célula 18650 da lógica e o módulo 18650 Battery Shield V3 dela, o botão de início, a chave DIP, os módulos VL53L0X nem os fios. Esses itens, menos o módulo da lógica, estão no modelo do editor 3D v11, em `doc/montagem/`.
 
 Para refazer os STL das peças que vêm do STEP de 20/10:
 
