@@ -1022,12 +1022,6 @@ Na BUSCA, com a caixa do rastreador ainda no mapa (oponente que sumiu dos sensor
 
 ## Arquitetura e código
 
-A visão geral do sistema, dos sensores aos motores, e o caminho principal da máquina de estados estão nos diagramas de [`doc/arquitetura/`](doc/arquitetura/README.md), feitos com o [Archify](https://github.com/tt-a1i/archify) (versões interativas em [`sistema.html`](doc/arquitetura/sistema.html) e [`maquina.html`](doc/arquitetura/maquina.html)).
-
-![Arquitetura do sistema: sensores, firmware no ESP32, ponte H, motores, energia e painel](doc/arquitetura/sistema.svg)
-
-![Caminho principal da máquina de estados](doc/arquitetura/maquina.svg)
-
 A máquina de estados só conhece a struct `P` (percepção). Os módulos de sensores escrevem em `P`, a estratégia lê `P` e manda nos motores, e o debug e a telemetria mostram tudo. Com essa separação, um sensor novo entra sem mexer na estratégia, e a estratégia pode ser testada com `P` preenchida à mão.
 
 ```mermaid
@@ -1140,7 +1134,6 @@ LAB_III_Grupo_D_UFMG_2026_2/
   cad/                   CAD do robô: chassi LAB3-B, peças do STEP de 20/10 e o README com o referencial, as cotas e as contas
   doc/
     img/                 imagens deste README e vistas do CAD com cotas (cad_*.png)
-    arquitetura/         diagramas do sistema e da máquina de estados (Archify), com as fontes em JSON
     pdf/                 gabaritos e guias de montagem da bancada
     entregas/            relatórios da disciplina na ordem do cronograma, cada um com a versão entregue e a atualizada (.tex, figuras e PDF)
     combate/, montagem/  dados dos modelos 3D usados pelos simuladores e pelas páginas do combate e da montagem
