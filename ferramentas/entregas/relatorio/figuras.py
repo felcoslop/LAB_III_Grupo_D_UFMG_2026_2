@@ -55,7 +55,7 @@ dir_ = [('D23', 'tof', 'VL53L0X FE (frontal esquerdo), XSHUT, 0x31'),
         ('D4', 'tof', 'VL53L0X TD (traseiro direito), XSHUT, 0x36'),
         ('D2', 'botao', 'Botão de início; outro terminal no V (3,3 V)'),
         ('D15', 'dip', 'Chave DIP, via 4 (rastreio)'), ('GND', 'alim', 'G: terra comum'),
-        ('3V3', 'alim', 'V: 3,3 V do TPS63070, comum da chave DIP')]
+        ('3V3', 'alim', 'V: 3,3 V do regulador da extensora, comum da chave DIP')]
 W, H = 1500, 800
 cx, cy, cw, pitch = 600, 110, 300, 38
 ch = pitch * 15 + 40
@@ -129,20 +129,20 @@ s.append(seta(560, 165, 628, 165, 'B+ e B−'))
 s.append(seta(880, 140, 978, 112, 'saída A'))
 s.append(seta(880, 190, 978, 218, 'saída B', ly=16))
 s.append(texto(60, 322, 'Circuito lógico', 16, 'bold', fill=L))
-s.append(bloco(60, 340, 230, 110, 'Célula 18650', ['íon de lítio', '3,0 V a 4,2 V'], L))
-s.append(bloco(360, 340, 200, 110, 'Chave KCD1', ['liga e desliga', 'só a lógica'], L))
-s.append(bloco(630, 340, 250, 110, 'TPS63070', ['conversor buck-boost', 'saída de 3,3 V', 'por jumper'], L))
-s.append(bloco(980, 320, 440, 160, 'Placa extensora do ESP32', ['pinos V (3,3 V) e G (terra) de cada trio', 'ESP32 DevKit V1',
-                                                              '7 VL53L0X (VIN e GND)', '4 TCRT5000 (VCC e GND)',
+s.append(bloco(60, 340, 230, 110, 'Célula 18650', ['íon de lítio', '3,0 V a 4,2 V', 'carrega pelo micro-USB'], L))
+s.append(bloco(330, 340, 260, 110, '18650 Battery Shield V3', ['suporte e carregador', 'chave liga/desliga', 'saída USB-A de 5 V'], L))
+s.append(bloco(650, 340, 230, 110, 'Cabo USB', ['USB-A no módulo', 'USB-C na extensora', '5 V e GND'], L))
+s.append(bloco(980, 320, 440, 160, 'Placa extensora do ESP32', ['entrada USB-C de 5 V e regulador da placa', 'pinos V (3,3 V) e G (terra) de cada trio', 'ESP32 DevKit V1',
+                                                              '7 VL53L0X e 4 TCRT5000 (V e G)',
                                                               'comum da chave DIP e botão de início'], L))
-s.append(seta(290, 395, 358, 395, '+ da célula'))
-s.append(seta(560, 395, 628, 395, 'entrada'))
-s.append(seta(880, 395, 978, 395, '3,3 V e GND'))
+s.append(seta(290, 395, 328, 395, ''))
+s.append(seta(590, 395, 648, 395, '5 V'))
+s.append(seta(880, 395, 978, 395, '5 V e GND'))
 s.append(f'<path d="M755 220 V 280 H 1460 V 400 H 1424" fill="none" stroke="{G}" stroke-width="2.4" '
          'stroke-dasharray="8 5" marker-end="url(#a)"/>')
 s.append(texto(1000, 300, 'GND da ponte H no pino G da extensora: terra comum', 13, 'bold', 'middle', G))
 s.append(caixa(60, 520, 1380, 80, '#f5f5f5', '#bdbdbd', rx=6, sw=1))
-s.append(linhas(80, 548, ['Os motores nunca recebem a saída do TPS63070, que não admite carga indutiva. A chave KCD1 corta só a célula da lógica,',
+s.append(linhas(80, 548, ['Os motores recebem só a bateria 3S, pela ponte H. A chave do módulo 18650 Battery Shield V3 liga e desliga toda a lógica,',
                          'e o terra comum é necessário para a ponte H interpretar os sinais IN1 a IN4 do ESP32.'], 13.5, 20))
 s.append('</svg>')
 salva('eletrico_alimentacao', ''.join(s))

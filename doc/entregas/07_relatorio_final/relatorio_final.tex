@@ -258,7 +258,7 @@ RRF08 & Dispor de carregador compatível com o pack 3S, bateria reserva e ferram
 
 A latência do \texttt{RP01} decorre da cinemática do robô. À rotação nominal de 319\,rpm do JGB37-520, com pneus de 3,2\,cm de diâmetro, a velocidade máxima teórica é de cerca de 53\,cm/s, o que corresponde a cerca de 1,1\,cm percorrido em 20\,ms, valor inferior à largura da faixa de borda. No firmware final, a borda é lida a cada volta do laço principal, de cerca de 1\,ms. Dos 37 requisitos, 12 são funcionais e 25 não funcionais, e 15 são de risco alto: as restrições de massa, de dimensões, de alimentação e de materiais, verificáveis por inspeção, e o comportamento diante da borda, da largada e da imobilidade, verificável apenas por teste no dojô.
 
-Depois da aprovação, a evolução do projeto alterou a redação de doze requisitos, sem mudar o número de requisitos, as fontes, os métodos de verificação nem os riscos. O aumento de cinco para sete sensores de distância atualizou o \texttt{RF05}, que passou a citar a fusão das sete leituras no rastreador bayesiano, o \texttt{RP02}, o \texttt{RAI07} e o \texttt{RRF05}. A tradução dos nomes dos estados para o português mudou as referências do \texttt{RF04} e do \texttt{RF06}, de \texttt{SEARCH} e \texttt{ATTACK} para BUSCA e ATAQUE. O \texttt{RF10} passou a indicar as três estratégias nas três primeiras vias da chave DIP e o modo de rastreio na quarta via. O \texttt{RF11} deixou de exigir o Wi-Fi desabilitado e passou a exigir o Wi-Fi desligado no aperto do botão de início, porque o painel de calibração e a gravação do firmware usam o Wi-Fi fora da luta; o Bluetooth continua desabilitado. A célula 18650 separada para a lógica alterou o \texttt{RP04}, que passou a considerar a entrada do conversor de 4,2\,V a 3,0\,V e os onze sensores, e o \texttt{RRF03}, que passou a descrever os dois circuitos de alimentação. O \texttt{RAI06} ganhou a frequência usada no firmware, de 1\,kHz, o \texttt{RRF05} passou a listar as saídas analógicas dos sensores de borda, as quatro vias da chave DIP e o botão de início, e o \texttt{RRF06} deixou de prever usinagem, com o chassi todo impresso em PLA.
+Depois da aprovação, a evolução do projeto alterou a redação de doze requisitos, sem mudar o número de requisitos, as fontes, os métodos de verificação nem os riscos. O aumento de cinco para sete sensores de distância atualizou o \texttt{RF05}, que passou a citar a fusão das sete leituras no rastreador bayesiano, o \texttt{RP02}, o \texttt{RAI07} e o \texttt{RRF05}. A tradução dos nomes dos estados para o português mudou as referências do \texttt{RF04} e do \texttt{RF06}, de \texttt{SEARCH} e \texttt{ATTACK} para BUSCA e ATAQUE. O \texttt{RF10} passou a indicar as três estratégias nas três primeiras vias da chave DIP e o modo de rastreio na quarta via. O \texttt{RF11} deixou de exigir o Wi-Fi desabilitado e passou a exigir o Wi-Fi desligado no aperto do botão de início, porque o painel de calibração e a gravação do firmware usam o Wi-Fi fora da luta; o Bluetooth continua desabilitado. A célula 18650 separada para a lógica alterou o \texttt{RP04}, que passou a considerar a alimentação da lógica por uma célula 18650 separada e os onze sensores, e o \texttt{RRF03}, que passou a descrever os dois circuitos de alimentação. O \texttt{RAI06} ganhou a frequência usada no firmware, de 1\,kHz, o \texttt{RRF05} passou a listar as saídas analógicas dos sensores de borda, as quatro vias da chave DIP e o botão de início, e o \texttt{RRF06} deixou de prever usinagem, com o chassi todo impresso em PLA.
 
 Os requisitos foram modelados em diagramas SysML, com o estereótipo \texttt{<<requirement>>} e os atributos de texto, identificador, fonte, tipo, método de verificação, risco e situação \citep{omg2019sysml}. A relação \texttt{<<trace>>} liga cada requisito a uma das nove fontes do diagrama: oito blocos com os itens 2, 3, 4, 5.1, 5.2, 6 a 8, 9 e 10 das regras e um bloco com as decisões registradas no Kanban. Os requisitos estão agrupados em cinco pacotes, correspondentes às categorias da Tabela~\ref{tab:req}. As Figuras~\ref{fig:req_funcionais} e~\ref{fig:req_nao_funcionais} apresentam os diagramas da versão aprovada, e a Tabela~\ref{tab:rastreio} apresenta a cobertura das regras pelos requisitos. Os itens 1, 11 e 12 das regras não originam requisitos, porque o primeiro é introdutório e os outros dois tratam de acidentes com competidores e de objeções aos juízes.
 
@@ -380,7 +380,7 @@ O mapa mecânico, na Figura~\ref{fig:mapa_mecanico}, divide o subsistema em trê
 \fonte{Elaborado pelos autores (2026).}
 \end{figure}
 
-O mapa elétrico/eletrônico, na Figura~\ref{fig:mapa_eletrico}, tem quatro ramos. Na alimentação, a bateria 3S com BMS de 20\,A alimenta a ponte H, e uma célula 18650 independente passa pela chave KCD1 e pelo conversor TPS63070, que entrega 3,3\,V ao ESP32 e a todos os sensores, com terra comum entre os dois circuitos. No processamento, o ESP32 recebe o botão de início e a chave DIP e envia à ponte H o PWM de 1\,kHz e o sentido. No acionamento, a ponte H HW-956 aciona os dois motores. No sensoriamento, os sete VL53L0X detectam o oponente pelo barramento I$^2$C, com um pino XSHUT por sensor, e os quatro TCRT5000 detectam a borda pela saída analógica \citep{st2018vl53l0x,vishay2009tcrt5000}.
+O mapa elétrico/eletrônico, na Figura~\ref{fig:mapa_eletrico}, tem quatro ramos. Na alimentação, a bateria 3S com BMS de 20\,A alimenta a ponte H, e uma célula 18650 independente alimenta o ESP32 e todos os sensores, com terra comum entre os dois circuitos. O mapa mostra a célula com a chave KCD1 e o conversor TPS63070, previstos no projeto; na montagem final, os dois deram lugar ao módulo 18650 Battery Shield V3, descrito na Subseção~\ref{sec:eletrica}. No processamento, o ESP32 recebe o botão de início e a chave DIP e envia à ponte H o PWM de 1\,kHz e o sentido. No acionamento, a ponte H HW-956 aciona os dois motores. No sensoriamento, os sete VL53L0X detectam o oponente pelo barramento I$^2$C, com um pino XSHUT por sensor, e os quatro TCRT5000 detectam a borda pela saída analógica \citep{st2018vl53l0x,vishay2009tcrt5000}.
 
 \begin{landscape}
 \begin{figure}[p]
@@ -562,7 +562,7 @@ As tabelas a seguir completam a definição formal das máquinas. A Tabela~\ref{
 \endhead
 \bottomrule
 \endfoot
-desliga & a chave geral (KCD1) corta a alimentação da lógica do robô \\
+desliga & a chave liga/desliga do módulo da bateria da lógica corta a alimentação da lógica do robô \\
 bot & o botão de início foi apertado (aperto filtrado em 20\,ms na ESPERA e em 80\,ms na CONTAGEM e nos estados de luta) \\
 stop & chegou o comando \cn{stop}, pelo cabo USB ou pelo painel \\
 go & chegou o comando \cn{go} ou a partida automática do modo autônomo \\
@@ -873,7 +873,7 @@ Os projetos de engenharia detalham o robô físico a partir dos mapas conceituai
 
 O subsistema mecânico tem três estruturas: a de suporte, que é o chassi impresso em PLA; a de locomoção, com as caixas de redução, os eixos, os cubos e os pneus; e a de ataque, com a rampa frontal e as placas inclinadas \citep{grupod2026mapas}. O motorredutor JGB37-520 reúne um motor de corrente contínua de 12\,V e uma redução de engrenagens com 319\,rpm na saída \citep{mercadolivre2026jgb37}. O eixo de saída, de 0,60\,cm de diâmetro e perfil em D, é excêntrico em relação ao motor, o que permite rodas menores que a carcaça da redução. Os cubos das rodas, impressos em PLA, prendem o eixo por um parafuso de trava M4, e os pneus StickyMAX S20 têm 3,2\,cm de diâmetro \citep{robocore2026pneus}.
 
-O chassi passou por três versões: a de 18/10/2026, entregue no relatório do projeto mecânico, a de 20/10/2026 e o chassi LAB3-B, de 16/11/2026, que é o modelo final do robô. O LAB3-B tem dois andares. No andar de baixo ficam a ponte H, os motorredutores, os quatro sensores de borda e os sete sensores de distância; na prateleira, a placa extensora com o ESP32; sobre a tampa de trás, a célula da lógica, o conversor, a chave DIP, o botão de início e a chave KCD1; sobre a tampa da frente, as três células da bateria 3S e o BMS. A Figura~\ref{fig:cad_montado} apresenta o robô montado.
+O chassi passou por três versões: a de 18/10/2026, entregue no relatório do projeto mecânico, a de 20/10/2026 e o chassi LAB3-B, de 16/11/2026, que é o modelo final do robô. O LAB3-B tem dois andares. No andar de baixo ficam a ponte H, os motorredutores, os quatro sensores de borda e os sete sensores de distância; na prateleira, a placa extensora com o ESP32; sobre a tampa de trás, o módulo da bateria da lógica, com a célula, a chave DIP e o botão de início; sobre a tampa da frente, as três células da bateria 3S e o BMS. A Figura~\ref{fig:cad_montado} apresenta o robô montado.
 
 \begin{figure}[H]
 \centering
@@ -1003,7 +1003,7 @@ Fita isolante & 2 & 0,75 & 1,5 & Anúncio do fornecedor \\
 Margem em relação ao limite de 1000\,g & & & 167,4 & \\
 \bottomrule
 \end{tabularx}
-\fonte{Elaborado pelos autores (2026).}
+\fonte{Elaborado pelos autores (2026). O balanço vem do projeto mecânico, que previa o conversor TPS63070 e a chave KCD1 na lógica; a montagem final usa o módulo 18650 Battery Shield V3, e a massa real sai da pesagem.}
 \end{table}
 
 \pendente{massa do robô completo medida em balança, com a foto da pesagem, e a conferência do robô no gabarito de 15,2\,cm por 15,2\,cm.}
@@ -1029,21 +1029,21 @@ VL53L0X (CJVL53L0X V2) & 7 & distância até o oponente: LE, FE, FC, FD, LD, TE 
 TCRT5000 com comparador LM393 & 4 & faixa branca da borda, lida pela saída analógica A0 \\
 Motorredutor JGB37-520, 12\,V, 319\,rpm & 2 & tração, com pneus StickyMAX S20 de 3,2\,cm \\
 Células 18650 LG 3200 com BMS 3S de 20\,A & 3 e 1 & bateria 3S dos motores, ligada à ponte H \\
-Célula 18650 da lógica & 1 & alimenta o ESP32 e os sensores pelo TPS63070 \\
-Conversor TPS63070 (saída de 3,3\,V) & 1 & 3,3\,V da lógica, ligados aos pinos V e G da extensora \\
-Chave liga/desliga KCD1 & 1 & liga e desliga só a célula da lógica \\
+Célula 18650 da lógica & 1 & alimenta o ESP32 e os sensores pelo módulo 18650 Battery Shield V3 \\
+Módulo 18650 Battery Shield V3 & 1 & suporte da célula, carregamento por micro-USB, chave liga/desliga e saída USB-A de 5\,V \\
+Cabo USB-A para USB-C & 1 & leva os 5\,V do módulo à entrada USB-C da placa extensora \\
 Ponte H HW-956, 10\,A, 3 a 18\,V & 1 & ponte H de MOSFET dos dois motores, com PWM de até 2\,kHz \\
 Botão de início de 1,2\,cm $\times$ 1,2\,cm & 1 & partida, entre o GPIO 2 e os 3,3\,V, sem resistor \\
 Chave DIP de quatro vias & 1 & estratégia (vias 1 a 3) e rastreio (via 4) \\
 Jumper fêmea-fêmea & 38 & sensores, ponte H e emendas do barramento I\textsuperscript{2}C \\
-Fio soldado com ponta fêmea & 25 & emendas de SDA e SCL, chave DIP, conversor e botão \\
+Fio soldado com ponta fêmea & 25 & emendas de SDA e SCL, chave DIP e botão \\
 Fio 22\,AWG & 15 & motores, bateria 3S, BMS e alimentação da ponte H \\
 \bottomrule
 \end{tabularx}
 \fonte{Elaborado pelos autores (2026).}
 \end{table}
 
-A alimentação tem dois circuitos. O circuito de potência é a bateria 3S, com três células LG 3200 em série e BMS de 20\,A, ligada direto à entrada da ponte H, com 11,1\,V nominais e faixa útil de 12,6\,V a 9,0\,V. O circuito lógico é uma célula 18650 independente, que passa pela chave KCD1 e alimenta o conversor TPS63070, de topologia \textit{buck-boost}, com entrada de 2\,V a 16\,V \citep{ti2019tps63070revb}. O conversor entrega 3,3\,V aos pinos V e G da placa extensora, de onde a tensão segue para o ESP32 e para os onze sensores. A separação isola o microcontrolador das quedas de tensão causadas pela corrente de partida dos motores, e os dois circuitos compartilham o terra, condição necessária para que a ponte H interprete os sinais do ESP32.
+A alimentação tem dois circuitos. O circuito de potência é a bateria 3S, com três células LG 3200 em série e BMS de 20\,A, ligada direto à entrada da ponte H, com 11,1\,V nominais e faixa útil de 12,6\,V a 9,0\,V. O circuito lógico é uma célula 18650 independente, encaixada em um módulo 18650 Battery Shield V3, cedido pelo laboratório de um dos integrantes. O módulo reúne o suporte da célula, a entrada micro-USB para o carregamento, a chave liga/desliga e uma saída USB-A de 5\,V. Um cabo USB leva esses 5\,V até a entrada USB-C da placa extensora, cujo regulador alimenta o ESP32 e fornece os 3,3\,V dos pinos V e G, de onde a tensão segue para os onze sensores. Assim, a chave do módulo liga e desliga toda a lógica do robô, e a célula da lógica carrega no próprio robô, sem sair do suporte. A separação isola o microcontrolador das quedas de tensão causadas pela corrente de partida dos motores, e os dois circuitos compartilham o terra, condição necessária para que a ponte H interprete os sinais do ESP32.
 
 O ESP32-WROOM-32D tem dois núcleos de até 240\,MHz e periféricos de GPIO, I$^2$C, PWM e conversão analógico-digital \citep{espressif2026wroom32}. O botão de início e as quatro vias da chave DIP ficam ligados aos 3,3\,V, com o resistor interno de \textit{pull-down} de cada entrada. O botão fica no GPIO 2, onde a placa também liga o LED azul ao terra, e por isso a ligação ao terra com \textit{pull-up} deixaria a leitura no limite entre os níveis lógicos. A via 1 da chave fica no GPIO 12, que o ESP32 lê na inicialização para escolher a tensão da memória \textit{flash}; com essa via ligada na hora de ligar o robô, o ESP32 não inicia.
 
