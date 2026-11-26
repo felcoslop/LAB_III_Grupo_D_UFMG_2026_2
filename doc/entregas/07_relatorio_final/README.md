@@ -1,14 +1,14 @@
 # 07 Relatório final do projeto
 
-Pasta do relatório final, a última entrega escrita da disciplina (20 pontos). O relatório parte das versões `atualizado/` das entregas 01 a 06, que já seguem o projeto final, e do repositório inteiro, que guarda o firmware, o CAD, os testes e o histórico. Esta pasta reúne o que é preciso para escrever o documento:
+Pasta do relatório final, a última entrega escrita da disciplina (20 pontos). O [`relatorio_final.tex`](relatorio_final.tex) já traz o texto completo, na estrutura pedida pelo professor, e o [`relatorio_final.pdf`](relatorio_final.pdf) é a versão compilada, com 58 páginas. O texto parte das versões `atualizado/` das entregas 01 a 06 e do repositório inteiro; as tabelas de requisitos, de rastreabilidade, de peças, de massa, de componentes, do alfabeto e das funções de transição vêm dessas entregas, com as medidas em centímetros. As caixas laranja **Iremos inserir ainda** marcam o que depende de dados que a equipe ainda não tem (lista na seção [O que ainda falta levantar](#o-que-ainda-falta-levantar)).
 
 | Arquivo | O que tem |
 |---|---|
-| `README.md` | as diretrizes do professor, as regras de redação da equipe, a fonte de cada seção no repositório, as figuras disponíveis e o que ainda falta levantar |
+| `README.md` | as diretrizes do professor, as regras de redação da equipe, a fonte de cada seção no repositório, as figuras e o que ainda falta levantar |
+| [`relatorio_final.tex`](relatorio_final.tex) e [`relatorio_final.pdf`](relatorio_final.pdf) | o relatório final, com capa, sumário, as oito seções do professor e dois apêndices (alfabeto de entrada e funções de transição) |
 | [`contexto_projeto.md`](contexto_projeto.md) | os fatos do projeto final, seção por seção, com os números e o lugar de cada um no repositório |
-| `relatorio_final.tex` | o esqueleto do relatório, com a capa e as seções na ordem pedida pelo professor e, em comentários, as fontes de cada seção |
-| `referencias.bib` | a bibliografia única: as 45 referências das entregas e 7 do README (Blackbook, Menezes, Thrun, motor, core do ESP32, biblioteca do VL53L0X e o repositório), para citar só o que o texto usar |
-| `Logo_UFMG.pdf` | o logotipo da capa, o mesmo das outras entregas |
+| `referencias.bib` | a bibliografia única: as referências das entregas, as do README e cinco novas (IFR, Fórum Econômico Mundial, Acemoglu e Restrepo, Benitti e o artigo Sumo Trap), das quais o relatório cita só as que o texto usa |
+| `Logo_UFMG.pdf` e as figuras (`*.pdf`, `*.png`, `painel_demo.jpg`) | o logotipo da capa e as figuras do relatório, copiadas das entregas atualizadas, ao lado do `.tex` |
 
 ## Diretrizes do professor
 
@@ -64,7 +64,7 @@ Pela regra da equipe, as figuras usadas no relatório vão para esta pasta, ao l
 
 ## O que ainda falta levantar
 
-Algumas seções dependem de dados que não estão no repositório: os resultados das demonstrações (parte elétrica e chassi em 27/10, modo autônomo em 17/11 e protótipos em 01/12) e da competição de 01/12, fotos e vídeos do robô montado e das lutas, a massa medida em balança (o balanço do projeto mecânico é uma estimativa de 832,6 g), a corrente dos motores medida em bancada e o texto de impactos da robotização, com referências. O [`contexto_projeto.md`](contexto_projeto.md) marca esses pontos como pendentes.
+O relatório marca, em caixas laranja, os pontos que dependem de dados fora do repositório: as três fotos do robô montado (frente, lateral e ligações internas), a massa medida em balança e a conferência no gabarito físico, o tempo medido entre o botão e o primeiro movimento, a corrente dos motores, a duração da bateria, os vídeos dos ensaios, os resultados das demonstrações de 27/10, 17/11 e 01/12 e da competição de 01/12 e a discussão final a partir desses resultados. As fotos entram no lugar dos quadros das Figuras 25 a 27, com o arquivo ao lado do `.tex`.
 
 ## Como compilar
 
