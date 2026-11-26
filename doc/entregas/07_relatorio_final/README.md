@@ -58,7 +58,7 @@ O texto segue as mesmas regras das entregas: português, sem primeira pessoa, se
 | Ilustrações das estratégias | `../06_maquinas_de_estados/atualizado/estrategia_rush.pdf`, `estrategia_flank.pdf` e `estrategia_fanout.pdf` |
 | Diagramas de requisitos (SysML) | `../02_analise_de_requisitos/atualizado/diagrama_requisitos_*_corrigido.pdf` |
 | Diagramas de alimentação, de ligações de sinal e de ligações completas, refeitos a partir do firmware | `eletrico_alimentacao.pdf`, `eletrico_sinais.pdf` e `eletrico_ligacoes.pdf`, gerados por [`ferramentas/entregas/relatorio/figuras.py`](../../../ferramentas/entregas/relatorio/figuras.py) (as mesmas figuras estão em `../05_projeto_eletrico/atualizado/`) |
-| Quadro Kanban | `../01_kanban/atualizado/trello-kanban.pdf` |
+| Quadro Kanban (página inteira) | `FALTANDO_kanban_trello.pdf`, a trocar pelo PDF exportado do Trello com o mesmo nome; as fotos do robô final e da pesagem seguem a mesma regra (`FALTANDO_foto_*.jpg`) |
 | Painel de calibração e telemetria | `../../img/painel_demo.jpg`, `radar_7_sensores.jpg`, `radar_procurar.jpg` e `radar_atacar.jpg` |
 
 Pela regra da equipe, as figuras usadas no relatório vão para esta pasta, ao lado do `.tex`.
