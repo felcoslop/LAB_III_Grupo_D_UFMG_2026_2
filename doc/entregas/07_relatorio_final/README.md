@@ -1,6 +1,6 @@
 # 07 Relatório final do projeto
 
-Pasta do relatório final, a última entrega escrita da disciplina (20 pontos). O [`relatorio_final.tex`](relatorio_final.tex) já traz o texto completo, na estrutura pedida pelo professor, e o [`relatorio_final.pdf`](relatorio_final.pdf) é a versão compilada, com 58 páginas. O texto parte das versões `atualizado/` das entregas 01 a 06 e do repositório inteiro; as tabelas de requisitos, de rastreabilidade, de peças, de massa, de componentes, do alfabeto e das funções de transição vêm dessas entregas, com as medidas em centímetros. As caixas laranja **Iremos inserir ainda** marcam o que depende de dados que a equipe ainda não tem (lista na seção [O que ainda falta levantar](#o-que-ainda-falta-levantar)).
+Pasta do relatório final, a última entrega escrita da disciplina (20 pontos). O [`relatorio_final.tex`](relatorio_final.tex) já traz o texto completo, na estrutura pedida pelo professor, e o [`relatorio_final.pdf`](relatorio_final.pdf) é a versão compilada, com 59 páginas. O texto parte das versões `atualizado/` das entregas 01 a 06 e do repositório inteiro; as tabelas de requisitos, de rastreabilidade, de peças, de massa, de componentes, do alfabeto e das funções de transição vêm dessas entregas, com as medidas em centímetros. As caixas laranja **Iremos inserir ainda** marcam o que depende de dados que a equipe ainda não tem (lista na seção [O que ainda falta levantar](#o-que-ainda-falta-levantar)).
 
 | Arquivo | O que tem |
 |---|---|
@@ -8,7 +8,8 @@ Pasta do relatório final, a última entrega escrita da disciplina (20 pontos). 
 | [`relatorio_final.tex`](relatorio_final.tex) e [`relatorio_final.pdf`](relatorio_final.pdf) | o relatório final, com capa, sumário, as oito seções do professor e dois apêndices (alfabeto de entrada e funções de transição) |
 | [`contexto_projeto.md`](contexto_projeto.md) | os fatos do projeto final, seção por seção, com os números e o lugar de cada um no repositório |
 | `referencias.bib` | a bibliografia única: as referências das entregas, as do README e cinco novas (IFR, Fórum Econômico Mundial, Acemoglu e Restrepo, Benitti e o artigo Sumo Trap), das quais o relatório cita só as que o texto usa |
-| `Logo_UFMG.pdf` e as figuras (`*.pdf`, `*.png`, `painel_demo.jpg`) | o logotipo da capa e as figuras do relatório, copiadas das entregas atualizadas, ao lado do `.tex` |
+| `Logo_UFMG.pdf` e as figuras (`*.pdf`, `*.png`, `painel_demo.jpg`) | o logotipo da capa e as figuras do relatório, ao lado do `.tex` |
+| `requisitos_*.svg/.pdf`, `kanban_final.svg/.pdf` e `eletrico_*.svg/.pdf` | figuras refeitas em vetor para o relatório: os três diagramas SysML com a redação atual dos 37 requisitos, a situação final dos 39 cartões do Kanban e os diagramas de alimentação e de ligações de sinal conferidos com o `config.h` do firmware (no lugar do Fritzing de 11/10); saem do `python3 ferramentas/entregas/relatorio/figuras.py doc/entregas/ doc/entregas/07_relatorio_final`, com Graphviz e `rsvg-convert` |
 
 ## Diretrizes do professor
 
