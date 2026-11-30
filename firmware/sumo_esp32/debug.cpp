@@ -99,7 +99,7 @@ static void ajuda() {
   Log.println(F("# zig | zig real CM  escala das pernas do Fan out: CM = comprimento medido de uma perna inteira, a 2a em diante (grava)"));
   Log.println(F("# pwm E D MS [F]     teste dos fios: E% e D% de PWM (-100 a 100) por MS ms; F como no mov"));
   Log.println(F("# alinha on [S]      demo: gira no lugar, em pulsos, ate alinhar com o oponente da frente (sem busca, gira no maximo ALINHA_GIRO_MAX_DEG de cada lado; S segundos, padrao 60); alinha off para"));
-  Log.println(F("# ajuste             opcoes do painel gravadas no robo: auto, linha, tof, alinha, wifi, leve (ajuste NOME VALOR | ajuste padrao)"));
+  Log.println(F("# ajuste             opcoes do painel gravadas no robo: auto, linha, tof, alinha, wifi, leve, dip (ajuste NOME VALOR | ajuste padrao)"));
   Log.println(F("# estrategia rush|flank|fan|chave   escolhe a estrategia (chave = segue a DIP)"));
   Log.println(F("# perfil claro|escuro|chave         perfil do oponente (chave = segue a DIP 4 com DIP4_FUNCAO 0; vale ate desligar)"));
   Log.println(F("# rastreio 0|1|chave                ataque sem pulso cego, estado RASTREIO (chave = segue a DIP 4 com DIP4_FUNCAO 1)"));
@@ -139,8 +139,8 @@ static void lista() {
     if (tof_alvo_alcance(i) > 0) Log.printf("# alvo  %-3s ve o adversario medido no tofalvo ate ~%d mm\n", TOF[i].nome, tof_alvo_alcance(i));
   Log.printf("# sensor central (decide ataque): %s\n", tof_centro() >= 0 ? TOF[tof_centro()].nome : "-");
   uint8_t b = chave_bits();
-  Log.printf("# chave DIP: %d%d%d%d -> estrategia %s, oponente %s (sensores no perfil %s), rastreio %s (a DIP 4 liga o %s)%s\n",
-             b & 1, (b >> 1) & 1, (b >> 2) & 1, (b >> 3) & 1, estrategia_nome(chave_estrategia()), chave_escuro() ? "ESCURO" : "CLARO",
+  Log.printf("# chave DIP%s: %d%d%d%d -> estrategia %s, oponente %s (sensores no perfil %s), rastreio %s (a DIP 4 liga o %s)%s\n",
+             chave_virtual() ? " (escolhida no painel)" : "", b & 1, (b >> 1) & 1, (b >> 2) & 1, (b >> 3) & 1, estrategia_nome(chave_estrategia()), chave_escuro() ? "ESCURO" : "CLARO",
              tof_perfil_escuro() ? "ESCURO" : "CLARO", chave_rastreio() ? "LIGADO" : "desligado",
              DIP4_FUNCAO == 1 ? "rastreio" : "perfil escuro", chave_conflito() ? " | ! mais de uma estrategia ligada" : "");
   Log.printf("# %u de %u OK -> %s\n", P.saude.tof_ok, P.saude.tof_total,
@@ -552,8 +552,8 @@ static void bordaLim(const char* arg) {
 //   K,alcance,map...            mantido para ser compatível com o radar antigo
 //   X,bayes,ladoOponente,alcancePreto,massaMin,alcanceLateral,alcanceTras     parâmetros do rastreador e alcances dos ToF
 //   F,usarMotores,usarWifi,autoStart,usarBorda,qtdTof,bancada,wifiLigado,linhaLateral,alinhaContagem,wifiLuta,wifiLeve,reservado(0),
-//     tofTras (chaves do config.h compiladas no firmware e, de autoStart em diante, as opções do painel gravadas na NVS:
-//     ajustes.h; tofTras 1: os 5 ToF são FE, FC, FD, TE e TD, sem as laterais)
+//     tofTras,dip,dip4Funcao (chaves do config.h compiladas no firmware e, de autoStart em diante, as opções do painel gravadas na NVS:
+//     ajustes.h; tofTras 1: os 5 ToF são FE, FC, FD, TE e TD, sem as laterais; dip -1 segue a chave física, 0 a 15 é a chave DIP virtual do painel; dip4Funcao 1 rastreio, 0 perfil escuro)
 // Dados enviados a cada STREAM_MS:
 //   D,mm0..mmN,bruto0..brutoN,visto,ang*10,dist,conf,mascara,cx,cy,acao,lado,estado,saude,millis,
 //     sigma*10,confianca*100,existe*100,rumoModo,rumoAng*10,buscaGanho*100
@@ -594,9 +594,10 @@ static void streamCabecalho() {
                 TOF_ALCANCE_LATERAL_MM, TOF_ALCANCE_TRAS_MM);
   tcLinha();
   const Ajustes& aj = ajustes();
-  Log.printf("F,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n", USAR_MOTORES, USAR_WIFI, aj.autonomo ? 1 : 0, USAR_BORDA, (int)aj.tof,
+  Log.printf("F,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n", USAR_MOTORES, USAR_WIFI, aj.autonomo ? 1 : 0, USAR_BORDA, (int)aj.tof,
              GEOMETRIA_BANCADA, telemetria_wifi_ligado() ? 1 : 0, aj.borda_lateral ? 1 : 0, aj.alinha_contagem ? 1 : 0,
-             aj.wifi_luta && WIFI_NA_LUTA ? 1 : 0, aj.wifi_leve ? 1 : 0, 0, aj.tof == 5 && aj.tof_tras ? 1 : 0);
+             aj.wifi_luta && WIFI_NA_LUTA ? 1 : 0, aj.wifi_leve ? 1 : 0, 0, aj.tof == 5 && aj.tof_tras ? 1 : 0,
+             (int)aj.dip, DIP4_FUNCAO);
 }
 
 // Linha M com o mapa de probabilidade comprimido pelo rastreador.cpp.
@@ -702,10 +703,12 @@ static uint32_t tReinicia = 0;       // diferente de zero: reinicia o ESP32 ness
 
 static void ajustesImprime() {
   const Ajustes& a = ajustes();
-  Log.printf("# ajustes (gravados no robo): auto %d | linha %d (%s) | tof %s (%s) | alinha %d | wifi %d | leve %d%s\n",
+  char dip[20] = "chave fisica";     // chave DIP do painel: vias 1 a 4, da esquerda para a direita, como na chave
+  if (a.dip >= 0) snprintf(dip, sizeof dip, "%d%d%d%d (painel)", a.dip & 1, (a.dip >> 1) & 1, (a.dip >> 2) & 1, (a.dip >> 3) & 1);
+  Log.printf("# ajustes (gravados no robo): auto %d | linha %d (%s) | tof %s (%s) | alinha %d | wifi %d | leve %d | dip %s%s\n",
              a.autonomo ? 1 : 0, a.borda_lateral ? 1 : 0, a.borda_lateral ? "colados de lado" : "como no CAD", ajustes_tof_nome(a),
              a.tof == 7 ? "todos" : (a.tof_tras ? "frente e tras, sem laterais" : "frente e laterais"), a.alinha_contagem ? 1 : 0,
-             a.wifi_luta ? 1 : 0, a.wifi_leve ? 1 : 0,
+             a.wifi_luta ? 1 : 0, a.wifi_leve ? 1 : 0, dip,
              ajustes_gravado() ? "" : " | valores de fabrica");
 }
 
@@ -722,13 +725,17 @@ static void ajuste(const char* arg) {
       if (!strcasecmp(nome, "tof"))
         r = !strcmp(val, "5") ? ajustes_define_tof(5, false) : !strcasecmp(val, "5t") ? ajustes_define_tof(5, true)
           : !strcmp(val, "7") ? ajustes_define_tof(7, false) : (int8_t)AJUSTE_INVALIDO;
-      else {
+      else if (!strcasecmp(nome, "dip")) {          // 0 a 15 (vias 1 a 4) ou "chave" (volta a seguir a chave física)
+        char* fim = nullptr; long d = strtol(val, &fim, 10);
+        v = !strcasecmp(val, "chave") ? -1 : (*val && !*fim && d >= 0 && d <= 15) ? (int)d : -2;
+        r = v == -2 ? (int8_t)AJUSTE_INVALIDO : ajustes_define("dip", v);
+      } else {
         v = (val[0] >= '0' && val[0] <= '1' && !val[1]) ? val[0] - '0' : -1;
         r = ajustes_define(nome, v);
       }
     } else r = AJUSTE_INVALIDO;
     if (r == AJUSTE_INVALIDO) {
-      Log.println(F("! uso: ajuste auto|linha|alinha|wifi|leve 0|1 | ajuste tof 5|5t|7 | ajuste padrao | ajuste (mostra)"));
+      Log.println(F("! uso: ajuste auto|linha|alinha|wifi|leve 0|1 | ajuste tof 5|5t|7 | ajuste dip 0-15|chave | ajuste padrao | ajuste (mostra)"));
       return;
     }
     if (!strcmp(nome, "auto"))

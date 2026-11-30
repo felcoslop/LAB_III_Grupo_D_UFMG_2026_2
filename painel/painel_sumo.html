@@ -75,6 +75,19 @@ td.n{font-family:var(--mono);text-align:right} th.n{text-align:right}
 .wsSetas button.ativa{background:#15402f;border-color:var(--acc)}
 button[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
 .wsSl{display:block;margin-top:6px;font-size:13px} .wsSl span{display:flex;justify-content:space-between;color:var(--mut)} .wsSl input{width:100%}
+#cardDip .bmGrade,#cardDip .bmOpc{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0}
+#cardDip .bmBtn,#cardDip .bmTg{text-align:left;padding:10px 12px;border-radius:8px}
+#cardDip .bmBtn b{display:block;font-size:15px;letter-spacing:.5px} #cardDip .bmTg b{display:block;font-size:13px}
+#cardDip small{display:block;margin-top:3px;font-size:12px;color:var(--mut);font-weight:400}
+#cardDip .bmBtn[aria-pressed=true],#cardDip .bmTg[aria-pressed=true]{background:#15402f;border-color:var(--acc)}
+#cardDip button:disabled{opacity:.55;cursor:not-allowed}
+#cardDip .dipCx{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin:10px 0}
+#cardDip .dipChave{display:inline-flex;gap:3px;padding:6px;background:#0b0f14;border:1px solid var(--line);border-radius:8px}
+#cardDip .dipChave button{width:38px;height:62px;padding:3px 0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;border-radius:5px}
+#cardDip .dipChave i{width:22px;height:26px;border-radius:4px;background:#2a323c;border:1px solid var(--line);transition:transform .12s;transform:translateY(12px)}
+#cardDip .dipChave button[aria-pressed=true] i{background:var(--acc);border-color:var(--acc);transform:translateY(-6px)}
+#cardDip .dipChave span{font:11px var(--mono);color:var(--mut)}
+#cardDip .dipTx b{display:block;font:700 20px var(--mono);letter-spacing:3px} #cardDip .dipTx span{font-size:13px}
 #cardAj .ajGrade{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 16px;align-items:center}
 #cardAj .ajL b{font-size:13px} #cardAj .ajL small{display:block;margin-top:2px;font-size:12px;color:var(--mut)}
 #cardAj .ajL small.ajReg{color:var(--warn)}
@@ -253,6 +266,27 @@ code{font:12px var(--mono);background:#0d1418;padding:0 4px;border-radius:4px}
     </div>
     <div class="note"><b>Ligar o teclado</b> libera <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> (ou as setas; duas juntas fazem a diagonal) e <kbd>espaço</kbd> para parar; os botões acima valem para mouse e celular. O robô só anda enquanto a tecla ou o botão estiver apertado: cada pacote dura 0,25 s e, ao soltar, o painel manda parar. Com "ignorar a linha" o controle vale mesmo com o sensor de borda marcando (o robô pode cair do dojô, então prenda ou apoie). Só funciona com o robô em ESPERA; funciona pela USB e pelo Wi-Fi.</div>
   </div>
+</div>
+
+<div class="card" id="cardDip">
+  <h2>Modo de batalha <span class="sp"></span><span class="mut" style="text-transform:none;letter-spacing:0;font-weight:400">as vias da chave DIP escolhidas pelo painel</span><span class="pill" id="dipPill">sem robô</span></h2>
+  <div class="bmGrade">
+    <button class="bmBtn" data-estr="0"><b>RUSH</b><small>Ataque direto: vai de frente no que o sensor vê</small></button>
+    <button class="bmBtn" data-estr="1"><b>FLANK</b><small>Contorna o oponente e ataca pela lateral</small></button>
+    <button class="bmBtn" data-estr="2"><b>FAN OUT</b><small>Abre em leque antes de atacar</small></button>
+  </div>
+  <div class="bmOpc">
+    <button class="bmTg" id="dipRast" aria-pressed="false"><b>Rastreio</b><small>ataque sem pulso cego (via 4)</small></button>
+    <button class="bmTg" id="dipEsc" aria-pressed="false"><b>Oponente escuro</b><small>sensores no perfil de oponente preto</small></button>
+  </div>
+  <div class="dipCx">
+    <div class="dipChave" id="dipChave" role="group" aria-label="Vias da chave DIP">
+      <button data-via="0"><i></i><span>1</span></button><button data-via="1"><i></i><span>2</span></button><button data-via="2"><i></i><span>3</span></button><button data-via="3"><i></i><span>4</span></button>
+    </div>
+    <div class="dipTx"><b id="dipCod">----</b><span id="dipDec" class="mut">sem leitura do robô</span></div>
+  </div>
+  <div class="row"><button id="dipFis">Voltar a seguir a chave física</button><span class="mut">A escolha do painel fica gravada no robô e vale no lugar da chave física até voltar a ela. Só muda em ESPERA, antes do botão de início, e cada clique manda um único comando.</span></div>
+  <div class="note" id="dipNota"></div>
 </div>
 
 <div class="card" id="cardAj">
@@ -1624,12 +1658,13 @@ const wifiLeve = () => modo === "wifi" && !!S.cfg && !!S.cfg.leveOk && !!S.cfg.l
 function cfgFirmware(v) {
   S.cfg = {motores: v[0] === "1", wifi: v[1] === "1", auto: v[2] === "1", borda: v[3] === "1", tof: +v[4], bancada: v[5] === "1", radio: v[6] === "1",
            linha: v[7] === "1", alinhaC: v[8] === "1", wifiLuta: v[9] === "1", leve: v[10] === "1", opcoes: v.length >= 10, leveOk: v.length >= 11,
-           tofTras: v[12] === "1", tofTrasOk: v.length >= 13};
+           tofTras: v[12] === "1", tofTrasOk: v.length >= 13,
+           dip: v.length >= 14 ? +v[13] : -1, dipOk: v.length >= 14, dip4f: v.length >= 15 ? +v[14] : 1};
   S.cfg.tofNome = S.cfg.tof === 5 && S.cfg.tofTras ? "5t" : String(S.cfg.tof);
   log(`[painel] firmware: USAR_MOTORES ${+S.cfg.motores} · USAR_WIFI ${+S.cfg.wifi} · USAR_BORDA ${+S.cfg.borda} · opções gravadas: modo autônomo ${+S.cfg.auto}, ${S.cfg.tof} ToF${S.cfg.tof === 5 ? (S.cfg.tofTras ? " (frente e trás)" : " (frente e laterais)") : ""}, linha da frente ${S.cfg.linha ? "de lado" : "como no CAD"}, contagem ${S.cfg.alinhaC ? "gira até alinhar" : "parada"}, Wi-Fi na luta ${S.cfg.wifiLuta ? "ligado" : "desliga ao largar"}, telemetria do Wi-Fi ${S.cfg.leveOk ? (S.cfg.leve ? "leve" : "completa") : "completa (firmware sem a opção)"}`, "u");
   if (S.cfg.auto) log("[painel] Modo autônomo ligado: quando o robô for ligado, ele faz a contagem de 5 s e luta sozinho. Para demonstração parada, desligue em Opções do robô.", "e");
   if (!S.cfg.motores) log("[painel] USAR_MOTORES 0: os comandos de movimento não acionam as rodas. Ponha USAR_MOTORES 1 no config.h para testar com motores.", "u");
-  cfgUi(); alUi(); ajUi();
+  cfgUi(); alUi(); ajUi(); dipUi();
 }
 function dados(n) {
   const k = N();
@@ -2307,6 +2342,67 @@ function tcDesenha() {
   x2.fillText(`adversário: ${cm(d)} cm do ${g.n}`, PX(cx, cy), PY(cx, cy) + 4);
   x2.restore(); x2.textAlign = "left";
 }
+
+// ============================== MODO DE BATALHA (chave DIP virtual) ==============================
+// O robô guarda na NVS o ajuste "dip" (0 a 15, bit 0 = via 1 ... bit 3 = via 4). Com ele, vale no lugar da chave física;
+// "ajuste dip chave" volta à física. Só é mandado um comando por clique e só em ESPERA (a chave é lida só lá): nenhum
+// tráfego contínuo e nenhuma linha nova na telemetria, só o campo extra da linha F (que já é reenviada a cada ajuste).
+// Vias 1 a 3 = Rush, Flank, Fan out (nenhuma = Rush). Via 4 = rastreio (dip4f 1) ou perfil escuro (dip4f 0); com dip4f 1,
+// o perfil escuro é a chave toda para baixo (0000) ou toda para cima (1111), as duas com Rush.
+function dipDecodifica(b, f1) {
+  const estr = b & 1 ? 0 : b & 2 ? 1 : b & 4 ? 2 : 0;
+  const rast = f1 && (b & 8) !== 0, esc = f1 ? (b === 0 || b === 15) : (b & 8) !== 0;
+  const conf = !(f1 && b === 15) && [1, 2, 4].filter(m => b & m).length > 1;
+  return {estr, rast, esc, conf};
+}
+function dipBits() {
+  const c = S.cfg;
+  if (!c || !c.dipOk) return null;
+  if (c.dip >= 0) return c.dip;
+  return S.luta ? S.luta.dip & 15 : null;          // chave física: a posição vem na linha A
+}
+function dipUi() {
+  const c = S.cfg, parado = !(S.estado > 0), pode = conectado && !!c && c.dipOk && parado, b = dipBits();
+  const f1 = !c || c.dip4f !== 0, d = b === null ? null : dipDecodifica(b, f1);
+  document.querySelectorAll("#cardDip .bmBtn").forEach(x => { x.setAttribute("aria-pressed", String(!!d && d.estr === +x.dataset.estr)); x.disabled = !pode; });
+  $("dipRast").setAttribute("aria-pressed", String(!!d && d.rast)); $("dipRast").disabled = !pode || !f1;
+  $("dipEsc").setAttribute("aria-pressed", String(!!d && d.esc)); $("dipEsc").disabled = !pode;
+  document.querySelectorAll("#dipChave button").forEach(x => { x.setAttribute("aria-pressed", String(b !== null && ((b >> +x.dataset.via) & 1) === 1)); x.disabled = !pode; });
+  $("dipFis").disabled = !pode || !c || c.dip < 0;
+  $("dipCod").textContent = b === null ? "----" : [0, 1, 2, 3].map(i => (b >> i) & 1).join("");
+  $("dipDec").textContent = !d ? (conectado && c && c.dipOk ? "lendo a chave física" : "sem leitura do robô") : `${ESTRATEGIAS[d.estr]} · ${d.esc ? "oponente escuro" : "oponente claro"}${d.rast ? " · RASTREIO" : ""}${d.conf ? " · mais de uma estratégia: vale a de menor número" : ""}`;
+  const pl = $("dipPill");
+  pl.textContent = !conectado ? "sem robô" : !c ? "aguardando" : !c.dipOk ? "firmware sem esta opção" : c.dip >= 0 ? "escolha do painel" : "chave física";
+  pl.className = "pill" + (conectado && c && c.dipOk && c.dip >= 0 ? " on" : "");
+  const av = [];
+  if (!conectado) av.push("Conecte ao robô (USB ou Wi-Fi) para escolher o modo de batalha.");
+  else if (c && !c.dipOk) av.push("Este firmware é anterior ao modo de batalha pelo painel: grave o firmware atual uma vez pela IDE do Arduino.");
+  else if (!parado) av.push("O robô está em " + (S.estados[S.estado] || "luta") + ": o modo só muda em ESPERA, antes do botão de início. Envie stop.");
+  else if (c && c.dipOk && c.dip < 0) av.push("Vale a chave física do robô. Um clique acima passa a valer a escolha do painel, até \"Voltar a seguir a chave física\".");
+  $("dipNota").innerHTML = av.map(t => `<div class="av">${esc(t)}</div>`).join("");
+}
+function dipEnvia(n) {
+  if (!conectado) { log("[painel] conecte ao robô para escolher o modo de batalha", "e"); return; }
+  if (S.estado > 0) { log("[painel] o robô não está em ESPERA: envie stop antes de mudar o modo de batalha", "e"); return; }
+  if (S.cfg && S.cfg.dip === n) return;
+  enviar(`ajuste dip ${n}`);
+}
+function dipClique(acao, arg) {
+  const c = S.cfg; if (!c || !c.dipOk) return;
+  const b = dipBits() ?? 0, f1 = c.dip4f !== 0, d = dipDecodifica(b, f1);
+  let n = b;
+  if (acao === "estr") n = (1 << arg) | (f1 && d.rast ? 8 : 0);
+  else if (acao === "via") n = b ^ (1 << arg);
+  else if (acao === "rast") n = b === 0 ? 15 : b === 15 ? 0 : b ^ 8;
+  else if (acao === "esc") n = !f1 ? b ^ 8 : d.esc ? (1 | (d.rast ? 8 : 0)) : (d.rast ? 15 : 0);
+  dipEnvia(n);
+}
+document.querySelectorAll("#cardDip .bmBtn").forEach(x => x.onclick = () => dipClique("estr", +x.dataset.estr));
+document.querySelectorAll("#dipChave button").forEach(x => x.onclick = () => dipClique("via", +x.dataset.via));
+$("dipRast").onclick = () => dipClique("rast");
+$("dipEsc").onclick = () => dipClique("esc");
+$("dipFis").onclick = () => { if (conectado && !(S.estado > 0)) enviar("ajuste dip chave"); };
+setInterval(dipUi, 700);
 
 // ============================== OPÇÕES DO ROBÔ (gravadas na memória do robô) ==============================
 // O firmware (ajustes.cpp) guarda na NVS seis opções: auto, linha, tof, alinha, wifi e leve. O comando é "ajuste NOME VALOR" (só em ESPERA)

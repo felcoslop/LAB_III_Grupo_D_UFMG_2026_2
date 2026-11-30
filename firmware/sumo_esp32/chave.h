@@ -4,7 +4,8 @@
 // DIP4_FUNCAO 1, a chave toda para baixo (0000) e toda para cima (1111) ligam também o perfil
 // escuro, as duas com o Rush (tabela no config.h). A leitura
 // passa por um filtro de 30 ms contra trepidação, e os comandos "estrategia", "perfil" e "rastreio"
-// do terminal podem passar por cima da chave para testes na bancada.
+// do terminal podem passar por cima da chave para testes na bancada. O cartão "Modo de batalha" do painel
+// pode escolher as mesmas quatro vias (ajuste dip, gravado na NVS); sem ele, vale sempre a chave física.
 #pragma once
 #include <Arduino.h>
 
@@ -12,7 +13,8 @@ enum Estrategia : uint8_t { RUSH, FLANK, FAN_OUT, N_ESTRATEGIAS };
 
 void        chave_init();
 void        chave_atualiza();                // uma chamada por volta do loop
-uint8_t     chave_bits();                    // bit 0 = DIP 1 ... bit 3 = DIP 4, já filtrados
+uint8_t     chave_bits();                    // bit 0 = DIP 1 ... bit 3 = DIP 4 (filtrados, ou os da chave virtual do painel)
+bool        chave_virtual();                 // true: vale a chave DIP virtual do painel (ajuste dip), a física é ignorada
 Estrategia  chave_estrategia();              // escolha atual (chave ou comando)
 bool        chave_escuro();                  // perfil de oponente escuro (chave ou comando)
 bool        chave_rastreio();                // ataque sem pulso cego, estado RASTREIO (chave ou comando)

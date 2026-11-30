@@ -176,6 +176,13 @@ jobs:
           g++ -std=c++11 -Wall -Wextra -Werror $INC teste/unidade/teste_alinha.cpp \
             $FW/estados.cpp $FW/cinematica.cpp $FW/arena.cpp $FW/chave.cpp $FW/antitrava.cpp -o teste_alinha
           ./teste_alinha
+      # chave DIP virtual do painel (ajuste dip) no lugar da física, com a DIP 4 no rastreio e no perfil escuro
+      - name: Chave DIP virtual
+        run: |
+          for d in "" "-DDIP4_FUNCAO=0"; do
+            g++ -std=c++11 -Wall -Wextra -Werror $d $INC teste/unidade/teste_chave.cpp $FW/chave.cpp -o teste_chave
+            ./teste_chave
+          done
       # opções do robô gravadas na NVS (comando ajuste do painel): valores aceitos, persistência e reinício do ToF, e a
       # ordem dos ToF em cada escolha (5 com as laterais, 5 com o par de trás, 7), com cada valor de fábrica
       - name: Opções do robô (ajustes na memória e ToF em uso)

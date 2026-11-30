@@ -7,7 +7,7 @@
 static const char* NS = "ajustes";
 
 static Ajustes fabrica() {
-  return Ajustes{QTD_TOF, AUTO_START != 0, false, false, false, WIFI_LEVE != 0, TOF5_FRENTE_TRAS != 0};
+  return Ajustes{QTD_TOF, AUTO_START != 0, false, false, false, WIFI_LEVE != 0, TOF5_FRENTE_TRAS != 0, -1};
 }
 
 void ajustes_carrega() {
@@ -23,6 +23,7 @@ void ajustes_carrega() {
   if (pr.isKey("alin")) a.alinha_contagem = pr.getUShort("alin", 0) != 0;
   if (pr.isKey("wifi")) a.wifi_luta = pr.getUShort("wifi", 0) != 0;
   if (pr.isKey("leve")) a.wifi_leve = pr.getUShort("leve", 0) != 0;
+  if (pr.isKey("dip")) { uint16_t d = pr.getUShort("dip", 99); if (d <= 15) a.dip = (int8_t)d; }
   pr.end();
 }
 
@@ -41,6 +42,13 @@ int8_t ajustes_define_tof(uint8_t n, bool tras) {
 int8_t ajustes_define(const char* nome, int valor) {
   Ajustes& a = ajustes();
   if (!strcasecmp(nome, "tof")) return ajustes_define_tof(valor < 0 || valor > 255 ? 0 : (uint8_t)valor, false);
+  if (!strcasecmp(nome, "dip")) {                  // chave DIP virtual: 0 a 15 vale no lugar da física, -1 volta a seguir a física
+    if (valor < -1 || valor > 15) return AJUSTE_INVALIDO;
+    a.dip = (int8_t)valor;
+    Preferences p;
+    if (p.begin(NS, false)) { if (valor < 0) p.remove("dip"); else p.putUShort("dip", (uint16_t)valor); p.end(); }
+    return AJUSTE_OK;
+  }
   const char* chave = nullptr;
   if (valor != 0 && valor != 1) return AJUSTE_INVALIDO;
   if      (!strcasecmp(nome, "auto"))   { chave = "auto"; a.autonomo = valor; }
@@ -70,7 +78,7 @@ bool ajustes_gravado() {
   Preferences pr;
   if (!pr.begin(NS, true)) return false;
   bool g = pr.isKey("tof") || pr.isKey("toft") || pr.isKey("auto") || pr.isKey("blat") || pr.isKey("alin") || pr.isKey("wifi") ||
-           pr.isKey("leve");
+           pr.isKey("leve") || pr.isKey("dip");
   pr.end();
   return g;
 }

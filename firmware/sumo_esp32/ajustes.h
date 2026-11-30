@@ -10,6 +10,8 @@
 //   alinha   0 ou 1    na contagem de 5 s só gira até ficar de frente para o oponente; o botão de início reinicia a contagem
 //   wifi     0 ou 1    o rádio continua ligado na luta, mesmo sem painel conectado (só com WIFI_NA_LUTA 1 no config.h)
 //   leve     0 ou 1    Wi-Fi leve: pelo rádio só o essencial (D e Q em taxa baixa, sem mapa); vale na hora, a USB não muda
+//   dip      0 a 15    chave DIP virtual do painel: vale no lugar da chave física (bit 0 = via 1 ... bit 3 = via 4); -1 ou "chave"
+//                      volta a seguir a chave física; só é lida em ESPERA, como a física
 // O comando do terminal e do painel é "ajuste NOME VALOR" (debug.cpp); "ajuste padrao" apaga tudo e volta ao valor de fábrica.
 #pragma once
 #include "config.h"

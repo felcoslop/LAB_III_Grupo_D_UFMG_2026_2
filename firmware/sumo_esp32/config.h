@@ -100,6 +100,7 @@ struct Ajustes {
   bool    wifi_luta;         // o rádio fica ligado depois do start, mesmo sem painel conectado
   bool    wifi_leve;         // Wi-Fi leve: pelo rádio só o essencial (D, Q em taxa baixa, sem mapa); a USB não muda
   bool    tof_tras;          // com 5 sensores, o par de trás (TE e TD) no lugar das laterais (LE e LD)
+  int8_t  dip;               // chave DIP virtual do painel: 0 a 15 (bit 0 = via 1 ... bit 3 = via 4) vale no lugar da chave física; -1 segue a chave
 };
 inline Ajustes& ajustes();
 
@@ -477,7 +478,7 @@ inline int16_t borda_y(uint8_t i) {
 #define PINO_IN2          26
 #define PINO_IN3          27     // motor direito (saída do motor B)
 #define PINO_IN4          13
-#define INVERTE_ESQ       1      // 1 quando o motor esquerdo gira ao contrário
+#define INVERTE_ESQ       0      // 1 quando o motor esquerdo gira ao contrário (0 no chassi novo, com o motor montado sem inverter)
 #define INVERTE_DIR       0
 #define TROCA_MOTORES     0      // 1 quando o motor da esquerda está ligado na saída do motor B
 #define PWM_MOTOR_HZ      1000   // frequência do PWM nos pinos IN (o módulo aceita até 2000)
@@ -791,7 +792,7 @@ inline float tof_alvo_longe_mm(const CfgToF& s) {
 #define T_BORDA_SAIDA_MAX_MS   700
 #define BORDA_SAIDA_ALINHA_DEG 15
 inline Ajustes& ajustes() {
-  static Ajustes a = { QTD_TOF, AUTO_START != 0, false, false, false, WIFI_LEVE != 0, TOF5_FRENTE_TRAS != 0 };
+  static Ajustes a = { QTD_TOF, AUTO_START != 0, false, false, false, WIFI_LEVE != 0, TOF5_FRENTE_TRAS != 0, -1 };
   return a;
 }
 #define T_BUSCA_GIRO_MS   1500   // BUSCA: tempo girando nos pontos cegos sem achar nada

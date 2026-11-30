@@ -42,7 +42,8 @@ Cada teste compila os módulos do firmware de que precisa com o g++ e um `Arduin
 | `teste_motores.cpp` | duty certo em cada pino IN, com o PWM configurado uma vez só, na API do LEDC dos cores 2.x e 3.x |
 | `teste_wifi.cpp` | o `telemetria.cpp` de verdade sobre sockets reais: `/ping`, `/cmd`, `/stream`, rede cheia, envio parcial, rajada de texto com a rede devagar ou cheia (o cabeçalho do `s1` chega inteiro e na ordem, com o `G` do último ToF; até 10/11 ele não chegava), desligamento sem painel, Wi-Fi leve, painel entregue em `/` (gzip inteiro, sem segurar o loop, 503 fora da ESPERA), comandos fora de ordem ou atrasados e a gravação pelo Wi-Fi (só com a partição certa, só em ESPERA, motores parados no começo e no erro) |
 | `teste_alinha.cpp` | alinhamento com a máquina de estados de verdade e um mundo mínimo: oponente de lado e atrás (robô parado), oponente dando a volta com o giro limitado, rodas girando demais ou de menos, linha marcando, tempo esgotado, `go` e `stop` |
-| `teste_ajustes.cpp` | opções do robô: validação, NVS de mentira, reinício da quantidade de ToF e valor de fábrica |
+| `teste_ajustes.cpp` | opções do robô: validação, NVS de mentira, reinício da quantidade de ToF e valor de fábrica, e a chave DIP virtual gravada e apagada |
+| `teste_chave.cpp` | chave DIP virtual do painel (`ajuste dip`) no lugar da física: estratégia, rastreio, perfil escuro e conflito, com as duas funções da DIP 4 |
 | `teste_contagem.cpp` | contagem de 5 s: botão de início na contagem e na luta, giro sem andar, modo autônomo ligado e desligado |
 | `teste_vigia.cpp` | dojô vazio, compilado com `-DVIGIA_DOJO_VAZIO=1` (de fábrica a vigia fica desligada): busca normal no começo, vigia parada, saída ao ver o oponente e borda com prioridade |
 | `teste_borda.cpp` | limiar da calibração de pista gravado e lido de volta, janelas de mínimo e máximo |
