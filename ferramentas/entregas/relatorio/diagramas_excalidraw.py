@@ -38,12 +38,12 @@ class Cena:
         s.centro(W / 2, 0, t, 28, TINTA)
         s.centro(W / 2, 40, sub, 18, SUAVE)
 
-    def grupo(s, x, y, w, h, cor, rot):
+    def grupo(s, x, y, w, h, cor, rot, lx=16):
         c, _, f = PAL[cor]
         s.el.append({'type': 'rectangle', 'id': s._id(), 'x': x, 'y': y, 'width': w, 'height': h,
                      'roundness': {'type': 3}, 'strokeColor': c, 'backgroundColor': f, 'fillStyle': 'solid',
                      'strokeWidth': 1, 'strokeStyle': 'dashed', 'roughness': 1})
-        s.texto(x + 16, y + 10, rot, 19, c)
+        s.texto(x + lx, y + 10, rot, 19, c)
 
     def no(s, x, y, w, h, cor, tit, det=(), destaque=False):
         c, bg, _ = PAL[cor]
@@ -223,7 +223,7 @@ def cinematica():
     c.seta([(xs[2] + w / 2, y1 + h + 2), (xs[2] + w / 2, y2 - 2)], 'verde')
     c.seta([(xs[2] - 2, y2 + h / 2), (xs[1] + w + 2, y2 + h / 2)], 'verde')
     c.seta([(xs[1] - 2, y2 + h / 2), (xs[0] + w + 2, y2 + h / 2)], 'verde')
-    c.grupo(0, 490, 1000, 360, 'cinza', 'Acionamento e estimativa, sem encoder')
+    c.grupo(0, 490, 1000, 360, 'cinza', 'Acionamento e estimativa, sem encoder', lx=360)
     c.no(20, 545, 280, 95, 'verm', 'Ponte H e motores', ['HW-956 e JGB37-520'], destaque=True)
     c.seta([(160, y2 + h + 2), (160, 543)], 'verm', 'PWM de 1 kHz', rpos=(176, 450))
     c.no(360, 545, 620, 95, 'cinza', 'Modelo inverso do motor', ['atraso de 60 ms: avanço, giro e aquecimento'])
