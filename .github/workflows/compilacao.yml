@@ -11,13 +11,11 @@
 # alinhar, controle WASD, guia da configuração e opções do robô), a conta da
 # calibração da pista, uma bateria de lutas
 # simuladas com o firmware de verdade (nenhuma queda própria e nenhuma perseguição longa de
-# objeto fora do dojô) e a conferência de que o painel/painel_sumo.html, a página do combate
-# (site/combate.html) e a da montagem (site/montagem.html) foram gerados a partir do código
-# atual e de que a página do simulador (site) usa as mesmas constantes do config.h. Mais um
+# objeto fora do dojô) e a conferência de que o painel/painel_sumo.html foi gerado a partir do código
+# atual. As páginas do GitHub Pages (pasta site/) ficam no branch site. Mais um
 # job roda o simulador de combate com a física do MuJoCo (empurrão frente a frente e uma bateria).
 # O mesmo arquivo vale nos dois branches (README, seção Branches e pastas). Desde 24/11/2026 a main e o dev têm a mesma
-# árvore, com teste/, site/ e ferramentas/, e todos os jobs rodam nos dois. Quando o CI de um push termina verde, o
-# pages.yml publica as páginas.
+# árvore, com teste/ e ferramentas/, e todos os jobs rodam nos dois.
 name: Compilação
 
 on:
@@ -444,17 +442,6 @@ jobs:
         with:
           name: combate-simulado
           path: combate.csv
-      # o mesmo código compilado para WebAssembly, como a página 3D usa; a página versionada precisa
-      # ser igual à gerada com este WebAssembly e a bateria de doc/combate/bateria.json
-      - name: WebAssembly e página 3D do combate
-        run: |
-          pip install ziglang==0.14.0
-          ZIG="python -m ziglang" bash teste/combate/compila.sh wasm
-          python ferramentas/gera_combate.py --wasm teste/combate/combate.wasm
-          git diff --exit-code -- site/combate.html || {
-            echo "::error::site/combate.html desatualizado: compile o wasm, rode python ferramentas/gera_combate.py --wasm teste/combate/combate.wasm e faça o commit"
-            exit 1
-          }
 
   combate-mujoco:
     name: Combate com a física do MuJoCo
@@ -532,7 +519,7 @@ jobs:
           exit "$falhou"
 
   painel:
-    name: Painel e página do simulador
+    name: Painel
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -545,15 +532,5 @@ jobs:
           python ferramentas/gera_painel.py
           git diff --exit-code -- painel/painel_sumo.html firmware/sumo_esp32/src/painel_gz.h || {
             echo "::error::painel/painel_sumo.html ou firmware/sumo_esp32/src/painel_gz.h desatualizado: rode python ferramentas/gera_painel.py e faça o commit"
-            exit 1
-          }
-      - name: Página do simulador com as constantes do config.h
-        run: python ferramentas/confere_site.py
-      # montagem 3D: posições dos sensores e GPIOs do config.h, peças do montagem.json
-      - name: Página da montagem e comparação com o arquivo versionado
-        run: |
-          python ferramentas/gera_montagem.py
-          git diff --exit-code -- site/montagem.html || {
-            echo "::error::site/montagem.html desatualizado: rode python ferramentas/gera_montagem.py e faça o commit"
             exit 1
           }

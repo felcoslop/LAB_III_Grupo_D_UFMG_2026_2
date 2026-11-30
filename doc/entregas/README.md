@@ -5,7 +5,7 @@ Os relatórios do Grupo D para a ELE635 Laboratório de Sistemas III, em LaTeX, 
 - `entregue/`: a versão final enviada ao professor, já com as correções pedidas por ele quando houve. O `.tex` está exatamente como saiu do Overleaf, com as figuras e a bibliografia nos mesmos caminhos, e o PDF foi compilado a partir dele.
 - `atualizado/`: a revisão de 24/11/2026, com o texto e as tabelas acertados ao projeto final (firmware com o rastreio na DIP 4, chave DIP com 0000 e 1111, chassi LAB3-B e pinagem da montagem final). As figuras possíveis de refazer foram refeitas; as demais (Trello, SysML, Fritzing e parte dos desenhos do mecânico) ficaram como entregues, com uma nota da revisão embaixo dizendo o que mudou.
 
-O relatório final do projeto vai na pasta [`07_relatorio_final/`](07_relatorio_final/README.md), que já reúne as diretrizes do professor, o contexto do projeto final seção por seção, o esqueleto em LaTeX e a bibliografia única, e parte das versões `atualizado/`.
+O relatório final do projeto fica na pasta [`07_relatorio_final/`](07_relatorio_final/README.md), sem as subpastas `entregue/` e `atualizado/`: o `.tex`, a bibliografia, as figuras e o [PDF de 71 páginas](07_relatorio_final/relatorio_final.pdf) ficam lado a lado, prontos para o Overleaf, junto com as diretrizes do professor e o contexto do projeto final seção por seção.
 
 | Pasta | Entrega | Prazo no cronograma | Versão final entregue | PDF entregue | PDF atualizado |
 |---|---|---|---|---|---|
@@ -15,7 +15,7 @@ O relatório final do projeto vai na pasta [`07_relatorio_final/`](07_relatorio_
 | [`04_projeto_mecanico`](04_projeto_mecanico/) | Projeto de engenharia: mecânica | 04/10/2026 | versão de 18/10 | [projeto_mecanico.pdf](04_projeto_mecanico/entregue/projeto_mecanico.pdf) | [projeto_mecanico.pdf](04_projeto_mecanico/atualizado/projeto_mecanico.pdf) |
 | [`05_projeto_eletrico`](05_projeto_eletrico/) | Projeto de engenharia: elétrica e eletrônica | 11/10/2026 | versão de 11/10 | [projeto_eletrico.pdf](05_projeto_eletrico/entregue/projeto_eletrico.pdf) | [projeto_eletrico.pdf](05_projeto_eletrico/atualizado/projeto_eletrico.pdf) |
 | [`06_maquinas_de_estados`](06_maquinas_de_estados/) | Máquinas de estado | 08/11/2026 | corrigida, de 15/11 | [maquinas_de_estado_CORRIGIDO.pdf](06_maquinas_de_estados/entregue/maquinas_de_estado_CORRIGIDO.pdf) | [maquinas_de_estado.pdf](06_maquinas_de_estados/atualizado/maquinas_de_estado.pdf) |
-| [`07_relatorio_final`](07_relatorio_final/) | Relatório final do projeto | a confirmar com o professor | em preparação: diretrizes, contexto do projeto, esqueleto em LaTeX e bibliografia única prontos | | |
+| [`07_relatorio_final`](07_relatorio_final/) | Relatório final do projeto | 01/12/2026 | relatório completo, com 71 páginas | [relatorio_final.pdf](07_relatorio_final/relatorio_final.pdf) | |
 
 As demonstrações (parte elétrica e chassi em 27/10, modo autônomo em 17/11 e protótipos em 01/12) não têm relatório e ficam fora desta pasta. O README de cada entrega lista os arquivos, o que mudou na versão atualizada e as figuras que ficaram como entregues.
 
