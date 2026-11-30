@@ -1,6 +1,6 @@
 # 07 Relatório final do projeto
 
-Pasta do relatório final, a última entrega escrita da disciplina (20 pontos). O [`relatorio_final.tex`](relatorio_final.tex) já traz o texto completo, na estrutura pedida pelo professor, e o [`relatorio_final.pdf`](relatorio_final.pdf) é a versão compilada, com 71 páginas. O texto parte das versões `atualizado/` das entregas 01 a 06 e do repositório inteiro; as tabelas de requisitos, de rastreabilidade, de peças, de massa, de componentes, do alfabeto e das funções de transição vêm dessas entregas, com as medidas em centímetros. As caixas laranja **Iremos inserir ainda** marcam o que depende de dados que a equipe ainda não tem (lista na seção [O que ainda falta levantar](#o-que-ainda-falta-levantar)).
+Pasta do relatório final, a última entrega escrita da disciplina (20 pontos). O [`relatorio_final.tex`](relatorio_final.tex) já traz o texto completo, na estrutura pedida pelo professor, e o [`relatorio_final.pdf`](relatorio_final.pdf) é a versão compilada, com 71 páginas. O texto parte das versões `atualizado/` das entregas 01 a 06 e do repositório inteiro; as tabelas de requisitos, de rastreabilidade, de peças, de massa, de componentes, do alfabeto e das funções de transição vêm dessas entregas, com as medidas em centímetros. O que o relatório ainda não traz está na seção [O que ainda falta levantar](#o-que-ainda-falta-levantar).
 
 | Arquivo | O que tem |
 |---|---|
