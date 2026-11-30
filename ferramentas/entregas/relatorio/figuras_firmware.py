@@ -86,51 +86,6 @@ def alcance(x, y, ang, lim):
     return min(z, lim) if lim else z
 
 
-# ============================================================ 1. leitura dos sensores de distância
-def fig_sensores():
-    W, H = 920, 640
-    s = svg_ini(W, H)
-    etapas = [('1. Status do chip', ['só medida completa;', 'alvo muito perto', 'vale até 6 cm'], 'nada à vista'),
-              ('2. Fundo', ['peça do próprio robô', 'no cone, aprendida', 'com o dojô vazio'], 'sem informação'),
-              ('3. Sinal mínimo', ['retorno mais fraco', 'que o do chão,', 'medido no dojô'], 'nada à vista'),
-              ('4. Confirmação', ['duas medidas', 'seguidas na mesma', 'distância'], 'sem informação'),
-              ('5. Calibração', ['z = g·bruto + o,', 'dois pontos na', 'memória do ESP32'], None),
-              ('6. Mediana de três', ['elimina uma', 'leitura falsa', 'isolada'], None),
-              ('7. Dentro do dojô?', ['localização e', 'borda traseira', 'recente'], 'sem informação')]
-    bw, bh = 196, 140
-    xs = [20, 247, 474, 701]
-    ys = [120, 360]
-    pos = [(xs[0], ys[0]), (xs[1], ys[0]), (xs[2], ys[0]), (xs[3], ys[0]), (xs[3], ys[1]), (xs[2], ys[1]), (xs[1], ys[1])]
-    for i, ((t, ls, desc), (x, y)) in enumerate(zip(etapas, pos)):
-        s.append(bloco(x, y, bw, bh, '#1565c0', t, ls))
-        if desc:
-            c = '#c62828' if desc == 'nada à vista' else '#6a1b9a'
-            if y == ys[0]:
-                s.append(seta(x + bw / 2, y + bh + 2, x + bw / 2, y + bh + 34, c, 2, True))
-                s.append(texto(x + bw / 2, y + bh + 54, desc, 16, 'bold', 'middle', c))
-            else:
-                s.append(seta(x + bw / 2, y + bh + 2, x + bw / 2, y + bh + 30, c, 2, True))
-                s.append(texto(x + bw / 2, y + bh + 50, desc, 16, 'bold', 'middle', c))
-    for i in range(3):
-        x = xs[i]
-        s.append(seta(x + bw + 2, ys[0] + bh / 2, xs[i + 1] - 3, ys[0] + bh / 2, '#1565c0'))
-    s.append(caminho_seta(f'M{xs[3] + bw},{ys[0] + bh / 2} L{xs[3] + bw + 12},{ys[0] + bh / 2} L{xs[3] + bw + 12},{ys[1] - 18} '
-                          f'L{xs[3] + bw / 2},{ys[1] - 18} L{xs[3] + bw / 2},{ys[1] - 3}', '#1565c0'))
-    for i in (3, 2):
-        s.append(seta(xs[i] - 2, ys[1] + bh / 2, xs[i - 1] + bw + 3, ys[1] + bh / 2, '#1565c0'))
-    # entrada e saída
-    s.append(caixa(20, 18, 420, 66, '#f5f5f5', '#9e9e9e', rx=8, sw=1.6))
-    s.append(linhas(230, 45, ['Leitura crua de cada VL53L0X', '(distância, sinal e status)'], 17, anchor='middle'))
-    s.append(seta(xs[0] + bw / 2, 86, xs[0] + bw / 2, ys[0] - 3, '#757575'))
-    s.append(caixa(20, ys[1] + 6, 196, 128, '#fff3e0', '#e65100', rx=9, sw=2))
-    s.append(linhas(118, ys[1] + 42, ['Rastreador', 'bayesiano:', '"está a z" ou', '"nada no cone"'], 17, anchor='middle'))
-    s.append(seta(xs[1] - 2, ys[1] + bh / 2, 220, ys[1] + bh / 2, '#e65100'))
-    s.append(caixa(474, 18, 427, 66, '#fafafa', '#bdbdbd', rx=8, sw=1.2))
-    s.append(linhas(490, 44, ['nada à vista: cone vazio, meio do cone improvável', 'sem informação: mapa fica como estava'], 15.5))
-    s.append('</svg>')
-    salva('fw_sensores', ''.join(s))
-
-
 # ============================================================ 2. mapa do rastreador
 def fig_rastreador():
     W, H = 1060, 830
@@ -186,7 +141,8 @@ def fig_rastreador():
     xa, ya = P(f, l)
     xb, yb = P(-t, -l)
     s.append(caixa(round(xa, 1), round(ya, 1), round(xb - xa, 1), round(yb - ya, 1), '#263238', '#111', rx=4))
-    s.append(texto(CX, CY + 24, 'robô', 17, 'bold', 'middle', '#fff'))
+    s.append(f'<rect x="{CX - 30}" y="{CY + 24}" width="60" height="24" rx="5" fill="#fff" stroke="#263238" stroke-width="1.2"/>')
+    s.append(texto(CX, CY + 42, 'robô', 17, 'bold', 'middle', '#263238'))
     s.append(seta(CX, CY + 4, CX, CY - 52, '#fff', 2.4))
     ox, oy = r0 * math.cos(math.radians(a0)), r0 * math.sin(math.radians(a0))
     q = 76
@@ -227,46 +183,6 @@ def fig_rastreador():
     s.append(texto(CX, 812, 'Vista de cima, frente do robô para cima, em escala', 17, anchor='middle', fill='#555'))
     s.append('</svg>')
     salva('fw_rastreador', ''.join(s))
-
-
-# ============================================================ 3. ciclo do rastreador
-def fig_ciclo():
-    W, H = 920, 700
-    s = svg_ini(W, H)
-    bw, bh = 330, 172
-    pos = {'pred': (70, 120), 'corr': (520, 120), 'rest': (520, 400), 'est': (70, 400)}
-    cor = {'pred': '#1565c0', 'corr': '#2e7d32', 'rest': '#c62828', 'est': '#e65100'}
-    tit = {'pred': 'Predição', 'corr': 'Correção', 'rest': 'Restrições', 'est': 'Estimativa'}
-    txt = {'pred': ['difusão pelo movimento do', 'oponente (até 1,5 m/s); mapa', 'gira junto com o robô;',
-                    'existência +0,2 % e −1 %'],
-           'corr': ['cada célula vezes a', 'verossimilhança de cada', 'sensor; sem leitura, o meio',
-                    'do cone fica improvável'],
-           'rest': ['zera o corpo do robô e o', 'lado de fora do dojô;', '0,3 % espalhado para',
-                    'reencontrar o oponente'],
-           'est': ['pico e média em ±18° e', '±10 cm: ângulo, distância,', 'incerteza e existência;',
-                   'visto acima de 0,5']}
-    for k, (x, y) in pos.items():
-        s.append(bloco(x, y, bw, bh, cor[k], tit[k], txt[k], 18))
-    s.append(seta(402, 206, 516, 206))
-    s.append(seta(685, 294, 685, 396))
-    s.append(seta(518, 486, 404, 486))
-    s.append(caminho_seta('M70,486 L40,486 L40,206 L66,206'))
-    s.append(linhas(460, 336, ['um passo a cada', 'medida, cerca', 'de 20 ms'], 17, anchor='middle', fill='#555'))
-    ent = [(70, 18, ['Giro estimado pela cinemática'], (235, 116)),
-           (520, 18, ['Leituras tratadas dos sete sensores'], (685, 116)),
-           (520, 610, ['Localização no dojô'], (685, 576))]
-    for x, y, ls, (tx, ty) in ent:
-        s.append(caixa(x, y, bw, 56, '#f5f5f5', '#9e9e9e', rx=8, sw=1.6))
-        s.append(linhas(x + bw / 2, y + 34, ls, 17, anchor='middle'))
-        if y < 100:
-            s.append(seta(tx, y + 58, tx, ty, '#757575', 2.2, True))
-        else:
-            s.append(seta(tx, y - 2, tx, ty, '#757575', 2.2, True))
-    s.append(caixa(70, 610, bw, 72, '#fff3e0', '#e65100', rx=8, sw=2))
-    s.append(linhas(235, 640, ['Máquina de estados: visto,', 'centro, caixa e confirmado'], 17, anchor='middle'))
-    s.append(seta(235, 574, 235, 606, '#e65100', 2.2, True))
-    s.append('</svg>')
-    salva('fw_rastreador_ciclo', ''.join(s))
 
 
 # ============================================================ 4. verossimilhança e motor (matplotlib)
@@ -329,15 +245,19 @@ def fig_motor():
     vmax, vch = (10.9 - 1.5) / kv, (12.4 - 1.5) / kv
     ax.plot([vmax / 10], [10.9], 'o', color='#c62828')
     ax.plot([vch / 10], [12.4], 'o', color='#e65100')
-    ax.annotate(f'{vmax / 10:.1f} cm/s'.replace('.', ','), xy=(vmax / 10, 10.9), xytext=(vmax / 10 - 16, 8.2),
-                arrowprops=dict(arrowstyle='->', color='#555'))
-    ax.annotate(f'{vch / 10:.1f} cm/s'.replace('.', ','), xy=(vch / 10, 12.4), xytext=(vch / 10 - 5, 9.2),
-                arrowprops=dict(arrowstyle='->', color='#555'))
-    ax.annotate('kS = 1,5 V', xy=(0, 1.5), xytext=(4, 3.4), arrowprops=dict(arrowstyle='->', color='#555'))
+    seta = dict(arrowstyle='-|>', color='#263238', lw=1.2, shrinkA=2, shrinkB=4, mutation_scale=12)
+    caixa = dict(boxstyle='round,pad=0.25', fc='white', ec='none')
+    ax.annotate(f'{vmax / 10:.1f} cm/s'.replace('.', ','), xy=(vmax / 10, 10.9), xytext=(30, 11.65),
+                ha='center', va='center', arrowprops=seta, bbox=caixa, fontweight='bold', color='#c62828')
+    ax.annotate(f'{vch / 10:.1f} cm/s'.replace('.', ','), xy=(vch / 10, 12.4), xytext=(42, 13.6),
+                ha='center', va='center', arrowprops=seta, bbox=caixa, fontweight='bold', color='#e65100')
+    ax.plot([0], [1.5], 'o', color='#2e7d32', clip_on=False, zorder=5)
+    ax.annotate('kS = 1,5 V', xy=(0, 1.5), xytext=(9, 0.75), ha='center', va='center',
+                arrowprops=seta, bbox=caixa, fontweight='bold', color='#2e7d32')
     ax.set_xlabel('velocidade da roda no chão (cm/s)')
     ax.set_ylabel('tensão no motor (V)')
     ax.set_xlim(0, 60)
-    ax.set_ylim(0, 13.5)
+    ax.set_ylim(0, 14.4)
     ax.xaxis.set_major_formatter(vir)
     ax.yaxis.set_major_formatter(vir)
     ax.grid(alpha=0.25)
@@ -413,58 +333,6 @@ def fig_localizacao():
         x += 14 + len(t) * 8.6 + 34
     s.append('</svg>')
     salva('fw_localizacao', ''.join(s))
-
-
-# ============================================================ 6. cinemática
-def fig_cinematica():
-    W, H = 920, 710
-    s = svg_ini(W, H)
-    etapas = [('Pedido do estado', ['avanço v', 'giro ω'], '#2e7d32'),
-              ('1. Desaturação', ['avanço cai,', 'giro fica'], '#2e7d32'),
-              ('2. Limitador', ['até 6 m/s²; fuga', 'da borda sem limite'], '#2e7d32'),
-              ('3. Cinemática inversa', ['vE = v − ω·B/2', 'vD = v + ω·B/2'], '#2e7d32'),
-              ('4. Feed-forward', ['u = kS·sinal(v)', '+ kV·v + kA·a'], '#2e7d32'),
-              ('PWM de cada roda', ['u dividido pela', 'tensão no motor'], '#c62828')]
-    bw, bh = 270, 112
-    xs = [20, 325, 630]
-    pos = [(xs[0], 20), (xs[1], 20), (xs[2], 20), (xs[2], 182), (xs[1], 182), (xs[0], 182)]
-    for (t, ls, c), (x, y) in zip(etapas, pos):
-        s.append(bloco(x, y, bw, bh, c, t, ls))
-    s.append(seta(xs[0] + bw + 2, 76, xs[1] - 3, 76))
-    s.append(seta(xs[1] + bw + 2, 76, xs[2] - 3, 76))
-    s.append(seta(xs[2] + bw / 2, 134, xs[2] + bw / 2, 178))
-    s.append(seta(xs[2] - 2, 238, xs[1] + bw + 3, 238))
-    s.append(seta(xs[1] - 2, 238, xs[0] + bw + 3, 238))
-    # ponte e modelo inverso
-    s.append(caixa(20, 340, 270, 64, '#ffebee', '#c62828', rx=8, sw=2))
-    s.append(linhas(155, 366, ['Ponte H HW-956 e', 'motores JGB37-520'], 17, anchor='middle'))
-    s.append(seta(155, 296, 155, 336, '#c62828'))
-    s.append(caixa(325, 340, 575, 64, '#e8f5e9', '#2e7d32', rx=8, sw=2))
-    s.append(linhas(612, 366, ['Modelo ao contrário, com atraso de 60 ms:', 'avanço, giro e aquecimento estimados'], 17, anchor='middle'))
-    s.append(seta(292, 372, 321, 372, '#2e7d32', 2.2, True))
-    for xx, t in [(420, 'rastreador'), (612, 'localização'), (800, 'limite térmico')]:
-        s.append(seta(xx, 406, xx, 436, '#2e7d32', 2, True))
-        s.append(texto(xx, 458, t, 17, 'bold', 'middle', '#2e7d32'))
-    # robô diferencial
-    CX, CY = 640, 610
-    s.append(caixa(CX - 62, CY - 70, 124, 120, '#263238', '#111', rx=6))
-    for sx in (-1, 1):
-        s.append(caixa(CX + sx * 76 - 11, CY - 18, 22, 50, '#ffeb3b', '#555', rx=4))
-    s.append(f'<line x1="{CX - 76}" y1="{CY + 7}" x2="{CX + 76}" y2="{CY + 7}" stroke="#fff" stroke-width="1.6" stroke-dasharray="4 3"/>')
-    s.append(seta(CX - 76, CY - 22, CX - 76, CY - 66, '#1565c0', 3))
-    s.append(seta(CX + 76, CY - 22, CX + 76, CY - 100, '#1565c0', 3))
-    s.append(texto(CX - 90, CY - 42, 'vE', 18, 'bold', 'end', '#1565c0'))
-    s.append(texto(CX + 90, CY - 76, 'vD', 18, 'bold', 'start', '#1565c0'))
-    s.append(f'<line x1="{CX - 76}" y1="{CY + 62}" x2="{CX + 76}" y2="{CY + 62}" stroke="#333" stroke-width="1.5" '
-             'marker-start="url(#ponta333)" marker-end="url(#ponta333)"/>')
-    s.append(texto(CX + 100, CY + 68, 'B = 12,68 cm', 17, anchor='start'))
-    s.append(f'<path d="M{CX - 28},{CY - 84} A36,36 0 0 1 {CX + 28},{CY - 84}" fill="none" stroke="#e65100" '
-             'stroke-width="2.6" marker-start="url(#pontae65100)"/>')
-    s.append(texto(CX - 44, CY - 96, 'ω', 20, 'bold', 'end', '#e65100'))
-    s.append(linhas(40, 580, ['Robô diferencial visto de cima:', 'giro positivo para a esquerda;', 'bitola B entre os pneus'],
-                    17, fill='#333'))
-    s.append('</svg>')
-    salva('fw_cinematica', ''.join(s))
 
 
 # ============================================================ 7. antitravamento
@@ -545,12 +413,9 @@ def fig_antitrava():
     salva('fw_antitrava', ''.join(s))
 
 
-fig_sensores()
 fig_rastreador()
-fig_ciclo()
 fig_verossimilhanca()
 fig_motor()
 fig_localizacao()
-fig_cinematica()
 fig_antitrava()
 print('ok')

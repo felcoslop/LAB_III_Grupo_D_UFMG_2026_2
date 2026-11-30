@@ -1,4 +1,4 @@
-"""Gera os diagramas elétricos do relatório final (alimentação e ligações de sinal) em SVG e PDF, com rsvg-convert.
+"""Gera os diagramas elétricos do relatório final (ligações de sinal e ligações completas) em SVG e PDF, com rsvg-convert.
 Uso, da raiz: python3 ferramentas/entregas/relatorio/figuras.py doc/entregas/ doc/entregas/07_relatorio_final"""
 import re, subprocess, sys, html, textwrap, os
 
@@ -97,60 +97,8 @@ for g, t in leg:
 s.append('</svg>')
 salva('eletrico_sinais', ''.join(s))
 
-# ---------------------------------------------------------------- alimentação
-W, H = 1500, 640
-s = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">',
-     f'<rect width="{W}" height="{H}" fill="white"/>', '<defs><marker id="a" markerWidth="10" markerHeight="8" '
-     'refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#333"/></marker></defs>',
-     texto(W / 2, 40, 'Alimentação: circuito de potência e circuito lógico, com terra comum', 20, 'bold', 'middle')]
+# A alimentação (eletrico_alimentacao) passou para diagramas.py, no estilo comum dos diagramas de blocos (estilo.py).
 
-
-def bloco(x, y, w, h, tit, ls, cor):
-    return (caixa(x, y, w, h, cor + '22', cor, rx=8, sw=2) + texto(x + w / 2, y + 26, tit, 15, 'bold', 'middle', cor)
-            + linhas(x + w / 2, y + 48, ls, 12.5, 17, anchor='middle'))
-
-
-def seta(x1, y1, x2, y2, rot='', cor='#333', ly=-8):
-    r = (f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{cor}" stroke-width="2.4" marker-end="url(#a)"/>')
-    if rot:
-        r += texto((x1 + x2) / 2, (y1 + y2) / 2 + ly, rot, 12, anchor='middle', fill='#333')
-    return r
-
-
-P = '#c62828'; L = '#1565c0'; G = '#424242'
-s.append(texto(60, 92, 'Circuito de potência', 16, 'bold', fill=P))
-s.append(bloco(60, 110, 230, 110, 'Bateria 3S', ['3 células LG 3200 em série', '11,1 V nominais', '12,6 V a 9,0 V'], P))
-s.append(bloco(360, 110, 200, 110, 'BMS 3S de 20 A', ['proteção de carga', 'e descarga', 'da bateria 3S'], P))
-s.append(bloco(680, 110, 250, 110, 'Ponte H HW-956', ['bornes VM e GND', '3 V a 18 V, 10 A por canal', 'PWM de 1 kHz'], P))
-s.append(bloco(1030, 70, 230, 80, 'Motor esquerdo', ['JGB37-520, 12 V, 319 rpm'], P))
-s.append(bloco(1030, 180, 230, 80, 'Motor direito', ['JGB37-520, 12 V, 319 rpm'], P))
-s.append(seta(290, 165, 358, 165, 'fio 22 AWG'))
-s.append(f'<line x1="560" y1="165" x2="598" y2="165" stroke="#333" stroke-width="2.4"/>'
-         f'<circle cx="600" cy="165" r="3.5" fill="#333"/><circle cx="636" cy="165" r="3.5" fill="#333"/>'
-         f'<line x1="600" y1="165" x2="632" y2="148" stroke="#333" stroke-width="2.4"/>')
-s.append(seta(638, 165, 678, 165))
-s.append(texto(618, 136, 'P+ e P−', 12, anchor='middle', fill='#333'))
-s.append(linhas(618, 192, ['chave liga/desliga', 'dos motores (no P+)'], 12, 14, anchor='middle', fill=P, weight='bold'))
-s.append(seta(930, 140, 1028, 112, 'saída A'))
-s.append(seta(930, 190, 1028, 218, 'saída B', ly=16))
-s.append(texto(60, 322, 'Circuito lógico', 16, 'bold', fill=L))
-s.append(bloco(60, 340, 230, 110, 'Célula 18650', ['íon de lítio', '3,0 V a 4,2 V', 'carrega pelo micro-USB'], L))
-s.append(bloco(330, 340, 260, 110, '18650 Battery Shield V3', ['suporte e carregador', 'chave liga/desliga', 'saída USB-A de 5 V'], L))
-s.append(bloco(650, 340, 230, 110, 'Cabo USB', ['USB-A no módulo', 'USB-C na extensora', '5 V e GND'], L))
-s.append(bloco(980, 320, 440, 160, 'Placa extensora do ESP32', ['entrada USB-C de 5 V e regulador da placa', 'pinos V (3,3 V) e G (terra) de cada trio', 'ESP32 DevKit V1',
-                                                              '7 VL53L0X e 4 TCRT5000 (V e G)',
-                                                              'comum da chave DIP e botão de início'], L))
-s.append(seta(290, 395, 328, 395, ''))
-s.append(seta(590, 395, 648, 395, '5 V'))
-s.append(seta(880, 395, 978, 395, '5 V e GND'))
-s.append(f'<path d="M805 220 V 280 H 1460 V 400 H 1424" fill="none" stroke="{G}" stroke-width="2.4" '
-         'stroke-dasharray="8 5" marker-end="url(#a)"/>')
-s.append(texto(1000, 300, 'GND da ponte H no pino G da extensora: terra comum', 13, 'bold', 'middle', G))
-s.append(caixa(60, 520, 1380, 80, '#f5f5f5', '#bdbdbd', rx=6, sw=1))
-s.append(linhas(80, 548, ['Os motores recebem só a bateria 3S, pela chave liga/desliga dos motores e pela ponte H. A chave do módulo 18650 Battery Shield V3',
-                         'liga e desliga toda a lógica, e o terra comum é necessário para a ponte H interpretar os sinais IN1 a IN4 do ESP32.'], 13.5, 20))
-s.append('</svg>')
-salva('eletrico_alimentacao', ''.join(s))
 
 # ---------------------------------------------------------------- ligações completas
 # Todos os módulos com os pinos e os fios, no lugar do desenho de protoboard do Fritzing. Cada GPIO usa um
