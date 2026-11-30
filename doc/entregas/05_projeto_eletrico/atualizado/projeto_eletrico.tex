@@ -335,7 +335,7 @@ O circuito lógico usa uma quarta célula 18650, encaixada em um módulo
 18650 Battery Shield V3. O módulo reúne o suporte da célula, a entrada
 micro-USB para o carregamento, a chave liga/desliga e uma saída USB-A de
 5\,V. Um cabo USB-A para USB-C leva esses 5\,V até a entrada USB-C da
-placa extensora, cujo regulador alimenta o ESP32 e fornece os 3,3\,V dos
+placa extensora, cujo regulador, com o \textit{jumper} na posição de 3,3\,V, tem uma única saída: toda a lógica trabalha em 3,3\,V, tanto o ESP32 quanto os
 pinos V e G, de onde a tensão segue para todos os sensores. A chave do
 módulo liga e desliga toda a lógica do robô, e a chave dos motores corta
 só a potência, o que permite ligar o ESP32 e conferir os sensores com os
