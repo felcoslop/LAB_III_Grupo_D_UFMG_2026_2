@@ -6,7 +6,7 @@ Gera o esqueleto de cada cena em JSON; o diagramas.sh desenha com o Excalidraw 0
 Uso: python3 diagramas_excalidraw.py PASTA_DE_SAIDA
 
 Hierarquia: título (28) > subtítulo (18, cinza) > rótulo de grupo (19) > título do bloco (20, na cor do
-grupo) > detalhe do bloco (16, cinza escuro) > rótulo de seta (15)."""
+grupo) > detalhe do bloco (16, preto, logo abaixo do título) > rótulo de seta (15)."""
 import json, os, sys
 
 OUT = sys.argv[1]
@@ -50,16 +50,20 @@ class Cena:
         r = {'type': 'rectangle', 'id': s._id(), 'x': x, 'y': y, 'width': w, 'height': h, 'roundness': {'type': 3},
              'strokeColor': c, 'backgroundColor': bg if destaque else '#ffffff', 'fillStyle': 'solid',
              'strokeWidth': 2, 'roughness': 1}
+        s.el.append(r)
+        # título e detalhe como um bloco só, centrado na caixa: título na cor do grupo e detalhe em preto
+        th, lh = 34, 20
+        dh = len(det) * lh + 10 if det else 0
+        y0 = y + (h - th - dh) / 2
+        s.el.append({'type': 'rectangle', 'id': s._id(), 'x': x + 6, 'y': y0, 'width': w - 12, 'height': th,
+                     'strokeColor': 'transparent', 'backgroundColor': 'transparent', 'fillStyle': 'solid',
+                     'strokeWidth': 1, 'roughness': 0,
+                     'label': {'text': tit, 'fontSize': 20, 'strokeColor': c, 'fontFamily': 5}})
         if det:
-            r['label'] = {'text': tit, 'fontSize': 20, 'strokeColor': c, 'fontFamily': 5, 'verticalAlign': 'top'}
-            s.el.append(r)
-            s.el.append({'type': 'rectangle', 'id': s._id(), 'x': x + 8, 'y': y + 36, 'width': w - 16, 'height': h - 44,
+            s.el.append({'type': 'rectangle', 'id': s._id(), 'x': x + 6, 'y': y0 + th - 4, 'width': w - 12, 'height': dh,
                          'strokeColor': 'transparent', 'backgroundColor': 'transparent', 'fillStyle': 'solid',
                          'strokeWidth': 1, 'roughness': 0,
-                         'label': {'text': '\n'.join(det), 'fontSize': 16, 'strokeColor': DETALHE, 'fontFamily': 5}})
-        else:
-            r['label'] = {'text': tit, 'fontSize': 20, 'strokeColor': c, 'fontFamily': 5}
-            s.el.append(r)
+                         'label': {'text': '\n'.join(det), 'fontSize': 16, 'strokeColor': TINTA, 'fontFamily': 5}})
 
     def seta(s, pts, cor='cinza', rot=None, tracejado=False, duas=False, larg=2, curva=False, rpos=None):
         c = PAL[cor][0] if cor in PAL else cor
