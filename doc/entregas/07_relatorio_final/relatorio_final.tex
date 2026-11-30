@@ -1012,7 +1012,7 @@ Margem medida em relação ao limite de 1000\,g & & & 171,0 & \\
 
 A pesagem do robô final completo, com o módulo da lógica, o cabo USB e a chave dos motores, resultou em 829\,g, como mostra a Figura~\ref{fig:pesagem}. A massa medida fica 5,4\,g acima da estimada, diferença de 0,7\,\%, e deixa 171\,g de margem em relação ao limite de 1\,kg \citep{robocore2008sumo}.
 
-\pendente{conferência do robô final no gabarito de 15,2\,cm por 15,2\,cm.}
+A conferência no gabarito de 15,2\,cm por 15,2\,cm confirmou que o robô final cabe na base exigida pelo regulamento \citep{robocore2008sumo}.
 
 \begin{figure}[H]
 \centering
@@ -1114,7 +1114,7 @@ Os desenhos do Fritzing da entrega de 11/10/2026 deixaram de representar a monta
 \centering
 \caption{Diagrama de ligações do robô, com todos os módulos, os pinos e os fios da montagem final}
 \label{fig:eletrico_ligacoes}
-\includegraphics[width=23cm,height=14.6cm,keepaspectratio]{eletrico_ligacoes.pdf}
+\includegraphics[width=23cm,height=14.3cm,keepaspectratio]{eletrico_ligacoes.pdf}
 \fonte{Elaborado pelos autores (2026), com a pinagem do firmware.}
 \end{figure}
 \end{landscape}
@@ -1124,7 +1124,7 @@ Os desenhos do Fritzing da entrega de 11/10/2026 deixaram de representar a monta
 \label{sec:implementacao}
 % =============================================================================
 
-A implementação reuniu o chassi impresso, a eletrônica e o firmware em um robô único, testado em bancada e no dojô ao longo de outubro e novembro de 2026. O firmware foi escrito em C++ na Arduino IDE, com os núcleos 2.0.17 e 3.3.0 da Espressif para o ESP32 \citep{espressif2026arduino}, e o código, o painel e os testes estão no repositório da equipe \citep{grupod2026repositorio}. Esta seção descreve a arquitetura do firmware, a percepção, a cinemática das rodas, o painel de calibração e o protótipo montado.
+A implementação reuniu o chassi impresso, a eletrônica e o firmware em um robô único, testado em bancada e no dojô ao longo de outubro e novembro de 2026. O firmware foi escrito em C++ na Arduino IDE, com os núcleos 2.0.17 e 3.3.0 da Espressif para o ESP32 \citep{espressif2026arduino}, e o código, o painel e os testes estão no repositório da equipe \citep{grupod2026repositorio}. Esta seção descreve a arquitetura do firmware, a percepção, com a leitura dos sensores de distância, o rastreador bayesiano do oponente e a localização no dojô, a cinemática das rodas com a calibração, o antitravamento, o painel de calibração e o protótipo montado.
 
 \subsection{Arquitetura do firmware}
 \label{sec:arquitetura}
@@ -1134,18 +1134,69 @@ O firmware separa a percepção da decisão. Os módulos de sensores escrevem em
 \subsection{Percepção}
 \label{sec:percepcao}
 
-A percepção reúne três fontes: os sete sensores de distância, os quatro sensores de borda e o modelo das rodas. Os sensores de distância têm o alcance escolhido no robô, de 65\,cm na frente e de 20\,cm a 22\,cm nas laterais e na traseira, e alimentam o rastreador bayesiano da Subseção~\ref{sec:rastreador}. Os sensores de borda são comparados com limiares calibrados no próprio dojô, e a classe da borda só muda depois de confirmada, o que rejeita arranhões do piso \citep{dede2020blackbook}. Os toques na borda e o modelo das rodas alimentam o filtro de partículas da Subseção~\ref{sec:localizacao}, que situa o robô dentro do dojô.
+A percepção reúne três fontes: os sete sensores de distância, os quatro sensores de borda e o modelo das rodas. Os sensores de distância têm o alcance escolhido no robô, de 65\,cm na frente e de 20\,cm a 22\,cm nas laterais e na traseira; as leituras deles passam pelo tratamento da Subseção~\ref{sec:leitura_tof} e alimentam o rastreador bayesiano da Subseção~\ref{sec:rastreador}. Os sensores de borda são comparados com limiares calibrados no próprio dojô, e a classe da borda só muda depois de confirmada, o que rejeita arranhões do piso \citep{dede2020blackbook}. Os toques na borda e o modelo das rodas alimentam o filtro de partículas da Subseção~\ref{sec:localizacao}, que situa o robô dentro do dojô.
+
+\subsection{Leitura dos sensores de distância}
+\label{sec:leitura_tof}
+
+O módulo dos sensores de oponente liga os sete VL53L0X, lê as distâncias e entrega ao rastreador apenas leituras confiáveis. Todos os sensores saem de fábrica com o mesmo endereço I$^2$C, 0x29, e por isso a inicialização usa os pinos XSHUT: o firmware mantém todos os sensores desligados, liga um por vez e troca o endereço de cada um para um valor de 0x30 a 0x36 \citep{st2016an4846,pololu2026vl53l0x}. As placas usadas não têm conversor de nível no XSHUT, e o firmware nunca coloca nível alto nesse pino. Para desligar um sensor, o pino vira saída em nível baixo; para ligar, o pino vira entrada com o resistor de \textit{pull-up} interno do ESP32, de cerca de 45\,k$\Omega$ para 3,3\,V, abaixo do máximo de 3,6\,V do chip \citep{st2024vl53l0xrev6}.
+
+A Figura~\ref{fig:fw_sensores} apresenta a cadeia de tratamento de cada leitura, com sete etapas. Cada etapa classifica a leitura como válida, como \textit{nada à vista} ou como \textit{sem informação}. A diferença importa para o rastreador: uma leitura \textit{nada à vista} indica que o cone do sensor está vazio e torna improváveis as células do meio do cone, enquanto uma leitura \textit{sem informação} deixa o mapa como estava.
+
+\begin{figure}[htbp]
+\centering
+\caption{Cadeia de tratamento de cada leitura dos sensores de distância}
+\label{fig:fw_sensores}
+\includegraphics[width=\textwidth]{fw_sensores.pdf}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
+
+A primeira etapa confere o estado da medida informado pelo chip. Apenas a medida completa vale, e as medidas que o chip marca como alvo muito próximo valem só até 6\,cm, a distância do oponente encostado. A segunda etapa trata o fundo, isto é, as peças do próprio robô que entram na borda inferior do cone, como a rampa e os parafusos. A faixa de distância do fundo de cada sensor é aprendida em 3\,s com o dojô vazio, e uma leitura dentro dessa faixa vira \textit{sem informação}, a menos que o retorno seja cinco vezes mais forte que o do fundo, caso do oponente muito próximo. A terceira etapa compara a intensidade do retorno com o sinal mínimo, medido no próprio dojô: um retorno mais fraco que o do chão visto pela borda do cone indica \textit{nada à vista}.
+
+A quarta etapa exige duas medidas seguidas na mesma distância, com diferença de até 4\,cm mais 10\,\%, de modo que a primeira leitura de um alvo novo espera a medida seguinte, cerca de 20\,ms depois. A quinta etapa aplica a calibração de dois pontos, $z = g \cdot z_{\mathrm{bruto}} + o$, com o ganho $g$ e o deslocamento $o$ de cada sensor gravados na memória do ESP32, e a sexta etapa toma a mediana das três últimas leituras, que elimina um valor falso isolado. A sétima etapa descarta a leitura que cairia fora do dojô segundo a localização da Subseção~\ref{sec:localizacao}. Sem localização confiável, vale uma regra simples: por 0,4\,s depois de a borda traseira tocar a faixa branca, os sensores traseiros ignoram o que passa de 12\,cm, porque atrás da faixa só existe o lado de fora do dojô.
+
+Duas situações recebem tratamento à parte. Uma leitura abaixo do mínimo do VL53L0X, de 1,5\,cm, indica algo encostado no sensor: durante a luta, é o oponente colado naquele lado, e a leitura entra no rastreador como 1,5\,cm, o que localiza o oponente mesmo sem distância medida; antes da luta, com o robô parado atrás da linha Shikiri, é uma obstrução, como um fio ou poeira na lente, e o sensor perde só esse tipo de leitura. Um chip que deixa de responder no barramento ou congela no mesmo resultado volta a funcionar pelo XSHUT, com os sensores da frente atendidos primeiro.
+
+A calibração dos sensores de distância acontece no dojô, em três passos guiados pelo painel. No primeiro, com o robô no centro e o dojô vazio por 3\,s, cada sensor aprende o fundo e o sinal mínimo. No segundo, o oponente fica de frente para o sensor, a 5\,cm do chip, e no terceiro, na mesma direção, com a face na faixa branca. Os dois últimos passos medem o retorno do material real do oponente e definem até onde cada sensor enxerga o oponente preto, valor que o rastreador usa no modelo de detecção.
 
 \subsection{Rastreador bayesiano do oponente}
 \label{sec:rastreador}
 
-O rastreador estima onde está o oponente a partir de sete leituras ruidosas, e não apenas a média dos pontos vistos. Uma média ponderada ignora três fatos que as regras e a física dão de graça: existe no máximo um oponente, quadrado de 15,2\,cm por 15,2\,cm; ele não pode ocupar o espaço do próprio robô; e um sensor que não vê nada também informa, pois mostra que o centro do oponente não está no meio do cone dele. O filtro de Bayes em grade polar usa os três fatos \citep{thrun2005probabilistic}.
+O rastreador estima onde está o oponente a partir de sete leituras ruidosas, e não apenas a média dos pontos vistos. Uma média ponderada ignora três fatos que as regras e a física dão de graça: existe no máximo um oponente, quadrado de 15,2\,cm por 15,2\,cm; ele não pode ocupar o espaço do próprio robô; e um sensor que não vê nada também informa, pois mostra que o centro do oponente não está no meio do cone dele. O filtro de Bayes em grade polar usa os três fatos \citep{thrun2005probabilistic}. A Figura~\ref{fig:fw_rastreador} mostra o mapa do rastreador em escala, com os cones dos sete sensores, a crença sobre a posição do oponente e as regiões em que o oponente não pode estar.
 
-O estado é um mapa de probabilidade do centro do oponente, com 120 direções de $3^\circ$ e anéis de 2\,cm, de 15\,cm até o alcance, e uma probabilidade de existência $r$, a chance de haver algum oponente dentro do alcance. A soma das células do mapa vale 1. A cada medida dos sensores, que chega em cerca de 20\,ms, o rastreador repete dois passos. Na predição, o mapa é espalhado por uma difusão que representa o movimento do oponente, de até 1,5\,m/s, e é girado do ângulo que o robô girou desde o passo anterior, estimado pela cinemática; a existência sobe 0,2\,\% por passo, pela chance de alguém colocar o oponente, e desce 1\,\% por passo, pela chance de ele sair do alcance sem ser visto. Na correção, cada célula $c$ é multiplicada pela verossimilhança da leitura $z_i$ de cada sensor $i$:
+\begin{figure}[htbp]
+\centering
+\caption{Mapa do rastreador bayesiano do oponente em volta do robô}
+\label{fig:fw_rastreador}
+\includegraphics[width=\textwidth]{fw_rastreador.pdf}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
+
+
+O estado é um mapa de probabilidade do centro do oponente, com 120 direções de $3^\circ$ e anéis de 2\,cm, de 15\,cm até o alcance, e uma probabilidade de existência $r$, a chance de haver algum oponente dentro do alcance. A soma das células do mapa vale 1. A cada medida dos sensores, que chega em cerca de 20\,ms, o rastreador repete o ciclo da Figura~\ref{fig:fw_rastreador_ciclo}.
+
+\begin{figure}[htbp]
+\centering
+\caption{Ciclo do rastreador bayesiano a cada medida dos sensores}
+\label{fig:fw_rastreador_ciclo}
+\includegraphics[width=\textwidth]{fw_rastreador_ciclo.pdf}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
+
+O ciclo começa pela predição e pela correção. Na predição, o mapa é espalhado por uma difusão que representa o movimento do oponente, de até 1,5\,m/s, e é girado do ângulo que o robô girou desde o passo anterior, estimado pela cinemática; a existência sobe 0,2\,\% por passo, pela chance de alguém colocar o oponente, e desce 1\,\% por passo, pela chance de ele sair do alcance sem ser visto. Na correção, cada célula $c$ é multiplicada pela verossimilhança da leitura $z_i$ de cada sensor $i$:
 \begin{equation}
     p'(c) \propto p(c) \prod_{i} \left[ (1-\epsilon)\, \mathcal{N}\!\left(z_i;\, e_i(c),\, \sigma_i\right) + \epsilon\, U \right],
 \end{equation}
-em que $e_i(c)$ é a distância que o sensor $i$ deveria ler se o centro estivesse em $c$, calculada para a face mais próxima do quadrado dentro do cone de $25^\circ$, $\sigma_i$ é o desvio da leitura, de 12\,mm mais 3\,\% da distância, $\epsilon = 2\,\%$ é a fração de leituras espúrias por reflexo ou ruído e $U$ é a densidade uniforme dessas leituras. Quando o sensor não lê nada, as células no meio do cone ficam improváveis, e as células que nenhum cone enxerga mantêm a probabilidade. Uma pequena parcela de 0,3\,\% é espalhada pelo mapa a cada passo, para que o rastreador reencontre o oponente se o mapa tiver errado.
+em que $e_i(c)$ é a distância que o sensor $i$ deveria ler se o centro estivesse em $c$, calculada para a face mais próxima do quadrado dentro do cone de $25^\circ$, $\sigma_i$ é o desvio da leitura, de 12\,mm mais 3\,\% da distância, $\epsilon = 2\,\%$ é a fração de leituras espúrias por reflexo ou ruído e $U$ é a densidade uniforme dessas leituras. Quando o sensor não lê nada, as células no meio do cone ficam improváveis, e as células que nenhum cone enxerga mantêm a probabilidade. Uma pequena parcela de 0,3\,\% é espalhada pelo mapa a cada passo, para que o rastreador reencontre o oponente se o mapa tiver errado. A Figura~\ref{fig:fw_verossimilhanca} ilustra os dois casos da correção para uma célula sobre o eixo do sensor e para uma célula dentro do alcance de um sensor sem leitura.
+
+\begin{figure}[htbp]
+\centering
+\caption{Peso aplicado a cada célula na correção do rastreador}
+\label{fig:fw_verossimilhanca}
+\includegraphics[width=\textwidth]{fw_verossimilhanca.pdf}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
+
 
 Duas regras complementam o modelo. A primeira exclui as células em que o oponente invadiria o corpo do robô, e a segunda zera as células que ficam fora do dojô segundo a localização da Subseção~\ref{sec:localizacao}, de modo que pessoas, juízes e paredes nunca viram oponente. Para o oponente preto, que reflete menos infravermelho, o perfil escuro troca o alcance de detecção por 70\,cm, com a taxa de medida de 33\,ms, e aumenta o ruído esperado em 50\,\%.
 
@@ -1160,7 +1211,16 @@ O robô não tem \textit{encoder} nem unidade de medida inercial, e mesmo assim 
 
 O filtro de partículas guarda 600 hipóteses desse ponto, cada uma com um peso \citep{thrun2005probabilistic}. A cada 5\,ms, a predição desloca todas as hipóteses no sentido oposto ao movimento que o modelo das rodas estima para o robô, com ruído proporcional ao movimento. Como o modelo erra de forma sistemática sem \textit{encoder}, por causa da bateria, do atrito e do pneu, cada partícula carrega também a própria escala de avanço e de giro, sorteada com desvio de 12\,\%, e as escalas que explicam melhor a borda sobrevivem à reamostragem. Em contato com o oponente, o modelo das rodas deixa de valer, pois o robô pode estar travado, patinando ou sendo empurrado, e cada partícula sorteia então, no início do contato, quanto do avanço e do giro pedido aconteceu e uma velocidade de empurrão que dura o contato inteiro.
 
-A correção usa os quatro sensores de borda. Um sensor no branco indica que o robô está sobre a faixa, a 36\,cm a 38,5\,cm do centro do dojô, e um sensor no preto indica que não está. As partículas incoerentes com essas leituras perdem peso, e a reamostragem concentra as cópias nas hipóteses que sobraram, com um pequeno sorteio na posição e na escala. No início da luta, a regra da competição ajuda: cada robô começa na própria metade, atrás da linha Shikiri e com os sensores de borda no preto, de modo que o centro do dojô fica entre os dois robôs, e as partículas iniciais já nascem com essa restrição.
+A correção usa os quatro sensores de borda. Um sensor no branco indica que o robô está sobre a faixa, a 36\,cm a 38,5\,cm do centro do dojô, e um sensor no preto indica que não está. As partículas incoerentes com essas leituras perdem peso, e a reamostragem concentra as cópias nas hipóteses que sobraram, com um pequeno sorteio na posição e na escala. No início da luta, a regra da competição ajuda: cada robô começa na própria metade, atrás da linha Shikiri e com os sensores de borda no preto, de modo que o centro do dojô fica entre os dois robôs, e as partículas iniciais já nascem com essa restrição. A Figura~\ref{fig:fw_localizacao} compara a nuvem de hipóteses na largada com a nuvem depois de alguns toques na borda.
+
+\begin{figure}[htbp]
+\centering
+\caption{Hipóteses do centro do dojô no filtro de partículas}
+\label{fig:fw_localizacao}
+\includegraphics[width=\textwidth]{fw_localizacao.pdf}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
+
 
 A saída do filtro é o centro estimado, a distância e a direção até ele e a incerteza $\sigma$, e a localização só guia o robô quando $\sigma$ fica abaixo de 7\,cm. A máquina de estados confere a estimativa a cada borda nova: se o centro do dojô aparecer do lado de onde veio a borda, a localização está errada, e ela fica sem uso por 4\,s. Quando confiável, ela serve a quatro finalidades: a fuga da borda gira na direção do centro e volta para o meio do dojô; o flanco, o Fan out e as manobras de destravamento medem o espaço livre até a borda; o rastreador descarta as células fora do dojô; e a percepção descarta leituras dos sensores de distância que cairiam fora do círculo, por exemplo uma pessoa ou um juiz próximo da borda.
 
@@ -1169,7 +1229,41 @@ Nos testes do computador, com 9000 medidas simuladas e o modelo das rodas certo 
 \subsection{Cinemática e acionamento}
 \label{sec:cinematica}
 
-A cinemática converte o avanço e o giro pedidos por cada estado no PWM de cada roda, com o modelo do JGB37-520, de 319\,rpm e redução de 18,8:1 \citep{rcdrone2026jgb37}. A Tabela~\ref{tab:cinematica} apresenta os valores do modelo. Na fuga da borda, a tensão toda vai para o sentido da fuga já na primeira volta do laço, e o pior caso, com a bateria cheia, soma cerca de 0,3\,cm durante a confirmação da borda e 3,5\,cm de frenagem com a roda patinando. A margem é a faixa branca de 2,5\,cm mais os 2,38\,cm entre os sensores de borda traseiros e o eixo, 4,88\,cm no total, e o código confere essa conta na compilação: um motor mais rápido, uma roda maior ou uma bateria de tensão mais alta que quebre a margem impede a compilação do firmware.
+A cinemática converte o avanço $v$ e o giro $\omega$ pedidos por cada estado no PWM de cada roda, com o modelo do JGB37-520, de 319\,rpm e redução de 18,8:1 \citep{rcdrone2026jgb37}. O giro positivo é para a esquerda, o mesmo sentido dos ângulos dos sensores. A conversão segue as etapas da Figura~\ref{fig:fw_cinematica}.
+
+\begin{figure}[htbp]
+\centering
+\caption{Etapas da cinemática, do pedido do estado ao PWM de cada roda}
+\label{fig:fw_cinematica}
+\includegraphics[width=\textwidth]{fw_cinematica.pdf}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
+
+A primeira etapa é a desaturação. Quando uma das rodas precisaria passar da velocidade máxima, o avanço diminui e o giro fica inalterado, porque perder a mira custa mais que perder velocidade. A segunda etapa limita a aceleração das manobras normais a 6\,m/s$^2$, abaixo do limite de tração, para que a roda não patine. A fuga da borda não passa pelo limitador e usa a tensão toda no sentido pedido já na primeira volta do laço. A terceira etapa é a cinemática inversa do robô diferencial, com a bitola $B$ de 12,68\,cm:
+\begin{equation}
+    v_E = v - \frac{\omega B}{2}, \qquad v_D = v + \frac{\omega B}{2},
+\end{equation}
+em que $v_E$ e $v_D$ são as velocidades das rodas esquerda e direita e $\omega$ está em radianos por segundo. A quarta etapa é o \textit{feed-forward} do motor, que calcula a tensão de cada roda a partir da velocidade e da aceleração pedidas:
+\begin{equation}
+    u = k_S \,\mathrm{sinal}(v) + k_V\, v + k_A\, a,
+\end{equation}
+em que $k_S$ é a tensão que tira o motor do lugar, $k_V$ é a tensão por unidade de velocidade e $k_A$ é a tensão por unidade de aceleração. O PWM é a tensão $u$ dividida pela tensão que chega ao motor, de 10,9\,V com a bateria nominal de 11,1\,V e a queda de 0,2\,V na ponte H.
+
+O modelo do motor é uma reta que passa pelos dois pontos do fabricante: 1,5\,V para sair do lugar e 319\,rpm a 12\,V, sem carga. A Figura~\ref{fig:fw_motor} mostra essa reta e as velocidades máximas que ela permite com a bateria nominal e com a bateria cheia.
+
+\begin{figure}[htbp]
+\centering
+\caption{Modelo tensão por velocidade do motor JGB37-520 com roda de 3,2 cm}
+\label{fig:fw_motor}
+\includegraphics[width=\textwidth]{fw_motor.pdf}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
+
+O mesmo modelo, aplicado no sentido inverso e com o atraso de 60\,ms de cada roda, estima a velocidade real das rodas. Essa estimativa gira o mapa do rastreador, move as partículas da localização e alimenta um modelo térmico de cada motor. O modelo térmico calcula a corrente pela diferença entre a tensão aplicada e a força contraeletromotriz, que é nula com a roda travada, e integra o calor $I^2R$ contra um resfriamento proporcional à elevação de temperatura. Quando a elevação estimada passa de 60\,K, o PWM das manobras normais cai para 70\,\%, e o limite só sai abaixo de 45\,K. A fuga da borda continua com a tensão toda.
+
+Sem \textit{encoder}, a única forma de corrigir o modelo é a medida no dojô. No giro no próprio eixo, o pneu arrasta de lado, e o robô gira menos que o modelo calcula. Com o modelo acima do real, a varredura da busca, o giro da borda e a diagonal da manobra recua ficam curtos, e o mapa do rastreador gira mais que o robô. A calibração do giro usa dois comandos do terminal: o comando \cn{mov 0 360 1000} pede uma volta inteira em 1\,s, a equipe mede o ângulo que o robô girou de verdade, e o comando \cn{giro real} grava na memória do ESP32 a razão entre o giro real e o giro do modelo. O comando \cn{zig real} faz a mesma correção para o comprimento das pernas do Fan out. O filtro de partículas da localização complementa essa calibração durante a luta, porque cada partícula carrega a própria escala de avanço e de giro.
+
+A Tabela~\ref{tab:cinematica} apresenta os valores do modelo. Na fuga da borda, o pior caso, com a bateria cheia, soma cerca de 0,3\,cm durante a confirmação da borda e 3,5\,cm de frenagem com a roda patinando. A margem é a faixa branca de 2,5\,cm mais os 2,38\,cm entre os sensores de borda traseiros e o eixo, 4,88\,cm no total, e o código confere essa conta na compilação: um motor mais rápido, uma roda maior ou uma bateria de tensão mais alta que quebre a margem impede a compilação do firmware.
 
 \begin{table}[H]
 \centering
@@ -1189,6 +1283,25 @@ Margem até a roda sair do dojô & 4,88\,cm \\
 \end{tabularx}
 \fonte{Elaborado pelos autores (2026).}
 \end{table}
+
+\subsection{Antitravamento}
+\label{sec:antitrava}
+
+Quando dois robôs de força parecida ficam frente a frente, nenhum avança, os motores ficam com a corrente de rotor bloqueado e aquecem, e a regra encerra o \textit{round} depois de 5\,s sem progresso \citep{robocore2008sumo}. O antitravamento detecta esse empate e tira o robô dele com uma manobra. A Figura~\ref{fig:fw_antitrava} resume a detecção, a manobra e o tempo de cada fase.
+
+\begin{figure}[htbp]
+\centering
+\caption{Antitravamento: tempo de cada fase, detecção do empate e trajetória da manobra recua}
+\label{fig:fw_antitrava}
+\includegraphics[width=\textwidth]{fw_antitrava.pdf}
+\fonte{Elaborado pelos autores (2026).}
+\end{figure}
+
+A detecção dispensa \textit{encoder} e usa a caixa do rastreador bayesiano, a posição estimada do oponente no referencial do robô. Com o robô no ATAQUE, o PWM alto para a frente e o oponente encostado ou a menos de 10\,cm, a caixa parada por mais de 1\,s, dentro de uma tolerância de 2,5\,cm na distância e de $12^\circ$ no ângulo, indica o empate. Saídas da tolerância mais curtas que 150\,ms, causadas por saltos da estimativa, não reiniciam a contagem. O tempo de 1\,s vem da geometria do dojô: um empurrão que funciona também deixa a caixa parada, mas leva o oponente para fora do dojô de 77\,cm em pouco mais de 1\,s, e passado esse tempo os dois robôs estão empatados na força. Com o motor quente no modelo térmico, a janela cai para 0,6\,s.
+
+A manobra padrão, chamada recua, tem três fases. A primeira é uma ré reta com a tensão toda até um dos sensores de borda traseiros ver a faixa branca; a segunda é uma curva de $45^\circ$ para a diagonal, com a roda de dentro parada e a de fora com a tensão toda; e a terceira é uma saída reta de 12\,cm, fora da linha do oponente. Depois da saída, o robô volta à máquina de estados normal, no ATAQUE, na MIRA ou na BUSCA. A borda traseira vista durante a ré pertence à manobra, e a borda da frente cancela a manobra e leva à fuga. No pior caso, com a ré atravessando o dojô inteiro, o robô volta a buscar e atacar 3,35\,s depois de travar, com 1,65\,s de folga em relação ao limite da regra, e a ré, que começa 1\,s depois do empate, já afasta os dois robôs. Depois de cada manobra, a detecção espera 1\,s antes de valer de novo.
+
+O firmware guarda outras cinco manobras para ensaio, selecionáveis pelo comando \cn{trava} do terminal: a lateral, que recua em arco e volta pela lateral do oponente; o torque, que continua empurrando com giro para mostrar a quina do oponente; o zigue, que alterna o lado do torque; o giro no eixo com a tensão toda; e o pulso, que solta as rodas por 20\,ms e volta com tudo, três vezes. No simulador, a recua perde lutas contra um adversário igual que acompanha a ré, e as conferências que evitam essas derrotas cortam a ré no robô real; por isso, essas conferências ficam desligadas no robô.
 
 \subsection{Painel de calibração e telemetria}
 \label{sec:painel}
@@ -1249,7 +1362,7 @@ No código, a leitura sequencial dos sete VL53L0X no mesmo barramento I$^2$C atr
 
 Os pinos de inicialização do ESP32 causaram falhas difíceis de entender. Com a via 1 da chave DIP ligada no GPIO 12 na hora de ligar o robô, o ESP32 não iniciava, porque esse pino escolhe a tensão da memória \textit{flash} na partida; a regra de operação passou a ser ligar o robô com essa via desligada. O botão de início, no GPIO 2, ficava com a leitura no limite por causa do LED azul da placa, ligado ao terra no mesmo pino, e passou a ser ligado aos 3,3\,V, com o resistor interno de \textit{pull-down}. O ruído dos fios dos motores produzia apertos falsos do botão durante a luta, e o firmware passou a exigir 80\,ms seguidos de aperto para parar o robô.
 
-Dois comportamentos do firmware precisaram de revisão depois dos testes no dojô. No empurrão contra um oponente que não cede, os motores ficavam parados com a corrente de rotor bloqueado e aqueciam; a manobra recua, descrita na Subseção~\ref{sec:maquinas}, tira o robô dessa situação depois de 1\,s. O fim de luta pela borda, que parava o robô depois de empurrar o oponente para fora, também parava o robô sozinho em situações indesejadas e saiu do firmware: o robô só para pelo botão de início ou pelo comando \cn{stop}.
+Dois comportamentos do firmware precisaram de revisão depois dos testes no dojô. No empurrão contra um oponente que não cede, os motores ficavam parados com a corrente de rotor bloqueado e aqueciam; a manobra recua, descrita na Subseção~\ref{sec:antitrava}, tira o robô dessa situação depois de 1\,s. O fim de luta pela borda, que parava o robô depois de empurrar o oponente para fora, também parava o robô sozinho em situações indesejadas e saiu do firmware: o robô só para pelo botão de início ou pelo comando \cn{stop}.
 
 Por fim, duas dificuldades de processo. O esquema do Fritzing ficou desatualizado em relação à montagem, e os diagramas elétricos foram refeitos a partir do firmware (Subseção~\ref{sec:eletrica}). O integrador contínuo do GitHub deixou de executar os testes a partir de 11/11, por um problema de cobrança da conta, e a equipe passou a rodar os testes fora da plataforma antes de cada versão.
 
@@ -1415,7 +1528,7 @@ RF02, RF03 & prioridade da borda em todos os estados de luta, testes da máquina
 RF11 & Wi-Fi desligado no aperto do botão de início e Bluetooth desabilitado & atendido \\
 RF12 & robô nunca parado por 5\,s na luta: busca, destrava e manobra recua & atendido no firmware \\
 RRF01 & massa estimada em 823,6\,g, sem o módulo da lógica e a chave dos motores & massa medida de 829\,g, com margem de 171\,g \\
-RRF02 & 14,90\,cm por 14,90\,cm no CAD, com 0,30\,cm de folga & conferência no gabarito físico a inserir \\
+RRF02 & 14,90\,cm por 14,90\,cm no CAD, com 0,30\,cm de folga & robô final conferido no gabarito de 15,2\,cm \\
 RRF03 & bateria 3S só para os motores e célula separada para a lógica & atendido \\
 RRF04 & sem ímãs, vácuo ou adesivos; pneus de borracha macia & atendido; teste do cartão a inserir \\
 RAI05 & nome do robô afixado no corpo & nome a definir \\
