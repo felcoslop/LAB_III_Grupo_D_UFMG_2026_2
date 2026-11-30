@@ -1,6 +1,6 @@
 # 07 Relatório final do projeto
 
-Pasta do relatório final, a última entrega escrita da disciplina (20 pontos). O [`relatorio_final.tex`](relatorio_final.tex) já traz o texto completo, na estrutura pedida pelo professor, e o [`relatorio_final.pdf`](relatorio_final.pdf) é a versão compilada, com 72 páginas. O texto parte das versões `atualizado/` das entregas 01 a 06 e do repositório inteiro; as tabelas de requisitos, de rastreabilidade, de peças, de massa, de componentes, do alfabeto e das funções de transição vêm dessas entregas, com as medidas em centímetros. As caixas laranja **Iremos inserir ainda** marcam o que depende de dados que a equipe ainda não tem (lista na seção [O que ainda falta levantar](#o-que-ainda-falta-levantar)).
+Pasta do relatório final, a última entrega escrita da disciplina (20 pontos). O [`relatorio_final.tex`](relatorio_final.tex) já traz o texto completo, na estrutura pedida pelo professor, e o [`relatorio_final.pdf`](relatorio_final.pdf) é a versão compilada, com 71 páginas. O texto parte das versões `atualizado/` das entregas 01 a 06 e do repositório inteiro; as tabelas de requisitos, de rastreabilidade, de peças, de massa, de componentes, do alfabeto e das funções de transição vêm dessas entregas, com as medidas em centímetros. As caixas laranja **Iremos inserir ainda** marcam o que depende de dados que a equipe ainda não tem (lista na seção [O que ainda falta levantar](#o-que-ainda-falta-levantar)).
 
 | Arquivo | O que tem |
 |---|---|
@@ -43,7 +43,7 @@ O texto segue as mesmas regras das entregas: português, sem primeira pessoa, se
 | 4.1 Mecânica | [`04_projeto_mecanico/atualizado/`](../04_projeto_mecanico/atualizado/) | [`cad/README.md`](../../../cad/README.md) |
 | 4.2 Elétrica / Eletrônica | [`05_projeto_eletrico/atualizado/`](../05_projeto_eletrico/atualizado/) | README, seções [Hardware](../../../README.md#hardware) e [Ligações e montagem](../../../README.md#ligações-e-montagem) |
 | 5. Implementação | README, seções [Como o robô luta](../../../README.md#como-o-robô-luta), [Cinemática das rodas](../../../README.md#cinemática-das-rodas), [Uso](../../../README.md#uso) e [Arquitetura e código](../../../README.md#arquitetura-e-código) | `firmware/sumo_esp32/`, `painel/` |
-| 6. Validação | [`teste/README.md`](../../../teste/README.md) (testes no computador e lutas simuladas) e os testes no dojô citados no README | resultados das demonstrações e da competição, a levantar |
+| 6. Validação | [`teste/README.md`](../../../teste/README.md) (testes no computador) e os testes no dojô citados no README | resultados das demonstrações e da competição, a levantar |
 | 7. Discussão, conclusões e lições aprendidas | [`contexto_projeto.md`](contexto_projeto.md), seção 7 | histórico do repositório |
 
 ## Figuras disponíveis
@@ -67,7 +67,7 @@ Pela regra da equipe, as figuras usadas no relatório vão para esta pasta, ao l
 
 ## O que ainda falta levantar
 
-O relatório marca, em caixas laranja, os pontos que dependem de dados fora do repositório: o tempo medido entre o botão e o primeiro movimento, a corrente dos motores, a duração da bateria, os vídeos dos ensaios, os resultados das demonstrações de 27/10, 17/11 e 01/12 e da competição de 01/12 e a discussão final a partir desses resultados.
+O relatório não traz medidas da corrente dos motores nem da duração da bateria e não inclui os resultados da competição de 01/12.
 
 ## Como compilar
 
