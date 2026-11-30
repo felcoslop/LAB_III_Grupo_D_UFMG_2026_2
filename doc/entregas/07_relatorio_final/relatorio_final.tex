@@ -1002,18 +1002,23 @@ Fita isolante & 2 & 0,75 & 1,5 & Anúncio do fornecedor \\
 \midrule
 \textbf{Massa total estimada, sem o módulo da lógica, o cabo USB e a chave dos motores} & & & \textbf{823,6} & \\
 Margem em relação ao limite de 1000\,g & & & 176,4 & \\
+\midrule
+\textbf{Massa medida do robô final completo} & & & \textbf{829,0} & Pesagem em balança (Figura~\ref{fig:pesagem}) \\
+Margem medida em relação ao limite de 1000\,g & & & 171,0 & \\
 \bottomrule
 \end{tabularx}
 \fonte{Elaborado pelos autores (2026). O balanço vem do projeto mecânico; a massa do módulo 18650 Battery Shield V3, do cabo USB da lógica e da chave dos motores, sem dado do fornecedor, entra na pesagem do robô montado.}
 \end{table}
 
-\pendente{massa do robô completo medida em balança e conferência do robô no gabarito de 15,2\,cm por 15,2\,cm.}
+A pesagem do robô final completo, com o módulo da lógica, o cabo USB e a chave dos motores, resultou em 829\,g, como mostra a Figura~\ref{fig:pesagem}. A massa medida fica 5,4\,g acima da estimada, diferença de 0,7\,\%, e deixa 171\,g de margem em relação ao limite de 1\,kg \citep{robocore2008sumo}.
+
+\pendente{conferência do robô final no gabarito de 15,2\,cm por 15,2\,cm.}
 
 \begin{figure}[H]
 \centering
 \caption{Pesagem do robô final na balança}
 \label{fig:pesagem}
-\includegraphics[width=0.6\textwidth]{FALTANDO_foto_pesagem.jpg}
+\includegraphics[width=0.6\textwidth]{robo_final_pesagem.jpg}
 \fonte{Elaborado pelos autores (2026).}
 \end{figure}
 
@@ -1248,7 +1253,7 @@ O protótipo de testes usa o chassi LAB3-B impresso em PLA, com a eletrônica da
 \end{minipage}
 \end{figure}
 
-O robô final reúne a mesma eletrônica e o mesmo firmware na impressão 3D definitiva do chassi LAB3-B, pintada de preto, com cada componente na posição final. As Figuras~\ref{fig:final_frente} e~\ref{fig:final_lateral} registram o robô final montado.
+O robô final reúne a mesma eletrônica e o mesmo firmware na impressão 3D definitiva do chassi LAB3-B, pintada de preto, com cada componente na posição final. As Figuras~\ref{fig:final_frente} a~\ref{fig:final_traseira} registram o robô final montado.
 
 \begin{figure}[H]
 \centering
@@ -1256,14 +1261,30 @@ O robô final reúne a mesma eletrônica e o mesmo firmware na impressão 3D def
 \centering
 \caption{Robô final em vista frontal}
 \label{fig:final_frente}
-\includegraphics[width=\linewidth]{FALTANDO_foto_robo_final_frente.jpg}
+\includegraphics[width=\linewidth]{robo_final_frente.jpg}
 \fonte{Elaborado pelos autores (2026).}
 \end{minipage}\hfill
 \begin{minipage}[t]{0.48\textwidth}
 \centering
 \caption{Robô final em vista lateral}
 \label{fig:final_lateral}
-\includegraphics[width=\linewidth]{FALTANDO_foto_robo_final_lateral.jpg}
+\includegraphics[width=\linewidth]{robo_final_lateral.jpg}
+\fonte{Elaborado pelos autores (2026).}
+\end{minipage}
+\vspace{0.5cm}
+
+\begin{minipage}[t]{0.48\textwidth}
+\centering
+\caption{Robô final visto de cima}
+\label{fig:final_cima}
+\includegraphics[width=\linewidth]{robo_final_cima.jpg}
+\fonte{Elaborado pelos autores (2026).}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\textwidth}
+\centering
+\caption{Robô final em vista traseira}
+\label{fig:final_traseira}
+\includegraphics[width=\linewidth]{robo_final_traseira.jpg}
 \fonte{Elaborado pelos autores (2026).}
 \end{minipage}
 \end{figure}
@@ -1363,7 +1384,7 @@ RF01, RF08 & CONTAGEM de 5\,s com os motores parados, fixada no firmware e confe
 RF02, RF03 & prioridade da borda em todos os estados de luta, testes da máquina de estados e lutas simuladas sem queda própria & atendido \\
 RF11 & Wi-Fi desligado no aperto do botão de início e Bluetooth desabilitado & atendido \\
 RF12 & robô nunca parado por 5\,s na luta: busca, destrava e manobra recua & atendido no firmware \\
-RRF01 & balanço de massa estimado em 823,6\,g, sem o módulo da lógica e a chave dos motores & pesagem a inserir \\
+RRF01 & massa estimada em 823,6\,g, sem o módulo da lógica e a chave dos motores & massa medida de 829\,g, com margem de 171\,g \\
 RRF02 & 14,90\,cm por 14,90\,cm no CAD, com 0,30\,cm de folga & conferência no gabarito físico a inserir \\
 RRF03 & bateria 3S só para os motores e célula separada para a lógica & atendido \\
 RRF04 & sem ímãs, vácuo ou adesivos; pneus de borracha macia & atendido; teste do cartão a inserir \\
@@ -1378,9 +1399,9 @@ RAI05 & nome do robô afixado no corpo & nome a definir \\
 \label{sec:conclusao}
 % =============================================================================
 
-O projeto cumpriu os objetivos de engenharia propostos na Seção~\ref{sec:objetivos}. Os 37 requisitos, rastreados até as regras da competição, orientaram as decisões dos três subsistemas, e os mapas conceituais tornaram visíveis as dependências entre eles. A máquina de estados, formalizada como autômato finito determinístico, virou a especificação do firmware: cada regra das tabelas de transição corresponde a uma regra do código, e as lutas simuladas confirmaram que todas as transições observadas pertencem à função de transição. O robô final cabe no gabarito com 0,30\,cm de folga em cada eixo, tem massa estimada de 823,6\,g, sem o módulo da lógica e a chave dos motores, oferece três estratégias e o rastreio na chave DIP e dá prioridade à borda em todos os estados de luta.
+O projeto cumpriu os objetivos de engenharia propostos na Seção~\ref{sec:objetivos}. Os 37 requisitos, rastreados até as regras da competição, orientaram as decisões dos três subsistemas, e os mapas conceituais tornaram visíveis as dependências entre eles. A máquina de estados, formalizada como autômato finito determinístico, virou a especificação do firmware: cada regra das tabelas de transição corresponde a uma regra do código, e as lutas simuladas confirmaram que todas as transições observadas pertencem à função de transição. O robô final cabe no gabarito com 0,30\,cm de folga em cada eixo, tem massa medida de 829\,g, oferece três estratégias e o rastreio na chave DIP e dá prioridade à borda em todos os estados de luta.
 
-O projeto também tem limitações. Sem \textit{encoder} nem unidade de medida inercial, o robô estima o próprio movimento pelo modelo das rodas, e a localização depende dos toques na borda e da calibração no dojô. O simulador compara versões do firmware, mas os oponentes simulados quase não desviam, e os resultados não substituem os ensaios no robô real. A massa, a corrente dos motores e a duração da bateria ainda dependem de medição. O integrador contínuo do GitHub deixou de executar os testes a partir de 11/11, por um problema de cobrança da conta, e os testes passaram a rodar fora da plataforma.
+O projeto também tem limitações. Sem \textit{encoder} nem unidade de medida inercial, o robô estima o próprio movimento pelo modelo das rodas, e a localização depende dos toques na borda e da calibração no dojô. O simulador compara versões do firmware, mas os oponentes simulados quase não desviam, e os resultados não substituem os ensaios no robô real. A corrente dos motores e a duração da bateria não foram medidas. O integrador contínuo do GitHub deixou de executar os testes a partir de 11/11, por um problema de cobrança da conta, e os testes passaram a rodar fora da plataforma.
 
 \pendente{discussão do desempenho do robô nas demonstrações e na competição de 01/12, com a comparação entre as três estratégias e o rastreio no dojô, e as conclusões finais a partir desses resultados.}
 
