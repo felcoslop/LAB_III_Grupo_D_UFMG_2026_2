@@ -1,7 +1,5 @@
 % Relatório final do projeto (ELE635 Laboratório de Sistemas III, 2026/2, Grupo D).
 % Estrutura solicitada pelo professor no slide "Relatório Final do Projeto" da apresentação da disciplina.
-% As caixas "Iremos inserir ainda" marcam os dados que dependem da pesagem, das fotos e dos resultados
-% das demonstrações e da competição.
 \documentclass[12pt]{article}
 
 \usepackage[utf8]{inputenc}
@@ -36,10 +34,6 @@
 \newcolumntype{F}{>{\raggedright\arraybackslash}p{0.135\textwidth}}
 \newcolumntype{V}{>{\centering\arraybackslash}m{0.6cm}}
 \newcommand{\grupo}[1]{\multicolumn{5}{l}{\textbf{#1}}\\}
-\definecolor{pendfundo}{RGB}{255,246,224}
-\definecolor{pendborda}{RGB}{214,120,0}
-\newcommand{\pendente}[1]{\par\medskip\noindent\fcolorbox{pendborda}{pendfundo}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{\small\textbf{Iremos inserir ainda:} #1}}\par\medskip}
-\newcommand{\figpendente}[1]{\fcolorbox{pendborda}{pendfundo}{\parbox[c][5.5cm][c]{0.8\linewidth}{\centering\small\textbf{Iremos inserir ainda}\\[0.2cm]#1}}}
 \setlength{\emergencystretch}{3em}
 
 \begin{document}
@@ -1301,7 +1295,7 @@ A detecção dispensa \textit{encoder} e usa a caixa do rastreador bayesiano, a 
 
 A manobra padrão, chamada recua, tem três fases. A primeira é uma ré reta com a tensão toda até um dos sensores de borda traseiros ver a faixa branca; a segunda é uma curva de $45^\circ$ para a diagonal, com a roda de dentro parada e a de fora com a tensão toda; e a terceira é uma saída reta de 12\,cm, fora da linha do oponente. Depois da saída, o robô volta à máquina de estados normal, no ATAQUE, na MIRA ou na BUSCA. A borda traseira vista durante a ré pertence à manobra, e a borda da frente cancela a manobra e leva à fuga. No pior caso, com a ré atravessando o dojô inteiro, o robô volta a buscar e atacar 3,35\,s depois de travar, com 1,65\,s de folga em relação ao limite da regra, e a ré, que começa 1\,s depois do empate, já afasta os dois robôs. Depois de cada manobra, a detecção espera 1\,s antes de valer de novo.
 
-O firmware guarda outras cinco manobras para ensaio, selecionáveis pelo comando \cn{trava} do terminal: a lateral, que recua em arco e volta pela lateral do oponente; o torque, que continua empurrando com giro para mostrar a quina do oponente; o zigue, que alterna o lado do torque; o giro no eixo com a tensão toda; e o pulso, que solta as rodas por 20\,ms e volta com tudo, três vezes. No simulador, a recua perde lutas contra um adversário igual que acompanha a ré, e as conferências que evitam essas derrotas cortam a ré no robô real; por isso, essas conferências ficam desligadas no robô.
+O firmware guarda outras cinco manobras para ensaio, selecionáveis pelo comando \cn{trava} do terminal: a lateral, que recua em arco e volta pela lateral do oponente; o torque, que continua empurrando com giro para mostrar a quina do oponente; o zigue, que alterna o lado do torque; o giro no eixo com a tensão toda; e o pulso, que solta as rodas por 20\,ms e volta com tudo, três vezes. As conferências extras da recua, que evitariam a ré contra um adversário que a acompanha, cortam a ré no robô real e por isso ficam desligadas no robô.
 
 \subsection{Painel de calibração e telemetria}
 \label{sec:painel}
@@ -1336,8 +1330,8 @@ v2.1.0 & 06/11/2026 & três estratégias de ataque selecionadas pela chave DIP \
 v2.2.0 & 10/11/2026 & tarefa dos sensores mais leve, saída da borda para dentro e I$^2$C rápido \\
 v2.3.0 & 10/11/2026 & Wi-Fi fora da luta, gravação pelo navegador e calibração por sensor \\
 v2.4.0 & 15/11/2026 & zigue-zague final do Fan out, testado no dojô \\
-Posterior & 17/11/2026 & rastreio na quarta via da chave e retirada do fim de luta pela borda \\
-Posterior & 24/11/2026 & combinações 0000 e 1111 da chave com o perfil do oponente escuro \\
+v2.5.0 & 17/11/2026 & rastreio na quarta via da chave e retirada do fim de luta pela borda \\
+v2.6.0 & 24/11/2026 & combinações 0000 e 1111 da chave com o perfil do oponente escuro \\
 \bottomrule
 \end{tabularx}
 \fonte{Elaborado pelos autores (2026).}
@@ -1364,7 +1358,7 @@ Os pinos de inicialização do ESP32 causaram falhas difíceis de entender. Com 
 
 Dois comportamentos do firmware precisaram de revisão depois dos testes no dojô. No empurrão contra um oponente que não cede, os motores ficavam parados com a corrente de rotor bloqueado e aqueciam; a manobra recua, descrita na Subseção~\ref{sec:antitrava}, tira o robô dessa situação depois de 1\,s. O fim de luta pela borda, que parava o robô depois de empurrar o oponente para fora, também parava o robô por conta própria em situações indesejadas e saiu do firmware: o robô só para pelo botão de início ou pelo comando \cn{stop}.
 
-Por fim, duas dificuldades de processo. O esquema do Fritzing ficou desatualizado em relação à montagem, e os diagramas elétricos foram refeitos a partir do firmware (Subseção~\ref{sec:eletrica}). O integrador contínuo do GitHub deixou de executar os testes a partir de 11/11, por um problema de cobrança da conta, e a equipe passou a rodar os testes fora da plataforma antes de cada versão.
+Por fim, uma dificuldade de processo: o esquema do Fritzing ficou desatualizado em relação à montagem, e os diagramas elétricos foram refeitos a partir do firmware (Subseção~\ref{sec:eletrica}).
 
 \subsection{Protótipo e robô final}
 \label{sec:prototipo}
@@ -1437,7 +1431,7 @@ O robô final reúne a mesma eletrônica e o mesmo firmware na impressão 3D def
 \label{sec:validacao}
 % =============================================================================
 
-A validação ocorreu em três frentes: testes do firmware no computador, lutas simuladas com o firmware real e ensaios com o robô no dojô, completados pelas demonstrações e pela competição da disciplina. Os testes no computador e as lutas simuladas comparam versões do firmware e conferem as regras da máquina de estados, mas não provam o comportamento do robô real: sem \textit{encoder}, o robô não mede o próprio movimento, e os parâmetros finais saem da calibração no dojô. A Subseção~\ref{sec:verificacao_req} relaciona os resultados aos requisitos de maior risco.
+A validação ocorreu em duas frentes: testes do firmware no computador e ensaios com o robô no dojô, completados pelas demonstrações e pela competição da disciplina. Os testes no computador conferem as regras da máquina de estados, mas não provam o comportamento do robô real: sem \textit{encoder}, o robô não mede o próprio movimento, e os parâmetros finais saem da calibração no dojô. A Subseção~\ref{sec:verificacao_req} relaciona os resultados aos requisitos de maior risco.
 
 \subsection{Testes no computador}
 \label{sec:testes_computador}
@@ -1462,36 +1456,6 @@ Leitura do oponente a 6\,cm da borda descartada como fora & 3 em 9000 (0,03\,\%)
 \bottomrule
 \end{tabularx}
 \fonte{Elaborado pelos autores (2026).}
-\end{table}
-
-\subsection{Lutas simuladas}
-\label{sec:lutas_simuladas}
-
-O simulador de lutas compila o firmware real, com percepção, rastreador, localização, borda, estados, cinemática e motores, junto com um mundo simulado: física das rodas com atrito e tração, sensores de distância com cone, ruído e leituras falsas, sensores de borda analógicos e um oponente com comportamento próprio \citep{grupod2026repositorio}. Os robôs largam como no regulamento, cada um na sua metade, atrás da linha Shikiri, e a luta dura até um robô sair do dojô ou até 90\,s, com pessoas paradas em volta do dojô. Em 576 lutas, as 15628 transições registradas, em 54 pares diferentes de estados, estão todas na tabela de $\delta$, e nenhuma luta da Rush mostra FLANCO ou LEQUE, nenhuma da Flank mostra LEQUE e nenhuma da Fan out mostra FLANCO, como pedem $Q_R$, $Q_F$ e $Q_Z$.
-
-A Tabela~\ref{tab:rastreio_sim} compara o ataque direto com o rastreio em 1008 lutas de 90\,s, com 12 sementes, contra seis tipos de oponente. Com a quarta via desligada, o firmware com o rastreio produziu a mesma saída, linha por linha, do firmware anterior em 630 lutas, o que confirma que o rastreio não altera as estratégias quando desligado. Os oponentes do simulador atacam ou ficam parados e quase não desviam, caso em que o ataque direto leva vantagem; o rastreio foi pensado para o oponente que desvia, e sua avaliação depende do dojô.
-
-\begin{table}[H]
-\centering
-\caption{Resultado das lutas simuladas sem e com o rastreio}
-\label{tab:rastreio_sim}
-\small
-\rowcolors{2}{white}{linhaclara}
-\begin{tabularx}{\textwidth}{X l l}
-\toprule
-\rowcolor{cabecalho} \textbf{Oponente} & \textbf{Ataque direto} & \textbf{Com rastreio} \\
-\midrule
-Parado e pesado & 144 vitórias em 144 & 144 vitórias em 144 \\
-Rápido & 53 vitórias e 19 derrotas & 49 vitórias e 23 derrotas \\
-Lento, com muito torque & 72 derrotas & 72 derrotas \\
-Errante & 46 vitórias, 24 derrotas e 2 empates & 43 vitórias, 27 derrotas e 2 empates \\
-Toureiro, que desvia & 71 vitórias e 1 derrota & 72 vitórias \\
-Espelho, igual ao Grupo D & 54 derrotas e 18 empates & 53 derrotas e 19 empates \\
-\midrule
-\textbf{Total} & \textbf{314 vitórias, 170 derrotas e 20 empates} & \textbf{308 vitórias, 175 derrotas e 21 empates} \\
-\bottomrule
-\end{tabularx}
-\fonte{Elaborado pelos autores (2026). Nenhuma luta terminou com queda própria do robô do Grupo D.}
 \end{table}
 
 \subsection{Ensaios no robô}
@@ -1524,7 +1488,7 @@ A Tabela~\ref{tab:verificacao} relaciona os requisitos de risco alto mais ligado
 \rowcolor{cabecalho} \textbf{Requisito} & \textbf{Verificação} & \textbf{Situação} \\
 \midrule
 RF01, RF08 & CONTAGEM de 5\,s com os motores parados, fixada no firmware e conferida nos testes de unidade, nos ensaios no dojô e na demonstração de 17/11 & atendido \\
-RF02, RF03 & prioridade da borda em todos os estados de luta, testes da máquina de estados e lutas simuladas sem queda própria & atendido \\
+RF02, RF03 & prioridade da borda em todos os estados de luta, testes da máquina de estados e ensaios no dojô & atendido \\
 RF11 & Wi-Fi desligado no aperto do botão de início e Bluetooth desabilitado & atendido \\
 RF12 & robô nunca parado por 5\,s na luta: busca, destrava e manobra recua & atendido no firmware \\
 RRF01 & massa estimada em 823,6\,g, sem o módulo da lógica e a chave dos motores & massa medida de 829\,g, com margem de 171\,g \\
@@ -1542,11 +1506,9 @@ RAI05 & nome do robô afixado no corpo & nome a definir \\
 \label{sec:conclusao}
 % =============================================================================
 
-O projeto cumpriu os objetivos de engenharia propostos na Seção~\ref{sec:objetivos}. Os 37 requisitos, rastreados até as regras da competição, orientaram as decisões dos três subsistemas, e os mapas conceituais tornaram visíveis as dependências entre eles. A máquina de estados, formalizada como autômato finito determinístico, virou a especificação do firmware: cada regra das tabelas de transição corresponde a uma regra do código, e as lutas simuladas confirmaram que todas as transições observadas pertencem à função de transição. O robô final cabe no gabarito com 0,30\,cm de folga em cada eixo, tem massa medida de 829\,g, oferece três estratégias e o rastreio na chave DIP e dá prioridade à borda em todos os estados de luta.
+O projeto cumpriu os objetivos de engenharia propostos na Seção~\ref{sec:objetivos}. Os 37 requisitos, rastreados até as regras da competição, orientaram as decisões dos três subsistemas, e os mapas conceituais tornaram visíveis as dependências entre eles. A máquina de estados, formalizada como autômato finito determinístico, virou a especificação do firmware: cada regra das tabelas de transição corresponde a uma regra do código. O robô final cabe no gabarito com 0,30\,cm de folga em cada eixo, tem massa medida de 829\,g, oferece três estratégias e o rastreio na chave DIP e dá prioridade à borda em todos os estados de luta.
 
-O projeto também tem limitações. Sem \textit{encoder} nem unidade de medida inercial, o robô estima o próprio movimento pelo modelo das rodas, e a localização depende dos toques na borda e da calibração no dojô. O simulador compara versões do firmware, mas os oponentes simulados quase não desviam, e os resultados não substituem os ensaios no robô real. A corrente dos motores e a duração da bateria não foram medidas. O integrador contínuo do GitHub deixou de executar os testes a partir de 11/11, por um problema de cobrança da conta, e os testes passaram a rodar fora da plataforma.
-
-\pendente{discussão do desempenho do robô nas demonstrações e na competição de 01/12, com a comparação entre as três estratégias e o rastreio no dojô, e as conclusões finais a partir desses resultados.}
+O projeto também tem limitações. Sem \textit{encoder} nem unidade de medida inercial, o robô estima o próprio movimento pelo modelo das rodas, e a localização depende dos toques na borda e da calibração no dojô. A corrente dos motores e a duração da bateria não foram medidas.
 
 \subsection{Lições aprendidas}
 \label{sec:licoes}
