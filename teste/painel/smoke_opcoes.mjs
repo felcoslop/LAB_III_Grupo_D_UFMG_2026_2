@@ -186,6 +186,44 @@ robo.cfg = {};
 await pagina.evaluate(() => enviar("s1", true));
 await ate(async () => (await pagina.locator("#cardAj .seg[data-aj=tof] button:disabled").count()) === 0);
 
+// modo de batalha: a chave DIP virtual (um comando por clique, nada contínuo)
+await pagina.evaluate(() => enviar("s1", true));
+confere(await ate(() => pagina.evaluate(() => S.cfg && S.cfg.dipOk && S.cfg.dip === -1)), "linha F com 15 campos: o painel sabe da chave virtual (dip -1, segue a física)");
+confere((await texto(pagina, "#dipPill")) === "chave física" && (await pagina.locator("#cardDip button:disabled").count()) === 1, "cartão Modo de batalha: chave física e só 'voltar à física' travado");
+robo.recebidos.length = 0;
+await pagina.click('#cardDip .bmBtn[data-estr="1"]');
+confere(await ate(() => robo.recebidos.includes("ajuste dip 2")), "Flank manda ajuste dip 2 (via 2)");
+confere(await ate(async () => (await texto(pagina, "#dipCod")) === "0100" && (await texto(pagina, "#dipPill")) === "escolha do painel"), "o robô confirma: código 0100 e escolha do painel", await texto(pagina, "#dipCod"));
+confere(/FLANK · oponente claro$/.test(await texto(pagina, "#dipDec")), "e o texto diz FLANK, oponente claro", await texto(pagina, "#dipDec"));
+await pagina.click("#dipRast");
+confere(await ate(() => robo.recebidos.includes("ajuste dip 10")) && await ate(async () => /FLANK · oponente claro · RASTREIO/.test(await texto(pagina, "#dipDec"))), "Rastreio liga a via 4 (dip 10) e fica FLANK + RASTREIO");
+await pagina.click('#cardDip .bmBtn[data-estr="2"]');
+confere(await ate(() => robo.recebidos.includes("ajuste dip 12")), "Fan out mantém o rastreio (dip 12)");
+await pagina.click("#dipEsc");
+confere(await ate(() => robo.recebidos.includes("ajuste dip 15")) && await ate(async () => /RUSH · oponente escuro · RASTREIO/.test(await texto(pagina, "#dipDec"))), "Oponente escuro com rastreio: chave toda para cima (dip 15), Rush");
+await pagina.click("#dipRast");
+confere(await ate(() => robo.recebidos.includes("ajuste dip 0")) && await ate(async () => /RUSH · oponente escuro$/.test(await texto(pagina, "#dipDec"))), "Tirar o rastreio: 0000, Rush escuro");
+await pagina.click('#dipChave button[data-via="2"]');
+confere(await ate(() => robo.recebidos.includes("ajuste dip 4")), "a via 3 da chave desenhada alterna o bit 2 (dip 4)");
+confere((await pagina.locator('#dipChave button[aria-pressed=true]').count()) === 1, "e só essa via aparece ligada");
+const antes = robo.recebidos.length;
+await pagina.click('#cardDip .bmBtn[data-estr="2"]');
+await espera(400);
+confere(robo.recebidos.length === antes, "clicar no que já vale não manda nada");
+robo.recebidos.length = 0;
+await pagina.click("#dipFis");
+confere(await ate(() => robo.recebidos.includes("ajuste dip chave")) && await ate(async () => (await texto(pagina, "#dipPill")) === "chave física"), "Voltar a seguir a chave física manda ajuste dip chave");
+robo.estado = 2;
+confere(await ate(async () => (await pagina.locator("#cardDip button:disabled").count()) === 10 && /só muda em ESPERA/.test(await texto(pagina, "#dipNota"))), "em luta o cartão inteiro trava e manda enviar stop");
+robo.estado = 0;
+confere(await ate(async () => (await pagina.locator("#cardDip button:disabled").count()) <= 1), "de volta em ESPERA o cartão libera");
+robo.cfg = { semDip: true };
+await pagina.evaluate(() => enviar("s1", true));
+confere(await ate(async () => (await texto(pagina, "#dipPill")) === "firmware sem esta opção" && (await pagina.locator("#cardDip button:disabled").count()) === 10), "firmware sem a chave virtual (F com 13 campos): cartão travado e avisa");
+robo.cfg = {};
+await pagina.evaluate(() => enviar("s1", true));
+await ate(() => pagina.evaluate(() => S.cfg && S.cfg.dipOk));
+
 // fora de ESPERA os seletores travam
 robo.estado = 2;
 confere(await ate(() => pagina.evaluate(() => S.estado === 2)), "robô em BUSCA");

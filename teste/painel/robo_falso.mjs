@@ -22,7 +22,7 @@ export function iniciaRoboFalso(porta = 0) {
   const fluxos = new Set();
   let streamLigado = false, t0 = Date.now(), timer = null, pista = false, seqJ = 0, rng = 12345, alinha = null, tZ = 0;
   const nomes = ["BFE", "BFD", "BTE", "BTD"];
-  const aj = {auto: 0, linha: 0, tof: 5, toft: 0, alinha: 0, wifi: 0, leve: 0};   // toft 1: os 5 ToF são FE, FC, FD, TE e TD
+  const aj = {auto: 0, linha: 0, tof: 5, toft: 0, alinha: 0, wifi: 0, leve: 0, dip: -1};   // toft 1: os 5 ToF são FE, FC, FD, TE e TD
   let ultD = 0, ultQA = 0, ultM = 0;
   const bordas = nomes.map((n) => ({lim: 600, preto: 3000, branco: 450, grav: 0, pista: 0}));
   const rand = () => { rng = (rng * 1664525 + 1013904223) >>> 0; return rng / 4294967296; };
@@ -68,7 +68,7 @@ export function iniciaRoboFalso(porta = 0) {
     if (!f.semTc) linhaT();                           // cfg.semTc imita o firmware sem o progresso da calibração (antes de 10/11)
     // cfg.semLeve imita o firmware sem o Wi-Fi leve (F com 10 campos) e cfg.semToft o sem a escolha 5t (12 campos); o campo 11
     // é o reservado (era o fim de luta pela borda, removido) e vale sempre 0
-    manda(`F,${f.motores},${f.wifi},${f.auto},${f.borda},${f.tof},${f.bancada},${f.radio},${f.linha},${f.alinhaC},${f.wifiLuta}${f.semLeve ? "" : "," + f.leve}${f.semLeve ? "" : ",0"}${f.semLeve || f.semToft ? "" : "," + (f.tof === 5 && f.toft ? 1 : 0)}`);
+    manda(`F,${f.motores},${f.wifi},${f.auto},${f.borda},${f.tof},${f.bancada},${f.radio},${f.linha},${f.alinhaC},${f.wifiLuta}${f.semLeve ? "" : "," + f.leve}${f.semLeve ? "" : ",0"}${f.semLeve || f.semToft ? "" : "," + (f.tof === 5 && f.toft ? 1 : 0)}${f.semLeve || f.semToft || f.semDip ? "" : "," + aj.dip + ",1"}`);
   };
   // uma janela de 20 ms: 20 leituras por sensor, na cena atual. cena = {faixa: ["BTE", "BTD"]} põe esses sensores
   // sobre a faixa branca e os outros sobre o preto. perfil: níveis em mV, ruído, arranhões (probabilidade e nível),
@@ -155,9 +155,13 @@ export function iniciaRoboFalso(porta = 0) {
         else if (servidor.estado !== 0) manda("! pare o robo antes (stop): as opcoes so mudam em ESPERA");
         else if (ajc[1] === "padrao") {
           const reinicia = tofNome() !== "5";
-          Object.assign(aj, {auto: 0, linha: 0, alinha: 0, wifi: 0, leve: 0});
+          Object.assign(aj, {auto: 0, linha: 0, alinha: 0, wifi: 0, leve: 0, dip: -1});
           manda("# ajustes: valores de fabrica");
           if (reinicia) reiniciaRobo(5); else { mostra(); cabecalho(servidor.cfg); }
+        } else if (ajc[1] === "dip") {                    // chave DIP virtual: 0 a 15 ou "chave" (volta à física), como o debug.cpp
+          const v = ajc[2] === "chave" ? -1 : /^\d+$/.test(ajc[2] || "") && +ajc[2] <= 15 ? +ajc[2] : null;
+          if (v === null) manda("! uso: ajuste auto|linha|alinha|wifi|leve 0|1 | ajuste tof 5|5t|7 | ajuste dip 0-15|chave | ajuste padrao | ajuste (mostra)");
+          else { aj.dip = v; mostra(); cabecalho(servidor.cfg); }
         } else if (!(ajc[1] in aj) || ajc[1] === "toft" || ajc[2] === undefined
                    || (ajc[1] === "tof" ? !["5", "5t", "7"].includes(ajc[2]) : !["0", "1"].includes(ajc[2]))) {
           manda("! uso: ajuste auto|linha|alinha|wifi|leve 0|1 | ajuste tof 5|5t|7 | ajuste padrao | ajuste (mostra)");

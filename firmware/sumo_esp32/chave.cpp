@@ -30,20 +30,24 @@ void chave_atualiza() {
   else if (b != bitsFiltrados && agora - tMudou >= DIP_DEBOUNCE_MS) bitsFiltrados = b;
 }
 
-uint8_t chave_bits() { return bitsFiltrados; }
+// Chave DIP virtual do painel (ajustes().dip, 0 a 15): quando existe, vale no lugar da chave física, que fica ignorada.
+static uint8_t bitsEfetivos() { int8_t v = ajustes().dip; return v >= 0 ? (uint8_t)(v & 0x0F) : bitsFiltrados; }
+
+uint8_t chave_bits() { return bitsEfetivos(); }
+bool    chave_virtual() { return ajustes().dip >= 0; }
 
 // Com DIP4_FUNCAO 1, as quatro vias para cima (1111) são uma combinação válida (Rush, perfil escuro e rastreio) e não
 // contam como conflito de estratégia.
-static bool tudoEmCima() { return DIP4_FUNCAO == 1 && (bitsFiltrados & 0x0F) == 0x0F; }
-bool chave_conflito() { return !tudoEmCima() && __builtin_popcount(bitsFiltrados & 0x07) > 1; }
+static bool tudoEmCima() { return DIP4_FUNCAO == 1 && (bitsEfetivos() & 0x0F) == 0x0F; }
+bool chave_conflito() { return !tudoEmCima() && __builtin_popcount(bitsEfetivos() & 0x07) > 1; }
 
 // DIP 1 = Rush, DIP 2 = Flank, DIP 3 = Fan out; nenhuma ligada vale Rush. Com mais de uma
 // ligada vale a de menor número.
 Estrategia chave_estrategia() {
   if (forcaEstr >= 0) return (Estrategia)forcaEstr;
-  if (bitsFiltrados & 0x01) return RUSH;
-  if (bitsFiltrados & 0x02) return FLANK;
-  if (bitsFiltrados & 0x04) return FAN_OUT;
+  if (bitsEfetivos() & 0x01) return RUSH;
+  if (bitsEfetivos() & 0x02) return FLANK;
+  if (bitsEfetivos() & 0x04) return FAN_OUT;
   return RUSH;
 }
 
@@ -51,11 +55,11 @@ Estrategia chave_estrategia() {
 // toda para baixo (0000: Rush, escuro, ataque de sempre) ou toda para cima (1111: Rush, escuro e rastreio), ou pelo comando.
 bool chave_escuro() {
   if (forcaEscuro >= 0) return forcaEscuro != 0;
-  if (DIP4_FUNCAO == 0) return (bitsFiltrados & 0x08) != 0;
-  uint8_t b = bitsFiltrados & 0x0F;
+  if (DIP4_FUNCAO == 0) return (bitsEfetivos() & 0x08) != 0;
+  uint8_t b = bitsEfetivos() & 0x0F;
   return b == 0x00 || b == 0x0F;
 }
-bool chave_rastreio() { return forcaRastreio >= 0 ? forcaRastreio != 0 : (DIP4_FUNCAO == 1 && (bitsFiltrados & 0x08) != 0); }
+bool chave_rastreio() { return forcaRastreio >= 0 ? forcaRastreio != 0 : (DIP4_FUNCAO == 1 && (bitsEfetivos() & 0x08) != 0); }
 
 const char* estrategia_nome(Estrategia e) { return e < N_ESTRATEGIAS ? NOMES[e] : "?"; }
 void chave_forca_estrategia(int8_t e) { forcaEstr = e < N_ESTRATEGIAS ? e : -1; }

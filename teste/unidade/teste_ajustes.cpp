@@ -46,6 +46,7 @@ int main() {
   confere(ajustes_define("nada", 1) == AJUSTE_INVALIDO, "nome desconhecido é inválido", 0);
   confere(ajustes_define("fim", 0) == AJUSTE_INVALIDO && ajustes_define("fim", 1) == AJUSTE_INVALIDO, "fim não existe mais (o robô nunca para sozinho): ajuste fim é inválido", 0);
   confere(ajustes_define("leve", 2) == AJUSTE_INVALIDO, "leve 2 é inválido", 2);
+  confere(ajustes_define("dip", 16) == AJUSTE_INVALIDO && ajustes_define("dip", -2) == AJUSTE_INVALIDO, "dip fora de -1 a 15 é inválido", 16);
   confere(!ajustes_gravado(), "e nenhuma recusa grava alguma coisa", 0);
 
   // opções que valem na hora
@@ -58,7 +59,7 @@ int main() {
   confere(ajustes_gravado(), "agora existe ajuste gravado", 0);
 
   // sobrevive ao boot
-  ajustes() = Ajustes{QTD_TOF, false, false, false, false, leveFabrica, TOF5_FRENTE_TRAS != 0};     // RAM zerada pelo reset
+  ajustes() = Ajustes{QTD_TOF, false, false, false, false, leveFabrica, TOF5_FRENTE_TRAS != 0, -1};     // RAM zerada pelo reset
   boot();
   confere(ajustes().autonomo && ajustes().borda_lateral && ajustes().alinha_contagem && ajustes().wifi_luta && ajustes().wifi_leve == !leveFabrica,
           "depois do boot as cinco opções voltam da NVS", 0);
@@ -123,10 +124,21 @@ int main() {
   confere(achouD, "colados de lado: o da frente direita vai para y negativo (direita)", -BORDA_LATERAL_Y_MM);
   confere(trasIgual, "colados de lado: os de trás não mudam", 0);
 
+  // chave DIP virtual do painel
+  confere(ajustes().dip == -1, "dip começa seguindo a chave física", ajustes().dip);
+  confere(ajustes_define("dip", 5) == AJUSTE_OK && ajustes().dip == 5, "dip 5: grava e vale", ajustes().dip);
+  ajustes().dip = -1; boot();
+  confere(ajustes().dip == 5, "dip sobrevive ao boot", ajustes().dip);
+  confere(ajustes_define("dip", 15) == AJUSTE_OK && ajustes().dip == 15, "dip 15: vale", ajustes().dip);
+  confere(ajustes_define("dip", -1) == AJUSTE_OK && ajustes().dip == -1, "dip -1: volta à chave física", ajustes().dip);
+  boot();
+  confere(ajustes().dip == -1, "e continua física depois do boot", ajustes().dip);
+  ajustes_define("dip", 3);
+
   // padrão de fábrica
   ajustes_define("auto", 1); ajustes_define("wifi", 1);
   const int8_t r = ajustes_padrao();
-  confere(!ajustes_gravado() && ajustes().autonomo == (AUTO_START != 0) && !ajustes().borda_lateral && !ajustes().wifi_luta && ajustes().wifi_leve == leveFabrica, "ajuste padrao: apaga tudo e volta ao valor de fábrica", 0);
+  confere(!ajustes_gravado() && ajustes().autonomo == (AUTO_START != 0) && !ajustes().borda_lateral && !ajustes().wifi_luta && ajustes().wifi_leve == leveFabrica && ajustes().dip == -1, "ajuste padrao: apaga tudo e volta ao valor de fábrica", 0);
   const bool fabricaTras = QTD_TOF == 5 && TOF5_FRENTE_TRAS;
   confere(r == (fabricaTras ? AJUSTE_OK : AJUSTE_REINICIA) && ordem() == "FE FC FD TE TD|LE LD",
           "ajuste padrao com 5t em uso: pede reiniciar (se a fábrica for outra) e mantém a em uso", N_TOF);

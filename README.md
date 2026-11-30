@@ -23,6 +23,7 @@ Firmware e painel de telemetria do robô sumô autônomo da classe de 1 kg do **
 | [v2.4.0](https://github.com/felcoslop/LAB_III_Grupo_D_UFMG_2026_2/tree/estavel/v2.4.0) | 15/11/2026 | Fan out novo, o zigue-zague que segue o adversário (`ZIG_MODO 4`, comando `zig`, em [Estratégias e chave DIP](#estratégias-e-chave-dip)); o zigue-zague da v2.3.0 continua no código como `ZIG_MODO 3`, a volta rápida |
 | v2.5.0 | 17/11/2026 | rastreio na DIP 4 e robô que nunca para sozinho |
 | v2.6.0 | 24/11/2026 | chave toda para baixo (0000) e toda para cima (1111) com o perfil do oponente escuro |
+| v2.7.0 | 30/11/2026 | modo de batalha também pelo painel (cartão **Modo de batalha**) e `INVERTE_ESQ 0` no chassi novo |
 
 Para voltar a uma versão anterior, basta gravar o firmware do branch dela (`estavel/v2.3.0` ou `estavel/v2.2.0`). Depois de gravar, faça a medida do giro (`mov 0 360 1000` e `giro real GRAUS`) e o `tofcal vazio`; as duas ficam gravadas no robô e não se perdem nas gravações seguintes.
 
@@ -30,6 +31,7 @@ Para voltar a uma versão anterior, basta gravar o firmware do branch dela (`est
 
 - **Rastreio na DIP 4** (desde 17/11, pedido da equipe). Com `DIP4_FUNCAO 1` no `config.h` (o padrão), a DIP 4 deixa de escolher o perfil de oponente escuro e liga o ataque sem pulso cego: enquanto o oponente muda de rumo, o robô só gira parado com a frente nele, e o ataque sai quando o rumo dele trava (parado ou vindo reto); se ele desvia no caminho, o ataque é cortado e o robô mira de novo ([Rastreio na DIP 4](#rastreio-na-dip-4)). Com a DIP 4 desligada, o ataque é o de sempre.
 - **Chave com 0000 e 1111** (desde 24/11). Toda para baixo (0000) liga o Rush com o perfil de robô preto e o ataque de sempre, e toda para cima (1111), o Rush com o perfil de robô preto e o rastreio ([tabela completa da chave](#estratégias-e-chave-dip)).
+- **Modo de batalha pelo painel** (desde 30/11). Além da chave DIP, que continua sendo o jeito padrão, o cartão **Modo de batalha** escolhe as mesmas quatro vias pelo painel ([Modo de batalha pelo painel](#modo-de-batalha-pelo-painel)).
 - **O robô nunca para sozinho** (desde 17/11). Só o botão de início, o `stop` e o `go` o levam à ESPERA ([O robô nunca para sozinho](#o-robô-nunca-para-sozinho)).
 
 A `main` tem o projeto final completo, igual ao `dev`: firmware, painel, CAD, documentação, as entregas da disciplina com os relatórios em LaTeX ([`doc/entregas/`](doc/entregas/README.md)), os testes ([`teste/README.md`](teste/README.md)) e os scripts que geram arquivos (`ferramentas/`). O contexto do relatório final, com as diretrizes do professor e a fonte de cada seção, fica em [`doc/entregas/07_relatorio_final/`](doc/entregas/07_relatorio_final/README.md).
@@ -87,7 +89,7 @@ A pinagem completa e a ligação fio a fio estão em [Hardware](#hardware).
 ### Antes de gravar
 
 - O download precisa levar a pasta `firmware/sumo_esp32` inteira, não só o `config.h`.
-- O `config.h` já vem com os valores do robô da equipe: `USAR_MOTORES 1` (as rodas andam), `USAR_WIFI 1` (painel e gravação sem cabo) e `INVERTE_ESQ 1`. Em outro robô, confira `INVERTE_ESQ` e `INVERTE_DIR` com as rodas no ar (no W do painel as duas rodas giram para a frente); na bancada, sem rodas, `USAR_MOTORES 0`. Os pinos, `QTD_TOF 5` e `AUTO_START 0` já vêm certos.
+- O `config.h` já vem com os valores do robô da equipe: `USAR_MOTORES 1` (as rodas andam), `USAR_WIFI 1` (painel e gravação sem cabo) e `INVERTE_ESQ 0` (no chassi novo o motor esquerdo foi montado sem inverter). Em outro robô, confira `INVERTE_ESQ` e `INVERTE_DIR` com as rodas no ar (no W do painel as duas rodas giram para a frente); na bancada, sem rodas, `USAR_MOTORES 0`. Os pinos, `QTD_TOF 5` e `AUTO_START 0` já vêm certos.
 - `DIP4_FUNCAO 1` (o padrão desde 17/11): DIP 1, 2 e 3 escolhem Rush, Flank e Fan out, a DIP 4 liga o rastreio (o ataque sem pulso cego), a chave toda para baixo (0000) é Rush com o perfil de robô preto e o ataque de sempre, e toda para cima (1111) é Rush com o perfil de robô preto e o rastreio ([tabela completa da chave](#estratégias-e-chave-dip)). Com `DIP4_FUNCAO 0`, a DIP 4 volta a ser o perfil escuro, como até 17/11.
 - DIP 1 desligada na hora de ligar o ESP32, e o botão de início solto durante a gravação pela USB.
 - A regravação do firmware (pela USB ou pelo Wi-Fi) não apaga as calibrações nem as opções do painel, que ficam na memória do robô (NVS); só o "Erase All Flash Before Sketch Upload" ligado na IDE apaga tudo.
@@ -231,6 +233,10 @@ As três estratégias da proposta do Grupo D [GRUPO D, 2026] ficam nas vias 1 a 
 | 1111 | Rush | escuro (robô preto) | rastreio |
 
 Fora de 0000 e 1111, mais de uma via de estratégia ligada vale a de menor número, com o perfil claro e o aviso de conflito no `lista` (1110 é Rush claro com o ataque de sempre; 0111 é Flank claro com rastreio). O 1111 é uma combinação válida e não gera aviso. Para usar o perfil escuro com o Flank ou o Fan out, o comando `perfil escuro` no terminal do painel passa por cima da chave até desligar o robô, e `perfil claro` faz o contrário (inclusive no 0000 e no 1111).
+
+#### Modo de batalha pelo painel
+
+A chave física é o jeito padrão de escolher o modo de batalha, e o cartão **Modo de batalha** do painel oferece a mesma escolha sem tocar no robô. Os botões Rush, Flank e Fan out, os botões Rastreio e Oponente escuro e uma chave de 4 vias desenhada montam o mesmo código da tabela acima, e cada clique manda um único `ajuste dip N` (N de 0 a 15, com a via 1 no bit 0 e a via 4 no bit 3). O robô grava o valor na NVS, e ele vale no lugar da chave física até o clique em "Voltar a seguir a chave física" (`ajuste dip chave`) ou o `ajuste padrao`; sem escolha no painel, vale sempre a chave. Como a chave, a escolha só muda em ESPERA e fica travada no aperto do botão de início, quando o rádio desliga como sempre. Não há tráfego contínuo novo: o robô responde ao clique com o cabeçalho de sempre, e a linha `F` ganhou dois campos no fim (`dip` e `dip4Funcao`), que um painel antigo ignora; com um firmware antigo, o cartão fica travado com um aviso.
 
 A DIP 1 fica no GPIO 12, que o ESP32 lê no boot: com ela para cima na hora de ligar, o ESP32 não liga direito. Para usar 1000, 1001 ou 1111, a DIP 1 sobe depois de o robô ligar e antes do botão de início; a chave vale no start. A conferência fica no topo do painel (por exemplo, `RUSH · escuro · RASTREIO · DIP 1111`) e no `lista`. Com `DIP4_FUNCAO 0`, a chave volta ao esquema de até 17/11: DIP 4 é o perfil escuro, 0000 é o Rush claro e o rastreio sai só pelo comando `rastreio 1`.
 
@@ -488,6 +494,7 @@ Os comandos funcionam no Monitor Serial e no terminal do painel.
 | `pwm E D MS [F]` | teste dos fios: PWM de E% na roda esquerda e D% na direita (-100 a 100) por MS ms; F como no `mov` |
 | `alinha`, `alinha on [S]`, `alinha off` | demonstração: com o robô em ESPERA, gira no lugar, em pulsos, até o oponente da frente ficar alinhado; S segundos (padrão 60, máximo 600). `alinha` sozinho mostra fase, erro, giro, tempo restante e pulsos; `alinha 1` e `alinha 0` valem como `on` e `off` |
 | `ajuste`, `ajuste NOME VALOR`, `ajuste padrao` | opções do robô gravadas na NVS, só em ESPERA ([Opções do robô](#opções-do-robô)) |
+| `ajuste dip N`, `ajuste dip chave` | modo de batalha pelo painel: N de 0 a 15 vale no lugar da chave física; `chave` volta à física ([Modo de batalha pelo painel](#modo-de-batalha-pelo-painel)) |
 | `estrategia rush`, `flank`, `fan` ou `chave` | estratégia pelo terminal; `chave` volta a seguir a DIP |
 | `perfil claro`, `escuro` ou `chave` | perfil do oponente pelo terminal, até desligar o robô; `chave` volta a seguir a chave (escuro em 0000 e 1111 com `DIP4_FUNCAO 1`, ou a DIP 4 com `DIP4_FUNCAO 0`) |
 | `rastreio 0`, `1` ou `chave` | rastreio pelo terminal, até desligar o robô ([Rastreio na DIP 4](#rastreio-na-dip-4)); `chave` volta a seguir a DIP 4 |
@@ -604,7 +611,7 @@ Para mostrar o robô sem botão, sem chave e sem modo autônomo, tudo sai do pai
 
 ### Opções do robô
 
-O cartão **Opções do robô** muda sete comportamentos sem regravar o firmware. Cada botão manda `ajuste NOME VALOR` (só com o robô em ESPERA), e o robô grava o valor na NVS, então ele continua valendo depois de desligar. "Voltar ao padrão de fábrica" manda `ajuste padrao`.
+O cartão **Opções do robô** muda sete comportamentos sem regravar o firmware. Cada botão manda `ajuste NOME VALOR` (só com o robô em ESPERA), e o robô grava o valor na NVS, então ele continua valendo depois de desligar. "Voltar ao padrão de fábrica" manda `ajuste padrao`, que também devolve o modo de batalha à chave física. O modo de batalha fica num cartão próprio ([Modo de batalha pelo painel](#modo-de-batalha-pelo-painel)).
 
 | Opção do painel | Comando | Efeito | Quando vale |
 |---|---|---|---|
@@ -637,7 +644,7 @@ Os ajustes ficam no `config.h`, comentados um por um. Os principais:
 | `BORDA_LIMIAR_MV`, `BORDA_FRACAO` e `BORDA_CONFIRMA_MS` | 600, 0,35 e 3 | limiar fixo da borda, posição do limiar calibrado e branco contínuo mínimo para confirmar |
 | `MOTOR_RPM_LIVRE`, `MOTOR_V_PARTIDA`, `MOTOR_KA`, `BATERIA_V`, `PONTE_QUEDA_V`, `RODA_DIAMETRO_MM` e `BITOLA_MM` | 319, 1,5, 1,25, 11,1, 0,2, 32 e 126,8 | modelo do motor e das rodas (o kA, a queda na ponte e a bitola precisam de medida) |
 | `GIRO_ESCALA` | 1,0 | giro real dividido pelo giro do modelo das rodas; o valor medido no dojô entra pelo comando `giro real GRAUS` e fica gravado no robô |
-| `INVERTE_ESQ`, `INVERTE_DIR` e `TROCA_MOTORES` | 1, 0 e 0 | sentido e lado dos motores, sem mexer nos fios (`INVERTE_ESQ 1` no robô da equipe) |
+| `INVERTE_ESQ`, `INVERTE_DIR` e `TROCA_MOTORES` | 0, 0 e 0 | sentido e lado dos motores, sem mexer nos fios (`INVERTE_ESQ 0` no chassi novo da equipe; era 1 no chassi provisório) |
 | `ACEL_MAX_MMS2` e `FREIO_MIN_MMS2` | 6000 e 4400 | limite de aceleração das manobras e pior frenagem na borda |
 | `K_MIRA`, `K_ATAQUE` e `GIRO_MIRA_MAX_DPS` | 6, 2 e 370 | ganho da mira, ganho de correção no ataque e giro máximo da mira |
 | `APROX_RAPIDA_MMS`, `DIST_RE_MM` e `RETORNO_DIST_MM` | 300, 260 e 150 | investida recebida de frente, ataque de ré com o oponente colado atrás e volta ao centro na busca |
@@ -1108,7 +1115,7 @@ Cada linha que o firmware manda para o painel começa com uma letra:
 | `G`, `I`, `C` | geometria, status e calibração de cada ToF (a `G` traz no fim a quantidade de ToF em uso; a `C` traz também o fundo, o sinal mínimo e até onde o sensor vê o adversário medido no `tofcal`) | comando `s1`, enviado pelo painel ao conectar |
 | `R` | posição, limiar, preto, branco e calibração de cada sensor de borda, e no fim a quantidade de sensores de borda | `s1` e depois de cada calibração |
 | `B`, `E`, `K`, `X` | corpo do robô, nomes dos estados, alcance e parâmetros do rastreador | `s1` |
-| `F` | chaves e opções em uso: `F,motores,wifi,auto,borda,tof,bancada,radio,linhaLateral,alinhaContagem,wifiLuta,wifiLeve,reservado,tofTras` | `s1` e depois de cada `ajuste` |
+| `F` | chaves e opções em uso: `F,motores,wifi,auto,borda,tof,bancada,radio,linhaLateral,alinhaContagem,wifiLuta,wifiLeve,reservado,tofTras,dip,dip4Funcao` (`dip` −1 segue a chave física) | `s1` e depois de cada `ajuste` |
 | `T` | progresso da calibração dos ToF no dojô, gravado no robô: `T,alvo,medida,sensor,p0,p1,...` (alvo −1 = rodada de todos os sensores; medida em curso 0, 1 vazio, 2 perto ou 3 longe, com o sensor dela; em cada sensor, 1, 2 e 4 para o vazio, o perto e o longe feitos, e 8, 16 e 32 para os pulados) | no cabeçalho (`s1`) e no começo e no fim de cada passo do `tofcal` |
 | `D` | leituras, oponente, estado, saúde, incerteza, existência e rumo | a cada 20 ms |
 | `Q` | borda confirmada, borda crua e mV de cada sensor | a cada 20 ms |
