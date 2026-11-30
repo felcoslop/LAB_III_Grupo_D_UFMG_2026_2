@@ -1,5 +1,5 @@
 % Relatório final do projeto (ELE635 Laboratório de Sistemas III, 2026/2, Grupo D).
-% Estrutura pedida pelo professor no slide "Relatório Final do Projeto" da apresentação da disciplina.
+% Estrutura solicitada pelo professor no slide "Relatório Final do Projeto" da apresentação da disciplina.
 % As caixas "Iremos inserir ainda" marcam os dados que dependem da pesagem, das fotos e dos resultados
 % das demonstrações e da competição.
 \documentclass[12pt]{article}
@@ -78,7 +78,7 @@ Nathan Caldeira Silva Ramos 2020098940\\[1.5cm]
 \label{sec:introducao}
 % =============================================================================
 
-O robô de sumô autônomo é um sistema pequeno, mas completo: percebe o ambiente, decide sozinho e age sobre o mundo físico em frações de segundo, dentro de limites rígidos de massa, de tamanho e de regras de conduta. Este relatório apresenta o desenvolvimento do robô de sumô do Grupo D na disciplina ELE635 Laboratório de Sistemas III, do curso de Engenharia de Sistemas da Universidade Federal de Minas Gerais (UFMG), no semestre 2026/2. A disciplina percorre o ciclo de vida completo de um projeto de engenharia, da concepção à validação de um protótipo funcional, com o uso encadeado de ferramentas formais de Engenharia de Sistemas: análise e gestão de requisitos, mapas conceituais, máquinas de estados e gestão ágil \citep{nesio2020laboratorio}.
+O robô de sumô autônomo é um sistema pequeno, mas completo: percebe o ambiente, decide por conta própria e age sobre o mundo físico em frações de segundo, dentro de limites rígidos de massa, de tamanho e de regras de conduta. Este relatório apresenta o desenvolvimento do robô de sumô do Grupo D na disciplina ELE635 Laboratório de Sistemas III, do curso de Engenharia de Sistemas da Universidade Federal de Minas Gerais (UFMG), no semestre 2026/2. A disciplina percorre o ciclo de vida completo de um projeto de engenharia, da concepção à validação de um protótipo funcional, com o uso encadeado de ferramentas formais de Engenharia de Sistemas: análise e gestão de requisitos, mapas conceituais, máquinas de estados e gestão ágil \citep{nesio2020laboratorio}.
 
 O documento reúne as seis entregas parciais do semestre, revisadas com as correções do professor e com o projeto final do robô, e acrescenta a implementação, a validação experimental e as lições aprendidas. Todo o material do projeto, com o firmware, o painel de calibração, os modelos tridimensionais, os testes e o histórico de alterações, está no repositório da equipe no GitHub, disponível em \url{https://github.com/felcoslop/LAB_III_Grupo_D_UFMG_2026_2/} \citep{grupod2026repositorio}. A Seção~\ref{sec:introducao} apresenta a motivação, os impactos da robotização na sociedade e os objetivos. A Seção~\ref{sec:trabalhos} discute os trabalhos relacionados. A Seção~\ref{sec:descricao} descreve os requisitos, os mapas conceituais e as máquinas de estados. A Seção~\ref{sec:projetos} apresenta os projetos mecânico e elétrico. As Seções~\ref{sec:implementacao} e~\ref{sec:validacao} tratam da implementação e da validação, e a Seção~\ref{sec:conclusao} reúne a discussão, as conclusões e as lições aprendidas.
 
@@ -103,7 +103,7 @@ A educação ocupa posição central nessa transição. A robótica educacional 
 
 O objetivo geral do projeto é o desenvolvimento de um robô de sumô autônomo de até 1\,kg, dentro das regras da classe Lego/Vex Sumô, capaz de localizar o oponente e empurrar o adversário para fora do dojô sem sair dele, com o uso das ferramentas de Engenharia de Sistemas da disciplina em todas as etapas \citep{robocore2008sumo,nesio2020laboratorio}.
 
-Os objetivos específicos decorrem dos requisitos do projeto e da demonstração pedida pelo professor \citep{freitas2026ele635}:
+Os objetivos específicos decorrem dos requisitos do projeto e da demonstração solicitada pelo professor \citep{freitas2026ele635}:
 \begin{itemize}
     \item a elicitação, a classificação e a rastreabilidade dos requisitos do robô em relação às regras da competição;
     \item a organização dos subsistemas mecânico, elétrico/eletrônico e de software em mapas conceituais, com as integrações entre eles;
@@ -1129,7 +1129,7 @@ A implementação reuniu o chassi impresso, a eletrônica e o firmware em um rob
 \subsection{Arquitetura do firmware}
 \label{sec:arquitetura}
 
-O firmware separa a percepção da decisão. Os módulos de sensores escrevem em uma estrutura única de percepção, a máquina de estados lê essa estrutura e comanda os motores, e o terminal e a telemetria mostram tudo. Com essa separação, um sensor novo entra sem mexer na estratégia, e a estratégia pode ser testada com a percepção preenchida à mão. Uma tarefa do FreeRTOS no núcleo 0 lê os sete VL53L0X e atualiza o rastreador do oponente. O laço principal, no núcleo 1, roda a cada 1\,ms, aproximadamente: lê a borda, atualiza a localização no dojô, aplica a função de transição e comanda os motores. Assim, a reação à borda nunca espera o barramento I$^2$C, ponto que o trabalho do Sumo Trap apontou como limitação \citep{cros2026sumotrap}. O firmware compilado ocupa cerca de 1,18\,MB, 60\,\% da partição de 1,97\,MB que permite a gravação pelo Wi-Fi.
+O firmware separa a percepção da decisão. Os módulos de sensores escrevem em uma estrutura única de percepção, a máquina de estados lê essa estrutura e comanda os motores, e o terminal e a telemetria mostram tudo. Com essa separação, um sensor novo entra sem alterar a estratégia, e a estratégia pode ser testada com a percepção preenchida à mão. Uma tarefa do FreeRTOS no núcleo 0 lê os sete VL53L0X e atualiza o rastreador do oponente. O laço principal, no núcleo 1, roda a cada 1\,ms, aproximadamente: lê a borda, atualiza a localização no dojô, aplica a função de transição e comanda os motores. Assim, a reação à borda nunca espera o barramento I$^2$C, ponto que o trabalho do Sumo Trap apontou como limitação \citep{cros2026sumotrap}. O firmware compilado ocupa cerca de 1,18\,MB, 60\,\% da partição de 1,97\,MB que permite a gravação pelo Wi-Fi.
 
 \subsection{Percepção}
 \label{sec:percepcao}
@@ -1209,7 +1209,7 @@ O rastreador roda em uma tarefa do FreeRTOS no núcleo 0, logo depois da leitura
 
 O robô não tem \textit{encoder} nem unidade de medida inercial, e mesmo assim precisa saber onde está no dojô para voltar ao centro, medir o espaço livre antes de uma manobra e ignorar o que está fora do círculo. A solução aproveita uma propriedade do dojô: como ele é um círculo, o rumo absoluto não importa, e basta saber onde fica o centro dele visto do robô, em um ponto $(c_x, c_y)$ no referencial do robô.
 
-O filtro de partículas guarda 600 hipóteses desse ponto, cada uma com um peso \citep{thrun2005probabilistic}. A cada 5\,ms, a predição desloca todas as hipóteses no sentido oposto ao movimento que o modelo das rodas estima para o robô, com ruído proporcional ao movimento. Como o modelo erra de forma sistemática sem \textit{encoder}, por causa da bateria, do atrito e do pneu, cada partícula carrega também a própria escala de avanço e de giro, sorteada com desvio de 12\,\%, e as escalas que explicam melhor a borda sobrevivem à reamostragem. Em contato com o oponente, o modelo das rodas deixa de valer, pois o robô pode estar travado, patinando ou sendo empurrado, e cada partícula sorteia então, no início do contato, quanto do avanço e do giro pedido aconteceu e uma velocidade de empurrão que dura o contato inteiro.
+O filtro de partículas guarda 600 hipóteses desse ponto, cada uma com um peso \citep{thrun2005probabilistic}. A cada 5\,ms, a predição desloca todas as hipóteses no sentido oposto ao movimento que o modelo das rodas estima para o robô, com ruído proporcional ao movimento. Como o modelo erra de forma sistemática sem \textit{encoder}, por causa da bateria, do atrito e do pneu, cada partícula carrega também a própria escala de avanço e de giro, sorteada com desvio de 12\,\%, e as escalas que explicam melhor a borda sobrevivem à reamostragem. Em contato com o oponente, o modelo das rodas deixa de valer, pois o robô pode estar travado, patinando ou sendo empurrado, e cada partícula sorteia então, no início do contato, quanto do avanço e do giro solicitado aconteceu e uma velocidade de empurrão que dura o contato inteiro.
 
 A correção usa os quatro sensores de borda. Um sensor no branco indica que o robô está sobre a faixa, a 36\,cm a 38,5\,cm do centro do dojô, e um sensor no preto indica que não está. As partículas incoerentes com essas leituras perdem peso, e a reamostragem concentra as cópias nas hipóteses que sobraram, com um pequeno sorteio na posição e na escala. No início da luta, a regra da competição ajuda: cada robô começa na própria metade, atrás da linha Shikiri e com os sensores de borda no preto, de modo que o centro do dojô fica entre os dois robôs, e as partículas iniciais já nascem com essa restrição. A Figura~\ref{fig:fw_localizacao} compara a nuvem de hipóteses na largada com a nuvem depois de alguns toques na borda.
 
@@ -1229,21 +1229,21 @@ Nos testes do computador, com 9000 medidas simuladas e o modelo das rodas certo 
 \subsection{Cinemática e acionamento}
 \label{sec:cinematica}
 
-A cinemática converte o avanço $v$ e o giro $\omega$ pedidos por cada estado no PWM de cada roda, com o modelo do JGB37-520, de 319\,rpm e redução de 18,8:1 \citep{rcdrone2026jgb37}. O giro positivo é para a esquerda, o mesmo sentido dos ângulos dos sensores. A conversão segue as etapas da Figura~\ref{fig:fw_cinematica}.
+A cinemática converte o avanço $v$ e o giro $\omega$ solicitados por cada estado no PWM de cada roda, com o modelo do JGB37-520, de 319\,rpm e redução de 18,8:1 \citep{rcdrone2026jgb37}. O giro positivo é para a esquerda, o mesmo sentido dos ângulos dos sensores. A conversão segue as etapas da Figura~\ref{fig:fw_cinematica}.
 
 \begin{figure}[htbp]
 \centering
-\caption{Etapas da cinemática, do pedido do estado ao PWM de cada roda}
+\caption{Etapas da cinemática, da solicitação do estado ao PWM de cada roda}
 \label{fig:fw_cinematica}
 \includegraphics[width=\textwidth]{fw_cinematica.pdf}
 \fonte{Elaborado pelos autores (2026).}
 \end{figure}
 
-A primeira etapa é a desaturação. Quando uma das rodas precisaria passar da velocidade máxima, o avanço diminui e o giro fica inalterado, porque perder a mira custa mais que perder velocidade. A segunda etapa limita a aceleração das manobras normais a 6\,m/s$^2$, abaixo do limite de tração, para que a roda não patine. A fuga da borda não passa pelo limitador e usa a tensão toda no sentido pedido já na primeira volta do laço. A terceira etapa é a cinemática inversa do robô diferencial, com a bitola $B$ de 12,68\,cm:
+A primeira etapa é a desaturação. Quando uma das rodas precisaria passar da velocidade máxima, o avanço diminui e o giro fica inalterado, porque perder a mira custa mais que perder velocidade. A segunda etapa limita a aceleração das manobras normais a 6\,m/s$^2$, abaixo do limite de tração, para que a roda não patine. A fuga da borda não passa pelo limitador e usa a tensão toda no sentido solicitado já na primeira volta do laço. A terceira etapa é a cinemática inversa do robô diferencial, com a bitola $B$ de 12,68\,cm:
 \begin{equation}
     v_E = v - \frac{\omega B}{2}, \qquad v_D = v + \frac{\omega B}{2},
 \end{equation}
-em que $v_E$ e $v_D$ são as velocidades das rodas esquerda e direita e $\omega$ está em radianos por segundo. A quarta etapa é o \textit{feed-forward} do motor, que calcula a tensão de cada roda a partir da velocidade e da aceleração pedidas:
+em que $v_E$ e $v_D$ são as velocidades das rodas esquerda e direita e $\omega$ está em radianos por segundo. A quarta etapa é o \textit{feed-forward} do motor, que calcula a tensão de cada roda a partir da velocidade e da aceleração solicitadas:
 \begin{equation}
     u = k_S \,\mathrm{sinal}(v) + k_V\, v + k_A\, a,
 \end{equation}
@@ -1261,7 +1261,7 @@ O modelo do motor é uma reta que passa pelos dois pontos do fabricante: 1,5\,V 
 
 O mesmo modelo, aplicado no sentido inverso e com o atraso de 60\,ms de cada roda, estima a velocidade real das rodas. Essa estimativa gira o mapa do rastreador, move as partículas da localização e alimenta um modelo térmico de cada motor. O modelo térmico calcula a corrente pela diferença entre a tensão aplicada e a força contraeletromotriz, que é nula com a roda travada, e integra o calor $I^2R$ contra um resfriamento proporcional à elevação de temperatura. Quando a elevação estimada passa de 60\,K, o PWM das manobras normais cai para 70\,\%, e o limite só sai abaixo de 45\,K. A fuga da borda continua com a tensão toda.
 
-Sem \textit{encoder}, a única forma de corrigir o modelo é a medida no dojô. No giro no próprio eixo, o pneu arrasta de lado, e o robô gira menos que o modelo calcula. Com o modelo acima do real, a varredura da busca, o giro da borda e a diagonal da manobra recua ficam curtos, e o mapa do rastreador gira mais que o robô. A calibração do giro usa dois comandos do terminal: o comando \cn{mov 0 360 1000} pede uma volta inteira em 1\,s, a equipe mede o ângulo que o robô girou de verdade, e o comando \cn{giro real} grava na memória do ESP32 a razão entre o giro real e o giro do modelo. O comando \cn{zig real} faz a mesma correção para o comprimento das pernas do Fan out. O filtro de partículas da localização complementa essa calibração durante a luta, porque cada partícula carrega a própria escala de avanço e de giro.
+Sem \textit{encoder}, a única forma de corrigir o modelo é a medida no dojô. No giro no próprio eixo, o pneu arrasta de lado, e o robô gira menos que o modelo calcula. Com o modelo acima do real, a varredura da busca, o giro da borda e a diagonal da manobra recua ficam curtos, e o mapa do rastreador gira mais que o robô. A calibração do giro usa dois comandos do terminal: o comando \cn{mov 0 360 1000} solicita uma volta inteira em 1\,s, a equipe mede o ângulo que o robô girou de verdade, e o comando \cn{giro real} grava na memória do ESP32 a razão entre o giro real e o giro do modelo. O comando \cn{zig real} faz a mesma correção para o comprimento das pernas do Fan out. O filtro de partículas da localização complementa essa calibração durante a luta, porque cada partícula carrega a própria escala de avanço e de giro.
 
 A Tabela~\ref{tab:cinematica} apresenta os valores do modelo. Na fuga da borda, o pior caso, com a bateria cheia, soma cerca de 0,3\,cm durante a confirmação da borda e 3,5\,cm de frenagem com a roda patinando. A margem é a faixa branca de 2,5\,cm mais os 2,38\,cm entre os sensores de borda traseiros e o eixo, 4,88\,cm no total, e o código confere essa conta na compilação: um motor mais rápido, uma roda maior ou uma bateria de tensão mais alta que quebre a margem impede a compilação do firmware.
 
@@ -1354,7 +1354,7 @@ Os sensores de distância também alucinavam, por um motivo inesperado: o chassi
 
 Mesmo com a fita, cada VL53L0X ainda enxergava parte do piso e quinas do próprio chassi dentro do cone de medida. Em 29/10, o sensor frontal esquerdo mediu uma leitura falsa firme de 12,6\,cm com o dojô vazio. A calibração dos sensores de distância resolveu o problema: com o robô no centro do dojô, o firmware mede o fundo de cada sensor com o dojô vazio e, depois, o sinal do oponente perto e longe, e grava os limites de cada sensor na memória não volátil do ESP32. A calibração pode ser refeita sensor por sensor e continua do ponto em que parou depois de uma queda do Wi-Fi ou de um reinício do robô.
 
-O centro de massa causou uma dificuldade mecânica. Pelo balanço de massa, o centro de massa ficava cerca de 2,7\,cm à frente do eixo das rodas e 2,4\,cm acima do chão, e o robô dava uma empinadinha para a frente nas frenagens e nas inversões de sentido, com a traseira levantando, o que podia tirar tração das rodas. A equipe reposicionou as baterias na parte de cima do chassi, em posição que aproxima o centro de massa do eixo das rodas, e o robô deixou de empinar.
+O centro de massa causou uma dificuldade mecânica. Pelo balanço de massa, o centro de massa ficava cerca de 2,7\,cm à frente do eixo das rodas e 2,4\,cm acima do chão, e o robô inclinava levemente para a frente nas frenagens e nas inversões de sentido, com a traseira levantando, o que podia tirar tração das rodas. A equipe reposicionou as baterias na parte de cima do chassi, em posição que aproxima o centro de massa do eixo das rodas, e o robô deixou de empinar.
 
 A calibração do giro foi necessária porque o robô não tem \textit{encoder} nem unidade de medida inercial: o quanto o robô gira sai do modelo das rodas, e o giro real dependia do atrito dos pneus, do piso e da tensão da bateria. O procedimento ficou simples: com o robô parado no dojô, o comando \cn{mov 0 360 1000} gira o robô por 1\,s, a equipe mede quantos graus ele girou de verdade e informa o valor pelo comando \cn{giro real}, que grava a escala do giro na memória do robô. Essa escala acerta a varredura da busca, a mira e o giro de volta ao centro. No Fan out, as retas curtas com a potência máxima andavam mais que o modelo calculava, e uma segunda escala, das retas, medida no dojô e gravada pelo comando \cn{zig}, corrigiu o tamanho dos trechos do zigue-zague.
 
@@ -1362,7 +1362,7 @@ No código, a leitura sequencial dos sete VL53L0X no mesmo barramento I$^2$C atr
 
 Os pinos de inicialização do ESP32 causaram falhas difíceis de entender. Com a via 1 da chave DIP ligada no GPIO 12 na hora de ligar o robô, o ESP32 não iniciava, porque esse pino escolhe a tensão da memória \textit{flash} na partida; a regra de operação passou a ser ligar o robô com essa via desligada. O botão de início, no GPIO 2, ficava com a leitura no limite por causa do LED azul da placa, ligado ao terra no mesmo pino, e passou a ser ligado aos 3,3\,V, com o resistor interno de \textit{pull-down}. O ruído dos fios dos motores produzia apertos falsos do botão durante a luta, e o firmware passou a exigir 80\,ms seguidos de aperto para parar o robô.
 
-Dois comportamentos do firmware precisaram de revisão depois dos testes no dojô. No empurrão contra um oponente que não cede, os motores ficavam parados com a corrente de rotor bloqueado e aqueciam; a manobra recua, descrita na Subseção~\ref{sec:antitrava}, tira o robô dessa situação depois de 1\,s. O fim de luta pela borda, que parava o robô depois de empurrar o oponente para fora, também parava o robô sozinho em situações indesejadas e saiu do firmware: o robô só para pelo botão de início ou pelo comando \cn{stop}.
+Dois comportamentos do firmware precisaram de revisão depois dos testes no dojô. No empurrão contra um oponente que não cede, os motores ficavam parados com a corrente de rotor bloqueado e aqueciam; a manobra recua, descrita na Subseção~\ref{sec:antitrava}, tira o robô dessa situação depois de 1\,s. O fim de luta pela borda, que parava o robô depois de empurrar o oponente para fora, também parava o robô por conta própria em situações indesejadas e saiu do firmware: o robô só para pelo botão de início ou pelo comando \cn{stop}.
 
 Por fim, duas dificuldades de processo. O esquema do Fritzing ficou desatualizado em relação à montagem, e os diagramas elétricos foram refeitos a partir do firmware (Subseção~\ref{sec:eletrica}). O integrador contínuo do GitHub deixou de executar os testes a partir de 11/11, por um problema de cobrança da conta, e a equipe passou a rodar os testes fora da plataforma antes de cada versão.
 
@@ -1504,9 +1504,9 @@ O tempo entre o aperto do botão de início e o primeiro movimento dos motores �
 \subsection{Demonstrações e competição}
 \label{sec:demonstracoes}
 
-O cronograma da disciplina previu a demonstração da parte elétrica e do chassi em 27/10, a demonstração do modo autônomo em 17/11 e a demonstração dos protótipos e a competição em 01/12 \citep{freitas2026ele635}. Na demonstração final, o professor pede três estratégias distintas selecionadas por chave no robô, a largada só depois de 5\,s, a detecção da borda com prioridade sobre o ataque e a detecção do oponente em volta do robô \citep{freitas2026ele635}.
+O cronograma da disciplina previu a demonstração da parte elétrica e do chassi em 27/10, a demonstração do modo autônomo em 17/11 e a demonstração dos protótipos e a competição em 01/12 \citep{freitas2026ele635}. Na demonstração final, o professor solicita três estratégias distintas selecionadas por chave no robô, a largada só depois de 5\,s, a detecção da borda com prioridade sobre o ataque e a detecção do oponente em volta do robô \citep{freitas2026ele635}.
 
-O robô cumpriu todos os itens que o professor pediu nas demonstrações, sem nenhuma falha, e a equipe recebeu o elogio do professor pelo resultado. Na demonstração de 27/10, a parte elétrica e o chassi funcionaram como projetados. Na demonstração de 17/11, o robô operou no modo autônomo com a largada depois de 5\,s, a prioridade da borda, a detecção do oponente em volta do robô e as três estratégias selecionadas pela chave DIP.
+O robô cumpriu todos os itens que o professor solicitou nas demonstrações, sem nenhuma falha, e a equipe recebeu o elogio do professor pelo resultado. Na demonstração de 27/10, a parte elétrica e o chassi funcionaram como projetados. Na demonstração de 17/11, o robô operou no modo autônomo com a largada depois de 5\,s, a prioridade da borda, a detecção do oponente em volta do robô e as três estratégias selecionadas pela chave DIP.
 
 \subsection{Verificação dos requisitos}
 \label{sec:verificacao_req}

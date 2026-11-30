@@ -239,7 +239,7 @@ def fig_motor():
     kv = (12 - 1.5) / (319 * 2 * math.pi / 60 * r)
     v = np.linspace(0, 560, 200)
     fig, ax = plt.subplots(figsize=(7.0, 3.0))
-    ax.plot(v / 10, 1.5 + kv * v, color='#2e7d32', lw=2, label='tensão pedida (sem aceleração)')
+    ax.plot(v / 10, 1.5 + kv * v, color='#2e7d32', lw=2, label='tensão solicitada (sem aceleração)')
     ax.axhline(10.9, color='#c62828', ls='--', lw=1.3, label='disponível, bateria nominal (10,9 V)')
     ax.axhline(12.4, color='#e65100', ls=':', lw=1.3, label='disponível, bateria cheia (12,4 V)')
     vmax, vch = (10.9 - 1.5) / kv, (12.4 - 1.5) / kv

@@ -207,12 +207,12 @@ def ciclo():
 # ============================================================ cinemática
 def cinematica():
     c = Cena()
-    c.titulo(1000, 'Cinemática e acionamento das rodas', 'Do avanço e do giro pedidos pelo estado até o PWM de cada roda')
+    c.titulo(1000, 'Cinemática e acionamento das rodas', 'Do avanço e do giro solicitados pelo estado até o PWM de cada roda')
     c.grupo(0, 85, 1000, 350, 'verde', 'Comando, a cada volta do laço')
     w, h = 280, 120
     xs = [20, 360, 700]
     y1, y2 = 135, 295
-    c.no(xs[0], y1, w, h, 'verde', 'Pedido do estado', ['avanço v e giro ω'], destaque=True)
+    c.no(xs[0], y1, w, h, 'verde', 'Solicitação do estado', ['avanço v e giro ω'], destaque=True)
     c.no(xs[1], y1, w, h, 'verde', '1. Desaturação', ['no limite da roda, o', 'avanço cai e o giro fica'])
     c.no(xs[2], y1, w, h, 'verde', '2. Limitador', ['aceleração até 6 m/s²', 'fuga da borda sem limite'])
     c.no(xs[2], y2, w, h, 'verde', '3. Cinemática inversa', ['vE = v − ω·B/2', 'vD = v + ω·B/2'])
