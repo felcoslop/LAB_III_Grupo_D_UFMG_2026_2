@@ -54,7 +54,7 @@ def alimentacao():
 
 # ============================================================ tratamento das leituras
 def sensores():
-    W, H = 1000, 720
+    W, H = 1000, 790
     s = inicio(W, H, 'Tratamento de cada leitura dos sensores de distância',
                'Sete etapas em sequência; a leitura descartada vira "nada à vista" ou "sem informação"')
     s.append(no(40, 95, 300, 72, 'cinza', 'Leitura crua do VL53L0X', ['distância, sinal e status'], fundo='#f4f6f7'))
@@ -84,8 +84,11 @@ def sensores():
         s.append(seta([(xs[i], y2 + h / 2), (xs[i - 1] + w + 2, y2 + h / 2)], COR['log']))
     s.append(no(40, y2, 205, h, 'out', 'Rastreador', ['"está a z" ou', '"nada no cone"'], fundo='#fff5eb'))
     s.append(seta([(xs[1], y2 + h / 2), (247, y2 + h / 2)], COR['out']))
-    s.append(legenda(40, 690, [('log', 'caixa', 'etapa'), ('pot', 'trac', 'nada à vista: cone vazio'),
-                               ('roxo', 'trac', 'sem informação: mapa não muda')], passo=40))
+    s.append(texto(40, 662, 'O que significa cada descarte para o rastreador', 17, 'bold', 'start', TINTA))
+    s.append(no(40, 680, 445, 90, 'pot', 'nada à vista',
+                ['o sensor mediu e não há oponente no cone:', 'o meio do cone fica menos provável']))
+    s.append(no(515, 680, 445, 90, 'roxo', 'sem informação',
+                ['a leitura não é confiável (peça do robô,', 'alvo sem confirmação ou fora do dojô): mapa igual']))
     s.append('</svg>')
     salva(OUT, 'fw_sensores', ''.join(s))
 
@@ -126,7 +129,7 @@ def ciclo():
 
 # ============================================================ cinemática
 def cinematica():
-    W, H = 1000, 850
+    W, H = 1000, 880
     s = inicio(W, H, 'Cinemática e acionamento das rodas',
                'Do avanço e do giro pedidos pelo estado até o PWM de cada roda')
     s.append(grupo(20, 100, 960, 335, 'ok', 'COMANDO · A CADA VOLTA DO LAÇO'))
@@ -168,7 +171,7 @@ def cinematica():
     s.append(texto(CX, CY + 76, 'bitola B = 12,68 cm', 15, 'normal', 'middle', TINTA))
     s.append(f'<path d="M{CX - 22},{CY - 56} A30,30 0 0 1 {CX + 22},{CY - 56}" fill="none" stroke="{COR["out"]}" stroke-width="2.4" marker-start="url(#p{COR["out"][1:]})"/>')
     s.append(texto(CX, CY - 72, 'ω', 19, 'bold', 'middle', COR['out']))
-    s.append(legenda(45, 822, [('ok', 'caixa', 'etapa do comando'), ('pot', 'caixa', 'potência'),
+    s.append(legenda(45, 855, [('ok', 'caixa', 'etapa do comando'), ('pot', 'caixa', 'potência'),
                                ('cinza', 'trac', 'estimativa sem encoder')], passo=50))
     s.append('</svg>')
     salva(OUT, 'fw_cinematica', ''.join(s))
