@@ -9,7 +9,7 @@ Pasta do relatório final, a última entrega escrita da disciplina (20 pontos). 
 | [`contexto_projeto.md`](contexto_projeto.md) | os fatos do projeto final, seção por seção, com os números e o lugar de cada um no repositório |
 | `referencias.bib` | a bibliografia única: as referências das entregas, as do README e cinco novas (IFR, Fórum Econômico Mundial, Acemoglu e Restrepo, Benitti e o artigo Sumo Trap), das quais o relatório cita só as que o texto usa |
 | `Logo_UFMG.pdf` e as figuras (`*.pdf`, `*.png`, `painel_demo.jpg`) | o logotipo da capa e as figuras do relatório, ao lado do `.tex` |
-| `eletrico_alimentacao.svg/.pdf` e `eletrico_sinais.svg/.pdf` | diagramas de alimentação e de ligações de sinal conferidos com o `config.h` do firmware, no lugar do Fritzing de 11/10; saem do `python3 ferramentas/entregas/relatorio/figuras.py doc/entregas/ doc/entregas/07_relatorio_final`, com `rsvg-convert` |
+| `eletrico_sinais.svg/.pdf` | diagrama de ligações de sinal conferidos com o `config.h` do firmware, no lugar do Fritzing de 11/10; saem do `python3 ferramentas/entregas/relatorio/figuras.py doc/entregas/ doc/entregas/07_relatorio_final`, com `rsvg-convert` |
 
 ## Diretrizes do professor
 
@@ -57,8 +57,9 @@ O texto segue as mesmas regras das entregas: português, sem primeira pessoa, se
 | Diagramas das estratégias e do rastreio | `../06_maquinas_de_estados/atualizado/diagrama_rush.pdf`, `diagrama_flank.pdf`, `diagrama_fanout.pdf` e `diagrama_rastreio.pdf` |
 | Ilustrações das estratégias | `../06_maquinas_de_estados/atualizado/estrategia_rush.pdf`, `estrategia_flank.pdf` e `estrategia_fanout.pdf` |
 | Diagramas de requisitos (SysML) | `../02_analise_de_requisitos/atualizado/diagrama_requisitos_*_corrigido.pdf` |
-| Diagramas de alimentação, de ligações de sinal e de ligações completas, refeitos a partir do firmware | `eletrico_alimentacao.pdf`, `eletrico_sinais.pdf` e `eletrico_ligacoes.pdf`, gerados por [`ferramentas/entregas/relatorio/figuras.py`](../../../ferramentas/entregas/relatorio/figuras.py) (as mesmas figuras estão em `../05_projeto_eletrico/atualizado/`) |
-| Figuras do firmware: leitura dos sensores, rastreador bayesiano, localização no dojô, cinemática, modelo do motor e antitravamento | `fw_*.pdf` (e `.svg`), gerados por [`ferramentas/entregas/relatorio/figuras_firmware.py`](../../../ferramentas/entregas/relatorio/figuras_firmware.py) com `python3 ferramentas/entregas/relatorio/figuras_firmware.py doc/entregas/07_relatorio_final` |
+| Diagramas de ligações de sinal e de ligações completas, refeitos a partir do firmware | `eletrico_sinais.pdf` e `eletrico_ligacoes.pdf`, gerados por [`ferramentas/entregas/relatorio/figuras.py`](../../../ferramentas/entregas/relatorio/figuras.py) (as mesmas figuras estão em `../05_projeto_eletrico/atualizado/`) |
+| Diagramas de blocos no estilo dos mapas conceituais (Excalidraw): alimentação, leitura dos sensores, ciclo do rastreador e cinemática | `eletrico_alimentacao.pdf`, `fw_sensores.pdf`, `fw_rastreador_ciclo.pdf` e `fw_cinematica.pdf`, com a cena editável em `fontes/*.excalidraw`; saem do `sh ferramentas/entregas/relatorio/diagramas.sh` |
+| Figuras do firmware em escala e gráficos: mapa do rastreador, verossimilhança, localização, modelo do motor e antitravamento | `fw_rastreador.pdf`, `fw_verossimilhanca.pdf`, `fw_localizacao.pdf`, `fw_motor.pdf` e `fw_antitrava.pdf`, gerados por [`ferramentas/entregas/relatorio/figuras_firmware.py`](../../../ferramentas/entregas/relatorio/figuras_firmware.py) |
 | Quadro Kanban (página inteira) | `kanban_trello.pdf`, exportado do Trello e recortado no quadro; as fotos do robô final e da pesagem são os arquivos `robo_final_*.jpg` |
 | Painel de calibração e telemetria | `../../img/painel_demo.jpg`, `radar_7_sensores.jpg`, `radar_procurar.jpg` e `radar_atacar.jpg` |
 
