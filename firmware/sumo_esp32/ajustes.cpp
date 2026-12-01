@@ -7,7 +7,7 @@
 static const char* NS = "ajustes";
 
 static Ajustes fabrica() {
-  return Ajustes{QTD_TOF, AUTO_START != 0, false, false, false, WIFI_LEVE != 0, TOF5_FRENTE_TRAS != 0, -1};
+  return Ajustes{QTD_TOF, AUTO_START != 0, false, false, false, WIFI_LEVE != 0, TOF5_FRENTE_TRAS != 0, -1, DIPMAP_PADRAO};
 }
 
 void ajustes_carrega() {
@@ -24,6 +24,7 @@ void ajustes_carrega() {
   if (pr.isKey("wifi")) a.wifi_luta = pr.getUShort("wifi", 0) != 0;
   if (pr.isKey("leve")) a.wifi_leve = pr.getUShort("leve", 0) != 0;
   if (pr.isKey("dip")) { uint16_t d = pr.getUShort("dip", 99); if (d <= 15) a.dip = (int8_t)d; }
+  if (pr.isKey("dipmap")) { uint16_t m = pr.getUShort("dipmap", DIPMAP_PADRAO); if (m <= 255 && ajustes_dipmap_valido((uint8_t)m)) a.dipmap = (uint8_t)m; }
   pr.end();
 }
 
@@ -62,12 +63,42 @@ int8_t ajustes_define(const char* nome, int valor) {
   return AJUSTE_OK;
 }
 
+// Fios da chave DIP: cada via (1 a 4) numa entrada diferente (GPIO 12, 14, 32 e 15), 2 bits por via.
+bool ajustes_dipmap_valido(uint8_t m) {
+  uint8_t usadas = 0;
+  for (uint8_t v = 0; v < 4; v++) usadas |= (uint8_t)(1u << ((m >> (2 * v)) & 3));
+  return usadas == 0x0F;
+}
+
+// "1234": o dígito da via v é a entrada dela (1 GPIO 12, 2 GPIO 14, 3 GPIO 32, 4 GPIO 15).
+void ajustes_dipmap_texto(uint8_t m, char* txt) {
+  for (uint8_t v = 0; v < 4; v++) txt[v] = (char)('1' + ((m >> (2 * v)) & 3));
+  txt[4] = 0;
+}
+
+// Calibração da chave física (painel): grava os fios e volta a valer a chave física (apaga a escolha do painel).
+int8_t ajustes_define_dipmap(uint8_t m) {
+  if (!ajustes_dipmap_valido(m)) return AJUSTE_INVALIDO;
+  Ajustes& a = ajustes();
+  a.dipmap = m; a.dip = -1;
+  Preferences p;
+  if (p.begin(NS, false)) {
+    if (m == DIPMAP_PADRAO) p.remove("dipmap"); else p.putUShort("dipmap", m);
+    p.remove("dip");
+    p.end();
+  }
+  return AJUSTE_OK;
+}
+
+// O padrão de fábrica apaga as opções, mas não os fios da chave (a calibração descreve a solda, não uma escolha).
 int8_t ajustes_padrao() {
+  const uint8_t fios = ajustes().dipmap;
   Preferences pr;
-  if (pr.begin(NS, false)) { pr.clear(); pr.end(); }
+  if (pr.begin(NS, false)) { pr.clear(); if (fios != DIPMAP_PADRAO) pr.putUShort("dipmap", fios); pr.end(); }
   const Ajustes emUso = ajustes();            // os sensores em uso só mudam no próximo boot
   const Ajustes f = fabrica();
   ajustes() = f;
+  ajustes().dipmap = fios;
   ajustes().tof = emUso.tof;
   ajustes().tof_tras = emUso.tof_tras;
   const bool trasEmUso = emUso.tof == 5 && emUso.tof_tras, trasFabrica = f.tof == 5 && f.tof_tras;

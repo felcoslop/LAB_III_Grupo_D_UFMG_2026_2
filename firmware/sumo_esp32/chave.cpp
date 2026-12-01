@@ -30,10 +30,20 @@ void chave_atualiza() {
   else if (b != bitsFiltrados && agora - tMudou >= DIP_DEBOUNCE_MS) bitsFiltrados = b;
 }
 
+// Fios da chave (ajustes().dipmap, calibração do painel): a via v+1 está na entrada dos bits 2v e 2v+1 do mapa. Com a
+// solda fora de ordem, a tradução devolve as vias na ordem de sempre (bit 0 = via 1 ... bit 3 = via 4).
+static uint8_t vias(uint8_t fis) {
+  const uint8_t m = ajustes().dipmap;
+  uint8_t b = 0;
+  for (uint8_t v = 0; v < 4; v++) if ((fis >> ((m >> (2 * v)) & 3)) & 1) b |= (uint8_t)(1u << v);
+  return b;
+}
+
 // Chave DIP virtual do painel (ajustes().dip, 0 a 15): quando existe, vale no lugar da chave física, que fica ignorada.
-static uint8_t bitsEfetivos() { int8_t v = ajustes().dip; return v >= 0 ? (uint8_t)(v & 0x0F) : bitsFiltrados; }
+static uint8_t bitsEfetivos() { int8_t v = ajustes().dip; return v >= 0 ? (uint8_t)(v & 0x0F) : vias(bitsFiltrados); }
 
 uint8_t chave_bits() { return bitsEfetivos(); }
+uint8_t chave_entradas() { return bitsFiltrados; }
 bool    chave_virtual() { return ajustes().dip >= 0; }
 
 // Com DIP4_FUNCAO 1, as quatro vias para cima (1111) são uma combinação válida (Rush, perfil escuro e rastreio) e não

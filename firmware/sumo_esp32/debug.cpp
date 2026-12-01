@@ -99,7 +99,7 @@ static void ajuda() {
   Log.println(F("# zig | zig real CM  escala das pernas do Fan out: CM = comprimento medido de uma perna inteira, a 2a em diante (grava)"));
   Log.println(F("# pwm E D MS [F]     teste dos fios: E% e D% de PWM (-100 a 100) por MS ms; F como no mov"));
   Log.println(F("# alinha on [S]      demo: gira no lugar, em pulsos, ate alinhar com o oponente da frente (sem busca, gira no maximo ALINHA_GIRO_MAX_DEG de cada lado; S segundos, padrao 60); alinha off para"));
-  Log.println(F("# ajuste             opcoes do painel gravadas no robo: auto, linha, tof, alinha, wifi, leve, dip (ajuste NOME VALOR | ajuste padrao)"));
+  Log.println(F("# ajuste             opcoes do painel gravadas no robo: auto, linha, tof, alinha, wifi, leve, dip, dipmap (ajuste NOME VALOR | ajuste padrao)"));
   Log.println(F("# estrategia rush|flank|fan|chave   escolhe a estrategia (chave = segue a DIP)"));
   Log.println(F("# perfil claro|escuro|chave         perfil do oponente (chave = segue a DIP 4 com DIP4_FUNCAO 0; vale ate desligar)"));
   Log.println(F("# rastreio 0|1|chave                ataque sem pulso cego, estado RASTREIO (chave = segue a DIP 4 com DIP4_FUNCAO 1)"));
@@ -143,6 +143,14 @@ static void lista() {
              chave_virtual() ? " (escolhida no painel)" : "", b & 1, (b >> 1) & 1, (b >> 2) & 1, (b >> 3) & 1, estrategia_nome(chave_estrategia()), chave_escuro() ? "ESCURO" : "CLARO",
              tof_perfil_escuro() ? "ESCURO" : "CLARO", chave_rastreio() ? "LIGADO" : "desligado",
              DIP4_FUNCAO == 1 ? "rastreio" : "perfil escuro", chave_conflito() ? " | ! mais de uma estrategia ligada" : "");
+  {
+    char fios[5]; ajustes_dipmap_texto(ajustes().dipmap, fios);
+    const uint8_t m = ajustes().dipmap;
+    uint8_t via12 = 0;
+    for (uint8_t v = 0; v < 4; v++) if (((m >> (2 * v)) & 3) == 0) via12 = v + 1;
+    Log.printf("# fios da chave %s (via 1 a 4 nas entradas 1 GPIO 12, 2 GPIO 14, 3 GPIO 32, 4 GPIO 15): a via %u fica no GPIO 12 e "
+               "precisa estar desligada ao ligar o robo\n", fios, (unsigned)via12);
+  }
   Log.printf("# %u de %u OK -> %s\n", P.saude.tof_ok, P.saude.tof_total,
                 P.saude.pronto ? "PRONTO para lutar" : "NAO inicia (minimo TOF_MINIMO_PARA_LUTAR)");
 #if USAR_BORDA
@@ -552,8 +560,8 @@ static void bordaLim(const char* arg) {
 //   K,alcance,map...            mantido para ser compatível com o radar antigo
 //   X,bayes,ladoOponente,alcancePreto,massaMin,alcanceLateral,alcanceTras     parâmetros do rastreador e alcances dos ToF
 //   F,usarMotores,usarWifi,autoStart,usarBorda,qtdTof,bancada,wifiLigado,linhaLateral,alinhaContagem,wifiLuta,wifiLeve,reservado(0),
-//     tofTras,dip,dip4Funcao (chaves do config.h compiladas no firmware e, de autoStart em diante, as opções do painel gravadas na NVS:
-//     ajustes.h; tofTras 1: os 5 ToF são FE, FC, FD, TE e TD, sem as laterais; dip -1 segue a chave física, 0 a 15 é a chave DIP virtual do painel; dip4Funcao 1 rastreio, 0 perfil escuro)
+//     tofTras,dip,dip4Funcao,fiosChave (chaves do config.h compiladas no firmware e, de autoStart em diante, as opções do painel gravadas na NVS:
+//     ajustes.h; tofTras 1: os 5 ToF são FE, FC, FD, TE e TD, sem as laterais; dip -1 segue a chave física, 0 a 15 é a chave DIP virtual do painel; dip4Funcao 1 rastreio, 0 perfil escuro; fiosChave 1234 = entrada de cada via, a calibração da chave)
 // Dados enviados a cada STREAM_MS:
 //   D,mm0..mmN,bruto0..brutoN,visto,ang*10,dist,conf,mascara,cx,cy,acao,lado,estado,saude,millis,
 //     sigma*10,confianca*100,existe*100,rumoModo,rumoAng*10,buscaGanho*100
@@ -564,7 +572,8 @@ static void bordaLim(const char* arg) {
 //   J,seq,voltas,min0,max0,med0,min1,max1,med1,...   janela dos sensores de borda em mV, só com calpista ligado
 //     (seq conta as janelas enviadas, então um salto mostra janela perdida; voltas é quantas leituras entraram)
 //   A,estrategia,escuro,dip,arenaValida,arenaConfiavel,cx,cy,sigma,aproximacao,contato,descartes,
-//     travado,destravas,aquecimento,rastreio,cortes (travado: 0 livre, 1 empurrao travado, 2 giro preso, 3 manobra do
+//     travado,destravas,aquecimento,rastreio,cortes,entradas (entradas: a chave física como chega nos pinos, bit 0 GPIO 12,
+//     1 GPIO 14, 2 GPIO 32, 3 GPIO 15, para a calibração dos fios; dip já sai traduzido; travado: 0 livre, 1 empurrao travado, 2 giro preso, 3 manobra do
 //     empurrao travado; aquecimento em K; rastreio 1 com a DIP 4 do rastreio; cortes: ataques cortados pelo rastreio)
 //     (estrategia: 0 Rush, 1 Flank, 2 Fan out; cx e cy: centro do dojô no referencial do robô, mm)
 //   M,40,19,140,40,<mapa>       a cada MAPA_MS (formato explicado no rastreador.h)
@@ -594,10 +603,11 @@ static void streamCabecalho() {
                 TOF_ALCANCE_LATERAL_MM, TOF_ALCANCE_TRAS_MM);
   tcLinha();
   const Ajustes& aj = ajustes();
-  Log.printf("F,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n", USAR_MOTORES, USAR_WIFI, aj.autonomo ? 1 : 0, USAR_BORDA, (int)aj.tof,
+  char fiosF[5]; ajustes_dipmap_texto(aj.dipmap, fiosF);
+  Log.printf("F,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%s\n", USAR_MOTORES, USAR_WIFI, aj.autonomo ? 1 : 0, USAR_BORDA, (int)aj.tof,
              GEOMETRIA_BANCADA, telemetria_wifi_ligado() ? 1 : 0, aj.borda_lateral ? 1 : 0, aj.alinha_contagem ? 1 : 0,
              aj.wifi_luta && WIFI_NA_LUTA ? 1 : 0, aj.wifi_leve ? 1 : 0, 0, aj.tof == 5 && aj.tof_tras ? 1 : 0,
-             (int)aj.dip, DIP4_FUNCAO);
+             (int)aj.dip, DIP4_FUNCAO, fiosF);
 }
 
 // Linha M com o mapa de probabilidade comprimido pelo rastreador.cpp.
@@ -662,12 +672,12 @@ static void streamDados() {
     }
     faseAntZ = fz;
   }
-  Log.printf("A,%u,%u,%u,%u,%u,%d,%d,%d,%d,%u,%u,%u,%u,%d,%u,%u\n", (unsigned)(ativa ? estados_estrategia() : chave_estrategia()),
+  Log.printf("A,%u,%u,%u,%u,%u,%d,%d,%d,%d,%u,%u,%u,%u,%d,%u,%u,%u\n", (unsigned)(ativa ? estados_estrategia() : chave_estrategia()),
              (ativa ? estados_escuro() : chave_escuro()) ? 1 : 0, chave_bits(), P.arena.valida ? 1 : 0, P.arena.confiavel ? 1 : 0,
              (int)lroundf(P.arena.cx), (int)lroundf(P.arena.cy), (int)lroundf(P.arena.sigma), (int)lroundf(P.op.aproximacao),
              P.op.contato ? 1 : 0, tof_descartes(), estados_travado(), estados_destravas(),
              (int)lroundf(cinematica_aquecimento_k()), (ativa ? estados_rastreio() : chave_rastreio()) ? 1u : 0u,
-             (unsigned)estados_rastreio_cortes());
+             (unsigned)estados_rastreio_cortes(), (unsigned)chave_entradas());
 }
 
 // Comando arena: localização no dojô e espaço livre em 8 direções.
@@ -705,10 +715,11 @@ static void ajustesImprime() {
   const Ajustes& a = ajustes();
   char dip[20] = "chave fisica";     // chave DIP do painel: vias 1 a 4, da esquerda para a direita, como na chave
   if (a.dip >= 0) snprintf(dip, sizeof dip, "%d%d%d%d (painel)", a.dip & 1, (a.dip >> 1) & 1, (a.dip >> 2) & 1, (a.dip >> 3) & 1);
-  Log.printf("# ajustes (gravados no robo): auto %d | linha %d (%s) | tof %s (%s) | alinha %d | wifi %d | leve %d | dip %s%s\n",
+  char fios[5]; ajustes_dipmap_texto(a.dipmap, fios);
+  Log.printf("# ajustes (gravados no robo): auto %d | linha %d (%s) | tof %s (%s) | alinha %d | wifi %d | leve %d | dip %s | fios da chave %s%s\n",
              a.autonomo ? 1 : 0, a.borda_lateral ? 1 : 0, a.borda_lateral ? "colados de lado" : "como no CAD", ajustes_tof_nome(a),
              a.tof == 7 ? "todos" : (a.tof_tras ? "frente e tras, sem laterais" : "frente e laterais"), a.alinha_contagem ? 1 : 0,
-             a.wifi_luta ? 1 : 0, a.wifi_leve ? 1 : 0, dip,
+             a.wifi_luta ? 1 : 0, a.wifi_leve ? 1 : 0, dip, fios,
              ajustes_gravado() ? "" : " | valores de fabrica");
 }
 
@@ -729,13 +740,20 @@ static void ajuste(const char* arg) {
         char* fim = nullptr; long d = strtol(val, &fim, 10);
         v = !strcasecmp(val, "chave") ? -1 : (*val && !*fim && d >= 0 && d <= 15) ? (int)d : -2;
         r = v == -2 ? (int8_t)AJUSTE_INVALIDO : ajustes_define("dip", v);
+      } else if (!strcasecmp(nome, "dipmap")) {     // fios da chave: 4 dígitos de 1 a 4, a entrada de cada via (1234 = em ordem)
+        uint8_t m = 0; bool ok = strlen(val) == 4;
+        for (uint8_t i = 0; ok && i < 4; i++) {
+          ok = val[i] >= '1' && val[i] <= '4';
+          if (ok) m |= (uint8_t)((val[i] - '1') << (2 * i));
+        }
+        r = ok ? ajustes_define_dipmap(m) : (int8_t)AJUSTE_INVALIDO;
       } else {
         v = (val[0] >= '0' && val[0] <= '1' && !val[1]) ? val[0] - '0' : -1;
         r = ajustes_define(nome, v);
       }
     } else r = AJUSTE_INVALIDO;
     if (r == AJUSTE_INVALIDO) {
-      Log.println(F("! uso: ajuste auto|linha|alinha|wifi|leve 0|1 | ajuste tof 5|5t|7 | ajuste dip 0-15|chave | ajuste padrao | ajuste (mostra)"));
+      Log.println(F("! uso: ajuste auto|linha|alinha|wifi|leve 0|1 | ajuste tof 5|5t|7 | ajuste dip 0-15|chave | ajuste dipmap 1234 | ajuste padrao | ajuste (mostra)"));
       return;
     }
     if (!strcmp(nome, "auto"))
