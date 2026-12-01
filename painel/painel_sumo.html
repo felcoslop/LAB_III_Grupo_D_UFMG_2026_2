@@ -2428,72 +2428,72 @@ setInterval(dipUi, 700);
 // "desligue todas", "ligue só a via 1", "desligue", e assim até a via 4. As entradas vêm cruas no fim da linha A (que já
 // chega sempre); o painel só confere a leitura na tela, e no fim manda um único "ajuste dipmap NNNN". Sem tráfego novo.
 const ENTRADAS = ["GPIO 12", "GPIO 14", "GPIO 32", "GPIO 15"];
-let cal = null, calTimer = 0;
-function calEntradas() {
+let fioCal = null, fioTimer = 0;
+function fioEntradas() {
   return S.luta && S.luta.ent !== null && S.luta.ent !== undefined && Date.now() - (S.lutaT || 0) < 2000 ? S.luta.ent & 15 : null;
 }
-function calFiosTxt(f) { return [0, 1, 2, 3].map(v => `via ${v + 1} → ${ENTRADAS[+f[v] - 1]}`).join(" · "); }
-function calVia12(f) { return f.indexOf("1") + 1; }
-function calUi() {
-  const c = S.cfg, ok = conectado && !!c && !!c.fios, parado = !(S.estado > 0), ent = calEntradas();
-  $("dipCalBt").disabled = !ok || !parado || (!!cal && !cal.fim);
-  $("dipFios").textContent = !c || !c.fios ? "fios da chave: sem leitura" : c.fios === "1234" ? "fios da chave em ordem (1234)" : `fios da chave ${c.fios}: ${calFiosTxt(c.fios)}`;
+function fioTxt(f) { return [0, 1, 2, 3].map(v => `via ${v + 1} → ${ENTRADAS[+f[v] - 1]}`).join(" · "); }
+function fioVia12(f) { return f.indexOf("1") + 1; }
+function fioUi() {
+  const c = S.cfg, ok = conectado && !!c && !!c.fios, parado = !(S.estado > 0), ent = fioEntradas();
+  $("dipCalBt").disabled = !ok || !parado || (!!fioCal && !fioCal.fim);
+  $("dipFios").textContent = !c || !c.fios ? "fios da chave: sem leitura" : c.fios === "1234" ? "fios da chave em ordem (1234)" : `fios da chave ${c.fios}: ${fioTxt(c.fios)}`;
   document.querySelectorAll("#dipEnt span").forEach(x => x.classList.toggle("on", ent !== null && ((ent >> +x.dataset.e) & 1) === 1));
   const caixa = $("dipCalPasso");
-  caixa.hidden = !cal;
-  if (!cal) return;
-  $("dipCalVias").textContent = [0, 1, 2, 3].map(v => `via ${v + 1} → ${cal.mapa[v] >= 0 ? ENTRADAS[cal.mapa[v]] : "?"}`).join(" · ");
+  caixa.hidden = !fioCal;
+  if (!fioCal) return;
+  $("dipCalVias").textContent = [0, 1, 2, 3].map(v => `via ${v + 1} → ${fioCal.mapa[v] >= 0 ? ENTRADAS[fioCal.mapa[v]] : "?"}`).join(" · ");
   let txt = "", av = "";
-  if (cal.fim) {
-    const f = cal.enviado, conf = c && c.fios === f;
+  if (fioCal.fim) {
+    const f = fioCal.enviado, conf = c && c.fios === f;
     txt = conf ? "Fios gravados no robô. Vale a chave física." : "Gravando no robô...";
-    av = `A via ${calVia12(f)} ficou no GPIO 12: ela precisa estar desligada na hora de ligar o robô (depois de ligado, pode subir).`;
+    av = `A via ${fioVia12(f)} ficou no GPIO 12: ela precisa estar desligada na hora de ligar o robô (depois de ligado, pode subir).`;
   } else if (!conectado) txt = "Conecte ao robô para calibrar.";
   else if (!parado) txt = "O robô saiu da ESPERA: envie stop para continuar a calibração.";
   else if (ent === null) txt = "Esperando a leitura das entradas da chave...";
-  else if (cal.passo % 2 === 0) txt = cal.passo === 0 ? "Desligue as 4 vias da chave." : `Agora desligue a via ${cal.passo / 2}.`;
+  else if (fioCal.passo % 2 === 0) txt = fioCal.passo === 0 ? "Desligue as 4 vias da chave." : `Agora desligue a via ${fioCal.passo / 2}.`;
   else {
-    const v = (cal.passo - 1) / 2;
+    const v = (fioCal.passo - 1) / 2;
     txt = `Ligue só a via ${v + 1}.`;
-    if (cal.erro) av = cal.erro;
+    if (fioCal.erro) av = fioCal.erro;
   }
   $("dipCalTxt").textContent = txt;
   $("dipCalAv").textContent = av;
 }
-function calPasso() {
-  if (!cal || cal.fim) { clearInterval(calTimer); calTimer = 0; calUi(); return; }
-  const ent = calEntradas();
-  if (!conectado || S.estado > 0 || ent === null) { cal.ult = -1; cal.igual = 0; calUi(); return; }
-  if (ent === cal.ult) cal.igual++; else { cal.ult = ent; cal.igual = 1; }
-  cal.erro = "";
-  if (cal.igual >= 3) {                              // a mesma leitura por uns 0,75 s
-    if (cal.passo % 2 === 0) {
+function fioPasso() {
+  if (!fioCal || fioCal.fim) { clearInterval(fioTimer); fioTimer = 0; fioUi(); return; }
+  const ent = fioEntradas();
+  if (!conectado || S.estado > 0 || ent === null) { fioCal.ult = -1; fioCal.igual = 0; fioUi(); return; }
+  if (ent === fioCal.ult) fioCal.igual++; else { fioCal.ult = ent; fioCal.igual = 1; }
+  fioCal.erro = "";
+  if (fioCal.igual >= 3) {                              // a mesma leitura por uns 0,75 s
+    if (fioCal.passo % 2 === 0) {
       if (ent === 0) {
-        if (cal.passo === 8) {
-          cal.enviado = cal.mapa.map(e => e + 1).join("");
-          cal.fim = true;
-          enviar(`ajuste dipmap ${cal.enviado}`);
-        } else cal.passo++;
+        if (fioCal.passo === 8) {
+          fioCal.enviado = fioCal.mapa.map(e => e + 1).join("");
+          fioCal.fim = true;
+          enviar(`ajuste dipmap ${fioCal.enviado}`);
+        } else fioCal.passo++;
       }
     } else {
-      const v = (cal.passo - 1) / 2, n = [0, 1, 2, 3].filter(i => (ent >> i) & 1);
+      const v = (fioCal.passo - 1) / 2, n = [0, 1, 2, 3].filter(i => (ent >> i) & 1);
       if (n.length === 1) {
-        const dono = cal.mapa.indexOf(n[0]);
-        if (dono >= 0) cal.erro = `Essa entrada (${ENTRADAS[n[0]]}) já é da via ${dono + 1}: confira a solda e deixe ligada só a via ${v + 1}.`;
-        else { cal.mapa[v] = n[0]; cal.passo++; }
-      } else if (n.length > 1) cal.erro = `Mais de uma entrada alta (${n.map(i => ENTRADAS[i]).join(", ")}): deixe ligada só a via ${v + 1}.`;
+        const dono = fioCal.mapa.indexOf(n[0]);
+        if (dono >= 0) fioCal.erro = `Essa entrada (${ENTRADAS[n[0]]}) já é da via ${dono + 1}: confira a solda e deixe ligada só a via ${v + 1}.`;
+        else { fioCal.mapa[v] = n[0]; fioCal.passo++; }
+      } else if (n.length > 1) fioCal.erro = `Mais de uma entrada alta (${n.map(i => ENTRADAS[i]).join(", ")}): deixe ligada só a via ${v + 1}.`;
     }
   }
-  calUi();
+  fioUi();
 }
 $("dipCalBt").onclick = () => {
   if (!conectado || S.estado > 0 || !S.cfg || !S.cfg.fios) return;
-  cal = {passo: 0, mapa: [-1, -1, -1, -1], ult: -1, igual: 0, erro: "", fim: false, enviado: ""};
-  clearInterval(calTimer); calTimer = setInterval(calPasso, 250);
-  calUi();
+  fioCal = {passo: 0, mapa: [-1, -1, -1, -1], ult: -1, igual: 0, erro: "", fim: false, enviado: ""};
+  clearInterval(fioTimer); fioTimer = setInterval(fioPasso, 250);
+  fioUi();
 };
-$("dipCalCancela").onclick = () => { cal = null; clearInterval(calTimer); calTimer = 0; calUi(); };
-setInterval(() => { if (!calTimer) calUi(); }, 700);
+$("dipCalCancela").onclick = () => { fioCal = null; clearInterval(fioTimer); fioTimer = 0; fioUi(); };
+setInterval(() => { if (!fioTimer) fioUi(); }, 700);
 
 // ============================== OPÇÕES DO ROBÔ (gravadas na memória do robô) ==============================
 // O firmware (ajustes.cpp) guarda na NVS seis opções: auto, linha, tof, alinha, wifi e leve. O comando é "ajuste NOME VALOR" (só em ESPERA)
