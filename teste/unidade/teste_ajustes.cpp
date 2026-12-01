@@ -59,7 +59,7 @@ int main() {
   confere(ajustes_gravado(), "agora existe ajuste gravado", 0);
 
   // sobrevive ao boot
-  ajustes() = Ajustes{QTD_TOF, false, false, false, false, leveFabrica, TOF5_FRENTE_TRAS != 0, -1};     // RAM zerada pelo reset
+  ajustes() = Ajustes{QTD_TOF, false, false, false, false, leveFabrica, TOF5_FRENTE_TRAS != 0, -1, DIPMAP_PADRAO};     // RAM zerada pelo reset
   boot();
   confere(ajustes().autonomo && ajustes().borda_lateral && ajustes().alinha_contagem && ajustes().wifi_luta && ajustes().wifi_leve == !leveFabrica,
           "depois do boot as cinco opções voltam da NVS", 0);
@@ -135,15 +135,29 @@ int main() {
   confere(ajustes().dip == -1, "e continua física depois do boot", ajustes().dip);
   ajustes_define("dip", 3);
 
+  // fios da chave (calibração do painel)
+  char txt[5];
+  ajustes_dipmap_texto(ajustes().dipmap, txt);
+  confere(ajustes().dipmap == DIPMAP_PADRAO && txt[0] == '1' && txt[3] == '4', "fios da chave começam em ordem (1234)", ajustes().dipmap);
+  confere(ajustes_define_dipmap(0x00) == AJUSTE_INVALIDO && ajustes_define_dipmap(0xE0) == AJUSTE_INVALIDO, "mapa com duas vias na mesma entrada é inválido", 0);
+  const uint8_t m3142 = (uint8_t)(2 | (0 << 2) | (3 << 4) | (1 << 6));   // via 1 no GPIO 32, 2 no 12, 3 no 15, 4 no 14
+  confere(ajustes_define_dipmap(m3142) == AJUSTE_OK && ajustes().dipmap == m3142 && ajustes().dip == -1, "dipmap 3142 grava e volta a valer a chave física", ajustes().dip);
+  ajustes_dipmap_texto(ajustes().dipmap, txt);
+  confere(txt[0] == '3' && txt[1] == '1' && txt[2] == '4' && txt[3] == '2' && !txt[4], "e o texto é 3142", 0);
+  ajustes().dipmap = DIPMAP_PADRAO; boot();
+  confere(ajustes().dipmap == m3142 && ajustes().dip == -1, "os fios sobrevivem ao boot, sem a escolha do painel", ajustes().dipmap);
+  ajustes_define("dip", 3);
+
   // padrão de fábrica
   ajustes_define("auto", 1); ajustes_define("wifi", 1);
   const int8_t r = ajustes_padrao();
-  confere(!ajustes_gravado() && ajustes().autonomo == (AUTO_START != 0) && !ajustes().borda_lateral && !ajustes().wifi_luta && ajustes().wifi_leve == leveFabrica && ajustes().dip == -1, "ajuste padrao: apaga tudo e volta ao valor de fábrica", 0);
+  confere(!ajustes_gravado() && ajustes().autonomo == (AUTO_START != 0) && !ajustes().borda_lateral && !ajustes().wifi_luta && ajustes().wifi_leve == leveFabrica && ajustes().dip == -1 && ajustes().dipmap == m3142, "ajuste padrao: apaga tudo menos os fios da chave e volta ao valor de fábrica", 0);
   const bool fabricaTras = QTD_TOF == 5 && TOF5_FRENTE_TRAS;
   confere(r == (fabricaTras ? AJUSTE_OK : AJUSTE_REINICIA) && ordem() == "FE FC FD TE TD|LE LD",
           "ajuste padrao com 5t em uso: pede reiniciar (se a fábrica for outra) e mantém a em uso", N_TOF);
   boot();
   confere((uint8_t)N_TOF == QTD_TOF && ajustes().tof_tras == (TOF5_FRENTE_TRAS != 0), "e depois do boot volta aos sensores de fábrica", N_TOF);
+  confere(ajustes().dipmap == m3142, "e os fios da chave continuam depois do boot", ajustes().dipmap);
   confere(!strcmp(ajustes_tof_nome(ajustes()), QTD_TOF == 7 ? "7" : (TOF5_FRENTE_TRAS ? "5t" : "5")), "e o nome da escolha confere", 0);
 
   printf(falhas ? "\nERRO: %d falha(s)\n" : "\nOK: 0 falha(s)\n", falhas);

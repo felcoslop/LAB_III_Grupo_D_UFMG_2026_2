@@ -22,7 +22,7 @@ export function iniciaRoboFalso(porta = 0) {
   const fluxos = new Set();
   let streamLigado = false, t0 = Date.now(), timer = null, pista = false, seqJ = 0, rng = 12345, alinha = null, tZ = 0;
   const nomes = ["BFE", "BFD", "BTE", "BTD"];
-  const aj = {auto: 0, linha: 0, tof: 5, toft: 0, alinha: 0, wifi: 0, leve: 0, dip: -1};   // toft 1: os 5 ToF são FE, FC, FD, TE e TD
+  const aj = {auto: 0, linha: 0, tof: 5, toft: 0, alinha: 0, wifi: 0, leve: 0, dip: -1, dipmap: "1234"};   // toft 1: os 5 ToF são FE, FC, FD, TE e TD
   let ultD = 0, ultQA = 0, ultM = 0;
   const bordas = nomes.map((n) => ({lim: 600, preto: 3000, branco: 450, grav: 0, pista: 0}));
   const rand = () => { rng = (rng * 1664525 + 1013904223) >>> 0; return rng / 4294967296; };
@@ -68,7 +68,7 @@ export function iniciaRoboFalso(porta = 0) {
     if (!f.semTc) linhaT();                           // cfg.semTc imita o firmware sem o progresso da calibração (antes de 10/11)
     // cfg.semLeve imita o firmware sem o Wi-Fi leve (F com 10 campos) e cfg.semToft o sem a escolha 5t (12 campos); o campo 11
     // é o reservado (era o fim de luta pela borda, removido) e vale sempre 0
-    manda(`F,${f.motores},${f.wifi},${f.auto},${f.borda},${f.tof},${f.bancada},${f.radio},${f.linha},${f.alinhaC},${f.wifiLuta}${f.semLeve ? "" : "," + f.leve}${f.semLeve ? "" : ",0"}${f.semLeve || f.semToft ? "" : "," + (f.tof === 5 && f.toft ? 1 : 0)}${f.semLeve || f.semToft || f.semDip ? "" : "," + aj.dip + ",1"}`);
+    manda(`F,${f.motores},${f.wifi},${f.auto},${f.borda},${f.tof},${f.bancada},${f.radio},${f.linha},${f.alinhaC},${f.wifiLuta}${f.semLeve ? "" : "," + f.leve}${f.semLeve ? "" : ",0"}${f.semLeve || f.semToft ? "" : "," + (f.tof === 5 && f.toft ? 1 : 0)}${f.semLeve || f.semToft || f.semDip ? "" : "," + aj.dip + ",1"}${f.semLeve || f.semToft || f.semDip || f.semFios ? "" : "," + aj.dipmap}`);
   };
   // uma janela de 20 ms: 20 leituras por sensor, na cena atual. cena = {faixa: ["BTE", "BTD"]} põe esses sensores
   // sobre a faixa branca e os outros sobre o preto. perfil: níveis em mV, ruído, arranhões (probabilidade e nível),
@@ -108,7 +108,8 @@ export function iniciaRoboFalso(porta = 0) {
       manda("Q,0,0,3000,3000,3000,3000");
       // cfg.rastreio imita a DIP 4 do rastreio ligada, com 2 ataques cortados; cfg.semRastreio, o firmware de antes de 17/11
       const fa = servidor.cfg, rt = fa.rastreio ? 1 : 0;
-      manda(`A,0,0,${rt ? 8 : 0},1,1,0,0,20,0,0,0,0,0,0${fa.semRastreio ? "" : `,${rt},${rt ? 2 : 0}`}`);
+      // entradas: a chave física como chega nos pinos (servidor.entradas, bit 0 GPIO 12 ... bit 3 GPIO 15), para a calibração
+      manda(`A,0,0,${rt ? 8 : 0},1,1,0,0,20,0,0,0,0,0,0${fa.semRastreio ? "" : `,${rt},${rt ? 2 : 0}${fa.semFios ? "" : "," + servidor.entradas}`}`);
     }
     if (agora - ultM >= (aj.leve ? 500 : 250)) { ultM = agora; manda("M,4,2,100,100,01234567"); }    // mapa de probabilidade: 4 Hz no completo, 2 Hz no leve
     if (pista) manda(janela());
@@ -158,6 +159,10 @@ export function iniciaRoboFalso(porta = 0) {
           Object.assign(aj, {auto: 0, linha: 0, alinha: 0, wifi: 0, leve: 0, dip: -1});
           manda("# ajustes: valores de fabrica");
           if (reinicia) reiniciaRobo(5); else { mostra(); cabecalho(servidor.cfg); }
+        } else if (ajc[1] === "dipmap") {                 // fios da chave: 4 dígitos de 1 a 4, sem repetir; volta à chave física
+          if (!/^[1-4]{4}$/.test(ajc[2] || "") || new Set(ajc[2]).size !== 4)
+            manda("! uso: ajuste auto|linha|alinha|wifi|leve 0|1 | ajuste tof 5|5t|7 | ajuste dip 0-15|chave | ajuste dipmap 1234 | ajuste padrao | ajuste (mostra)");
+          else { aj.dipmap = ajc[2]; aj.dip = -1; mostra(); cabecalho(servidor.cfg); }
         } else if (ajc[1] === "dip") {                    // chave DIP virtual: 0 a 15 ou "chave" (volta à física), como o debug.cpp
           const v = ajc[2] === "chave" ? -1 : /^\d+$/.test(ajc[2] || "") && +ajc[2] <= 15 ? +ajc[2] : null;
           if (v === null) manda("! uso: ajuste auto|linha|alinha|wifi|leve 0|1 | ajuste tof 5|5t|7 | ajuste dip 0-15|chave | ajuste padrao | ajuste (mostra)");
@@ -234,7 +239,7 @@ export function iniciaRoboFalso(porta = 0) {
     res.writeHead(404, cors); res.end("nao existe");
   });
   const servidor = {
-    recebidos, cfg: {}, srv, bordas, estado: 0, aj, reinicios: 0, tcAlvo: {}, perdeCab: 0,
+    recebidos, cfg: {}, srv, bordas, estado: 0, aj, entradas: 0, reinicios: 0, tcAlvo: {}, perdeCab: 0,
     tc: {alvo: -1, med: 0, mi: -1, p: []}, tcDemora: 300,
     cena: {faixa: []},
     perfil: {pretoMv: 2800, brancoMv: 300, ruidoMv: 40, arranhaoProb: 0, arranhaoMv: 1700, sujeiraProb: 0, sujeiraMv: 900, invertido: false, digital: false},

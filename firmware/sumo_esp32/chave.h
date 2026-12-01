@@ -14,6 +14,7 @@ enum Estrategia : uint8_t { RUSH, FLANK, FAN_OUT, N_ESTRATEGIAS };
 void        chave_init();
 void        chave_atualiza();                // uma chamada por volta do loop
 uint8_t     chave_bits();                    // bit 0 = DIP 1 ... bit 3 = DIP 4 (filtrados, ou os da chave virtual do painel)
+uint8_t     chave_entradas();                // as 4 entradas como chegam (bit 0 GPIO 12, 1 GPIO 14, 2 GPIO 32, 3 GPIO 15), para a calibração
 bool        chave_virtual();                 // true: vale a chave DIP virtual do painel (ajuste dip), a física é ignorada
 Estrategia  chave_estrategia();              // escolha atual (chave ou comando)
 bool        chave_escuro();                  // perfil de oponente escuro (chave ou comando)

@@ -12,6 +12,9 @@
 //   leve     0 ou 1    Wi-Fi leve: pelo rádio só o essencial (D e Q em taxa baixa, sem mapa); vale na hora, a USB não muda
 //   dip      0 a 15    chave DIP virtual do painel: vale no lugar da chave física (bit 0 = via 1 ... bit 3 = via 4); -1 ou "chave"
 //                      volta a seguir a chave física; só é lida em ESPERA, como a física
+//   dipmap   1234      fios da chave física (calibração do painel): o dígito de cada via é a entrada em que ela foi soldada
+//                      (1 GPIO 12, 2 GPIO 14, 3 GPIO 32, 4 GPIO 15); gravar volta a valer a chave física, e o
+//                      "ajuste padrao" não apaga os fios
 // O comando do terminal e do painel é "ajuste NOME VALOR" (debug.cpp); "ajuste padrao" apaga tudo e volta ao valor de fábrica.
 #pragma once
 #include "config.h"
@@ -23,5 +26,8 @@ int8_t ajustes_define(const char* nome, int valor);    // valida, aplica e grava
                                                        // ("tof" 5 ou 7 aqui é com as laterais; o 5t vem por ajustes_define_tof)
 int8_t ajustes_define_tof(uint8_t n, bool tras);       // sensores em uso: 5 ou 7 e, com 5, o par de trás no lugar das laterais
 int8_t ajustes_padrao();                               // apaga os ajustes gravados e volta ao valor de fábrica (AJUSTE_REINICIA se a quantidade de ToF muda)
+int8_t ajustes_define_dipmap(uint8_t m);               // fios da chave física (calibração do painel); volta a valer a chave física
+bool ajustes_dipmap_valido(uint8_t m);                 // as 4 vias em 4 entradas diferentes
+void ajustes_dipmap_texto(uint8_t m, char* txt);       // "1234" (txt com 5 posições): entrada de cada via, 1 GPIO 12 ... 4 GPIO 15
 bool ajustes_gravado();                                // true quando existe algum ajuste na NVS (o robô não está no valor de fábrica)
 const char* ajustes_tof_nome(const Ajustes& a);        // "5", "5t" ou "7", como no comando

@@ -8,7 +8,13 @@
 #include "config.h"
 
 uint32_t relogio_us = 0;
-int digitalRead(int) { return 0; }      // chave física toda para baixo
+static uint8_t pinosAltos = 0;          // entradas em nível alto: bit 0 GPIO 12, 1 GPIO 14, 2 GPIO 32, 3 GPIO 15
+int digitalRead(int pino) {
+  const int idx = pino == PINO_DIP1 ? 0 : pino == PINO_DIP2 ? 1 : pino == PINO_DIP3 ? 2 : pino == PINO_DIP4 ? 3 : -1;
+  return idx >= 0 && ((pinosAltos >> idx) & 1) ? 1 : 0;
+}
+// mexe nos pinos e deixa o filtro de 30 ms passar
+static void pinos(uint8_t b) { pinosAltos = b; chave_atualiza(); relogio_us += 40000; chave_atualiza(); }
 
 static int falhas = 0;
 static void confere(bool ok, const char* oque, double valor) {
@@ -47,6 +53,28 @@ int main() {
   chave_forca_estrategia(-1);
   ajustes().dip = -1;
   confere(!chave_virtual() && chave_bits() == 0, "dip -1: volta à física (parada, tudo em zero)", chave_bits());
+
+  // fios da chave fora de ordem (calibração do painel): via 1 no GPIO 32, via 2 no 12, via 3 no 15, via 4 no 14 (3142)
+  ajustes().dipmap = (uint8_t)(2 | (0 << 2) | (3 << 4) | (1 << 6));
+  pinos(0x04);
+  confere(chave_entradas() == 0x04 && chave_bits() == 0x01 && chave_estrategia() == RUSH, "3142: o GPIO 32 alto é a via 1 (Rush)", chave_bits());
+  pinos(0x01);
+  confere(chave_bits() == 0x02 && chave_estrategia() == FLANK, "3142: o GPIO 12 alto é a via 2 (Flank)", chave_bits());
+  pinos(0x08);
+  confere(chave_bits() == 0x04 && chave_estrategia() == FAN_OUT, "3142: o GPIO 15 alto é a via 3 (Fan out)", chave_bits());
+  pinos(0x02 | 0x01);
+  confere(chave_bits() == 0x0A, "3142: GPIO 14 e 12 altos são as vias 4 e 2 (Flank com a via 4)", chave_bits());
+#if DIP4_FUNCAO == 1
+  confere(chave_rastreio() && chave_estrategia() == FLANK, "e a via 4 liga o rastreio", 0);
+  pinos(0x0F);
+  confere(chave_bits() == 0x0F && chave_escuro() && chave_rastreio() && !chave_conflito(), "3142 com tudo para cima: 1111", chave_bits());
+#endif
+  pinos(0x00);
+  confere(chave_bits() == 0x00, "3142 com tudo para baixo: 0000", chave_bits());
+  ajustes().dip = 0x02; pinos(0x04);
+  confere(chave_bits() == 0x02 && chave_entradas() == 0x04, "a escolha do painel continua passando por cima, e as entradas seguem cruas", chave_entradas());
+  ajustes().dip = -1; ajustes().dipmap = DIPMAP_PADRAO; pinos(0x05);
+  confere(chave_bits() == 0x05, "fios em ordem (1234): as entradas são as vias", chave_bits());
 
   printf(falhas ? "\nERRO: %d falha(s)\n" : "\nOK: 0 falha(s)\n", falhas);
   return falhas ? 1 : 0;

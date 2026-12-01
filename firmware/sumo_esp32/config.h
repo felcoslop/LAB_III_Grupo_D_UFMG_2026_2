@@ -101,7 +101,10 @@ struct Ajustes {
   bool    wifi_leve;         // Wi-Fi leve: pelo rádio só o essencial (D, Q em taxa baixa, sem mapa); a USB não muda
   bool    tof_tras;          // com 5 sensores, o par de trás (TE e TD) no lugar das laterais (LE e LD)
   int8_t  dip;               // chave DIP virtual do painel: 0 a 15 (bit 0 = via 1 ... bit 3 = via 4) vale no lugar da chave física; -1 segue a chave
+  uint8_t dipmap;            // fios da chave física (calibração do painel): bits 2v e 2v+1 = entrada (0 GPIO 12, 1 GPIO 14, 2 GPIO 32,
+                             // 3 GPIO 15) ligada na via v+1; 0xE4 = cada via no seu pino (1234)
 };
+#define DIPMAP_PADRAO 0xE4   // via 1 no GPIO 12, via 2 no 14, via 3 no 32 e via 4 no 15
 inline Ajustes& ajustes();
 
 #if GEOMETRIA_BANCADA
@@ -792,7 +795,7 @@ inline float tof_alvo_longe_mm(const CfgToF& s) {
 #define T_BORDA_SAIDA_MAX_MS   700
 #define BORDA_SAIDA_ALINHA_DEG 15
 inline Ajustes& ajustes() {
-  static Ajustes a = { QTD_TOF, AUTO_START != 0, false, false, false, WIFI_LEVE != 0, TOF5_FRENTE_TRAS != 0, -1 };
+  static Ajustes a = { QTD_TOF, AUTO_START != 0, false, false, false, WIFI_LEVE != 0, TOF5_FRENTE_TRAS != 0, -1, DIPMAP_PADRAO };
   return a;
 }
 #define T_BUSCA_GIRO_MS   1500   // BUSCA: tempo girando nos pontos cegos sem achar nada

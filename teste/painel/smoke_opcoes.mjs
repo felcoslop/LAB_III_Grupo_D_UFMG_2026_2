@@ -189,7 +189,7 @@ await ate(async () => (await pagina.locator("#cardAj .seg[data-aj=tof] button:di
 // modo de batalha: a chave DIP virtual (um comando por clique, nada contínuo)
 await pagina.evaluate(() => enviar("s1", true));
 confere(await ate(() => pagina.evaluate(() => S.cfg && S.cfg.dipOk && S.cfg.dip === -1)), "linha F com 15 campos: o painel sabe da chave virtual (dip -1, segue a física)");
-confere((await texto(pagina, "#dipPill")) === "chave física" && (await pagina.locator("#cardDip button:disabled").count()) === 1, "cartão Modo de batalha: chave física e só 'voltar à física' travado");
+confere((await texto(pagina, "#dipPill")) === "chave física" && (await pagina.locator("#cardDip .bmBtn:disabled, #cardDip .bmTg:disabled, #dipChave button:disabled, #dipFis:disabled").count()) === 1, "cartão Modo de batalha: chave física e só 'voltar à física' travado");
 robo.recebidos.length = 0;
 await pagina.click('#cardDip .bmBtn[data-estr="1"]');
 confere(await ate(() => robo.recebidos.includes("ajuste dip 2")), "Flank manda ajuste dip 2 (via 2)");
@@ -214,15 +214,59 @@ robo.recebidos.length = 0;
 await pagina.click("#dipFis");
 confere(await ate(() => robo.recebidos.includes("ajuste dip chave")) && await ate(async () => (await texto(pagina, "#dipPill")) === "chave física"), "Voltar a seguir a chave física manda ajuste dip chave");
 robo.estado = 2;
-confere(await ate(async () => (await pagina.locator("#cardDip button:disabled").count()) === 10 && /só muda em ESPERA/.test(await texto(pagina, "#dipNota"))), "em luta o cartão inteiro trava e manda enviar stop");
+confere(await ate(async () => (await pagina.locator("#cardDip .bmBtn:disabled, #cardDip .bmTg:disabled, #dipChave button:disabled, #dipFis:disabled").count()) === 10 && /só muda em ESPERA/.test(await texto(pagina, "#dipNota"))), "em luta o cartão inteiro trava e manda enviar stop");
 robo.estado = 0;
-confere(await ate(async () => (await pagina.locator("#cardDip button:disabled").count()) <= 1), "de volta em ESPERA o cartão libera");
+confere(await ate(async () => (await pagina.locator("#cardDip .bmBtn:disabled, #cardDip .bmTg:disabled, #dipChave button:disabled, #dipFis:disabled").count()) <= 1), "de volta em ESPERA o cartão libera");
 robo.cfg = { semDip: true };
 await pagina.evaluate(() => enviar("s1", true));
-confere(await ate(async () => (await texto(pagina, "#dipPill")) === "firmware sem esta opção" && (await pagina.locator("#cardDip button:disabled").count()) === 10), "firmware sem a chave virtual (F com 13 campos): cartão travado e avisa");
+confere(await ate(async () => (await texto(pagina, "#dipPill")) === "firmware sem esta opção" && (await pagina.locator("#cardDip .bmBtn:disabled, #cardDip .bmTg:disabled, #dipChave button:disabled, #dipFis:disabled").count()) === 10), "firmware sem a chave virtual (F com 13 campos): cartão travado e avisa");
 robo.cfg = {};
 await pagina.evaluate(() => enviar("s1", true));
 await ate(() => pagina.evaluate(() => S.cfg && S.cfg.dipOk));
+
+// calibração dos fios da chave física: o passo a passo lê as entradas cruas da linha A e grava um único ajuste dipmap
+confere(await ate(() => pagina.evaluate(() => S.cfg && S.cfg.fios === "1234")), "linha F com os fios da chave (1234)");
+confere(/em ordem \(1234\)/.test(await texto(pagina, "#dipFios")), "o cartão mostra os fios em ordem", await texto(pagina, "#dipFios"));
+robo.entradas = 0;
+confere(await pagina.locator("#dipCalPasso").isHidden(), "o passo a passo começa fechado");
+await pagina.click("#dipCalBt");
+confere(!(await pagina.locator("#dipCalPasso").isHidden()), "Calibrar abre o passo a passo");
+// solda fora de ordem: via 1 no GPIO 32 (bit 2), via 2 no GPIO 12 (bit 0), via 3 no GPIO 15 (bit 3), via 4 no GPIO 14 (bit 1)
+const solda = [2, 0, 3, 1];
+robo.recebidos.length = 0;
+for (let v = 0; v < 4; v++) {
+  confere(await ate(async () => (await texto(pagina, "#dipCalTxt")) === `Ligue só a via ${v + 1}.`, 6000), `pede para ligar a via ${v + 1}`, await texto(pagina, "#dipCalTxt"));
+  robo.entradas = 1 << solda[v];
+  confere(await ate(async () => (await texto(pagina, "#dipCalTxt")) === `Agora desligue a via ${v + 1}.`, 6000), `reconhece a via ${v + 1} no ${["GPIO 12", "GPIO 14", "GPIO 32", "GPIO 15"][solda[v]]}`, await texto(pagina, "#dipCalTxt"));
+  if (v === 1) {
+    confere(await pagina.locator("#dipEnt span.on").count() === 1 && (await texto(pagina, "#dipEnt span.on")) === "GPIO 12", "a entrada alta acende no painel");
+  }
+  robo.entradas = 0;
+}
+confere(await ate(() => robo.recebidos.includes("ajuste dipmap 3142"), 6000), "no fim manda um único ajuste dipmap 3142", robo.recebidos.join(" | "));
+confere(robo.recebidos.filter(c => c.startsWith("ajuste")).length === 1, "e nenhum outro ajuste durante a calibração");
+confere(await ate(async () => /Fios gravados no robô/.test(await texto(pagina, "#dipCalTxt"))), "o robô confirma os fios gravados");
+confere(/via 2 ficou no GPIO 12/.test(await texto(pagina, "#dipCalAv")), "e avisa que a via 2 ficou no GPIO 12", await texto(pagina, "#dipCalAv"));
+confere(/fios da chave 3142: via 1 → GPIO 32/.test(await texto(pagina, "#dipFios")), "o cartão mostra os fios novos", await texto(pagina, "#dipFios"));
+// erro: a mesma entrada para duas vias
+await pagina.click("#dipCalBt");
+await ate(async () => (await texto(pagina, "#dipCalTxt")) === "Ligue só a via 1.", 6000);
+robo.entradas = 4; await ate(async () => (await texto(pagina, "#dipCalTxt")) === "Agora desligue a via 1.", 6000);
+robo.entradas = 0; await ate(async () => (await texto(pagina, "#dipCalTxt")) === "Ligue só a via 2.", 6000);
+robo.entradas = 4;
+confere(await ate(async () => /já é da via 1/.test(await texto(pagina, "#dipCalAv")), 6000), "a mesma entrada em duas vias avisa para conferir a solda", await texto(pagina, "#dipCalAv"));
+robo.entradas = 5;
+confere(await ate(async () => /Mais de uma entrada alta/.test(await texto(pagina, "#dipCalAv")), 6000), "duas entradas altas pedem só uma via", await texto(pagina, "#dipCalAv"));
+robo.entradas = 0;
+await pagina.click("#dipCalCancela");
+const fechado = await pagina.locator("#dipCalPasso").isHidden(), fiosAgora = await pagina.evaluate(() => S.cfg.fios);
+confere(fechado && fiosAgora === "3142" && !robo.recebidos.some(c => c.startsWith("ajuste dipmap") && c !== "ajuste dipmap 3142"), "Fechar no meio não grava nada (continua 3142)", `${fechado} ${fiosAgora} ${robo.recebidos.filter(c => c.startsWith("ajuste")).join("|")}`);
+robo.cfg = { semFios: true };
+await pagina.evaluate(() => enviar("s1", true));
+confere(await ate(async () => (await pagina.locator("#dipCalBt:disabled").count()) === 1), "firmware sem a calibração: botão travado");
+robo.cfg = {};
+await pagina.evaluate(() => enviar("s1", true));
+await ate(() => pagina.evaluate(() => S.cfg && S.cfg.fios));
 
 // fora de ESPERA os seletores travam
 robo.estado = 2;

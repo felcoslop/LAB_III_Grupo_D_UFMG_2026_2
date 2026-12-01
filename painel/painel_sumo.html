@@ -87,6 +87,13 @@ button[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
 #cardDip .dipChave i{width:22px;height:26px;border-radius:4px;background:#2a323c;border:1px solid var(--line);transition:transform .12s;transform:translateY(12px)}
 #cardDip .dipChave button[aria-pressed=true] i{background:var(--acc);border-color:var(--acc);transform:translateY(-6px)}
 #cardDip .dipChave span{font:11px var(--mono);color:var(--mut)}
+#cardDip .calCx{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
+#cardDip .calPasso{margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);display:grid;gap:8px}
+#cardDip .calPasso[hidden]{display:none} #cardDip .calPasso>b{font-size:16px} #cardDip .calPasso .av{color:var(--warn);font-size:13px} #cardDip .calPasso .av:empty{display:none}
+#cardDip .calEnt{display:flex;flex-wrap:wrap;gap:6px}
+#cardDip .calEnt span{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border:1px solid var(--line);border-radius:6px;font:12px var(--mono);color:var(--mut)}
+#cardDip .calEnt i{width:10px;height:10px;border-radius:50%;background:#2a323c}
+#cardDip .calEnt span.on{color:var(--txt);border-color:var(--acc)} #cardDip .calEnt span.on i{background:var(--acc)}
 #cardDip .dipTx b{display:block;font:700 20px var(--mono);letter-spacing:3px} #cardDip .dipTx span{font-size:13px}
 #cardAj .ajGrade{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 16px;align-items:center}
 #cardAj .ajL b{font-size:13px} #cardAj .ajL small{display:block;margin-top:2px;font-size:12px;color:var(--mut)}
@@ -287,6 +294,16 @@ code{font:12px var(--mono);background:#0d1418;padding:0 4px;border-radius:4px}
   </div>
   <div class="row"><button id="dipFis">Voltar a seguir a chave física</button><span class="mut">A escolha do painel fica gravada no robô e vale no lugar da chave física até voltar a ela. Só muda em ESPERA, antes do botão de início, e cada clique manda um único comando.</span></div>
   <div class="note" id="dipNota"></div>
+  <div class="calCx">
+    <div class="row"><button id="dipCalBt">Calibrar os fios da chave física</button><span class="mut" id="dipFios">fios da chave: sem leitura</span></div>
+    <div class="calPasso" id="dipCalPasso" hidden>
+      <div class="calEnt" id="dipEnt"><span data-e="0"><i></i>GPIO 12</span><span data-e="1"><i></i>GPIO 14</span><span data-e="2"><i></i>GPIO 32</span><span data-e="3"><i></i>GPIO 15</span></div>
+      <b id="dipCalTxt"></b>
+      <div class="av" id="dipCalAv"></div>
+      <div class="mut" id="dipCalVias"></div>
+      <div class="row"><button id="dipCalCancela">Fechar</button><span class="mut">Cada passo vale depois de a leitura ficar parada por um instante. Nada é gravado até o fim.</span></div>
+    </div>
+  </div>
 </div>
 
 <div class="card" id="cardAj">
@@ -1659,7 +1676,8 @@ function cfgFirmware(v) {
   S.cfg = {motores: v[0] === "1", wifi: v[1] === "1", auto: v[2] === "1", borda: v[3] === "1", tof: +v[4], bancada: v[5] === "1", radio: v[6] === "1",
            linha: v[7] === "1", alinhaC: v[8] === "1", wifiLuta: v[9] === "1", leve: v[10] === "1", opcoes: v.length >= 10, leveOk: v.length >= 11,
            tofTras: v[12] === "1", tofTrasOk: v.length >= 13,
-           dip: v.length >= 14 ? +v[13] : -1, dipOk: v.length >= 14, dip4f: v.length >= 15 ? +v[14] : 1};
+           dip: v.length >= 14 ? +v[13] : -1, dipOk: v.length >= 14, dip4f: v.length >= 15 ? +v[14] : 1,
+           fios: v.length >= 16 && /^[1-4]{4}$/.test(v[15]) && new Set(v[15]).size === 4 ? v[15] : null};
   S.cfg.tofNome = S.cfg.tof === 5 && S.cfg.tofTras ? "5t" : String(S.cfg.tof);
   log(`[painel] firmware: USAR_MOTORES ${+S.cfg.motores} · USAR_WIFI ${+S.cfg.wifi} · USAR_BORDA ${+S.cfg.borda} · opções gravadas: modo autônomo ${+S.cfg.auto}, ${S.cfg.tof} ToF${S.cfg.tof === 5 ? (S.cfg.tofTras ? " (frente e trás)" : " (frente e laterais)") : ""}, linha da frente ${S.cfg.linha ? "de lado" : "como no CAD"}, contagem ${S.cfg.alinhaC ? "gira até alinhar" : "parada"}, Wi-Fi na luta ${S.cfg.wifiLuta ? "ligado" : "desliga ao largar"}, telemetria do Wi-Fi ${S.cfg.leveOk ? (S.cfg.leve ? "leve" : "completa") : "completa (firmware sem a opção)"}`, "u");
   if (S.cfg.auto) log("[painel] Modo autônomo ligado: quando o robô for ligado, ele faz a contagem de 5 s e luta sozinho. Para demonstração parada, desligue em Opções do robô.", "e");
@@ -1701,7 +1719,8 @@ function dados(n) {
 const ESTRATEGIAS = ["RUSH", "FLANK", "FAN OUT"];
 function dadosLuta(n) {
   if (n.length < 11) return;
-  S.luta = {estr: n[0], escuro: n[1] === 1, dip: n[2], aprox: n[8], contato: n[9] === 1, desc: n[10]};
+  S.luta = {estr: n[0], escuro: n[1] === 1, dip: n[2], aprox: n[8], contato: n[9] === 1, desc: n[10], ent: n.length >= 17 ? n[16] : null};
+  S.lutaT = Date.now();
   S.arena = n[3] === 1 ? {ok: n[4] === 1, cx: n[5], cy: n[6], sig: n[7]} : null;
   const d = S.luta.dip, bits = [0, 1, 2, 3].map(i => (d >> i) & 1).join("");
   const rast = n.length >= 15 && n[14] === 1;
@@ -2403,6 +2422,78 @@ $("dipRast").onclick = () => dipClique("rast");
 $("dipEsc").onclick = () => dipClique("esc");
 $("dipFis").onclick = () => { if (conectado && !(S.estado > 0)) enviar("ajuste dip chave"); };
 setInterval(dipUi, 700);
+
+// ------------------------------ Calibração dos fios da chave física ------------------------------
+// Com a chave soldada fora de ordem, o passo a passo descobre em que entrada (GPIO 12, 14, 32 ou 15) ficou cada via:
+// "desligue todas", "ligue só a via 1", "desligue", e assim até a via 4. As entradas vêm cruas no fim da linha A (que já
+// chega sempre); o painel só confere a leitura na tela, e no fim manda um único "ajuste dipmap NNNN". Sem tráfego novo.
+const ENTRADAS = ["GPIO 12", "GPIO 14", "GPIO 32", "GPIO 15"];
+let cal = null, calTimer = 0;
+function calEntradas() {
+  return S.luta && S.luta.ent !== null && S.luta.ent !== undefined && Date.now() - (S.lutaT || 0) < 2000 ? S.luta.ent & 15 : null;
+}
+function calFiosTxt(f) { return [0, 1, 2, 3].map(v => `via ${v + 1} → ${ENTRADAS[+f[v] - 1]}`).join(" · "); }
+function calVia12(f) { return f.indexOf("1") + 1; }
+function calUi() {
+  const c = S.cfg, ok = conectado && !!c && !!c.fios, parado = !(S.estado > 0), ent = calEntradas();
+  $("dipCalBt").disabled = !ok || !parado || (!!cal && !cal.fim);
+  $("dipFios").textContent = !c || !c.fios ? "fios da chave: sem leitura" : c.fios === "1234" ? "fios da chave em ordem (1234)" : `fios da chave ${c.fios}: ${calFiosTxt(c.fios)}`;
+  document.querySelectorAll("#dipEnt span").forEach(x => x.classList.toggle("on", ent !== null && ((ent >> +x.dataset.e) & 1) === 1));
+  const caixa = $("dipCalPasso");
+  caixa.hidden = !cal;
+  if (!cal) return;
+  $("dipCalVias").textContent = [0, 1, 2, 3].map(v => `via ${v + 1} → ${cal.mapa[v] >= 0 ? ENTRADAS[cal.mapa[v]] : "?"}`).join(" · ");
+  let txt = "", av = "";
+  if (cal.fim) {
+    const f = cal.enviado, conf = c && c.fios === f;
+    txt = conf ? "Fios gravados no robô. Vale a chave física." : "Gravando no robô...";
+    av = `A via ${calVia12(f)} ficou no GPIO 12: ela precisa estar desligada na hora de ligar o robô (depois de ligado, pode subir).`;
+  } else if (!conectado) txt = "Conecte ao robô para calibrar.";
+  else if (!parado) txt = "O robô saiu da ESPERA: envie stop para continuar a calibração.";
+  else if (ent === null) txt = "Esperando a leitura das entradas da chave...";
+  else if (cal.passo % 2 === 0) txt = cal.passo === 0 ? "Desligue as 4 vias da chave." : `Agora desligue a via ${cal.passo / 2}.`;
+  else {
+    const v = (cal.passo - 1) / 2;
+    txt = `Ligue só a via ${v + 1}.`;
+    if (cal.erro) av = cal.erro;
+  }
+  $("dipCalTxt").textContent = txt;
+  $("dipCalAv").textContent = av;
+}
+function calPasso() {
+  if (!cal || cal.fim) { clearInterval(calTimer); calTimer = 0; calUi(); return; }
+  const ent = calEntradas();
+  if (!conectado || S.estado > 0 || ent === null) { cal.ult = -1; cal.igual = 0; calUi(); return; }
+  if (ent === cal.ult) cal.igual++; else { cal.ult = ent; cal.igual = 1; }
+  cal.erro = "";
+  if (cal.igual >= 3) {                              // a mesma leitura por uns 0,75 s
+    if (cal.passo % 2 === 0) {
+      if (ent === 0) {
+        if (cal.passo === 8) {
+          cal.enviado = cal.mapa.map(e => e + 1).join("");
+          cal.fim = true;
+          enviar(`ajuste dipmap ${cal.enviado}`);
+        } else cal.passo++;
+      }
+    } else {
+      const v = (cal.passo - 1) / 2, n = [0, 1, 2, 3].filter(i => (ent >> i) & 1);
+      if (n.length === 1) {
+        const dono = cal.mapa.indexOf(n[0]);
+        if (dono >= 0) cal.erro = `Essa entrada (${ENTRADAS[n[0]]}) já é da via ${dono + 1}: confira a solda e deixe ligada só a via ${v + 1}.`;
+        else { cal.mapa[v] = n[0]; cal.passo++; }
+      } else if (n.length > 1) cal.erro = `Mais de uma entrada alta (${n.map(i => ENTRADAS[i]).join(", ")}): deixe ligada só a via ${v + 1}.`;
+    }
+  }
+  calUi();
+}
+$("dipCalBt").onclick = () => {
+  if (!conectado || S.estado > 0 || !S.cfg || !S.cfg.fios) return;
+  cal = {passo: 0, mapa: [-1, -1, -1, -1], ult: -1, igual: 0, erro: "", fim: false, enviado: ""};
+  clearInterval(calTimer); calTimer = setInterval(calPasso, 250);
+  calUi();
+};
+$("dipCalCancela").onclick = () => { cal = null; clearInterval(calTimer); calTimer = 0; calUi(); };
+setInterval(() => { if (!calTimer) calUi(); }, 700);
 
 // ============================== OPÇÕES DO ROBÔ (gravadas na memória do robô) ==============================
 // O firmware (ajustes.cpp) guarda na NVS seis opções: auto, linha, tof, alinha, wifi e leve. O comando é "ajuste NOME VALOR" (só em ESPERA)
