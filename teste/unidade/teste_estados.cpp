@@ -32,6 +32,9 @@ static uint8_t dip = 0;
 int digitalRead(int pino) {
   const int pinos[4] = {PINO_DIP1, PINO_DIP2, PINO_DIP3, PINO_DIP4};
   for (int i = 0; i < 4; i++) if (pino == pinos[i]) return (dip >> i) & 1;
+#ifdef PINO_DIP1_ALT
+  if (pino == PINO_DIP1_ALT) return 0;            // segunda entrada da via 1 (GPIO 33), sem fio: pull-down
+#endif
   return 1;
 }
 static bool perfilEscuro = false;
@@ -747,7 +750,7 @@ int main() {
       confere(fabsf(rumo1 - ZIG_LADO * ZIG4_DIAG_DEG) <= 6, "LEQUE sem oponente: primeiro giro de ZIG4_DIAG_DEG para o lado ZIG_LADO (graus)", rumo1);
       confere(pernas == ZIG4_PERNAS, "LEQUE sem oponente: ZIG4_PERNAS pernas", pernas);
       confere(fabsf(ext[0] - ZIG_LADO * meia) <= 8, "LEQUE sem oponente: a primeira (meia) perna sai meia perna na diagonal (mm de lado)", ext[0]);
-      confere(fabsf(ext[1] + ZIG_LADO * meia) <= 14 && fabsf(ext[2] - ZIG_LADO * meia) <= 14,
+      confere(fabsf(ext[1] + ZIG_LADO * meia) <= 0.15f * meia && fabsf(ext[2] - ZIG_LADO * meia) <= 0.15f * meia,
               "LEQUE sem oponente: as outras cruzam a linha e saem o mesmo tanto do outro lado (mm)", ext[1]);
       confere(rumoMax <= ZIG4_DIAG_DEG + 8, "LEQUE sem oponente: o rumo fica nas diagonais da largada (graus)", rumoMax);
       confere(cheio, "LEQUE sem oponente: retas com as duas rodas quase em 100%", cheio);
@@ -781,11 +784,13 @@ int main() {
              2 * perto20, rumo1, pernas, desvioMax, dFim);
       confere(perto20 >= 10, "LEQUE com o oponente: primeiro gira parado e para de frente para ele (ms a 20 graus / 2)", perto20);
       confere(fabsf(rumo1 - (20 + ZIG_LADO * ZIG4_DIAG_DEG)) <= 8, "LEQUE com o oponente: primeira perna na diagonal da linha ate ele (graus)", rumo1);
-      confere(pernas >= 6, "LEQUE com o oponente a 600 mm: zigue-zague de varias pernas ate ele (pernas)", pernas);
+      confere(pernas >= 3, "LEQUE com o oponente a 600 mm: zigue-zague de varias pernas ate ele (pernas)", pernas);
       confere(desvioMax <= ZIG4_PERNA_MM / 2.0f * sinf(ZIG4_DIAG_DEG * (float)DEG_TO_RAD) + 20, "LEQUE com o oponente: o robo fica em volta da linha ate ele (mm)", desvioMax);
       confere(dFim <= ZIG4_ATACA_MM + 30, "LEQUE com o oponente: so acaba perto dele (mm)", dFim);
       confere(estado_atual() == ATAQUE, "LEQUE com o oponente perto: gira parado ate ele e ataca", estado_atual());
-      confere(fabsf(P.op.angulo) <= 10, "LEQUE com o oponente perto: ataque de frente para ele (graus)", P.op.angulo);
+      // com as pernas de 32 cm (02/12), a perna pode passar a menos de ZIG_PERTO_MM do oponente ainda de lado: o ataque
+      // sai na hora, com ele a até 30 graus da frente (antes, com 16 cm, o fim era sempre de frente, a até 10 graus)
+      confere(fabsf(P.op.angulo) <= 30, "LEQUE com o oponente perto: ataque com ele na frente, a ate 30 graus (graus)", P.op.angulo);
       confere(vMin > -30, "LEQUE com o oponente: nunca de re (mm/s)", vMin);
     }
     // 3. Oponente de frente, andando para a direita a 80 mm/s: a linha vai atrás dele no fim de cada perna
@@ -842,7 +847,7 @@ int main() {
         if (pernas == 1 && fabsf(posLado(m)) > yMax) yMax = fabsf(posLado(m));
       }
       const float meia = ZIG4_PERNA_MM / 2.0f * sinf(ZIG4_DIAG_DEG * (float)DEG_TO_RAD) / 2;
-      confere(fabsf(yMax - meia) <= 6, "LEQUE com escala 2: a meia perna anda metade no modelo (mm de lado)", yMax);
+      confere(fabsf(yMax - meia) <= 0.12f * meia, "LEQUE com escala 2: a meia perna anda metade no modelo (mm de lado)", yMax);
       estados_zig_escala(0.1f);                  // fora da faixa: não muda
       confere(fabsf(estados_zig_escala_atual() - 2.0f) < 0.01f, "zig: escala fora de 0,3 a 5 nao muda", estados_zig_escala_atual());
       estados_zig_escala(ZIG4_ESCALA);
@@ -1208,8 +1213,11 @@ int main() {
   confere(estados_estrategia() == FLANK, "DIP 2 e 3 ligadas juntas: vale a DIP 2 (FLANK)", estados_estrategia());
   dip = 0; passo(100);
   confere(estados_estrategia() == FLANK && estados_rastreio(), "chave mexida durante a luta: nada muda", estados_estrategia());
-  chave_forca_escuro(1); dip = 0x01; luta();
+  // o comando vale até a chave mexer (desde 02/12): primeiro a chave, depois o comando
+  dip = 0x01; passo(40); chave_forca_escuro(1); luta();
   confere(estados_escuro() && perfilEscuro && !estados_rastreio(), "comando perfil escuro com a DIP 1: escuro, sem rastreio", estados_escuro());
+  dip = 0x02; luta();
+  confere(!estados_escuro() && !perfilEscuro && estados_estrategia() == FLANK, "chave mexida depois do comando: o comando sai, vale a chave (Flank, claro)", estados_escuro());
   chave_forca_escuro(-1); dip = 0;
 
   // combinações da chave com DIP4_FUNCAO 1 (24/11): 0000 e 1111 ligam o perfil escuro, as duas com o Rush
@@ -1232,7 +1240,7 @@ int main() {
       confere(estados_estrategia() == c.e && estados_escuro() == c.esc && perfilEscuro == c.esc && estados_rastreio() == c.rast &&
               chave_conflito() == c.conf, c.nome, c.bits);
     }
-    chave_forca_escuro(0); dip = 0x00; luta();
+    dip = 0x00; passo(40); chave_forca_escuro(0); luta();
     confere(!estados_escuro() && !perfilEscuro, "comando perfil claro com 0000: claro (o comando passa por cima da chave)", estados_escuro());
     chave_forca_escuro(-1); dip = 0;
   }
@@ -1273,22 +1281,48 @@ int main() {
     // o oponente para: o ataque sai
     { uint32_t t0 = millis(); while (estado_atual() == RASTREIO && millis() - t0 < 1500) mundo(2, 0);
       confere(estado_atual() == ATAQUE && millis() - t0 <= 700, "rastreio: o oponente parou: ATAQUE em menos de 0,7 s", millis() - t0); }
-    // no ataque, longe, ele volta a andar de lado (salto de 25 graus): o ataque e cortado com contrapulso
+    // no ataque, longe, ele volta a andar de lado (salto de 25 graus): o ataque é desfeito e o robô mira de novo, parado
     mundo(100, 0);
     confere(estado_atual() == ATAQUE && cinematica_v_mms() > 300, "rastreio: atacando, o robo ganha velocidade", cinematica_v_mms());
     rumoOp += 25;
     { uint32_t t0 = millis(); while (estado_atual() == ATAQUE && millis() - t0 < 500) mundo(2, 0);
-      confere(estado_atual() == RASTREIO && millis() - t0 <= RASTREIO_CORTA_MS + 30, "rastreio: oponente mudou de rumo no ataque: corte em ~RASTREIO_CORTA_MS", millis() - t0); }
-    confere(pwmE < 0 || pwmD < 0, "rastreio: o corte comeca com contrapulso (PWM para tras)", pwmE + pwmD);
-    mundo(200, 0);
-    confere(fabsf(cinematica_v_mms()) < 120, "rastreio: depois do corte o robo para e mira", cinematica_v_mms());
-    confere(estados_rastreio_cortes() == 1, "rastreio: um corte contado na luta", estados_rastreio_cortes());
+      confere(estado_atual() == RASTREIO && millis() - t0 <= RASTREIO_CORTA_MS + 30, "rastreio: oponente mudou de rumo no ataque: o ataque acaba em ~RASTREIO_CORTA_MS", millis() - t0); }
+    mundo(250, 0);
+    confere(fabsf(cinematica_v_mms()) < 120, "rastreio: depois do ataque desfeito o robo para e mira", cinematica_v_mms());
+    // o oponente some longe no meio de um ataque já firme (RASTREIO_ATAQUE_MIN_MS): corte com contrapulso
+    { uint16_t c0 = estados_rastreio_cortes();
+      lutaRast(); rumoOp = cinematica_giro() + 2; distOp = 400;
+      { uint32_t t0 = millis(); while (estado_atual() != ATAQUE && millis() - t0 < 1500) mundo(2, 0); }
+      mundo(RASTREIO_ATAQUE_MIN_MS + 20, 0);
+      confere(estado_atual() == ATAQUE, "rastreio: ataque firme depois de RASTREIO_ATAQUE_MIN_MS", estado_atual());
+      oponente(false, 0); passo(4);
+      confere(estado_atual() == RASTREIO && (pwmE < 0 || pwmD < 0), "rastreio: oponente sumiu longe no ataque firme: corte com contrapulso", pwmE + pwmD);
+      confere(estados_rastreio_cortes() == c0 + 1 || estados_rastreio_cortes() == 1, "rastreio: um corte contado na luta", estados_rastreio_cortes()); }
+
+    // vaivém (competição de 01/12): no RASTREIO, esperando o oponente, as rodas iam e voltavam muito rápido, parecendo
+    // travadas. O ângulo medido de um oponente quase na frente pula entre os sensores (-20, 0 e +20 graus), e o giro parado
+    // seguia cada pulo: cada roda trocava de sentido a cada medida, com o tranco do feed-forward. O ângulo agora passa por
+    // um filtro (RASTREIO_FILTRO_MS) e, dentro de RASTREIO_ALINHA_DEG, o robô não gira.
+    { lutaRast(); rumoOp = cinematica_giro();
+      const float pulo[3] = {20.0f, 0.0f, -20.0f};
+      int trocas = 0, sinalAnt = 0;
+      for (int k = 0; k < 1250; k++) {           // 0,5 s para acertar a frente e 2 s contados
+        float a = rumoOp - cinematica_giro() + pulo[(k / 15) % 3];
+        oponente(true, a, 600); passo();
+        int s = pwmE > 30 ? 1 : pwmE < -30 ? -1 : 0;
+        if (k >= 250 && s && s != sinalAnt) { if (sinalAnt) trocas++; }
+        if (s) sinalAnt = s;
+        if (estado_atual() != RASTREIO) break;
+      }
+      printf("        vaivem: %d trocas de sentido da roda esquerda no RASTREIO em 2 s (estado final %d)\n", trocas, (int)estado_atual());
+      confere(trocas <= 2, "rastreio: angulo pulando entre -20, 0 e +20 graus: sem vaivem das rodas (trocas em 2 s)", trocas); }
 
     // oponente vindo de frente: ataque na hora, sem esperar a trava
     lutaRast(); rumoOp = cinematica_giro() + 1; distOp = 450;
     mundo(4, 0); P.op.aproximacao = 400; passo(10);
     confere(estado_atual() == ATAQUE, "rastreio: oponente vindo de frente a 400 mm/s: ATAQUE em 14 ms", estado_atual());
-    // longe e sumido de vista no ataque: corta, e sem pista vai para a BUSCA
+    // longe e sumido de vista no ataque: corta (depois de RASTREIO_ATAQUE_MIN_MS de ataque), e sem pista vai para a BUSCA
+    passo(RASTREIO_ATAQUE_MIN_MS);
     oponente(false, 0); passo(4);
     confere(estado_atual() == RASTREIO, "rastreio: oponente sumiu longe no meio do ataque: corta", estado_atual());
     passo(300);

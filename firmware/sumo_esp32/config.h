@@ -549,11 +549,23 @@ inline float tof_alvo_longe_mm(const CfgToF& s) {
 // valendo.
 #define PINO_START        2      // S do trio do 2; a outra perna no V (3,3 V)
 #define START_ATIVO_ALTO  1      // 1: botão entre o pino e o 3,3 V (pull-down interno); 0: entre o pino e o GND (pull-up)
-#define START_SEGURA_MS   20     // aperto contínuo mínimo para valer (na ESPERA, onde o aperto só começa a contagem)
-// Na contagem e na luta o aperto PARA o robô, e um aperto falso (ruído dos fios dos motores no GPIO 2, sem resistor) o
-// desligaria no meio da luta. Por isso o aperto que para exige mais tempo contínuo do que o que larga; um aperto de
-// dedo dura bem mais que isso. O robô nunca para sozinho: só o botão de início, o stop e o go o levam à ESPERA.
-#define START_PARA_SEGURA_MS 80
+// Aperto contínuo mínimo para valer na ESPERA, onde o aperto só começa a contagem. Era 20 ms até 02/12: na competição de
+// 01/12, o ruído dos fios dos motores no GPIO 2 (sem resistor) deu largadas sem ninguém apertar, com o controle remoto
+// andando; o robô entrava na contagem, parava de obedecer ao controle e o rádio desligava. Um aperto de dedo passa de
+// 100 ms com folga.
+#define START_SEGURA_MS   60
+// Na contagem e na luta o aperto PARA o robô, e um aperto falso o desligaria no meio da luta (na competição, o robô parou
+// sozinho depois de levantar na borda). Por isso o aperto que para exige bem mais tempo contínuo do que o que larga (era
+// 80 ms até 02/12). O robô nunca para sozinho: só o botão de início, o stop e o go o levam à ESPERA.
+#define START_PARA_SEGURA_MS 250
+// Com o controle remoto andando (mov, pwm ou a manobra de borda) e até START_APOS_MOV_MS depois, o botão não larga: os
+// motores ligados na ESPERA são a fonte do ruído. O terminal avisa quando um aperto é ignorado por isso.
+#define START_APOS_MOV_MS 400
+// Reinício no meio da luta. Se o ESP32 reiniciar lutando por uma falha (queda de tensão, cão de guarda ou erro do
+// firmware), a luta continua na hora, sem a contagem e sem o rádio, com a mesma escolha, até RETOMA_MAX vezes seguidas
+// (contra um erro que se repete). Desligar e ligar na chave da lógica não retoma. 0 desliga (o robô acorda em ESPERA).
+#define RETOMA_LUTA_APOS_REINICIO 1
+#define RETOMA_MAX                3
 
 // Partida automática, para o robô sem botão de início. Com AUTO_START 1, depois de AUTO_START_ESPERA_MS com
 // os sensores de oponente prontos (pelo menos TOF_MINIMO_PARA_LUTAR funcionando) e o perfil do oponente já
@@ -668,6 +680,11 @@ inline float tof_alvo_longe_mm(const CfgToF& s) {
 // Entrega do painel (página de 51 KB e vista 3D de 154 KB) aos poucos: WIFI_PAINEL_PEDACOS pedaços de 1436 bytes por volta, e só com mais de
 // WIFI_HEAP_MIN bytes livres, para a pilha do Wi-Fi não ficar sem memória no meio (a rede caía ao abrir o painel)
 #define WIFI_PAINEL_PEDACOS 2
+// Conexão do /cmd e do /ping mantida (keep-alive) por até WIFI_VIVO_MS sem pedido novo: o controle remoto manda os
+// comandos pela mesma conexão em vez de abrir uma por pacote.
+#define WIFI_VIVO_MS      4000
+// Linha U para a página do controle remoto (/controle), só com ela conectada: uma a cada CONTROLE_MS
+#define CONTROLE_MS       200
 #define WIFI_HEAP_MIN     20000
 // Fila de cada painel do /stream para as linhas de texto que a rede não aceitou na hora (o cabeçalho do s1, com os 7 ToF,
 // tem uns 2 KB e sai de uma vez). Ela é criada quando o painel conecta, só com o rádio ligado (o mapa do rastreador
@@ -773,6 +790,11 @@ inline float tof_alvo_longe_mm(const CfgToF& s) {
 // no branco termina a ré na hora, como antes.
 #define RECUO_MIN_MM      60
 #define T_RECUO_MIN_MAX_MS 400
+// Manobra de borda do controle remoto (comando "manobra borda", só em ESPERA): ré de MANOBRA_RE_MM pelo modelo (no máximo
+// MANOBRA_RE_MAX_MS) e giro de ANG_GIRO_BORDA a GIRO_BORDA_DPS (no máximo MANOBRA_GIRO_MAX_MS), como a fuga da linha na luta.
+#define MANOBRA_RE_MM       80
+#define MANOBRA_RE_MAX_MS   300
+#define MANOBRA_GIRO_MAX_MS 900
 // Giro depois da borda sem localização confiável (com ela, o robô gira de frente para o centro do dojô, a direção de
 // maior distância livre). Batendo de frente, os dois sensores da frente tocam o branco quase juntos e o lado oposto do
 // dojô fica atrás: o giro é de 180 graus menos o ângulo da batida, calculado pela distância que o robô andou entre o
@@ -840,6 +862,10 @@ inline Ajustes& ajustes() {
 // A escolha fica travada no start: mexer na chave durante a luta não muda nada.
 // ============================================================================
 #define PINO_DIP1         12
+// A entrada 1 da chave também é lida no GPIO 33 (livre), somada ao GPIO 12: com o fio dessa via no 33, a chave pode
+// ficar em qualquer posição na hora de ligar (o GPIO 12 em nível alto no boot muda a tensão da flash e o ESP32 não liga,
+// nem o Wi-Fi). Com o fio no 12, nada muda. A calibração dos fios no painel vale para os dois.
+#define PINO_DIP1_ALT     33
 #define PINO_DIP2         14
 #define PINO_DIP3         32     // antes no GPIO 2, que agora é o botão de início
 #define PINO_DIP4         15
@@ -1006,13 +1032,32 @@ inline Ajustes& ajustes() {
 #define RASTREIO_PERTO_MM       250    // oponente a até isso do sensor: mira andando, ataque sem esperar a trava e sem corte
 #endif
 #ifndef RASTREIO_CORTA_DEG
-#define RASTREIO_CORTA_DEG      12     // no ataque, oponente fora disso da frente ...
+#define RASTREIO_CORTA_DEG      20     // no ataque, oponente fora disso da frente ... (era 12 até 02/12)
 #endif
 #ifndef RASTREIO_CORTA_MS
-#define RASTREIO_CORTA_MS       50     // ... por esse tempo corta o ataque
+#define RASTREIO_CORTA_MS       150    // ... por esse tempo corta o ataque (era 50 até 02/12)
 #endif
 #ifndef RASTREIO_FREIO_MAX_MS
-#define RASTREIO_FREIO_MAX_MS   150    // contrapulso máximo ao cortar o ataque
+#define RASTREIO_FREIO_MAX_MS   80     // contrapulso máximo ao cortar o ataque (era 150 até 02/12)
+#endif
+// Contra o vaivém (competição de 01/12: no rastreio as rodas iam para a frente e para trás muito rápido, parecendo travadas).
+// O ângulo medido do oponente pula entre os sensores (0 e 20 graus), e cada pulo cortava o ataque com um contrapulso de ré
+// em tensão cheia, que logo voltava a atacar. Agora o ataque dura pelo menos RASTREIO_ATAQUE_MIN_MS antes de poder ser
+// cortado, e depois de um corte o robô fica pelo menos RASTREIO_PAUSA_MS mirando parado antes de atacar de novo (o
+// contato e o oponente colado continuam valendo na hora).
+// No RASTREIO, o ângulo do oponente passa por um filtro de RASTREIO_FILTRO_MS (a medida pula entre os sensores) e, alinhado
+// (até RASTREIO_ALINHA_DEG), o robô fica parado em vez de girar de um lado para o outro.
+#ifndef RASTREIO_FILTRO_MS
+#define RASTREIO_FILTRO_MS      120
+#endif
+#ifndef RASTREIO_HISTERESE_DEG
+#define RASTREIO_HISTERESE_DEG  4      // o giro começa além de RASTREIO_ALINHA_DEG + isso e para dentro de RASTREIO_ALINHA_DEG
+#endif
+#ifndef RASTREIO_ATAQUE_MIN_MS
+#define RASTREIO_ATAQUE_MIN_MS  300
+#endif
+#ifndef RASTREIO_PAUSA_MS
+#define RASTREIO_PAUSA_MS       300
 #endif
 #ifndef RASTREIO_LARGADA_MS
 #define RASTREIO_LARGADA_MS     400    // começo da luta: o oponente estava parado na contagem; alinhado, ataque sem esperar a trava
@@ -1255,18 +1300,20 @@ inline Ajustes& ajustes() {
 #define ZIG3_CORRIGE_DPS      60    // modo 3: correção máxima de giro na reta, para manter o rumo da perna
 // Modo 4 (usa também ZIG_LADO, ZIG_PERTO_MM, ZIG_FRENTE_ANG_DEG, ZIG_LIVRE_MIN_MM, ZIG3_RETA_MAX_MS e ZIG3_CORRIGE_DPS)
 #ifndef ZIG4_PERNA_MM
-#define ZIG4_PERNA_MM         160   // modo 4: perna inteira na diagonal, de 7 cm de um lado da linha a 7 cm do outro (a
-#endif                              // primeira perna sai da linha e tem a metade). 160 (eram 100 até 15/11, com 45 graus:
-                                    // no dojô, curto demais, quase só virando)
+#define ZIG4_PERNA_MM         320   // modo 4: perna inteira na diagonal, de 14 cm de um lado da linha a 14 cm do outro (a
+#endif                              // primeira perna sai da linha e tem a metade). 320 desde 02/12 (pedido do Felipe depois
+                                    // da competição: o dobro de 160, para dar tempo de ir para a frente e desviar); 160 até
+                                    // 01/12; 100 até 15/11, com 45 graus: no dojô, curto demais, quase só virando
 #ifndef ZIG4_DIAG_DEG
 #define ZIG4_DIAG_DEG         60    // modo 4: ângulo de cada perna com a linha (60: zigue-zague aberto, cada perna anda
 #endif                              // 8 cm para a frente e 14 cm de um lado ao outro; eram 45 até 15/11)
 #ifndef ZIG4_PERNAS
-#define ZIG4_PERNAS           8     // modo 4: pernas sem oponente, 4 para cada lado (eram 4 até 15/11); para a frente,
-#endif                              // 4 + 7 x 8 = 60 cm, o que cabe largando do centro, o mais atrás possível
+#define ZIG4_PERNAS           4     // modo 4: pernas sem oponente, 2 para cada lado (eram 8 até 01/12, com a perna de 160;
+#endif                              // 4 até 15/11); para a frente, 8 + 3 x 16 = 56 cm, o que cabe largando do centro, o
+                                    // mais atrás possível
 #define ZIG4_FRENTE_MAX_MM    750   // modo 4: segurança sem oponente, o máximo para a frente da largada
 #define ZIG4_PIVO_MAX_MS      700   // modo 4: segurança de cada pivô (120 graus levam uns 0,35 s)
-#define ZIG4_T_SEM_OP_MS      9000  // modo 4: segurança do zigue-zague sem oponente (8 pernas levam uns 6 s)
+#define ZIG4_T_SEM_OP_MS      9000  // modo 4: segurança do zigue-zague sem oponente (4 pernas de 32 cm levam uns 5 s)
 #ifndef ZIG4_ESCALA
 #define ZIG4_ESCALA           2.5f  // modo 4: distância real / distância do modelo nas pernas, até o comando zig gravar a
 #endif                              // medida do robô. 2,5: em 10/11 a primeira perna andou uns 15 cm, e o modelo dava uns 6

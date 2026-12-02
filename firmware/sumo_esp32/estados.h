@@ -25,6 +25,9 @@ enum Estado : uint8_t {
   N_ESTADOS      // quantidade de estados, usada no tamanho do vetor de nomes
 };
 
+bool        estados_reinicio_em_luta();   // no boot, antes do rádio: true quando a luta interrompida por uma falha vai continuar
+const char* estados_motivo_reinicio();    // motivo do último reinício, em texto
+void        estados_simula_reinicio(int motivo);   // testes no computador: motivo != 0 conta como falha
 void        estados_init();
 void        estados_passo();          // uma chamada por volta do loop, depois de percepcao_atualiza()
 void        estados_iniciar();        // mesmo efeito do botão de start (comando "go")
@@ -43,7 +46,8 @@ enum : uint8_t { TESTE_IGNORA_BORDA = 1, TESTE_QUIETO = 2 };
 float       estados_mov_giro();       // giro estimado (graus) no fim do último "mov", para o comando "giro real"
 void        estados_teste_mov(float v_mms, float w_dps, uint16_t ms, uint8_t flags = 0);   // movimento de teste em ESPERA (comando "mov")
 void        estados_teste_pwm(int8_t esq_pct, int8_t dir_pct, uint16_t ms, uint8_t flags = 0); // PWM direto em cada roda (comando "pwm")
-bool        estados_teste_ativo();    // true durante um teste mov ou pwm
+bool        estados_teste_ativo();    // true durante um teste mov ou pwm ou a manobra de borda
+void        estados_manobra_borda(int8_t lado);   // controle remoto em ESPERA: ré e giro de ANG_GIRO_BORDA (+1 esquerda, -1 direita)
 // aparelho (celular, computador) na rede Wi-Fi do robô: a partida automática (modo autônomo) espera ele sair
 void        estados_aparelho_na_rede(bool sim);
 // Demonstração de alinhamento (comando "alinha", config.h ALINHA_*): em ESPERA, só gira no lugar em pulsos até o oponente

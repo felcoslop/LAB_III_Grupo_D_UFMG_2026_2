@@ -9,6 +9,7 @@
 #include <cstring>
 #include <string>
 #include "ajustes.h"
+#include <Preferences.h>
 
 uint32_t relogio_us = 0;
 
@@ -126,9 +127,14 @@ int main() {
 
   // chave DIP virtual do painel
   confere(ajustes().dip == -1, "dip começa seguindo a chave física", ajustes().dip);
-  confere(ajustes_define("dip", 5) == AJUSTE_OK && ajustes().dip == 5, "dip 5: grava e vale", ajustes().dip);
-  ajustes().dip = -1; boot();
-  confere(ajustes().dip == 5, "dip sobrevive ao boot", ajustes().dip);
+  confere(ajustes_define("dip", 5) == AJUSTE_OK && ajustes().dip == 5, "dip 5: vale na hora", ajustes().dip);
+  boot();
+  confere(ajustes().dip == -1, "dip so na RAM: depois do boot, de volta a chave fisica (desde 02/12)", ajustes().dip);
+  { Preferences p; p.begin("ajustes", false); p.putUShort("dip", 7); p.end(); }   // escolha gravada por um firmware anterior
+  boot();
+  { Preferences p; p.begin("ajustes", true); bool ficou = p.isKey("dip"); p.end();
+    confere(ajustes().dip == -1 && !ficou, "escolha gravada por firmware anterior: ignorada e apagada no boot", ficou); }
+  ajustes_define("dip", 5);
   confere(ajustes_define("dip", 15) == AJUSTE_OK && ajustes().dip == 15, "dip 15: vale", ajustes().dip);
   confere(ajustes_define("dip", -1) == AJUSTE_OK && ajustes().dip == -1, "dip -1: volta à chave física", ajustes().dip);
   boot();

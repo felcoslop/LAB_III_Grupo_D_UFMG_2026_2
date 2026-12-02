@@ -8,7 +8,8 @@
 # frente de lado, 5 ou 7 sensores, contagem e WiFi na luta), da contagem de 5 s com o botão de início, do filtro do botão e da pinagem, da
 # localização no dojô e do PWM dos motores rodando no computador, o painel num navegador de verdade
 # (Chromium sem tela) contra um robô de mentira (conexão pelo WiFi, assistente de calibração da pista,
-# alinhar, controle WASD, guia da configuração e opções do robô), a conta da
+# alinhar, controle WASD, guia da configuração, opções do robô, controle remoto do celular e layout
+# parado com as medidas mudando), a conta da
 # calibração da pista, uma bateria de lutas
 # simuladas com o firmware de verdade (nenhuma queda própria e nenhuma perseguição longa de
 # objeto fora do dojô) e a conferência de que o painel/painel_sumo.html foi gerado a partir do código
@@ -503,7 +504,7 @@ jobs:
         run: npm install --no-save --no-package-lock --prefix teste/painel playwright-core@1.56.1
       # a saída de cada teste vai também para anotações (::error::) e para o resumo do job, para a causa de uma
       # falha aparecer sem abrir o log
-      - name: Painel no navegador (conexão, calibração, demonstração e opções)
+      - name: Painel no navegador (conexão, calibração, demonstração, opções e controle remoto)
         run: |
           export CHROME_PATH="$(command -v google-chrome)"
           echo "Chrome: $CHROME_PATH $("$CHROME_PATH" --version 2>&1 | head -1)"
@@ -511,7 +512,7 @@ jobs:
           # o robô com o servidor de verdade (telemetria.cpp), que entrega o painel em http://127.0.0.1:8080/
           g++ -std=c++11 -O1 -DUSAR_WIFI=1 -DWIFI_DNS_PORTA=15355 -I teste/unidade/stub_wifi -I teste/unidade/stub -I firmware/sumo_esp32 \
             teste/painel/robo_real.cpp firmware/sumo_esp32/telemetria.cpp -o teste/painel/robo_real
-          for t in smoke_wifi smoke_calibracao smoke_demo smoke_opcoes smoke_robo_real; do
+          for t in smoke_wifi smoke_calibracao smoke_demo smoke_opcoes smoke_controle smoke_estavel smoke_robo_real; do
             set +e
             node "teste/painel/$t.mjs" > "saida_$t.txt" 2>&1
             codigo=$?

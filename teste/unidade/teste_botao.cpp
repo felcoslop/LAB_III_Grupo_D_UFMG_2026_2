@@ -42,7 +42,7 @@ int main() {
     Loop l; l.roda(200, false);
     uint32_t t0 = l.t; int quando = -1;
     for (uint32_t i = 0; i < 100; i++) { if (l.f.atualiza(true, l.t, SEGURA) && quando < 0) quando = (int)(l.t - t0); l.t++; }
-    confere(quando == (int)SEGURA && SEGURA >= 5 && SEGURA <= 50, "o start sai depois de START_SEGURA_MS de aperto contínuo (ms)", quando);
+    confere(quando == (int)SEGURA && SEGURA >= 5 && SEGURA <= 100, "o start sai depois de START_SEGURA_MS de aperto contínuo (ms)", quando);
   }
   // 3. pulsos falsos: uma leitura de "apertado" a cada 3 a 40 ms, por 10 minutos, e grupos de até 5 leituras seguidas
   {
@@ -59,20 +59,21 @@ int main() {
     l.roda(100, true);
     confere(l.starts == 1, "e logo depois um aperto de verdade ainda funciona", l.starts);
   }
-  // 3b. aperto que PARA o robô (contagem e luta): exige START_PARA_SEGURA_MS, mais que o aperto que larga, então um pulso falso
-  // de até 70 ms de ruído no meio da luta não desliga o robô, e um aperto de dedo (100 ms) ainda para
+  // 3b. aperto que PARA o robô (contagem e luta): exige START_PARA_SEGURA_MS, bem mais que o aperto que larga, então um pulso
+  // falso de até 200 ms de ruído no meio da luta não desliga o robô (02/12: o robô parou sozinho na competição), e um aperto
+  // de dedo segurado (400 ms) ainda para
   {
     const uint32_t PARA = START_PARA_SEGURA_MS;
-    confere(PARA > SEGURA && PARA <= 150, "START_PARA_SEGURA_MS é maior que START_SEGURA_MS e continua curto para o dedo", PARA);
+    confere(PARA > SEGURA && PARA >= 200 && PARA <= 400, "START_PARA_SEGURA_MS é bem maior que START_SEGURA_MS e cabe num aperto segurado", PARA);
     FiltroBotao f; uint32_t t = 0; int paradas = 0;
     auto roda = [&](uint32_t ms, bool baixo) { for (uint32_t i = 0; i < ms; i++) { if (f.atualiza(baixo, t, PARA)) paradas++; t++; } };
     roda(500, false);
     srand(11);
     uint32_t fim = t + 600000; int pulsos = 0;
-    while (t < fim) { roda(3 + rand() % 200, false); roda(1 + rand() % 70, true); pulsos++; }
-    confere(paradas == 0, "pulsos falsos de até 70 ms em 10 minutos: o robô nunca para", pulsos);
-    roda(300, false); roda(100, true);
-    confere(paradas == 1, "aperto de dedo de 100 ms: para o robô", paradas);
+    while (t < fim) { roda(3 + rand() % 200, false); roda(1 + rand() % 200, true); pulsos++; }
+    confere(paradas == 0, "pulsos falsos de até 200 ms em 10 minutos: o robô nunca para", pulsos);
+    roda(300, false); roda(400, true);
+    confere(paradas == 1, "aperto de dedo segurado (400 ms): para o robô", paradas);
   }
   // 4. pino preso em "apertado" desde o boot (botão em curto ou fio errado): nada de largada, e o firmware sabe disso
   {
@@ -90,12 +91,13 @@ int main() {
     l.roda(200, true); l.roda(10, false); l.roda(1, true); l.roda(300, false);   // trepida também ao soltar
     confere(l.starts == 1, "aperto com trepidação: um start só", l.starts);
   }
-  // 6. toque curto demais (10 ms) não conta; um aperto normal de pessoa (mais de 50 ms) conta
+  // 6. toque curto demais (40 ms, mais que o ruído de 20 ms que dava largada falsa) não conta; um aperto normal de pessoa
+  // (100 ms) conta
   {
-    Loop l; l.roda(300, false); l.roda(10, true); l.roda(200, false);
-    confere(l.starts == 0, "toque de 10 ms: não conta", l.starts);
-    l.roda(60, true);
-    confere(l.starts == 1, "aperto de 60 ms: conta", l.starts);
+    Loop l; l.roda(300, false); l.roda(40, true); l.roda(200, false);
+    confere(l.starts == 0, "toque de 40 ms: não conta", l.starts);
+    l.roda(100, true);
+    confere(l.starts == 1, "aperto de 100 ms: conta", l.starts);
   }
   // 7. pinagem: um uso por GPIO, cada um num pino que serve
   {
@@ -110,6 +112,11 @@ int main() {
     for (unsigned i = 0; i < TOF_MAX; i++) marca(TOF_TABELA[i].xshut, TOF_TABELA[i].nome);
     for (unsigned i = 0; i < N_BORDA; i++) marca(BORDA[i].pino, BORDA[i].nome);
     marca(PINO_DIP1, "DIP 1"); marca(PINO_DIP2, "DIP 2"); marca(PINO_DIP3, "DIP 3"); marca(PINO_DIP4, "DIP 4");
+#ifdef PINO_DIP1_ALT
+    marca(PINO_DIP1_ALT, "DIP 1 (segunda entrada)");
+    confere(PINO_DIP1_ALT < 34 && PINO_DIP1_ALT != 0 && PINO_DIP1_ALT != 2 && PINO_DIP1_ALT != 5 && PINO_DIP1_ALT != 12 && PINO_DIP1_ALT != 15,
+            "segunda entrada da via 1 num GPIO com pull-down e que nao pesa no boot", PINO_DIP1_ALT);
+#endif
     marca(PINO_IN1, "IN1"); marca(PINO_IN2, "IN2"); marca(PINO_IN3, "IN3"); marca(PINO_IN4, "IN4");
     marca(PINO_SDA, "SDA"); marca(PINO_SCL, "SCL"); marca(PINO_START, "botão de início");
     marca(PINO_LED, "LED"); marca(PINO_LED_TRAVA, "LED de travado");

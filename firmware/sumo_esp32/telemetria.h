@@ -30,10 +30,13 @@ uint32_t telemetria_descartes_usb(); // linhas de dados não enviadas pela USB p
 void     telemetria_init();       // liga a rede e o servidor (chamada uma vez no setup)
 void     telemetria_passo();      // uma chamada por volta do loop; atende a rede sem bloquear
 uint8_t  telemetria_paineis();    // quantos painéis estão recebendo dados pelo WiFi
+uint8_t  telemetria_controles();  // quantas páginas do controle remoto (/stream?c=1) estão conectadas
+void     telemetria_envia_controle(const char* linha);   // linha U, só para as páginas do controle remoto
 bool     telemetria_wifi_ligado();// true enquanto o rádio está ligado
 void     telemetria_wifi_desliga(const char* motivo);   // desliga o rádio (comando "wifi off" e partida sem painel)
 void     telemetria_wifi_info();  // linha do terminal com rede, endereço, painéis e linhas descartadas
 uint32_t telemetria_descartes_wifi(); // linhas de dados não enviadas pelo WiFi por causa da rede cheia
 void     telemetria_wifi_liga();  // comando "wifi on": o rádio volta, com o robô parado (o mapa do rastreador sai antes)
+void     telemetria_radio_volta_na_espera();   // boot na luta retomada: o rádio fica desligado e volta na ESPERA
 int      telemetria_aparelhos();  // aparelhos na rede própria na última conferida (0 sem rádio)
 bool     entrada_da_usb();        // true quando o último caractere do entrada_le() veio da USB (e não do Wi-Fi)

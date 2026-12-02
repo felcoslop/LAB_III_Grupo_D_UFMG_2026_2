@@ -35,6 +35,9 @@ int digitalRead(uint8_t pino) {
   // chave DIP: cada via liga o pino no 3V3 (nível alto com a via ligada)
   const uint8_t dips[4] = {PINO_DIP1, PINO_DIP2, PINO_DIP3, PINO_DIP4};
   for (int i = 0; i < 4; i++) if (pino == dips[i]) return (H.dip >> i) & 1 ? HIGH : LOW;
+#ifdef PINO_DIP1_ALT
+  if (pino == PINO_DIP1_ALT) return LOW;          // segunda entrada da via 1 (GPIO 33), sem fio: pull-down
+#endif
   return HIGH;
 }
 void analogReadResolution(uint8_t) {}

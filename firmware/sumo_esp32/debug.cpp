@@ -98,10 +98,11 @@ static void ajuda() {
   Log.println(F("# giro | giro real G escala do giro: depois de mov 0 360 1000, G = graus que o robo girou de verdade (grava)"));
   Log.println(F("# zig | zig real CM  escala das pernas do Fan out: CM = comprimento medido de uma perna inteira, a 2a em diante (grava)"));
   Log.println(F("# pwm E D MS [F]     teste dos fios: E% e D% de PWM (-100 a 100) por MS ms; F como no mov"));
+  Log.println(F("# manobra borda [e|d]  controle remoto: re e giro como na fuga da linha (so em ESPERA)"));
   Log.println(F("# alinha on [S]      demo: gira no lugar, em pulsos, ate alinhar com o oponente da frente (sem busca, gira no maximo ALINHA_GIRO_MAX_DEG de cada lado; S segundos, padrao 60); alinha off para"));
   Log.println(F("# ajuste             opcoes do painel gravadas no robo: auto, linha, tof, alinha, wifi, leve, dip, dipmap (ajuste NOME VALOR | ajuste padrao)"));
-  Log.println(F("# estrategia rush|flank|fan|chave   escolhe a estrategia (chave = segue a DIP)"));
-  Log.println(F("# perfil claro|escuro|chave         perfil do oponente (chave = segue a DIP 4 com DIP4_FUNCAO 0; vale ate desligar)"));
+  Log.println(F("# estrategia rush|flank|fan|chave   escolhe a estrategia (chave = segue a DIP; mexer na chave tambem volta)"));
+  Log.println(F("# perfil claro|escuro|chave         perfil do oponente (chave = segue a DIP; vale ate desligar ou mexer na chave)"));
   Log.println(F("# rastreio 0|1|chave                ataque sem pulso cego, estado RASTREIO (chave = segue a DIP 4 com DIP4_FUNCAO 1)"));
   Log.println(F("# arena              localizacao no dojo: centro, incerteza e espaco livre"));
 #if ANTI_TRAVA
@@ -572,7 +573,8 @@ static void bordaLim(const char* arg) {
 //   J,seq,voltas,min0,max0,med0,min1,max1,med1,...   janela dos sensores de borda em mV, só com calpista ligado
 //     (seq conta as janelas enviadas, então um salto mostra janela perdida; voltas é quantas leituras entraram)
 //   A,estrategia,escuro,dip,arenaValida,arenaConfiavel,cx,cy,sigma,aproximacao,contato,descartes,
-//     travado,destravas,aquecimento,rastreio,cortes,entradas (entradas: a chave física como chega nos pinos, bit 0 GPIO 12,
+//     travado,destravas,aquecimento,rastreio,cortes,entradas,painel (painel: a escolha do modo pelo painel, 0 a 15, ou -1
+//     seguindo a chave física; entradas: a chave física como chega nos pinos, bit 0 GPIO 12,
 //     1 GPIO 14, 2 GPIO 32, 3 GPIO 15, para a calibração dos fios; dip já sai traduzido; travado: 0 livre, 1 empurrao travado, 2 giro preso, 3 manobra do
 //     empurrao travado; aquecimento em K; rastreio 1 com a DIP 4 do rastreio; cortes: ataques cortados pelo rastreio)
 //     (estrategia: 0 Rush, 1 Flank, 2 Fan out; cx e cy: centro do dojô no referencial do robô, mm)
@@ -672,12 +674,29 @@ static void streamDados() {
     }
     faseAntZ = fz;
   }
-  Log.printf("A,%u,%u,%u,%u,%u,%d,%d,%d,%d,%u,%u,%u,%u,%d,%u,%u,%u\n", (unsigned)(ativa ? estados_estrategia() : chave_estrategia()),
+  Log.printf("A,%u,%u,%u,%u,%u,%d,%d,%d,%d,%u,%u,%u,%u,%d,%u,%u,%u,%d\n", (unsigned)(ativa ? estados_estrategia() : chave_estrategia()),
              (ativa ? estados_escuro() : chave_escuro()) ? 1 : 0, chave_bits(), P.arena.valida ? 1 : 0, P.arena.confiavel ? 1 : 0,
              (int)lroundf(P.arena.cx), (int)lroundf(P.arena.cy), (int)lroundf(P.arena.sigma), (int)lroundf(P.op.aproximacao),
              P.op.contato ? 1 : 0, tof_descartes(), estados_travado(), estados_destravas(),
              (int)lroundf(cinematica_aquecimento_k()), (ativa ? estados_rastreio() : chave_rastreio()) ? 1u : 0u,
-             (unsigned)estados_rastreio_cortes(), (unsigned)chave_entradas());
+             (unsigned)estados_rastreio_cortes(), (unsigned)chave_entradas(), (int)ajustes().dip);
+}
+
+// Linha U do controle remoto (a letra C já é a calibração dos ToF no cabeçalho):
+//   U,estado,estrategia,escuro,rastreio,painel,teste,visto,angulo,distancia,borda,v,w,travado,vias,dip4Funcao
+// (painel: a escolha do modo pelo painel, 0 a 15, ou -1 seguindo a chave; teste: rodas andando pelo controle na ESPERA;
+// distancia em mm, -1 sem medida; borda: máscara dos sensores de linha no branco; v em mm/s e w em graus/s do modelo;
+// vias: as 4 vias em uso, bit 0 = via 1, da chave ou do painel)
+static void linhaControle() {
+  const bool ativa = estado_atual() != ESPERA;
+  char b[150];
+  snprintf(b, sizeof(b), "U,%u,%u,%u,%u,%d,%u,%u,%d,%d,%u,%d,%d,%u,%u,%d", (unsigned)estado_atual(),
+           (unsigned)(ativa ? estados_estrategia() : chave_estrategia()), (ativa ? estados_escuro() : chave_escuro()) ? 1u : 0u,
+           (ativa ? estados_rastreio() : chave_rastreio()) ? 1u : 0u, (int)ajustes().dip, estados_teste_ativo() ? 1u : 0u,
+           P.op.visto ? 1u : 0u, (int)lroundf(P.op.angulo), (int)P.op.dist_mm, (unsigned)P.borda.mascara,
+           (int)lroundf(cinematica_v_mms()), (int)lroundf(cinematica_w_dps()), (unsigned)estados_travado(),
+           (unsigned)chave_bits(), DIP4_FUNCAO);
+  telemetria_envia_controle(b);
 }
 
 // Comando arena: localização no dojô e espaço livre em 8 direções.
@@ -1000,6 +1019,11 @@ static void executa(char* c) {
     if (n >= 3 && ms > 0) estados_teste_mov(v, w, (uint16_t)(ms > 3000 ? 3000 : ms), (uint8_t)(fl & 3));
     else Log.println(F("! uso: mov V W MS [F]   (ex.: mov 300 0 1000 ou mov 0 360 1000; F: 1 ignora a linha, 2 sem texto)"));
   }
+  else if (!strcmp(c, "manobra borda") || !strncmp(c, "manobra borda ", 14)) {
+    const char* l = c[13] == ' ' ? c + 14 : "";
+    estados_manobra_borda(l[0] == 'd' || l[0] == 'D' ? -1 : 1);
+  }
+  else if (!strncmp(c, "manobra", 7)) Log.println(F("! uso: manobra borda [e|d]   (re e giro como na fuga da linha, so em ESPERA)"));
   else if (!strncmp(c, "pwm ", 4)) {
     int e = 0, d = 0, ms = 0, fl = 0;
     int n = sscanf(c + 4, "%d %d %d %d", &e, &d, &ms, &fl);
@@ -1234,6 +1258,12 @@ void debug_passo() {
   }
   uint32_t t = millis();
   if (tReinicia && (int32_t)(t - tReinicia) >= 0) { Serial.flush(); delay(50); ESP.restart(); }
+  if (chave_descartou_painel())
+    Log.println(F("# chave DIP mexida: vale a chave fisica (a escolha do painel, ou do comando estrategia/perfil/rastreio, saiu)"));
+  // linha U do controle remoto, só com uma página do controle conectada (vai só para ela, sem USB): estado, escolha,
+  // oponente, linha e rodas, CONTROLE_MS em CONTROLE_MS
+  static uint32_t tCtl = 0;
+  if (telemetria_controles() && t - tCtl >= CONTROLE_MS) { tCtl = t; linhaControle(); }
   fundoPasso();
   alvoPasso();
   tofDiagPasso();

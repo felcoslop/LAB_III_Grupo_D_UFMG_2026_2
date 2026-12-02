@@ -10,8 +10,9 @@
 //   alinha   0 ou 1    na contagem de 5 s só gira até ficar de frente para o oponente; o botão de início reinicia a contagem
 //   wifi     0 ou 1    o rádio continua ligado na luta, mesmo sem painel conectado (só com WIFI_NA_LUTA 1 no config.h)
 //   leve     0 ou 1    Wi-Fi leve: pelo rádio só o essencial (D e Q em taxa baixa, sem mapa); vale na hora, a USB não muda
-//   dip      0 a 15    chave DIP virtual do painel: vale no lugar da chave física (bit 0 = via 1 ... bit 3 = via 4); -1 ou "chave"
-//                      volta a seguir a chave física; só é lida em ESPERA, como a física
+//   dip      0 a 15    escolha do modo de batalha pelo painel: vale no lugar da chave física (bit 0 = via 1 ... bit 3 =
+//                      via 4); -1 ou "chave" volta a seguir a chave física. Só na RAM: vale até a chave física mexer
+//                      ou o robô desligar (até 01/12 ficava gravada). Só é lida em ESPERA, como a física
 //   dipmap   1234      fios da chave física (calibração do painel): o dígito de cada via é a entrada em que ela foi soldada
 //                      (1 GPIO 12, 2 GPIO 14, 3 GPIO 32, 4 GPIO 15); gravar volta a valer a chave física, e o
 //                      "ajuste padrao" não apaga os fios
