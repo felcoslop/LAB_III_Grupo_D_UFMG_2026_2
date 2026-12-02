@@ -1,11 +1,12 @@
 # CAD do robô: chassi LAB3-B e peças do STEP de 20/10
 
-Em 16/11/2026 o projeto mecânico entregou o STL final do chassi, `stl/LAB3-B.stl` (1,3 MB). O arquivo traz, numa malha só, as 12 peças de baixo do robô: a base, as duas placas da rampa (Frente1 e Frente2), as duas laterais e os sete suportes de sensor SS_*. Ele substitui os 12 STL dessas peças, que vinham do STEP final de 20/10 (`LAB3-Modelagem_2.step`). O topo, as duas hastes e os dois suportes dos motores continuam os do STEP de 20/10, assim como os componentes comprados (motorredutores com as rodas, módulos TCRT5000, extensora e ESP32), que ficam só de referência. Os 13 arquivos de `stl/` usam o mesmo referencial e, importados juntos, formam o robô montado.
+Em 02/12/2026 a tampa superior foi dividida em duas partes (`Topo.stl` e `Topo_2.stl`), sem os furos dos botões, e as hastes sobre as rodas foram refeitas; os sensores não mudaram de lugar. Em 16/11/2026 o projeto mecânico entregou o STL final do chassi, `stl/LAB3-B.stl` (1,3 MB). O arquivo traz, numa malha só, as 12 peças de baixo do robô: a base, as duas placas da rampa (Frente1 e Frente2), as duas laterais e os sete suportes de sensor SS_*. Ele substitui os 12 STL dessas peças, que vinham do STEP final de 20/10 (`LAB3-Modelagem_2.step`). O topo, as duas hastes e os dois suportes dos motores continuam os do STEP de 20/10, assim como os componentes comprados (motorredutores com as rodas, módulos TCRT5000, extensora e ESP32), que ficam só de referência. Os 13 arquivos de `stl/` usam o mesmo referencial e, importados juntos, formam o robô montado.
 
 | Arquivo | Origem | Conteúdo |
 |---|---|---|
 | `LAB3-B.stl` | STL de 16/11/2026 | Base, Frente1, Frente2, Lateral_R, Lateral_L, SS_FM, SS_FL, SS_FR, SS_L, SS_R, SS_TL e SS_TR |
-| `Topo.stl`, `Haste_L.stl`, `Haste_R.stl`, `Suporte_L.stl` e `Suporte_R.stl` | STEP de 20/10 | tampa superior, hastes laterais e suportes dos motores |
+| `Topo.stl`, `Topo_2.stl`, `Haste_L.stl` e `Haste_R.stl` | projeto mecânico, 02/12 | tampa superior em duas partes, sem os furos dos botões, e hastes sobre as rodas refeitas |
+| `Suporte_L.stl` e `Suporte_R.stl` | STEP de 20/10 | suportes dos motores |
 | `Roda_Motor_D.stl`, `Roda_Motor_L.stl`, `Linha_*.stl`, `expansion_board_esp_32_shield_CAD211.stl` e `esp32_wroom_32D_kitV1.stl` | STEP de 20/10 | componentes comprados, só de referência |
 
 O `indice.json` guarda a caixa, os triângulos, o volume e o tamanho de cada arquivo e, no LAB3-B, a caixa e o volume de cada uma das 12 peças. Os STL das peças antigas continuam no histórico do repositório, nas tags `v2.3.0` e `V2.4.0` e nos branches `estavel/*`.
@@ -72,9 +73,10 @@ O STL não diz o material. As peças seguem o PLA do chassi do grupo. O volume s
 | SS_R | `LAB3-B.stl` | suporte do VL53L0X LD (lateral direita) | x -16,4 a 9,6; y 69,0 a 72,5; z 10,0 a 26,5 | 0,56 |
 | SS_TL | `LAB3-B.stl` | suporte do VL53L0X TE (trás, esquerda) | x 73,9 a 81,6; y -16,7 a -3,3; z 6,0 a 38,0 | 0,90 |
 | SS_TR | `LAB3-B.stl` | suporte do VL53L0X TD (trás, direita) | x 73,9 a 81,6; y 2,3 a 15,7; z 6,0 a 38,0 | 0,90 |
-| Topo | `Topo.stl` | tampa superior | x -25,8 a 76,7; y -74,5 a 74,5; z 42,7 a 52,0 | 28,11 |
-| Haste_R | `Haste_R.stl` | haste lateral direita | x 28,7 a 76,7; y 38,5 a 72,5; z 8,8 a 42,7 | 6,31 |
-| Haste_L | `Haste_L.stl` | haste lateral esquerda | x 28,7 a 76,7; y -72,5 a -38,5; z 8,8 a 42,7 | 6,31 |
+| Topo | `Topo.stl` | tampa superior, parte de trás (02/12) | x -23,9 a 44,6; y -74,5 a 74,5; z 43,9 a 65,0 | |
+| Topo_2 | `Topo_2.stl` | tampa superior, parte da frente, sobre as hastes (02/12) | x 26,1 a 76,7; y -72,5 a 72,5; z 42,7 a 43,9 | |
+| Haste_R | `Haste_R.stl` | haste lateral direita (02/12) | x 28,1 a 76,7; y 38,5 a 74,5; z 8,8 a 43,9 | |
+| Haste_L | `Haste_L.stl` | haste lateral esquerda (02/12) | x 28,1 a 76,7; y -74,5 a -38,5; z 8,8 a 43,9 | |
 | Suporte_R | `Suporte_R.stl` | suporte do motor direito | x 24,5 a 77,5; y 9,0 a 30,0; z 9,0 a 40,7 | 13,76 |
 | Suporte_L | `Suporte_L.stl` | suporte do motor esquerdo | x 24,5 a 77,5; y -31,0 a -10,0; z 9,0 a 40,7 | 13,76 |
 
