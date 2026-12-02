@@ -1817,7 +1817,7 @@ void estados_passo() {
       }
       // com as rodas andando pelo controle remoto (e logo depois), o aperto do botão não larga: o ruído dos motores no
       // GPIO 2 deu largadas falsas na competição de 01/12 (START_APOS_MOV_MS, config.h). O "go" continua valendo.
-      if (P.start && tMovUlt && P.t_ms - tMovUlt < START_APOS_MOV_MS) {
+      if (START_APOS_MOV_MS > 0 && P.start && tMovUlt && P.t_ms - tMovUlt < START_APOS_MOV_MS) {
         Log.println(F("! botao de inicio ignorado: o controle remoto estava andando (ruido dos motores no fio do botao?). Pare e aperte de novo."));
         P.start = false;
       }

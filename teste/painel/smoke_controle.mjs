@@ -123,7 +123,7 @@ confere(await ate(async () => (await p.getAttribute("#aviso", "data-v")) === nul
 // radar ao vivo: a medida de cada ToF vira um eco na direção dele, 10 leituras por segundo
 robo.u.sens = [[90, -1], [20, 400], [0, 300], [-20, -1], [-90, 150], [160, -1], [-160, -3]];
 Object.assign(robo.u, { visto: 1, ang: 5, dist: 300 });
-confere(await ate(async () => /ao vivo, \d+ leituras por segundo/.test(await p.textContent("#vivoTx"))), "radar: ao vivo, com as leituras por segundo", await p.textContent("#vivoTx"));
+confere(await ate(async () => /ao vivo, \d+ leituras\/s/.test(await p.textContent("#vivoTx"))), "radar: ao vivo, com as leituras por segundo", await p.textContent("#vivoTx"));
 await espera(1200);
 const taxa = +(/(\d+) leituras/.exec(await p.textContent("#vivoTx")) || [0, 0])[1];
 confere(taxa >= 7 && taxa <= 12, "radar: perto de 10 leituras por segundo", taxa);
@@ -175,13 +175,13 @@ for (const [nome, vp] of telas) {
   await ate(async () => (await t.p.textContent("#estado")) === "Em espera");
   const r = await t.p.evaluate(() => {
     const W = innerWidth, H = innerHeight, fora = [];
-    for (const id of ["joy", "btParar", "btBordaE", "btBordaD", "btModo", "btLargar", "radar", "estado", "sinal", "btAlcance", "btTela", "btAjustes", "tJoy", "tSetas", "vMax", "vivoTx"]) {
+    for (const id of ["joy", "btParar", "btBordaE", "btBordaD", "btModo", "btLargar", "radar", "estado", "sinal", "btAlcance", "btTela", "btAjustes", "tJoy", "tSetas", "acel", "vivoTx"]) {
       const b = document.getElementById(id).getBoundingClientRect();
       const minimo = /^(bt|t[JS])/.test(id) ? 44 : id === "joy" || id === "radar" ? 100 : 10;
       if (b.width < minimo || b.height < Math.min(minimo, 28) || b.left < 0 || b.top < 0 || b.right > W + 0.5 || b.bottom > H + 0.5) fora.push(`${id} ${Math.round(b.left)},${Math.round(b.top)} ${Math.round(b.width)}x${Math.round(b.height)}`);
     }
     // nada se sobrepõe: os botões, o joystick e o radar não podem se cruzar
-    const ids = ["joy", "radar", "btParar", "btBordaE", "btBordaD", "btModo", "btLargar"];
+    const ids = ["joy", "radar", "btParar", "btBordaE", "btBordaD", "btModo", "btLargar", "acel"];
     for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
       const a = document.getElementById(ids[i]).getBoundingClientRect(), b = document.getElementById(ids[j]).getBoundingClientRect();
       if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) fora.push(`${ids[i]} cruza ${ids[j]}`);

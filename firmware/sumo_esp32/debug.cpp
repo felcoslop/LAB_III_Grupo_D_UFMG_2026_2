@@ -213,11 +213,14 @@ static void scan() {
 
 // Esta função mantém os sensores lidos e o painel atualizado enquanto alguma rotina espera o usuário
 // (calibração), já que nesse tempo o loop() principal fica parado.
+// Com a página do controle remoto conectada, os dados do painel (sensores, calibração, mapa) ficam parados: o robô fica só
+// com o controle, sem o fluxo pesado do painel no rádio (pedido do Felipe, 02/12). O texto continua chegando.
+static bool painelPausado() { return telemetria_controles() > 0; }
 static void servico() {
   percepcao_atualiza();
   uint32_t t = millis();
-  if (modoStream && t - tStream >= STREAM_MS) { tStream = t; streamDados(); }
-  if (modoStream && oponente_bayes() && t - tMapa >= MAPA_MS) { tMapa = t; streamMapa(); }
+  if (modoStream && !painelPausado() && t - tStream >= STREAM_MS) { tStream = t; streamDados(); }
+  if (modoStream && !painelPausado() && oponente_bayes() && t - tMapa >= MAPA_MS) { tMapa = t; streamMapa(); }
 }
 
 // A função espera um ENTER (retorno true) ou "x" seguido de ENTER (retorno false), com limite de 120 s.
@@ -1277,12 +1280,23 @@ void debug_passo() {
   // oponente, linha e rodas, CONTROLE_MS em CONTROLE_MS
   static uint32_t tCtl = 0;
   if (telemetria_controles() && t - tCtl >= CONTROLE_MS) { tCtl = t; linhaControle(); }
+  // modo controle remoto: entrou, o painel para (dados e calibrações em curso); saiu, os dados voltam
+  static bool pausadoAntes = false;
+  const bool pausado = painelPausado();
+  if (pausado != pausadoAntes) {
+    pausadoAntes = pausado;
+    if (pausado) {
+      if (tof_aprende_modo() != 0) { tof_fundo_cancela(); Log.println(F("! calibracao dos ToF cancelada: o controle remoto conectou")); }
+      if (estados_alinha_ativo()) estados_alinha(false, 0);
+      Log.println(F("# controle remoto conectado: dados do painel e calibracoes parados (os ToF seguem ligados para o radar do controle)"));
+    } else Log.println(F("# controle remoto saiu: os dados do painel voltam"));
+  }
   fundoPasso();
   alvoPasso();
   tofDiagPasso();
   if (modoVer    && t - tVer    >= 200) { tVer = t;    imprimeVer(); }
   if (modoId     && t - tId     >= 50)  { tId = t;     imprimeId(); }
   if (modoBorda  && t - tBorda  >= 200) { tBorda = t;  imprimeBorda(); }
-  if (modoStream && t - tStream >= STREAM_MS) { tStream = t; streamDados(); }
-  if (modoStream && oponente_bayes() && t - tMapa >= MAPA_MS) { tMapa = t; streamMapa(); }
+  if (modoStream && !pausado && t - tStream >= STREAM_MS) { tStream = t; streamDados(); }
+  if (modoStream && !pausado && oponente_bayes() && t - tMapa >= MAPA_MS) { tMapa = t; streamMapa(); }
 }

@@ -560,9 +560,11 @@ inline float tof_alvo_longe_mm(const CfgToF& s) {
 // sozinho depois de levantar na borda). Por isso o aperto que para exige bem mais tempo contínuo do que o que larga (era
 // 80 ms até 02/12). O robô nunca para sozinho: só o botão de início, o stop e o go o levam à ESPERA.
 #define START_PARA_SEGURA_MS 250
-// Com o controle remoto andando (mov, pwm ou a manobra de borda) e até START_APOS_MOV_MS depois, o botão não larga: os
-// motores ligados na ESPERA são a fonte do ruído. O terminal avisa quando um aperto é ignorado por isso.
-#define START_APOS_MOV_MS 400
+// Com o controle remoto andando (mov, pwm ou a manobra de borda) e até START_APOS_MOV_MS depois, o botão não larga (os
+// motores ligados na ESPERA são a fonte do ruído). 0 desde 02/12 (pedido do Felipe): o botão de início larga na hora, até
+// com o controle remoto andando, e a luta liga tudo (linha, os ToF todos e a estratégia), como em cima do dojô; o aperto
+// de 60 ms (START_SEGURA_MS) segura o ruído. Acima de 0, o aperto é ignorado nesse tempo, com aviso no terminal.
+#define START_APOS_MOV_MS 0
 // Aperto durante o boot (02/12: reiniciar a ESP e apertar logo em seguida não largava). O setup leva uns 2 s sem passar
 // pelo loop; o botão é amostrado desde o começo do setup (percepcao_botao_boot_inicia), e o aperto aceito ali vale como
 // start na primeira volta do loop. A contagem conta a partir do aperto, para o robô não largar atrasado, mas sempre com
