@@ -13,7 +13,9 @@ controle.html: controle remoto do robô de sumô pelo celular, deitado e em tela
 O robô entrega esta página em http://192.168.4.1/controle (src/painel_gz.h, gerado por ferramentas/gera_painel.py).
 Fala com o firmware pelos mesmos caminhos do painel: /cmd?c=... para os comandos (um de cada vez, pela mesma conexão
 mantida), /ping para medir o atraso e /stream?c=1, um fluxo leve só com o texto e a linha U (estado, escolha, oponente,
-linha e rodas, 5 vezes por segundo). Cada resposta do /cmd e do /ping traz a força do sinal do Wi-Fi.
+linha, rodas e a medida de cada ToF para o radar, 10 vezes por segundo). Cada resposta do /cmd e do /ping traz a força do
+sinal do Wi-Fi. O botão de alcance pede "wifi alcance 1": o robô sobe o rádio para 15 dBm e volta sozinho para 8,5 dBm
+quando o controle sai. O fluxo tem um vigia: sem nenhuma linha por 2,5 s, a página abre o fluxo de novo.
 Segurança: o movimento vai em pacotes "mov V W 300" a cada 100 ms, então o robô para sozinho 0,3 s depois do último pacote
 que chegou (sinal perdido, celular bloqueado, página fechada). Soltar o joystick, PARAR, trocar de aba ou o robô fora da
 ESPERA também param. A largada pede o botão segurado por 1 s.
@@ -58,7 +60,7 @@ button[aria-pressed=true]{border-color:var(--sinal);box-shadow:inset 0 0 0 1px v
 .barras i:nth-child(1){height:5px}.barras i:nth-child(2){height:8px}.barras i:nth-child(3){height:12px}.barras i:nth-child(4){height:16px}
 .barras[data-n="1"] i:nth-child(-n+1),.barras[data-n="2"] i:nth-child(-n+2),.barras[data-n="3"] i:nth-child(-n+3),.barras[data-n="4"] i:nth-child(-n+4){background:currentColor}
 .sinal[data-q=bom]{color:var(--bom)}.sinal[data-q=medio]{color:var(--medio)}.sinal[data-q=fraco],.sinal[data-q=sem]{color:var(--ruim)}
-.sinal span{color:var(--mudo);font-size:13px;min-width:15ch;text-align:right}
+.sinal>span{color:var(--mudo);font-size:13px;min-width:15ch;text-align:right}
 .icone{min-width:44px;padding:0;font-size:19px}
 
 /* aviso de sinal fraco ou sem resposta: aparece por cima do palco, logo abaixo da barra, sem empurrar nada */
@@ -99,10 +101,26 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.15fr) min
 .joyCx[data-bloq] .fora{display:flex}
 
 .radarCx{grid-area:radar;display:flex;flex-direction:column;justify-content:center;gap:8px;min-height:0}
-.radar{width:100%;max-height:100%;aspect-ratio:1;min-height:0}
+/* radar: o desenho é SVG (dojô, anéis, raios dos ToF, ecos e o oponente) e a varredura é um disco com gradiente cônico
+   girando por transform, que a placa de vídeo faz sozinha; nada é redesenhado a cada quadro */
+.radarBox{position:relative;width:100%;max-width:340px;aspect-ratio:1;margin:0 auto;flex:none}
+.radar{position:absolute;inset:0;width:100%;height:100%;display:block}
+.varre{position:absolute;inset:5.5%;border-radius:50%;pointer-events:none;
+  background:conic-gradient(from 0deg,rgba(245,194,17,0) 0deg,rgba(245,194,17,0) 290deg,rgba(245,194,17,.22) 357deg,rgba(245,194,17,.55) 360deg);
+  animation:varre 2.4s linear infinite;will-change:transform}
+@keyframes varre{to{transform:rotate(360deg)}}
+.radarBox[data-parado] .varre{animation-play-state:paused;opacity:.25}
+.radarBox[data-parado] .radar{opacity:.5}
+#op{transition:transform .1s linear}
+.eco{transition:transform .1s linear,opacity .25s}
+.vivo{font-size:12.5px;color:var(--mudo);text-align:center;min-height:1.3em;white-space:nowrap}
+.vivo[data-q=parado]{color:var(--ruim);font-weight:600}
+.alcance svg{width:22px;height:22px;display:block;margin:auto}
+.alcance[aria-pressed=true]{color:var(--sinal)}
+.alcance[aria-pressed=true] .onda{opacity:1}
+.alcance .onda{opacity:.35}
 .leitura{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;font-size:13px;color:var(--mudo)}
 .leitura b{color:var(--texto);font-weight:600;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.radar{max-width:340px;margin:0 auto}
 .vel{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--mudo);white-space:nowrap}
 .vel input{width:100%;accent-color:var(--sinal);height:28px}
 
@@ -144,18 +162,19 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.15fr) min
 @media (orientation:portrait){
   main{grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"radar radar" "joy joy" "acoes acoes"}
   .radarCx{flex-direction:row;align-items:center}
-  .radar{width:34vw;flex:none}
+  .radarBox{width:34vw;margin:0}
   .radarCx .lados{flex:1;display:grid;gap:8px}
   .joy,.setas{--d:min(78vw,40dvh)}
   .acoes{grid-template-rows:58px 58px 52px;grid-template-areas:"parar largar" "bordaE bordaD" "modo modo"}
   .escolha{display:none}
   .topo{justify-content:space-between}
-  .sinal span{min-width:0;font-size:12px}
-  .estado{min-width:0}
+  .sinal>span{min-width:0;font-size:12px}
+  #sinalMs{display:none}
+  .estado{min-width:0;white-space:nowrap}
   main{max-height:none}
 }
 @media (orientation:landscape) and (max-height:340px){ .topo{min-height:40px} .acoes{gap:6px} .parar{font-size:19px} }
-@media (prefers-reduced-motion:reduce){ .aviso,.recado{transition:none} }
+@media (prefers-reduced-motion:reduce){ .aviso,.recado,#op,.eco{transition:none} .varre{animation:none;opacity:.4} }
 </style>
 </head>
 <body>
@@ -163,8 +182,14 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.15fr) min
   <span class="estado" id="estado">conectando</span>
   <span class="escolha" id="escolha">-</span>
   <span class="sinal" id="sinal" data-q="sem" title="força do sinal do Wi-Fi e atraso dos comandos">
-    <span id="sinalTx">sem resposta</span><i class="barras" id="barras" data-n="0"><i></i><i></i><i></i><i></i></i>
+    <span id="sinalTx"><span id="sinalDbm">sem resposta</span><span id="sinalMs"></span></span><i class="barras" id="barras" data-n="0"><i></i><i></i><i></i><i></i></i>
   </span>
+  <button class="icone alcance" id="btAlcance" aria-pressed="false" aria-label="Alcance maior do Wi-Fi" title="Alcance maior do Wi-Fi (15 dBm, só para o controle)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+      <path d="M12 12v9M9 21h6"/><circle cx="12" cy="10" r="1.6" fill="currentColor" stroke="none"/>
+      <path class="onda" d="M8.5 6.5a5 5 0 0 0 0 7M15.5 6.5a5 5 0 0 1 0 7"/><path class="onda" d="M5.5 3.5a9 9 0 0 0 0 13M18.5 3.5a9 9 0 0 1 0 13"/>
+    </svg>
+  </button>
   <button class="icone" id="btTela" aria-label="Tela cheia" title="Tela cheia">⛶</button>
   <button class="icone" id="btAjustes" aria-label="Ajustes do controle" title="Ajustes do controle">⚙</button>
 </header>
@@ -186,18 +211,29 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.15fr) min
   </section>
 
   <section class="radarCx" aria-label="O que o robô vê">
-    <svg class="radar" id="radar" viewBox="-110 -110 220 220" role="img" aria-label="Oponente e linha branca em volta do robô">
+    <div class="radarBox" id="radarBox">
+    <svg class="radar" id="radar" viewBox="-110 -110 220 220" role="img" aria-label="Radar: oponente, medida de cada sensor e linha branca em volta do robô">
       <circle r="104" fill="#141516" stroke="#f3f3ee" stroke-width="4"/>
-      <circle r="52" fill="none" stroke="#2c2f33" stroke-width="1"/>
+      <g fill="none" stroke="#2c2f33" stroke-width="1">
+        <circle r="46.5"/><circle r="63"/><circle r="79.5"/><circle r="96" stroke-dasharray="2 3"/>
+      </g>
+      <g fill="#5d636a" font-size="7" font-family="system-ui,sans-serif">
+        <text x="34.9" y="30.9">20 cm</text><text x="46.5" y="42.5">40</text><text x="58.2" y="54.2">60</text><text x="69.9" y="65.9">80</text>
+      </g>
+      <g id="raios" stroke-width="1.2" stroke-linecap="round"></g>
       <g id="bordas">
         <rect x="-30" y="-36" width="16" height="7" rx="2" fill="#3d4248"/><rect x="14" y="-36" width="16" height="7" rx="2" fill="#3d4248"/>
         <rect x="-30" y="29" width="16" height="7" rx="2" fill="#3d4248"/><rect x="14" y="29" width="16" height="7" rx="2" fill="#3d4248"/>
       </g>
       <rect x="-22" y="-26" width="44" height="52" rx="6" fill="#2f3338" stroke="#6b7178" stroke-width="2"/>
       <path d="M0 -20 L8 -8 L-8 -8 Z" fill="#f5c211"/>
+      <g id="ecos"></g>
       <g id="op" visibility="hidden"><circle r="11" fill="#f3f3ee"/><circle r="11" fill="none" stroke="#141516" stroke-width="3"/></g>
     </svg>
+    <div class="varre" aria-hidden="true"></div>
+    </div>
     <div class="lados">
+      <div class="vivo" id="vivoTx" data-q="parado">esperando o robô</div>
       <div class="leitura">
         <span>oponente</span><b id="opTx">não visto</b>
         <span>linha branca</span><b id="bordaTx">longe</b>
@@ -268,7 +304,7 @@ const toque = () => { if (AJ.vibra && navigator.vibrate) try { navigator.vibrate
 
 // ---- robô: o que a linha U diz ----
 const R = {ok: false, est: -1, estr: 0, esc: 0, rast: 0, painel: -1, teste: 0, visto: 0, ang: 0, dist: -1, borda: 0, v: 0, w: 0,
-           vias: 0, f1: 1, tU: 0, radio: true};
+           vias: 0, f1: 1, alc: 0, sens: [], tU: 0, tLinha: 0, radio: true, chegadas: []};
 const emEspera = () => R.ok && R.est === 0 && performance.now() - R.tU < 2000;
 
 // ---- link: atraso, sinal e última resposta ----
@@ -280,7 +316,8 @@ function mede(ms, txt) {
   if (m && +m[1] < 0) L.rssi = +m[1];
 }
 async function pede(caminho) {
-  const ac = new AbortController(), to = setTimeout(() => ac.abort(), 1500), t1 = performance.now();
+  // 0,8 s sem resposta: o pedido cai e o próximo sai numa conexão nova (uma conexão presa não segura o controle)
+  const ac = new AbortController(), to = setTimeout(() => ac.abort(), 800), t1 = performance.now();
   L.tReq = t1;
   try {
     const r = await fetch(BASE + caminho, {cache: "no-store", signal: ac.signal, mode: MESMA ? "same-origin" : "no-cors"});
@@ -479,19 +516,32 @@ function recado(t, tipo) {
 }
 
 // ---- fluxo leve do robô (/stream?c=1) ----
-let es = null;
+let es = null, tConecta = 0;
 function conecta() {
   try { es && es.close(); } catch (e) {}
+  tConecta = performance.now();
   es = new EventSource(BASE + "/stream?c=1");
-  es.onmessage = (ev) => linha(ev.data);
+  es.onmessage = (ev) => { R.tLinha = performance.now(); linha(ev.data); };
 }
+let alcPedido = null;
 function linha(l) {
   if (l.startsWith("U,")) {
     const n = l.slice(2).split(",").map(Number);
     if (n.length < 13) return;
     [R.est, R.estr, R.esc, R.rast, R.painel, R.teste, R.visto, R.ang, R.dist, R.borda, R.v, R.w] = n;
     if (n.length >= 15) { R.vias = n[13]; R.f1 = n[14]; }
-    R.ok = true; R.tU = performance.now(); R.radio = true;
+    if (n.length >= 17) {
+      const a = n[15] ? 1 : 0;
+      if (R.ok && R.alc && !a && alcPedido !== false) recado("Alcance do Wi-Fi de volta ao normal (8,5 dBm).");
+      R.alc = a; if (alcPedido === !!a) alcPedido = null;
+      const ns = n[16], s = [];
+      for (let i = 0; i < ns && 18 + 2 * i < n.length; i++) s.push([n[17 + 2 * i], n[18 + 2 * i]]);
+      R.sens = s;
+    }
+    const agora = performance.now();
+    R.ok = true; R.tU = agora; R.radio = true;
+    R.chegadas.push(agora); while (R.chegadas.length && agora - R.chegadas[0] > 1000) R.chegadas.shift();
+    pedeRadar();
     return;
   }
   if (l.startsWith("# WiFi desligado")) { R.radio = false; return; }
@@ -499,6 +549,65 @@ function linha(l) {
   else if (/^# (largada|luta:|botao de inicio|manobra de borda|chave DIP mexida)/.test(l)) recado(l.slice(2));
 }
 conecta();
+// voltou para a página (outro app, tela bloqueada): sem linha há 1 s, o fluxo abre de novo na hora
+document.addEventListener("visibilitychange", () => { if (!document.hidden && performance.now() - Math.max(R.tLinha, tConecta) > 1000) conecta(); });
+
+// ---- radar: desenhado a cada linha U (10 por segundo), num quadro de animação; só muda o que mudou ----
+const NS = "http://www.w3.org/2000/svg";
+let radarPedido = false, chaveRaios = "";
+const raios = [], ecos = [];
+function pedeRadar() { if (!radarPedido) { radarPedido = true; requestAnimationFrame(desenhaRadar); } }
+const polar = (ang, r) => [-Math.sin(ang * Math.PI / 180) * r, -Math.cos(ang * Math.PI / 180) * r];
+const raioDe = (mm) => 30 + Math.min(Math.max(mm, 0), 800) / 800 * 66;   // 0 a 80 cm entre o robô e o anel de 80
+function montaRaios() {
+  const chave = R.sens.map((s) => s[0]).join(",");
+  if (chave === chaveRaios) return;
+  chaveRaios = chave;
+  $("raios").textContent = ""; $("ecos").textContent = ""; raios.length = 0; ecos.length = 0;
+  R.sens.forEach(([ang]) => {
+    const [x1, y1] = polar(ang, 30), [x2, y2] = polar(ang, 96);
+    const l = document.createElementNS(NS, "line");
+    l.setAttribute("x1", x1.toFixed(1)); l.setAttribute("y1", y1.toFixed(1)); l.setAttribute("x2", x2.toFixed(1)); l.setAttribute("y2", y2.toFixed(1));
+    $("raios").appendChild(l); raios.push(l);
+    const c = document.createElementNS(NS, "circle");
+    c.setAttribute("r", "4"); c.setAttribute("class", "eco"); c.setAttribute("fill", "#f5c211"); c.style.opacity = "0";
+    $("ecos").appendChild(c); ecos.push(c);
+  });
+}
+const ultimoR = {};
+function desenhaRadar() {
+  radarPedido = false;
+  montaRaios();
+  R.sens.forEach(([ang, mm], i) => {
+    const estado = mm === -3 ? "fora" : mm >= 0 ? "ve" : "nada", chave = estado + (mm >= 0 ? Math.round(raioDe(mm) * 2) : "");
+    if (ultimoR[i] === chave) return;
+    ultimoR[i] = chave;
+    raios[i].setAttribute("stroke", estado === "fora" ? "#8a2a24" : estado === "ve" ? "#6b5a1c" : "#33373c");
+    if (estado === "fora") raios[i].setAttribute("stroke-dasharray", "3 3"); else raios[i].removeAttribute("stroke-dasharray");
+    if (estado === "ve") {
+      const [x, y] = polar(ang, raioDe(mm));
+      ecos[i].style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; ecos[i].style.opacity = "1";
+    } else ecos[i].style.opacity = "0";
+  });
+  // oponente do rastreador (a fusão dos sensores): o disco branco
+  if (R.visto && R.dist >= 0) {
+    const [x, y] = polar(R.ang, raioDe(R.dist));
+    poe("op", "visibility", "visible"); $("op").style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+    poe("opTx", "text", `${(R.dist / 10).toFixed(0)} cm, ${R.ang > 0 ? R.ang + "° à esq." : R.ang < 0 ? -R.ang + "° à dir." : "na frente"}`);
+  } else { poe("op", "visibility", "hidden"); poe("opTx", "text", "não visto"); }
+  const bs = $("bordas").children, mb = R.borda;
+  if (ultimo.mb !== mb) { ultimo.mb = mb; for (let i = 0; i < bs.length; i++) bs[i].setAttribute("fill", (mb >> i) & 1 ? "#f3f3ee" : "#3d4248"); }
+  poe("bordaTx", "text", R.borda ? "vista" : "longe");
+}
+
+// ---- alcance maior do Wi-Fi, só para o controle (o robô volta ao normal sozinho quando o controle sai) ----
+$("btAlcance").onclick = () => {
+  if (!R.ok || !R.radio || performance.now() - R.tU > 2000) { recado("O alcance só muda com o robô conectado e o rádio ligado.", "aviso"); return; }
+  const quer = !R.alc;
+  alcPedido = quer; toque(); manda(`wifi alcance ${quer ? 1 : 0}`);
+  recado(quer ? "Alcance maior: o rádio do robô sobe para 15 dBm, só enquanto o controle estiver conectado."
+              : "Alcance normal: o rádio do robô volta para 8,5 dBm.");
+};
 
 // ---- tela: 8 vezes por segundo, só o que mudou ----
 const ultimo = {};
@@ -521,7 +630,9 @@ function tela() {
     qual = (s && s < -78) || L.rtt > 350 ? "fraco" : (s && s < -70) || L.rtt > 180 ? "medio" : "bom";
   }
   poe("sinal", "data-q", qual); poe("barras", "data-n", String(barras));
-  poe("sinalTx", "text", idade < 1500 ? `${L.rssi ? L.rssi + " dBm, " : ""}${Math.round(L.rtt)} ms` : "sem resposta");
+  const temDbm = idade < 1500 && L.rssi;
+  poe("sinalDbm", "text", idade < 1500 ? (temDbm ? `${L.rssi} dBm` : `${Math.round(L.rtt)} ms`) : "sem resposta");
+  poe("sinalMs", "text", temDbm ? `, ${Math.round(L.rtt)} ms` : "");
   const av = !R.radio ? "radio" : idade >= 1500 && L.ult ? "sem" : qual === "fraco" ? "fraco" : "";
   if (av) {
     poe("aviso", "data-v", av);
@@ -538,15 +649,23 @@ function tela() {
   $("mEsc").setAttribute("aria-pressed", String(vivo && !!R.esc));
   $("mChave").disabled = R.painel < 0;
   if (!pode && mov) anda(0, 0);
-  // radar: oponente (até 80 cm no círculo) e sensores de linha no branco
-  if (vivo && R.visto && R.dist >= 0) {
-    const rr = 30 + Math.min(R.dist, 800) / 800 * 66, a = R.ang * Math.PI / 180;
-    poe("op", "visibility", "visible"); poe("op", "transform", `translate(${(-Math.sin(a) * rr).toFixed(1)} ${(-Math.cos(a) * rr).toFixed(1)})`);
-    poe("opTx", "text", `${(R.dist / 10).toFixed(0)} cm, ${R.ang > 0 ? R.ang + "° à esquerda" : R.ang < 0 ? -R.ang + "° à direita" : "na frente"}`);
-  } else { poe("op", "visibility", "hidden"); poe("opTx", "text", "não visto"); }
-  const bs = $("bordas").children, mb = vivo ? R.borda : 0;
-  if (ultimo.mb !== mb) { ultimo.mb = mb; for (let i = 0; i < bs.length; i++) bs[i].setAttribute("fill", (mb >> i) & 1 ? "#f3f3ee" : "#3d4248"); }
-  poe("bordaTx", "text", vivo && R.borda ? "vista" : "longe");
+  // radar ao vivo: leituras por segundo; parado há mais de 0,6 s, o radar escurece e diz há quanto tempo, para uma tela
+  // congelada nunca parecer ao vivo
+  const idadeU = R.ok ? agora - R.tU : 1e9;
+  if (R.ok && idadeU < 600) {
+    tira("radarBox", "data-parado"); poe("vivoTx", "data-q", "vivo");
+    poe("vivoTx", "text", `ao vivo, ${R.chegadas.length} leituras por segundo`);
+  } else {
+    poe("radarBox", "data-parado", ""); poe("vivoTx", "data-q", "parado");
+    poe("vivoTx", "text", !R.ok ? "esperando o robô" : !R.radio ? "rádio desligado na luta"
+                          : `sem leitura há ${(idadeU / 1000).toFixed(1).replace(".", ",")} s`);
+    if (!vivo) { poe("op", "visibility", "hidden"); poe("opTx", "text", "não visto"); }
+  }
+  // alcance maior: o estado vem do robô (linha U)
+  poe("btAlcance", "aria-pressed", String(vivo && !!R.alc));
+  $("btAlcance").disabled = !(vivo && R.radio);
+  // vigia do fluxo: nenhuma linha por 2,5 s (conexão presa, robô reiniciado, rádio de volta) abre o fluxo de novo
+  if (agora - Math.max(R.tLinha, tConecta) > 2500) conecta();
 }
 setInterval(tela, 125);
 tela();

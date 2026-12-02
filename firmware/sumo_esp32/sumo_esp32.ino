@@ -27,6 +27,11 @@
 void setup() {
   motores_init();          // os motores são configurados primeiro para o robô nascer parado
   cinematica_init();       // modelo das rodas zerado, com o robô freado (cinematica.cpp)
+  // reinício no meio da luta por uma falha (queda de tensão, cão de guarda, erro): a luta continua, sem rádio (estados.cpp).
+  // A decisão só lê a memória da RTC, o motivo do reinício e a marca de luta da NVS, e vem antes de tudo para o botão:
+  const bool retoma = estados_reinicio_em_luta();
+  // fora da retomada, o botão de início é amostrado desde já: um aperto durante o resto do setup (uns 2 s) vale como start
+  if (!retoma) percepcao_botao_boot_inicia();
   Serial.setTxBufferSize(4096);   // buffer de 4 KB na serial: um print grande não segura o loop
   Serial.begin(SERIAL_BAUD);
   delay(300);
@@ -36,20 +41,21 @@ void setup() {
   // para o Partition Scheme escolhido) e o robô continua com o firmware antigo
   Log.printf("# firmware compilado em %s %s | USAR_WIFI %d | USAR_MOTORES %d | modo autonomo %s\n", __DATE__, __TIME__,
              (int)USAR_WIFI, (int)USAR_MOTORES, ajustes().autonomo ? "LIGADO" : "desligado");
-  // reinício por falha no meio da luta (queda de tensão, cão de guarda, erro): a luta continua, sem rádio (estados.cpp)
-  const bool retoma = estados_reinicio_em_luta();
   // motivo do reinício: queda de tensão (brownout) indica bateria da lógica fraca ou regulador no limite
   if (esp_reset_reason() == ESP_RST_BROWNOUT)
     Log.println(F("! o ESP32 reiniciou por QUEDA DE TENSAO (brownout): bateria da logica fraca ou regulador no limite; meca e recarregue"));
   else Log.printf("# motivo do reinicio: %s (%d)\n", estados_motivo_reinicio(), (int)esp_reset_reason());
+  if (estados_aviso_boot()) Log.println(estados_aviso_boot());
   // ordem de antes (Wi-Fi e depois a percepção), a que funcionava no robô; o boot mostra se o rastreador ficou pronto
   // com USAR_WIFI 1 a rede (SUMO-ROBO) e o servidor do painel começam aqui; com 0 só avisa. Na luta retomada o rádio
   // fica desligado e volta quando o robô voltar para a ESPERA, como depois de qualquer luta.
-  if (retoma) telemetria_radio_volta_na_espera();
-  else        telemetria_init();
+  // com o botão já apertado no boot, a luta vai começar: o rádio nem liga e volta 1 s depois da luta, como sempre
+  if (retoma || percepcao_start_no_boot()) telemetria_radio_volta_na_espera();
+  else                                     telemetria_init();
   percepcao_init();        // inicialização do I2C, dos ToF, da borda e do botão (percepcao.cpp)
   estados_init();          // máquina de estados começa em ESPERA (estados.cpp)
   debug_init();            // a lista de comandos aparece no terminal (debug.cpp)
+  percepcao_botao_boot_fim();   // daqui em diante o loop lê o botão (um aperto do boot sai como start na primeira volta)
 #ifdef ARDUINO_ARCH_ESP32
   Log.printf("# memoria livre depois do boot: %u bytes (maior bloco %u)\n", (unsigned)ESP.getFreeHeap(),
              (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));

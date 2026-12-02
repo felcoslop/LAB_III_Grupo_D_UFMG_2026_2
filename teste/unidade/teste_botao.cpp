@@ -99,6 +99,36 @@ int main() {
     l.roda(100, true);
     confere(l.starts == 1, "aperto de 100 ms: conta", l.starts);
   }
+  // 6b. aperto durante o boot (02/12: reiniciar a ESP e apertar logo em seguida não largava). O setup amostra o mesmo filtro
+  // a cada 2 ms (BotaoBoot); o aperto aceito ali é entregue uma vez ao loop, que segue com o mesmo filtro.
+  {
+    FiltroBotao f; BotaoBoot b; b.f = &f; uint32_t t = 0, tAp = 0;
+    auto boot = [&](uint32_t ms, bool ap) { for (uint32_t i = 0; i < ms; i += 2) { b.amostra(ap, t, SEGURA); t += 2; } };
+    boot(300, false); boot(120, true);                           // solto e depois um aperto de 120 ms, ainda no setup
+    confere(b.guardado, "aperto de 120 ms durante o setup: guardado", t);
+    boot(400, true); boot(200, false);                           // continua segurando e solta: nada a mais
+    confere(b.entrega(tAp) && tAp >= 300 && tAp <= 300 + SEGURA + 4, "o loop recebe o aperto do boot, com o momento dele", tAp);
+    confere(!b.entrega(tAp), "a entrega acontece uma vez só", 0);
+    int s = 0;
+    for (uint32_t i = 0; i < 300; i++) { if (f.atualiza(false, t, SEGURA)) s++; t++; }
+    for (uint32_t i = 0; i < 150; i++) { if (f.atualiza(true, t, SEGURA)) s++; t++; }
+    confere(s == 1, "depois do boot o loop segue com o mesmo filtro: o próximo aperto vale", s);
+  }
+  {
+    FiltroBotao f; BotaoBoot b; b.f = &f; uint32_t t = 0, tAp = 0;
+    auto boot = [&](uint32_t ms, bool ap) { for (uint32_t i = 0; i < ms; i += 2) { b.amostra(ap, t, SEGURA); t += 2; } };
+    boot(800, true);                                             // apertado desde antes de ligar (ou pino preso)
+    confere(!b.guardado, "botao apertado desde o primeiro instante do boot: nao larga", 0);
+    boot(200, false); boot(100, true);                           // solta e aperta de novo, ainda no setup
+    confere(b.entrega(tAp), "solto e apertado de novo durante o setup: vale", tAp);
+  }
+  {
+    FiltroBotao f; BotaoBoot b; b.f = &f; uint32_t t = 0;
+    for (uint32_t i = 0; i < 400; i += 2) { b.amostra(false, t, SEGURA); t += 2; }
+    for (uint32_t i = 0; i < 40; i += 2) { b.amostra(true, t, SEGURA); t += 2; }    // toque de 40 ms (ruído)
+    for (uint32_t i = 0; i < 400; i += 2) { b.amostra(false, t, SEGURA); t += 2; }
+    confere(!b.guardado, "toque de 40 ms durante o setup: nao conta", 0);
+  }
   // 7. pinagem: um uso por GPIO, cada um num pino que serve
   {
     int uso[40] = {0};

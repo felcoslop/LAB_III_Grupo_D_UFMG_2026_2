@@ -25,6 +25,7 @@ Firmware e painel de telemetria do robô sumô autônomo da classe de 1 kg do **
 | v2.6.0 | 24/11/2026 | chave toda para baixo (0000) e toda para cima (1111) com o perfil do oponente escuro |
 | v2.7.0 | 30/11/2026 | modo de batalha também pelo painel (cartão **Modo de batalha**) e `INVERTE_ESQ 0` no chassi novo |
 | v2.8.0 | 02/12/2026 | depois da competição: botão de início mais firme, luta retomada depois de um reinício, controle remoto para celular, rastreio sem vaivém, zigue-zague com pernas de 32 cm e painel estável no celular |
+| v2.8.1 | 02/12/2026 | empurrão de ré até a borda depois de encostar, botão de início valendo durante o boot, aviso de luta interrompida por falta de energia na lógica, radar ao vivo e alcance maior no controle remoto |
 
 Para voltar a uma versão anterior, basta gravar o firmware do branch dela (`estavel/v2.3.0` ou `estavel/v2.2.0`). Depois de gravar, faça a medida do giro (`mov 0 360 1000` e `giro real GRAUS`) e o `tofcal vazio`; as duas ficam gravadas no robô e não se perdem nas gravações seguintes.
 
@@ -34,6 +35,8 @@ Para voltar a uma versão anterior, basta gravar o firmware do branch dela (`est
 - **Chave com 0000 e 1111** (desde 24/11). Toda para baixo (0000) liga o Rush com o perfil de robô preto e o ataque de sempre, e toda para cima (1111), o Rush com o perfil de robô preto e o rastreio ([tabela completa da chave](#estratégias-e-chave-dip)).
 - **Modo de batalha pelo painel** (desde 30/11). Além da chave DIP, que continua sendo o jeito padrão, o cartão **Modo de batalha** escolhe as mesmas quatro vias pelo painel. Desde 02/12 a escolha vale só até alguém mexer na chave ou o robô desligar, e a calibração dos fios pede a confirmação de cada passo ([Modo de batalha pelo painel](#modo-de-batalha-pelo-painel)).
 - **Depois da competição de 01/12** (desde 02/12). O botão de início pede 60 ms de aperto para largar e 250 ms para parar, e não larga com o controle remoto andando: o ruído dos motores no fio do botão dava largadas e paradas falsas, que desligavam o rádio. Se o ESP32 reiniciar no meio da luta por queda de tensão ou travamento, a luta continua sozinha, sem contagem ([O robô nunca para sozinho](#o-robô-nunca-para-sozinho)). O rastreio não faz mais o vaivém das rodas ([Rastreio na DIP 4](#rastreio-na-dip-4)), e o zigue-zague do Fan out tem pernas de 32 cm. A via 1 da chave também vale no GPIO 33, que não pesa no boot.
+- **Radar e alcance do controle remoto** (desde 02/12, v2.8.1). A página `/controle` ganhou um radar ao vivo, com a medida de cada ToF 10 vezes por segundo, um vigia que reabre a conexão parada e o botão de alcance maior do Wi-Fi, que volta ao normal sozinho quando o controle sai ([Controle remoto pelo celular](#controle-remoto-pelo-celular)).
+- **Empurrão de ré, botão no boot e falta de energia** (desde 02/12, v2.8.1). Depois de encostar de ré no oponente, o robô segue empurrando de ré com tudo até a borda, como no ataque de frente, em vez de dar uma batidinha e sair girando. O botão de início apertado logo depois de ligar ou reiniciar o ESP32, ainda no boot, vale como start, e a contagem conta a partir do aperto. Se o ESP32 desligar com a luta em andamento, o boot seguinte avisa no terminal e no painel ([O robô nunca para sozinho](#o-robô-nunca-para-sozinho)).
 - **Controle remoto para celular** (desde 02/12). Em `http://192.168.4.1/controle`, com joystick, setas e pulsos, manobra de borda, modo de batalha, largada segurada e aviso de sinal fraco, deitado e em tela cheia ([Controle remoto pelo celular](#controle-remoto-pelo-celular)).
 - **O robô nunca para sozinho** (desde 17/11). Só o botão de início, o `stop` e o `go` o levam à ESPERA ([O robô nunca para sozinho](#o-robô-nunca-para-sozinho)).
 
@@ -106,6 +109,8 @@ A pinagem completa e a ligação fio a fio estão em [Hardware](#hardware).
 
 Para desligar: botão de início, `stop` ou o botão PARAR do painel, depois desligue a chave dos motores e a chave do módulo da lógica. A luta e a contagem ficam só na memória do ESP32: desligar o módulo no meio da luta zera tudo, e na ligada seguinte o robô fica em ESPERA até o próximo aperto (com o modo autônomo ligado, ele larga sozinho). Desligar só a chave dos motores, ou desconectar a bateria deles, não para a luta, porque o firmware não mede a tensão dela: o ESP32 continua lutando e o robô sai andando quando a bateria volta. O robô deve ser parado antes, com o botão ou o `stop`. O cabo USB do computador no ESP32 deve ser evitado com o módulo da lógica ligado, porque as duas fontes de 5 V ficam na mesma placa: para usar a USB, desligue a chave do módulo, ou use o Wi-Fi. A célula da lógica carrega pela micro-USB do próprio módulo.
 
+A ordem de ligar (motores antes ou depois da lógica) não muda nada no firmware, e o botão de início vale logo depois de ligar ou reiniciar o ESP32, até durante os 2 s do boot. Com os motores ligados antes, deixe o robô sem ninguém na frente: nos primeiros décimos de segundo do boot, antes de o firmware rodar, o ESP32 deixa os pinos dos motores soltos, e o que o driver faz nesse tempo depende dele.
+
 ### Primeira vez com o robô montado
 
 1. No painel, cartão **Opções do robô**: **Sensores de linha da frente** em **"Como no CAD"**, **Sensores de oponente** conforme os ToF montados (5 com as laterais, 5 com o par de trás ou os 7; o robô reinicia) ([Opções do robô](#opções-do-robô)).
@@ -156,7 +161,7 @@ Os interruptores são quatro: a chave DIP, a chave ON/OFF do módulo 18650 Batte
 | Borda BTE / BTD (trás) | 39 (VN) / 36 (VP) | ADC1, pinos só de entrada |
 | Ponte H IN1 / IN2 | 25 / 26 | motor esquerdo, com o PWM de 1 kHz no próprio IN |
 | Ponte H IN3 / IN4 | 27 / 13 | motor direito |
-| Botão de start | 2 | pull-down interno, botão ligado ao 3,3 V (o LED azul do DevKit acende com ele apertado); vale depois de 20 ms seguidos na ESPERA (80 ms para parar na contagem e na luta) e depois de visto solto desde o boot |
+| Botão de start | 2 | pull-down interno, botão ligado ao 3,3 V (o LED azul do DevKit acende com ele apertado); vale depois de 60 ms seguidos na ESPERA (250 ms para parar na contagem e na luta), depois de visto solto desde o boot, e também durante o boot |
 | Chave DIP 1 a 4 | 12 / 14 / 32 / 15 | cada via liga o pino no 3V3 |
 
 A pinagem segue o documento de ligação da placa (Lab3-Liga). Todos os sensores ficam no 3V3 do ESP32. As placas clone do VL53L0X puxam SDA e SCL para 2,8 V, nível que o ESP32 entende como 1, e o firmware nunca põe nível alto no XSHUT: para desligar um sensor o pino vira saída em LOW e, para ligar, entrada com o pull-up interno. Os sensores de borda precisam do fio na saída A0 dos módulos; o D0 só entrega 0 ou 3,3 V e não separa arranhão de linha.
@@ -165,23 +170,23 @@ A DIP 1, no GPIO 12, precisa estar desligada na hora de ligar o ESP32: nível al
 
 ### Posição dos sensores
 
-A origem do referencial fica no meio do eixo das rodas, no chão, com x para a frente e y para a esquerda, em milímetros. As posições do `config.h` saem do STEP de 20/10 do projeto mecânico (contas em [`cad/README.md`](cad/README.md)): x e y são o centro da janela de 6 x 3 mm do suporte de PLA (SS_*), atrás da qual fica a lente. Todos os suportes são verticais, então os feixes são horizontais.
+A origem do referencial fica no meio do eixo das rodas, no chão, com x para a frente e y para a esquerda, em milímetros. As posições do `config.h` saem do chassi final LAB3-B, impresso numa peça só (base, rampa, laterais e os sete suportes; contas em [`cad/README.md`](cad/README.md)): x e y são o centro da janela de 6 x 3 mm do suporte de PLA (SS_*), atrás da qual fica a lente. Todos os suportes são verticais, então os feixes são horizontais.
 
 | Sensor | XSHUT | Endereço | x | y | Ângulo | Lente (altura) | Módulo |
 |---|---|---|---|---|---|---|---|
-| LE | 17 | 0x30 | 54 | 72 | 90° | 18,7 mm | deitado |
-| FE | 23 | 0x31 | 77 | 33 | 20° | 18,7 mm | deitado |
-| FC | 19 | 0x32 | 85 | 0 | 0° | 18,7 mm | deitado |
-| FD | 18 | 0x33 | 77 | -33 | -20° | 18,7 mm | deitado |
-| LD | 5 | 0x34 | 54 | -72 | -90° | 18,7 mm | deitado |
+| LE | 17 | 0x30 | 54 | 72 | 90° | 20,7 mm | deitado |
+| FE | 23 | 0x31 | 83 | 33 | 20° | 20,7 mm | deitado |
+| FC | 19 | 0x32 | 90 | 0 | 0° | 20,7 mm | deitado |
+| FD | 18 | 0x33 | 83 | -33 | -20° | 20,7 mm | deitado |
+| LD | 5 | 0x34 | 54 | -72 | -90° | 20,7 mm | deitado |
 | TE (7 sensores ou 5t) | 16 | 0x35 | -27 | 12 | 160° | 25 mm | de pé |
 | TD (7 sensores ou 5t) | 4 | 0x36 | -27 | -12 | -160° | 25 mm | de pé |
 
-No chassi LAB3-B (16/11/2026), os suportes do FC, do FE e do FD ficam mais à frente (FC em x = 90,3 mm, FE e FD em x = 82,8 mm, de 5,3 a 5,8 mm a mais) e as lentes dos cinco sensores deitados ficam a 20,7 mm do chão. O `config.h` continua com a tabela acima, a do firmware testado no dojô; a comparação sensor por sensor e as trocas para seguir o LAB3-B estão no [`cad/README.md`](cad/README.md#posição-dos-sensores-no-chassi-lab3-b-e-no-configh).
+Até 02/12/2026 o `config.h` seguia o STEP de 20/10, com o FC em x = 85 mm, o FE e o FD em x = 77 mm e as lentes deitadas a 18,7 mm do chão; no chassi LAB3-B impresso, os suportes do FC, do FE e do FD ficam de 5 a 6 mm mais à frente e as lentes 2 mm mais altas, e a tabela passou a ser a do LAB3-B. Nenhum limite da lógica depende dessa diferença: com o oponente encostado na ponta da rampa, o FC lê uns 28 mm, dentro do contato (`CONTATO_MM`, 60 mm), e a altura das lentes só entra no desenho do painel, porque as placas são verticais e o firmware trata os feixes como horizontais. A comparação sensor por sensor está no [`cad/README.md`](cad/README.md#posição-dos-sensores-no-chassi-lab3-b-e-no-configh).
 
 ![Chassi LAB3-B visto de cima, com as cotas a partir do eixo das rodas e a posição da janela de cada sensor](doc/img/cad_topo.png)
 
-Os quatro TCRT5000 ficam com a face do par infravermelho a 3 mm do chão: BFE e BFD em (71, ±62) e BTE e BTD em (-24, ±71). O corpo vai de 31 mm atrás do eixo até a ponta da rampa, 118 mm à frente, com 149 mm de largura e 55 mm de altura no `config.h` (56,5 mm no chassi LAB3-B, na quina de cima da rampa). O painel recebe tudo isso no cabeçalho e desenha cada sensor no lugar, na altura e com o módulo como no robô. A tabela da bancada do `config.h` (`GEOMETRIA_BANCADA 1`) só alimenta os PDFs de `doc/pdf/`, que são da bancada com protoboard.
+Os quatro TCRT5000 ficam com a face do par infravermelho a 3 mm do chão: BFE e BFD em (71, ±62) e BTE e BTD em (-24, ±71). O corpo vai de 31 mm atrás do eixo até a ponta da rampa, 118 mm à frente, com 149 mm de largura e 56,5 mm de altura, na quina de cima da rampa. O painel recebe tudo isso no cabeçalho e desenha cada sensor no lugar, na altura e com o módulo como no robô. A tabela da bancada do `config.h` (`GEOMETRIA_BANCADA 1`) só alimenta os PDFs de `doc/pdf/`, que são da bancada com protoboard.
 
 ### 5, 5t ou 7 sensores
 
@@ -209,7 +214,7 @@ Não há protoboard. Embaixo ficam a ponte H, os motorredutores, os TCRT5000 e o
 | Motores, bateria 3S, BMS, chave dos motores e alimentação da ponte H | fio 22 AWG soldado | bornes da ponte H e terminais soldados; o P+ do BMS passa pela chave dos motores |
 | Módulo 18650 Battery Shield V3 da lógica | cabo USB-A para USB-C | saída USB-A do módulo e entrada USB-C da extensora |
 
-O botão vai no V, e não no G, porque o LED azul do DevKit, ligado ao GND no GPIO 2, puxa o pino para baixo: com o pull-up interno a leitura ficaria no limite entre 0 e 1. Os GPIO 34 a 39 não têm resistor interno, então o botão neles precisaria de um resistor de 10 kΩ. O firmware só aceita o aperto depois de 20 ms seguidos (`START_SEGURA_MS`), o que segura o ruído dos fios dos motores, e só depois de ver o botão solto desde o boot; com o pino preso em nível de apertado, o terminal avisa uns 2 s depois do boot.
+O botão vai no V, e não no G, porque o LED azul do DevKit, ligado ao GND no GPIO 2, puxa o pino para baixo: com o pull-up interno a leitura ficaria no limite entre 0 e 1. Os GPIO 34 a 39 não têm resistor interno, então o botão neles precisaria de um resistor de 10 kΩ. O firmware só aceita o aperto depois de 60 ms seguidos (`START_SEGURA_MS`), o que segura o ruído dos fios dos motores, e só depois de ver o botão solto desde o boot; com o pino preso em nível de apertado, o terminal avisa uns 2 s depois do boot. O boot leva uns 2 s (rádio, sete ToF e os textos do terminal) sem passar pelo loop, e desde 02/12 o botão é amostrado desde o começo do setup, a cada 2 ms, com o mesmo filtro: um aperto nesse tempo vale como start na primeira volta do loop, e a contagem conta a partir dele (com pelo menos 2,5 s pela frente, `START_BOOT_RECUA_MAX_MS`). Com o aperto antes do Wi-Fi subir, o rádio nem liga e volta 1 s depois da luta.
 
 O esquema do Fritzing da entrega de 11/10 (`SUMO_Esquemático` e `SUMO_bb`, em `doc/entregas/05_projeto_eletrico/entregue/`) difere do firmware em cinco pontos, e vale o firmware: os sensores de borda saem do D0 nos GPIO 36, 39, 34 e 35, mas o firmware lê o A0 nos 34, 35, 39 e 36; a chave DIP vai nos GPIO 15, 14, 33 e 32 com o comum no GND, mas o firmware lê os 12, 14, 32 e 15 com o pull-down interno e o comum no 3V3; o botão S1 vai entre o GPIO 2 e o GND, e no firmware ele fica ligado ao 3,3 V; a ponte H aparece como L298N; e o ESP32 vai na extensora, não numa protoboard.
 
@@ -297,7 +302,7 @@ Um ToF que cai do I2C durante a luta (ruído dos motores travados ou queda de te
 | Fan out (zigue-zague de pernas fechadas, até 09/11) | 148 | 0 | 152 |
 | Flank | 89 | 52 | 159 |
 
-Algumas regras valem nas três. No primeiro segundo da luta (`LARGADA_SEM_RE_MS`), o robô só anda para a frente ou gira parado para alinhar com o oponente, nunca de ré: o robô sempre larga de frente para o adversário, e o oponente "atrás" nesse começo é leitura falsa do chão ou da faixa nos ToF de trás. Nesse tempo não há ataque de ré, a DESTRAVA avança em vez de recuar e a manobra do empurrão travado espera (a janela continua contando, e a recua sai quando a trava acaba). Só a fuga da borda continua com ré, porque cair do dojô é pior. Até 04/11 a trava durava 2 s; com 1 s sobra menos tempo para um adversário que contorna chegar atrás com o robô impedido de empurrar de ré. As 288 lutas com 5t ficaram iguais (169 vitórias, 108 derrotas e 11 empates). Um oponente que vem de frente a mais de 300 mm/s (investida) é recebido de frente, com o torque todo, porque oferecer a lateral numa curva a um robô rápido é o pior caso. Com o oponente colado na frente, o ToF pode perder a leitura por estar perto demais, e o ataque continua por 400 ms sem confirmação. Com o oponente colado atrás (7 sensores ou 5t), o robô empurra de ré em vez de girar 180° na frente dele. Com o oponente colado (centro a até 20 cm) e visto pelos dois ToF de trás, a tolerância do ângulo do ataque de ré sobe de 35° para 50° (`ANG_RE_PERTO_DEG`): com o TE e o TD virados 20° para fora, o mapa põe o oponente colado em uns 140°, e até 03/11 o robô girava antes de bater de ré. Entre 03 e 04/11 a ré também saía pela leitura direta de um ToF de trás até 10 cm, sem o rastreador. Com a tolerância maior só nos dois ToF de trás e a trava de 1 s, as mesmas largadas deram 230 rés falsas. Uma leitura abaixo de 15 mm, o mínimo do VL53L0X, conta como oponente encostado naquele lado. E a busca sem pista começa voltando para o meio do dojô quando a localização mostra o robô a mais de 15 cm do centro.
+Algumas regras valem nas três. No primeiro segundo da luta (`LARGADA_SEM_RE_MS`), o robô só anda para a frente ou gira parado para alinhar com o oponente, nunca de ré: o robô sempre larga de frente para o adversário, e o oponente "atrás" nesse começo é leitura falsa do chão ou da faixa nos ToF de trás. Nesse tempo não há ataque de ré, a DESTRAVA avança em vez de recuar e a manobra do empurrão travado espera (a janela continua contando, e a recua sai quando a trava acaba). Só a fuga da borda continua com ré, porque cair do dojô é pior. Até 04/11 a trava durava 2 s; com 1 s sobra menos tempo para um adversário que contorna chegar atrás com o robô impedido de empurrar de ré. As 288 lutas com 5t ficaram iguais (169 vitórias, 108 derrotas e 11 empates). Um oponente que vem de frente a mais de 300 mm/s (investida) é recebido de frente, com o torque todo, porque oferecer a lateral numa curva a um robô rápido é o pior caso. Com o oponente colado na frente, o ToF pode perder a leitura por estar perto demais, e o ataque continua por 400 ms sem confirmação. Com o oponente colado atrás (7 sensores ou 5t), o robô empurra de ré em vez de girar 180° na frente dele. Depois de encostar de ré, como no ataque de frente, o empurrão continua com tudo por 1,5 s (`EMPURRA_SEGURA_MS`) depois do último encosto, mesmo sem ver o oponente: a lente dos ToF de trás fica 4 mm para dentro da traseira e fica cega com ele encostado, e até 02/12 o robô dava uma batidinha de ré, perdia o oponente e saía girando. O empurrão de ré só larga com o oponente claramente em outro lado (a mais de 60° da traseira e a mais de 12 cm) ou com a borda de trás. Com o oponente colado (centro a até 20 cm) e visto pelos dois ToF de trás, ou com um ToF de trás colado (leitura abaixo de 15 mm, que o chão não dá: o cone de trás só pega o chão a uns 11 cm), a tolerância do ângulo do ataque de ré sobe de 35° para 50° (`ANG_RE_PERTO_DEG`): com o TE e o TD virados 20° para fora, o mapa põe o oponente colado em uns 140°, e até 03/11 o robô girava antes de bater de ré. Entre 03 e 04/11 a ré também saía pela leitura direta de um ToF de trás até 10 cm, sem o rastreador. Com a tolerância maior só nos dois ToF de trás e a trava de 1 s, as mesmas largadas deram 230 rés falsas. Uma leitura abaixo de 15 mm, o mínimo do VL53L0X, conta como oponente encostado naquele lado. E a busca sem pista começa voltando para o meio do dojô quando a localização mostra o robô a mais de 15 cm do centro.
 
 **Dojô vazio.** O robô nunca para sozinho: depois de tirar o oponente do dojô, ele continua procurando até o botão de início ou o `stop`. A vigia (parar no lugar e varrer só com o cone da frente depois de 4 s sem ver ninguém) vem desligada desde 30/10; `VIGIA_DOJO_VAZIO 1` no `config.h` liga de novo.
 
@@ -318,7 +323,7 @@ Com a fuga feita e o oponente fora de vista, o robô sai para dentro antes de pr
 
 #### O robô nunca para sozinho
 
-Só três caminhos levam o robô de volta à ESPERA: o botão de início (aperto contínuo de `START_PARA_SEGURA_MS`, 250 ms desde 02/12, na contagem e na luta), o `stop` e, no modo autônomo, o `go`, que recomeça a contagem. Na competição de 01/12 o robô parou sozinho ao levantar na borda, com o filtro de 80 ms: um aperto falso de ruído no fio do botão. Para largar, o aperto passou de 20 para 60 ms (`START_SEGURA_MS`), e com o controle remoto andando, ou até 0,4 s depois (`START_APOS_MOV_MS`), o botão não larga: o terminal mostra `! botao de inicio ignorado`.
+Só três caminhos levam o robô de volta à ESPERA: o botão de início (aperto contínuo de `START_PARA_SEGURA_MS`, 250 ms desde 02/12, na contagem e na luta), o `stop` e, no modo autônomo, o `go`, que recomeça a contagem. Na competição de 01/12 o robô parou sozinho ao levantar na borda, com o filtro de 80 ms: um aperto falso de ruído no fio do botão. Para largar, o aperto passou de 20 para 60 ms (`START_SEGURA_MS`), e com o controle remoto andando, ou até 0,4 s depois (`START_APOS_MOV_MS`), o botão não larga: o terminal mostra `! botao de inicio ignorado`. Desde 02/12 o robô também avisa quando o ESP32 desligou com a luta em andamento: o aperto que começa a contagem grava uma marca na memória que não apaga (NVS), e a volta à ESPERA a apaga, as duas com o robô parado. Se o boot acha a marca, o terminal e o painel mostram `! o ESP32 DESLIGOU com a contagem ou a luta em andamento`, sinal de falta de energia na lógica (cabo USB da bateria do ESP32, chave ou bateria fraca), porque o firmware não para sozinho. Ao conectar, o painel também mostra há quanto tempo o robô está ligado e o motivo do último reinício: um robô que "parou sozinho" e aparece ligado há poucos segundos reiniciou.
 
 Se o ESP32 reiniciar no meio da luta por uma falha (queda de tensão, cão de guarda ou erro do firmware), a luta continua na hora, sem a contagem e sem o rádio, com a mesma estratégia (`RETOMA_LUTA_APOS_REINICIO`, até `RETOMA_MAX` vezes seguidas). A memória da RTC, que sobrevive a esse reinício, guarda se o robô estava lutando e com qual escolha; desligar na chave da lógica não retoma. O terminal mostra `! o ESP32 reiniciou NO MEIO DA LUTA` quando o rádio volta. Desde 17/11 (pedido da equipe) o fim de luta pela borda não existe mais: ele parava o robô em ESPERA depois da fuga com o oponente na frente, e agora a fuga termina sempre na BUSCA, com o oponente à vista ou não.
 
@@ -515,6 +520,7 @@ Os comandos funcionam no Monitor Serial e no terminal do painel.
 | `s1` e `s0` | stream de dados para o painel, ligado e desligado |
 | `geo` e `cfg` | reenviam ao painel o cabeçalho (geometria, sensores, calibrações e opções), sem ligar o stream; o `diagborda` é outro nome do `calborda` |
 | `wifi`, `wifi off` e `wifi on` | rede, endereço, painéis conectados e linhas descartadas; `wifi off` desliga o rádio na hora (modo USB, com o rastreador completo); `wifi on` liga de novo, com o robô em ESPERA |
+| `wifi alcance 1` e `wifi alcance 0` | alcance maior do Wi-Fi para o controle remoto (15 dBm) e a potência de fábrica (8,5 dBm); só na RAM, volta sozinho sem o controle conectado por 8 s |
 
 ### Painel
 
@@ -551,14 +557,19 @@ No radar, cada cone colorido é um sensor, com o comprimento do alcance dele, a 
 
 #### Controle remoto pelo celular
 
-Desde 02/12 o robô entrega uma página só de controle remoto em `http://192.168.4.1/controle` (12 KB, `painel/controle.html`; no painel, o link "Controle para celular" no cartão do controle remoto). Ela foi feita para o celular deitado, com os dois polegares, e funciona também em pé e no computador:
+Desde 02/12 o robô entrega uma página só de controle remoto em `http://192.168.4.1/controle` (14 KB, `painel/controle.html`; no painel, o link "Controle para celular" no cartão do controle remoto). Ela foi feita para o celular deitado, com os dois polegares, e funciona também em pé e no computador:
 
 - **Joystick** (polegar esquerdo): o dojô desenhado é o joystick, e o robô desenhado no meio aponta para onde vai. Para cima anda, para o lado gira no lugar, na diagonal faz a curva; a velocidade cresce com o curso (suavidade no começo ajustável). **Setas e pulsos:** segurar anda, um toque rápido dá um pulso (250 ms de fábrica).
 - **Ações** (polegar direito): PARAR (sempre livre, até na luta), manobra de borda para a esquerda ou para a direita (`manobra borda e|d`, a ré curta e o giro de 135° da fuga da linha), modo de batalha (a mesma escolha do cartão do painel) e a largada, que pede o botão segurado por 1 s e avisa que o rádio desliga na luta.
-- **No topo:** o estado do robô, a escolha em uso (da chave ou do controle) e o sinal do Wi-Fi em dBm com o atraso dos comandos. Com o sinal abaixo de -78 dBm ou atraso acima de 350 ms, o aviso "Sinal fraco: chegue mais perto do robô" aparece por cima da tela; sem resposta por 1,5 s, o aviso diz que o robô parou sozinho. No meio, o radar mostra o oponente e os sensores de linha no branco.
+- **No topo:** o estado do robô, a escolha em uso (da chave ou do controle) e o sinal do Wi-Fi em dBm com o atraso dos comandos. Com o sinal abaixo de -78 dBm ou atraso acima de 350 ms, o aviso "Sinal fraco: chegue mais perto do robô" aparece por cima da tela; sem resposta por 1,5 s, o aviso diz que o robô parou sozinho. O botão da antena liga o alcance maior do Wi-Fi, só para o controle (abaixo).
+- **Radar** (no meio): o dojô com anéis de 20 em 20 cm, um raio por ToF na direção dele, um eco amarelo na medida de cada sensor que vê algo (raio tracejado em vermelho para o sensor sem resposta), o disco branco do oponente do rastreador e os sensores de linha no branco, 10 vezes por segundo. A varredura gira por conta da placa de vídeo do celular, sem redesenhar nada. Embaixo, "ao vivo" com as leituras por segundo; com mais de 0,6 s sem leitura, o radar escurece e diz há quanto tempo, para uma tela parada nunca parecer ao vivo.
 - **Tela cheia:** o botão ⛶ deita e enche a tela no Android; no iPhone, a tela cheia vem pelo Safari, em Compartilhar e "Adicionar à Tela de Início".
 
-Para a conexão aguentar horas de controle, o movimento vai em pacotes `mov V W 300` a cada 100 ms, um pedido de cada vez, sempre o mais novo, pela mesma conexão (desde 02/12 o `/cmd` e o `/ping` mantêm a conexão aberta, keep-alive, por até 4 s, em vez de abrir uma por pacote), e o PARAR passa na frente. O robô para sozinho 0,3 s depois do último pacote, então sinal perdido, celular bloqueado ou página fechada param o robô. A página recebe do robô só o texto e a linha `U` (estado, escolha, oponente, linha e rodas, 5 vezes por segundo, `/stream?c=1`), sem as linhas de dados do painel. O `/cmd` e o `/ping` com `r=1` devolvem a força do sinal, e sem ele a resposta de sempre, que o painel antigo espera. Com o robô fora da ESPERA o joystick trava; a página escondida (outro app, tela bloqueada) solta a direção sem mandar `stop`, que interromperia uma luta com o rádio ligado.
+Para a conexão aguentar horas de controle, o movimento vai em pacotes `mov V W 300` a cada 100 ms, um pedido de cada vez, sempre o mais novo, pela mesma conexão (desde 02/12 o `/cmd` e o `/ping` mantêm a conexão aberta, keep-alive, por até 4 s, em vez de abrir uma por pacote), e o PARAR passa na frente. O robô para sozinho 0,3 s depois do último pacote, então sinal perdido, celular bloqueado ou página fechada param o robô. A página recebe do robô só o texto e a linha `U` (estado, escolha, oponente, linha, rodas, alcance e a medida de cada ToF, 10 vezes por segundo desde 02/12, `/stream?c=1`), sem as linhas de dados do painel. Um pedido sem resposta em 0,8 s cai, e o próximo sai numa conexão nova; o fluxo tem um vigia, e sem nenhuma linha por 2,5 s (conexão presa, robô reiniciado, rádio de volta depois da luta) a página abre o fluxo de novo sozinha, como também ao voltar de outro app. O `/cmd` e o `/ping` com `r=1` devolvem a força do sinal, e sem ele a resposta de sempre, que o painel antigo espera. Com o robô fora da ESPERA o joystick trava; a página escondida (outro app, tela bloqueada) solta a direção sem mandar `stop`, que interromperia uma luta com o rádio ligado.
+
+**Alcance maior** (desde 02/12): o botão da antena manda `wifi alcance 1`, e o rádio do robô sobe de 8,5 para 15 dBm (`WIFI_TX_ALCANCE`), perto do dobro da distância, sem chegar nos 19,5 dBm que derrubavam a rede. O botão aceso vem do robô (linha `U`), não do toque. A potência maior vale só na RAM e só com a rede ligada: volta sozinha para 8,5 dBm com nenhuma página do controle conectada por 8 s (`WIFI_ALCANCE_SOLTA_MS`; se a potência maior atrapalhar a rede, a página cai e o robô volta ao normal sem ninguém mexer), quando o rádio religa e quando o robô reinicia. Na luta o rádio desliga, então a detecção do oponente não muda.
+
+O controle usa o Wi-Fi do robô, e não o Bluetooth: os navegadores do iPhone não dão Bluetooth às páginas, e os do Android só em página HTTPS; o Bluetooth de baixo consumo do ESP32 tem o alcance do Wi-Fi a 8,5 dBm (`WIFI_TX_POTENCIA`); o rádio é um só, dividido no tempo entre os dois; e o painel (calibração, gravação, vista ao vivo) precisa da velocidade do Wi-Fi. A rede do robô não tem internet, e o celular pode trocá-la sozinho pelos dados móveis: no iPhone, a Assistência Wi-Fi desligada e "usar sem internet" na tela de login da rede; no Android, "manter conexão" quando ele avisa que a rede não tem internet.
 
 ### Calibração
 
@@ -568,7 +579,7 @@ A distância do VL53L0X tem um erro fixo de fábrica que a biblioteca não corri
 
 #### Calibração dos ToF no dojô
 
-Com nada na frente, um VL53L0X ainda solta leituras: um fio ou uma quina do chassi no cone, o chão que entra pela borda de baixo do cone (a lente fica a 20,7 mm do chão no chassi LAB3-B, 18,7 mm no `config.h`, e o cone tem 25°) ou uma leitura firme sem causa visível, como os 126 mm do FE no robô em 29/10. O rastreador toma essas leituras por oponente. No centro do dojô vazio, tudo o que cada sensor vê antes da borda só pode ser o próprio robô, o chão ou ruído, e a calibração aproveita isso. O comando `tofcal` (cartão Calibração do painel, **Calibração dos ToF no dojô**) faz três medidas, com o robô parado em ESPERA e o centro do corpo (43,5 mm à frente do eixo das rodas, no meio da largura) no centro do dojô, a frente para qualquer lado:
+Com nada na frente, um VL53L0X ainda solta leituras: um fio ou uma quina do chassi no cone, o chão que entra pela borda de baixo do cone (a lente fica a 20,7 mm do chão no chassi LAB3-B, e o cone tem 25°) ou uma leitura firme sem causa visível, como os 126 mm do FE no robô em 29/10. O rastreador toma essas leituras por oponente. No centro do dojô vazio, tudo o que cada sensor vê antes da borda só pode ser o próprio robô, o chão ou ruído, e a calibração aproveita isso. O comando `tofcal` (cartão Calibração do painel, **Calibração dos ToF no dojô**) faz três medidas, com o robô parado em ESPERA e o centro do corpo (43,5 mm à frente do eixo das rodas, no meio da largura) no centro do dojô, a frente para qualquer lado:
 
 1. **Sem nada no dojô** (`tofcal vazio`, 3 s): ninguém dentro do dojô e nada perto dele. A faixa de distância das peças fixas no cone (fio, quina, leitura firme a até 250 mm, `FUNDO_FIXO_MAX_MM`) vira fundo, que vale como "sem informação"; o sinal mais forte das leituras falsas que sobram define o sinal mínimo que o sensor passa a exigir. O que cada sensor lê além da borda do dojô (gente em volta) não conta. Dentro da faixa do fundo, uma leitura 5 vezes mais forte que a do fundo (e com pelo menos 1,5 MCPS, `FUNDO_SINAL_*`) é um objeto de verdade e vale: o chão aprendido a 8 a 11 cm do FE escondia o oponente justamente a essa distância. O sinal do fundo é gravado neste passo, então ele precisa ser refeito depois de gravar o firmware de 30/10 à noite; a faixa gravada antes continua escondendo tudo, e o terminal avisa. As amostras dessa medida ficam no rascunho do rastreador, que para durante os 3 s e volta com o mapa zerado: desde os alcances de 650 mm o mapa ocupa uns 78 KB, e com o Wi-Fi não sobrava memória para elas ("sem memoria livre para as amostras", corrigido em 31/10).
 2. **Adversário perto** (`tofcal perto NOME`, 2 s), um sensor por vez: o adversário de frente para o quadradinho preto do sensor, a 5 cm dele e centralizado no eixo. A medida confere que o sensor vê o adversário encostado e avisa se os 5 cm caem dentro do fundo dele. No FE e no FD o adversário encosta na quina da rampa antes dos 5 cm (lê uns 57 a 60 mm), o que é normal; o erro de distância só é mostrado, e a calibração de distância continua sendo a do `cal`.
@@ -612,7 +623,7 @@ O limiar fica no meio do vão entre o pior preto (a leitura mais branca que o pr
 
 ### Teste da máquina de estados e modo autônomo
 
-O `go` (ou o botão de início) começa a contagem de 5 s e depois a luta, com a estratégia e o perfil da chave naquele momento; o `stop` volta para ESPERA. O botão de início liga e desliga, em qualquer estado: com o robô lutando (ou na contagem), um aperto para na hora e ele fica em ESPERA (o terminal mostra `# botao de inicio: contagem cancelada` ou `luta interrompida`), e o aperto seguinte começa outra contagem de 5 s. Na luta, um aperto de dedo no botão para o robô, e um pulso de ruído de menos de 80 ms não conta. Com `USAR_MOTORES 0`, nenhum pino de motor muda, mas o `ver` e o painel mostram o estado, a estratégia, o PWM e a velocidade estimada de cada roda, e um objeto movido em volta dos sensores mostra as trocas entre BUSCA, MIRA, FLANCO e ATAQUE.
+O `go` (ou o botão de início) começa a contagem de 5 s e depois a luta, com a estratégia e o perfil da chave naquele momento; o `stop` volta para ESPERA. O botão de início liga e desliga, em qualquer estado: com o robô lutando (ou na contagem), um aperto para na hora e ele fica em ESPERA (o terminal mostra `# botao de inicio: contagem cancelada` ou `luta interrompida`), e o aperto seguinte começa outra contagem de 5 s. Na luta, um aperto de dedo segurado por um quarto de segundo para o robô, e um pulso de ruído de menos de 250 ms não conta. Com `USAR_MOTORES 0`, nenhum pino de motor muda, mas o `ver` e o painel mostram o estado, a estratégia, o PWM e a velocidade estimada de cada roda, e um objeto movido em volta dos sensores mostra as trocas entre BUSCA, MIRA, FLANCO e ATAQUE.
 
 Com o modo autônomo ligado (opção do painel, que vale na próxima ligada, ou `AUTO_START 1` de fábrica), o robô parte sozinho: 1 s depois de os sensores ficarem prontos (pelo menos 3 ToF) ele entra na contagem de 5 s, como se o botão tivesse sido apertado. Só vale uma vez por ligada: depois de um `stop` o robô fica na ESPERA. Sem a chave DIP, valem a estratégia Rush e o oponente claro. O `go` reinicia a contagem de 5 s, também no meio da luta com o modo autônomo ligado; o botão de início para o robô, como sem o modo autônomo, e o aperto seguinte começa a contagem.
 
@@ -685,7 +696,8 @@ Os ajustes ficam no `config.h`, comentados um por um. Os principais:
 | `RECUO_MIN_MM`, `GIRO_BORDA_DPS` e `T_GIRO_BORDA_MAX_MS` | 60, 370 e 900 | ré depois da borda, giro de recuperação e limite dele |
 | `BORDA_SAIDA_MM`, `BORDA_SAIDA_VEL_MMS`, `T_BORDA_SAIDA_MAX_MS` e `BORDA_SAIDA_ALINHA_DEG` | 150, `VEL_MAX_MMS`, 700 e 15 | saída para dentro depois da fuga, com o oponente fora de vista: avanço reto antes da busca, velocidade dele, limite de tempo e diferença para o centro acima da qual a frente volta antes para ele no fim da abertura do Flank (0 no primeiro desliga a saída) |
 | `BORDA_MEM_*` | | memória da borda da frente |
-| `START_SEGURA_MS` e `START_PARA_SEGURA_MS` | 20 e 80 | aperto contínuo do botão de início para largar (na ESPERA) e para parar o robô (na contagem e na luta), em ms |
+| `START_SEGURA_MS` e `START_PARA_SEGURA_MS` | 60 e 250 | aperto contínuo do botão de início para largar (na ESPERA) e para parar o robô (na contagem e na luta), em ms |
+| `START_BOOT_RECUA_MAX_MS` | 2500 | aperto feito durante o boot: a contagem conta a partir dele, até esse tempo para trás |
 | `RUSH_FRENTE`, `RUSH_VARRE_DEG`, `RUSH_FRENTE_ANG_DEG` e `RUSH_FRENTE_MAX_MS` | 1, 60, 90 e 8000 | largada do Rush pela frente (`RUSH_FRENTE 0` desliga): varredura parada, a 200 graus/s (`GIRO_BUSCA_DPS`), de 60° para cada lado da linha de largada, até quanto da linha o oponente conta (90°: leitura de trás nunca vira giro para trás) e o tempo até a busca normal assumir (8 s) |
 | `RUSH_ARRANCADA`, `RUSH_CONFIRMA_MS` e `RUSH_ARRANCADA_MAX_MS` | 0, 250 e 2000 | arrancada reta do Rush na largada (desligada desde 10/11; com `RUSH_ARRANCADA 1`, ela vale no lugar da largada pela frente), até o contato, a borda, o oponente confirmado por 250 ms ou 2 s |
 | `RUSH_LIVRE_MM` e `RUSH_VEL_FIM` | 200 e 0,5 | arrancada sem ver o oponente: depois de 20 cm pelo modelo (eram 30 cm até 10/11, e no dojô o robô chegava na faixa com tudo), metade da velocidade até a faixa do outro lado, para o robô conseguir parar nela (05/11: largando na ponta, com o oponente fora do caminho, ele chegava na faixa com tudo e saía) |
@@ -769,7 +781,7 @@ Cada símbolo σ ∈ Σ é o vetor das condições abaixo, avaliadas uma vez por
 | Condição | Verdadeira quando |
 |---|---|
 | `desliga` | a chave ON/OFF do módulo da lógica cortou a alimentação da lógica do robô |
-| `bot` | o botão de início foi apertado nesta volta (aperto filtrado em 20 ms na ESPERA e em 80 ms na contagem e na luta) |
+| `bot` | o botão de início foi apertado nesta volta (aperto filtrado em 60 ms na ESPERA, valendo também durante o boot, e em 250 ms na contagem e na luta) |
 | `stop` | chegou o comando `stop` |
 | `go` | chegou o comando `go` ou a partida automática; na luta, só com o modo autônomo ligado |
 | `tempo` | o tempo do estado acabou: 5 s na CONTAGEM, 8 s na `procura` da largada do Rush pela frente (BUSCA), 250 ms na DESTRAVA, 3 s no giro e na varredura da linha da abertura do Flank (contados juntos) e 1,5 s no arco do meio da luta, 9 s no LEQUE sem oponente seguido e 15 s com ele, 0,9 s no GIRO_BORDA e 0,7 s na saída para dentro do AVANCO_BORDA |
@@ -777,10 +789,10 @@ Cada símbolo σ ∈ Σ é o vetor das condições abaixo, avaliadas uma vez por
 | `fim` | a fuga acabou: no RECUO, frente fora do branco há 10 ms e ré mínima feita (60 mm ou 0,4 s); no AVANCO_BORDA e na SAIDA_LATERAL, traseira ou lado fora do branco há 10 ms; no GIRO_BORDA, giro até o ângulo alvo; na saída para dentro, avanço de 150 mm pela cinemática (`BORDA_SAIDA_MM`); no LEQUE, depois de `chegou`, o giro parado até o oponente acabou |
 | `visto` | o rastreador confirma o oponente |
 | `centro` | o sensor central vê o oponente a até 7° da frente |
-| `atras` | fora da trava da largada, o oponente está colado atrás: no mapa a até 35° da traseira, com o centro dele a até 26 cm do eixo; com o centro a até 20 cm e os dois ToF de trás vendo o oponente, a até 50° da traseira |
+| `atras` | fora da trava da largada, o oponente está colado atrás: no mapa a até 35° da traseira, com o centro dele a até 26 cm do eixo; com o centro a até 20 cm e os dois ToF de trás vendo o oponente, ou um ToF de trás colado, a até 50° da traseira |
 | `caixa` | o oponente sumiu dos sensores há até 0,5 s e a caixa dele continua no mapa |
 | `contato` | o oponente está encostado na frente (leitura até 6 cm, a até 30° da frente), agora ou há até 0,4 s |
-| `empurra` | houve contato há até 1,5 s (empurrão até a borda) |
+| `empurra` | houve contato há até 1,5 s (empurrão até a borda): no ATAQUE, contato na frente; no ATAQUE_RE, o oponente encostado atrás (ToF de trás colado, ou o centro dele a até 15,6 cm do eixo, com `atras`) |
 | `aberto` | no ataque, o oponente aparece a mais de 13° do centro por 80 ms seguidos (`ATAQUE_ABERTO_MS`), ou a mais de 35° (`ATAQUE_ABERTO_DEG`), sem contato, e sem `empurra`, ou a mais de 60° e a mais de 12 cm |
 | `segura` | no ataque, o oponente foi visto a até 13° da frente, ou em contato, há até 250 ms (`ATAQUE_SEGURA_MS`) |
 | `flanco` | Flank e oponente pronto para o arco do meio da luta: visto a mais de 24 cm, a até 60°, sem investida, 4 s depois do último contato, 2 s depois do último arco, depois do primeiro contato da luta (`FLANCO_DIRETO`: da abertura até a linha até esse contato, o oponente visto leva à mira e ao ataque reto, sem arco) e, com a localização confiável, 22 cm livres até a borda de um dos lados (`FLANCO_LIVRE_MIN_MM`); na largada não conta, porque a abertura até a linha entra sempre |
@@ -791,7 +803,7 @@ Cada símbolo σ ∈ Σ é o vetor das condições abaixo, avaliadas uma vez por
 | `preso` | na MIRA ou no RASTREIO, com o oponente visto a mais de 40° (`ANG_MIRA_CURVA`), o giro estimado passou de 90° em 0,6 s e o ângulo do oponente melhorou menos de 15° (quina presa) |
 | `manobra` | a manobra do empurrão travado acabou nesta volta |
 | `largada` | trava da largada: a luta começou há menos de 1 s (`LARGADA_SEM_RE_MS`). Nesse tempo `atras` fica falso, a DESTRAVA avança em vez de dar ré e a manobra do empurrão travado espera |
-| `saiu` | no ATAQUE_RE, o oponente aparece a mais de 15° além da tolerância de `atras` (50° ou 65° da traseira) ou com o centro a mais de 34 cm do eixo |
+| `saiu` | no ATAQUE_RE, o oponente aparece a mais de 15° além da tolerância de `atras` (50° ou 65° da traseira) ou com o centro a mais de 34 cm do eixo, sem `empurra`; com `empurra`, só a mais de 60° da traseira e a mais de 12 cm, sem ToF de trás colado |
 | `arrancada` | a arrancada do Rush (`RUSH_ARRANCADA`, desligada de fábrica desde 10/11) está em curso: começa no fim da CONTAGEM, na Rush, e acaba com `contato`, `confirmado`, 2 s de arrancada ou a borda. Com a arrancada ligada, ela vale no lugar da `procura` |
 | `procura` | a procura da largada do Rush pela frente (`RUSH_FRENTE`, ligada de fábrica) está em curso, dentro da BUSCA: começa no fim da CONTAGEM, na Rush sem arrancada, e acaba com o primeiro `contato` ou `adiante` (a decisão da BUSCA), com `tempo` (8 s, `RUSH_FRENTE_MAX_MS`) ou com qualquer saída da BUSCA, a borda inclusive; depois disso fica falsa até a luta seguinte |
 | `confirmado` | o rastreador confirma o oponente sem interrupção há pelo menos 250 ms (`RUSH_CONFIRMA_MS`), em qualquer sensor |
@@ -833,7 +845,7 @@ Em qualquer estado, `desliga` → DESLIGADO vem antes de tudo, e nenhuma regra s
 | ATAQUE | com `arrancada`, nenhuma regra de saída: o robô segue reto até `contato`, `confirmado`, 2 s ou a borda (regra 3), e só então valem as regras abaixo; `desviou` → RASTREIO, com contrapulso; `empurra` ∧ ¬`visto` ∧ `livre` → RECUO (com `largada`, BUSCA, parado); ¬`visto` ∧ ¬`contato` ∧ ¬`empurra` ∧ ¬`segura` → BUSCA; `aberto` → MIRA |
 | FLANCO | na abertura até a linha (curva, reta, freio, giro para o centro e varredura, fases internas): `contato`, fora do freio, → ATAQUE; `alinhado` → ATAQUE, reto e com tudo; `tempo` do giro e da varredura (3 s) → MIRA com `visto`; `varrido`, ou `tempo` sem `visto` → GIRO_BORDA, de volta com a frente para o centro do dojô, ou S(σ) direto com a frente a até 15° dele; a BUSCA seguinte fica 1,5 s sem ir até a caixa do mapa (`FLANCO_SEM_CAIXA_MS`); no arco do meio da luta: ¬`visto` ∧ ¬`caixa` → BUSCA; (`fecha` ∨ `tempo`) ∧ `centro` → ATAQUE; `fecha` ∨ `tempo` → MIRA |
 | LEQUE | `contato` ∨ ToF colado na frente ∨ medida de sensor a até 8 cm, a até 30° da frente → ATAQUE; `chegou` ∧ `centro` → ATAQUE; `chegou` → LEQUE, com freio e giro parado até o oponente; `fim` depois de `chegou` → ATAQUE; (`fecha` ∨ `tempo`) ∧ `adiante` ∧ `centro` → ATAQUE; (`fecha` ∨ `tempo`) ∧ `adiante` → MIRA; `fecha` ∨ `tempo` → BUSCA (sem saída para o ATAQUE_RE desde 10/11: o oponente sempre larga na frente) |
-| ATAQUE_RE | ¬`visto` ∧ `atras` falso há mais de 0,4 s → BUSCA; `visto` ∧ `saiu` → MIRA |
+| ATAQUE_RE | ¬`visto` ∧ `atras` falso há mais de 0,4 s ∧ ¬`empurra` → BUSCA; `visto` ∧ `saiu` → MIRA |
 | DESTRAVA | `tempo` ∧ `visto` → D(σ); `tempo` → BUSCA |
 | RECUO | trás no branco → GIRO_BORDA; `atras` ∧ frente fora do branco há 10 ms → ATAQUE_RE; `fim` → GIRO_BORDA |
 | AVANCO_BORDA | com a traseira no branco: frente no branco → GIRO_BORDA; `fim` → S(σ). Na saída para dentro (fase interna): `visto` → D(σ); `contato` → ATAQUE; `fim` ∨ `tempo` → BUSCA |
@@ -887,7 +899,7 @@ stateDiagram-v2
     LEQUE --> MIRA: fecha ou tempo, com adiante
     LEQUE --> BUSCA: fecha ou tempo, sem adiante
     ATAQUE_RE --> MIRA: saiu
-    ATAQUE_RE --> BUSCA: sem visto e sem atras por 0,4 s
+    ATAQUE_RE --> BUSCA: sem visto, sem atras por 0,4 s e sem empurra
     DESTRAVA --> D: tempo e visto
     DESTRAVA --> BUSCA: tempo
     BUSCA --> RECUO: β_F
@@ -968,7 +980,7 @@ stateDiagram-v2
     ATAQUE --> MIRA: manobra (recua), com visto
     ATAQUE --> BUSCA: manobra (recua), sem visto
     ATAQUE_RE --> MIRA: saiu
-    ATAQUE_RE --> BUSCA: sem visto e sem atras por 0,4 s
+    ATAQUE_RE --> BUSCA: sem visto, sem atras por 0,4 s e sem empurra
     DESTRAVA --> MIRA: tempo e visto
     DESTRAVA --> BUSCA: tempo
     state "Fuga da borda" as BORDA
@@ -1010,7 +1022,7 @@ stateDiagram-v2
     ATAQUE --> MIRA: manobra (recua), com visto
     ATAQUE --> BUSCA: manobra (recua), sem visto
     ATAQUE_RE --> MIRA: saiu
-    ATAQUE_RE --> BUSCA: sem visto e sem atras por 0,4 s
+    ATAQUE_RE --> BUSCA: sem visto, sem atras por 0,4 s e sem empurra
     DESTRAVA --> MIRA: tempo e visto
     DESTRAVA --> BUSCA: tempo
     state "Fuga da borda" as BORDA
@@ -1049,7 +1061,7 @@ stateDiagram-v2
     ATAQUE --> MIRA: manobra (recua), com visto
     ATAQUE --> BUSCA: manobra (recua), sem visto
     ATAQUE_RE --> MIRA: saiu
-    ATAQUE_RE --> BUSCA: sem visto e sem atras por 0,4 s
+    ATAQUE_RE --> BUSCA: sem visto, sem atras por 0,4 s e sem empurra
     DESTRAVA --> MIRA: tempo e visto
     DESTRAVA --> BUSCA: tempo
     state "Fuga da borda" as BORDA
@@ -1113,7 +1125,7 @@ Todos ficam em `firmware/sumo_esp32/`, sem subpastas, porque a Arduino IDE só m
 | `sumo_esp32.ino` | `setup()` (motores primeiro, para o robô nascer parado; opções da NVS antes de qualquer módulo) e `loop()` |
 | `config.h` | pinos, posição dos sensores (`TOF_TABELA[]` e `BORDA[]`), limiares, velocidades, tempos e a struct `Ajustes`; `TOF[i]` é a tabela na ordem da escolha em uso (`tof_em_uso()`) |
 | `percepcao.h` / `.cpp` | struct `P` (oponente, rumo, borda, localização, saúde e start), rumo e botão de início |
-| `botao.h` | filtro do botão de início (20 ms seguidos para largar e 80 ms para parar, só depois de visto solto desde o boot) |
+| `botao.h` | filtro do botão de início (60 ms seguidos para largar e 250 ms para parar, só depois de visto solto desde o boot) e o aperto guardado durante o boot |
 | `oponente.h` / `.cpp` | VL53L0X: endereços pelo XSHUT, leitura contínua no núcleo 0, calibração, mediana de 3, alcance, filtro de leitura falsa, descarte de fora do dojô, `fundo` e `tofcal` |
 | `rastreador.h` / `.cpp` | filtro bayesiano em grade polar (120 direções de 3° por anéis de 20 mm) para um oponente quadrado de 15,2 cm [THRUN; BURGARD; FOX, 2005], com informação negativa dos sensores que não veem nada, probabilidade de existir oponente e o giro de busca que leva os cones aos pontos cegos |
 | `arena.h` / `.cpp` | localização no dojô por filtro de partículas |

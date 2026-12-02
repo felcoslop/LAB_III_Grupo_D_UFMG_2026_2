@@ -27,6 +27,7 @@ enum Estado : uint8_t {
 
 bool        estados_reinicio_em_luta();   // no boot, antes do rádio: true quando a luta interrompida por uma falha vai continuar
 const char* estados_motivo_reinicio();    // motivo do último reinício, em texto
+const char* estados_aviso_boot();         // aviso de luta interrompida por falta de energia (nullptr sem aviso)
 void        estados_simula_reinicio(int motivo);   // testes no computador: motivo != 0 conta como falha
 void        estados_init();
 void        estados_passo();          // uma chamada por volta do loop, depois de percepcao_atualiza()

@@ -106,23 +106,23 @@ O script grava também as 12 peças antigas que o LAB3-B substitui; essas cópia
 
 Cada suporte SS_* tem uma placa vertical de 3,5 mm com um rebaixo de 2 mm por dentro para o módulo, dois furos para os parafusos do módulo e uma janela de 6 x 3 mm, numa parede de 1,5 mm, por onde a lente olha. A posição é o centro dessa janela e o ângulo é o da normal da placa, no referencial do robô. Nos módulos Linha_*, a posição é o centro do par infravermelho (na ponta da placa), com a face a 3 mm do chão.
 
-As tabelas `TOF_TABELA` e `BORDA` do `config.h` (`GEOMETRIA_BANCADA 0`) saem do STEP de 20/10 e não foram trocadas pelas do LAB3-B: o firmware testado no dojô continua com elas. A coluna da diferença mostra quanto o LAB3-B se afasta do `config.h`.
+Desde 02/12/2026 as tabelas `TOF_TABELA` e `BORDA` do `config.h` (`GEOMETRIA_BANCADA 0`) seguem o LAB3-B, arredondadas ao milímetro; até então a `TOF_TABELA` era a do STEP de 20/10 (coluna da direita), com o FC em 85, o FE e o FD em 77 e a lente a 18,7 mm.
 
-| Sensor | Suporte | Janela no LAB3-B (x, y, ângulo) | `config.h` | Diferença | Lente no LAB3-B (`config.h`) | Módulo |
+| Sensor | Suporte | Janela no LAB3-B (x, y, ângulo) | `config.h` | STEP de 20/10 (até 02/12) | Lente | Módulo |
 |---|---|---|---|---|---|---|
-| FC | SS_FM | 90,3; 0,0; 0° | 85, 0, 0° | 5,3 mm para a frente | 20,7 mm (18,7) | deitado (janela de 6 mm na horizontal) |
-| FE | SS_FL | 82,8; 32,8; 19,9° | 77, 33, 20° | 5,8 mm para a frente | 20,7 mm (18,7) | deitado |
-| FD | SS_FR | 82,8; -32,8; -19,9° | 77, -33, -20° | 5,8 mm para a frente | 20,7 mm (18,7) | deitado |
-| LE | SS_L | 54,4; 71,8; 90° | 54, 72, 90° | igual | 20,7 mm (18,7) | deitado |
-| LD | SS_R | 54,4; -71,8; -90° | 54, -72, -90° | igual | 20,7 mm (18,7) | deitado |
-| TE | SS_TL | -26,9; 12,5; 160,1° | -27, 12, 160° | igual | 25,0 mm (25) | de pé (janela de 6 mm na vertical) |
-| TD | SS_TR | -27,0; -11,5; -160,1° | -27, -12, -160° | igual | 25,0 mm (25) | de pé |
+| FC | SS_FM | 90,3; 0,0; 0° | 90, 0, 0° | 85, 0, 0° | 20,7 mm (antes 18,7) | deitado (janela de 6 mm na horizontal) |
+| FE | SS_FL | 82,8; 32,8; 19,9° | 83, 33, 20° | 77, 33, 20° | 20,7 mm (antes 18,7) | deitado |
+| FD | SS_FR | 82,8; -32,8; -19,9° | 83, -33, -20° | 77, -33, -20° | 20,7 mm (antes 18,7) | deitado |
+| LE | SS_L | 54,4; 71,8; 90° | 54, 72, 90° | igual | 20,7 mm (antes 18,7) | deitado |
+| LD | SS_R | 54,4; -71,8; -90° | 54, -72, -90° | igual | 20,7 mm (antes 18,7) | deitado |
+| TE | SS_TL | -26,9; 12,5; 160,1° | -27, 12, 160° | igual | 25,0 mm | de pé (janela de 6 mm na vertical) |
+| TD | SS_TR | -27,0; -11,5; -160,1° | -27, -12, -160° | igual | 25,0 mm | de pé |
 | BFE | Linha_LF | 71,4; 61,6 | 71, 62 | igual | face a 3 mm | |
 | BFD | Linha_RF | 71,4; -61,7 | 71, -62 | igual | face a 3 mm | |
 | BTE | Linha_L | -23,8; 71,0 | -24, 71 | igual | face a 3 mm | |
 | BTD | Linha_R | -23,8; -71,0 | -24, -71 | igual | face a 3 mm | |
 
-Para o firmware seguir o LAB3-B, as trocas no `config.h` são o x do FC, de 85 para 90, o x do FE e do FD, de 77 para 83, e o `LENTE_ALTURA_MM`, de 18,7 para 20,7; o `CORPO_ALTURA_MM` (55) pode ir para 56,5. A pinagem e o resto da tabela ficam iguais. O `LENTE_ALTURA_MM` e o `LENTE_TRAS_ALTURA_MM` só servem para o desenho do painel: as placas são verticais, então o firmware trata os feixes como horizontais.
+Em 02/12 o `config.h` passou para o LAB3-B: o x do FC de 85 para 90, o x do FE e do FD de 77 para 83, o `LENTE_ALTURA_MM` de 18,7 para 20,7 e o `CORPO_ALTURA_MM` de 55 para 56,5. A pinagem e o resto da tabela ficaram iguais. Com o oponente encostado na ponta da rampa (x = 118 mm), o FC lê uns 28 mm, dentro do contato (`CONTATO_MM`, 60 mm). O `LENTE_ALTURA_MM` e o `LENTE_TRAS_ALTURA_MM` só servem para o desenho do painel: as placas são verticais, então o firmware trata os feixes como horizontais.
 
 O LE e o LD ficam alinhados um com o outro, 54 mm à frente do eixo. O TE e o TD ficam juntos no meio da traseira, nos dois suportes altos (SS_TL e SS_TR, de 9 a 41 mm do chão) colados na base, com o módulo de pé; o direito fica 1 mm mais perto do centro que o esquerdo, e a tabela usa ±12 mm. Com a lente a 20,7 mm, a borda de baixo do cone de 25° chega ao chão a uns 93 mm do sensor (85 mm com a lente a 18,7 mm), o que ajuda a explicar as leituras falsas do chão no cone (a calibração dos ToF no dojô, no README da raiz, trata disso).
 

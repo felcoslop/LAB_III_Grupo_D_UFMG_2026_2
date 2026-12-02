@@ -324,6 +324,33 @@ int main() {
   lutaSemTrava(); oponente(true, 140, 100); P.op.mascara = mTras & (mTras - 1); passo(40);  // um só (ou nenhum)
   confere(estado_atual() == MIRA, "oponente a 140 graus visto so por um ToF de tras: MIRA", estado_atual());
   P.op.mascara = 0;
+  // 02/12 (competição): oponente atrás e um pouco para um lado. O robô dava uma batidinha de ré, a lente de trás ficava cega
+  // com ele encostado e o robô saía girando. Depois do encosto, a ré segue com tudo por EMPURRA_SEGURA_MS sem ver nada.
+  if (__builtin_popcount(mTras) >= 2) {
+    uint16_t umTras = mTras & (~mTras + 1);       // só o ToF de trás de um lado
+    lutaSemTrava(); oponente(true, 150, 140); P.op.mascara = umTras; passo(60);
+    confere(estado_atual() == ATAQUE_RE, "oponente atras e 30 graus para um lado: ATAQUE_RE", estado_atual());
+    oponente(true, 152, 40); P.op.mascara = umTras; passo(20);           // encostou
+    oponente(false, 0); P.op.mascara = 0; passo(900);                     // lente cega, nada visto por 0,9 s
+    confere(estado_atual() == ATAQUE_RE && pwmE < -200 && pwmD < -200, "encostado atras e cego por 0,9 s: re com tudo, sem girar", pwmE + pwmD);
+    passo(EMPURRA_SEGURA_MS);
+    confere(estado_atual() == BUSCA, "sem encostar de novo por EMPURRA_SEGURA_MS: BUSCA", estado_atual());
+    // encostado de lado, a 45 graus da traseira: com o ToF colado a tolerância vale como a dos dois de trás
+    lutaSemTrava(); oponente(true, 135, 60); P.op.mascara = umTras; P.op.colados = umTras; passo(40);
+    confere(estado_atual() == ATAQUE_RE, "colado num ToF de tras a 45 graus da traseira: ATAQUE_RE", estado_atual());
+    // no empurrão o oponente escorrega até 55 graus da traseira: continua de ré
+    oponente(true, 125, 60); P.op.mascara = umTras; passo(100);
+    confere(estado_atual() == ATAQUE_RE && pwmE + pwmD < -300, "empurrando de re, oponente escorrega a 55 graus: segue de re", pwmE + pwmD);
+    // ele aparece claramente na frente: o empurrão de ré acaba
+    P.op.colados = 0; oponente(true, 20, 250); passo(20);
+    confere(estado_atual() != ATAQUE_RE, "oponente claramente na frente: sai do ATAQUE_RE", estado_atual());
+    // a borda de trás no meio da ré encerra o empurrão (fuga)
+    lutaSemTrava(); oponente(true, 176, 40); P.op.mascara = mTras; passo(40);
+    oponente(false, 0); P.op.mascara = 0; bordaTras(0); passo(6);
+    confere(estado_atual() != ATAQUE_RE && !(pwmE < 0 && pwmD < 0), "borda de tras no empurrao de re: fuga, sem re", estado_atual());
+    semBorda(); passo(400);
+    P.op.mascara = 0; P.op.colados = 0;
+  }
 
 #if RUSH_FRENTE
   {
@@ -1357,6 +1384,31 @@ int main() {
     oponente(false, 0); semBorda();
   }
 #endif
+
+  // Aperto do botão durante o boot (02/12): a percepção entrega o start na primeira volta com o momento do aperto, e a
+  // contagem conta a partir dele, para o robô não largar atrasado; no máximo START_BOOT_RECUA_MAX_MS para trás
+  {
+    dip = 0; estados_parar(); semBorda(); oponente(false, 0); passo(400);
+    P.saude.pronto = true; P.start = true; P.start_desde_ms = millis() - 1500; passo(); P.start_desde_ms = 0;
+    confere(estado_atual() == CONTAGEM, "aperto no boot ha 1,5 s: contagem", estado_atual());
+    passo(T_CONTAGEM_MS - 1500 - 40);
+    confere(estado_atual() == CONTAGEM, "aperto no boot: ainda parado 40 ms antes de 5 s depois do aperto", estado_atual());
+    passo(80);
+    confere(estado_atual() != CONTAGEM && estado_atual() != ESPERA, "aperto no boot: a luta comeca 5 s depois do aperto", estado_atual());
+    estados_parar(); passo(400);
+    P.start = true; P.start_desde_ms = millis() - 4000; passo(); P.start_desde_ms = 0;
+    passo(T_CONTAGEM_MS - START_BOOT_RECUA_MAX_MS - 40);
+    confere(estado_atual() == CONTAGEM, "aperto no boot ha 4 s: ainda sobra T_CONTAGEM_MS - START_BOOT_RECUA_MAX_MS", estado_atual());
+    passo(80);
+    confere(estado_atual() != CONTAGEM && estado_atual() != ESPERA, "aperto no boot ha 4 s: luta depois do tempo minimo", estado_atual());
+    estados_parar(); passo(400);
+    // aperto normal (sem o momento do boot): 5 s inteiros, como sempre
+    P.start = true; passo(); passo(T_CONTAGEM_MS - 40);
+    confere(estado_atual() == CONTAGEM, "aperto normal: 5 s inteiros de contagem", estado_atual());
+    passo(80);
+    confere(estado_atual() != CONTAGEM && estado_atual() != ESPERA, "aperto normal: luta depois de 5 s", estado_atual());
+    estados_parar(); passo(400);
+  }
 
   printf("\n%s: %d falha(s)\n", falhas ? "ERRO" : "OK", falhas);
   return falhas ? 1 : 0;

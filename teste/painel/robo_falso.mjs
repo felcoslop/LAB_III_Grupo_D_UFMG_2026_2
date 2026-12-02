@@ -48,8 +48,8 @@ export function iniciaRoboFalso(porta = 0) {
     const f = Object.assign({motores: 1, wifi: 1, auto: aj.auto, borda: 1, tof: aj.tof, toft: aj.toft, bancada: 0, radio: 1, linha: aj.linha, alinhaC: aj.alinha, wifiLuta: aj.wifi, leve: aj.leve}, cfg);
     // posição, ângulo, altura da lente e módulo de pé do robô montado (config.h); cfg.geoAntiga imita o firmware de antes
     // da altura por sensor (G com 6 campos e B sem as rodas)
-    const todos = [["FE", 77, 33, 20, 18.7, 0], ["FC", 85, 0, 0, 18.7, 0], ["FD", 77, -33, -20, 18.7, 0], ["LE", 54, 72, 90, 18.7, 0],
-                   ["LD", 54, -72, -90, 18.7, 0], ["TE", -27, 12, 160, 25, 1], ["TD", -27, -12, -160, 25, 1]];
+    const todos = [["FE", 83, 33, 20, 20.7, 0], ["FC", 90, 0, 0, 20.7, 0], ["FD", 83, -33, -20, 20.7, 0], ["LE", 54, 72, 90, 20.7, 0],
+                   ["LD", 54, -72, -90, 20.7, 0], ["TE", -27, 12, 160, 25, 1], ["TD", -27, -12, -160, 25, 1]];
     const sens = f.tof === 5 && f.toft ? todos.filter(([, , , a]) => Math.abs(a) < 60 || Math.abs(a) > 120) : todos;   // 5t: sem as laterais
     // cfg.fundo = {LE: [27, 63]} imita o fundo gravado pelo comando "fundo" (C com 7 campos) e cfg.sinal = {FE: 0.49} o sinal
     // mínimo aprendido junto (C com 8 campos); sem eles, a C antiga (5 campos). Depois de um "tofcal longe NOME" a C sai
@@ -70,7 +70,7 @@ export function iniciaRoboFalso(porta = 0) {
       const b = bordas[i];
       manda(`R,${i},${n},${x},${y},2.7,${b.lim},${b.preto},${b.branco},${b.grav},${b.preto > b.branco ? 1 : 0},${b.pista}` + (f.geoAntiga || f.semTotal ? "" : ",4"));
     });
-    manda("B,118.00,31.00,74.50,74.50,55.0,18.7,ROBO" + (f.geoAntiga ? "" : ",126.8,32.0,20.0"));
+    manda("B,118.00,31.00,74.50,74.50,56.5,20.7,ROBO" + (f.geoAntiga ? "" : ",126.8,32.0,20.0"));
     manda("E,ESPERA,CONTAGEM,BUSCA,MIRA,ATAQUE,FLANCO,ATAQUE_RE,DESTRAVA,RECUO,GIRO_BORDA,AVANCO_BORDA,SAIDA_LATERAL,LEQUE,RASTREIO");
     manda("K,600,0,1,2,3,4,0,0,0,0");
     manda("X,1,152,550,0.25,80,200");
@@ -159,6 +159,8 @@ export function iniciaRoboFalso(porta = 0) {
       recebidos.push(c);
       if (c === "go" && servidor.estado === 0) { servidor.estado = 1; manda("# largada pelo comando go: contagem de 5 s"); }
       if (c === "stop") servidor.estado = 0;
+      const wa = /^wifi alcance ([01])$/.exec(c);
+      if (wa) { servidor.u.alcance = +wa[1]; servidor.tSemControle = 0; manda(`# WiFi: alcance ${wa[1] === "1" ? "MAIOR, 15 dBm" : "normal, 8,5 dBm"}`); }
       const mb = /^manobra borda(?: ([ed]))?$/.exec(c);
       if (mb) manda(servidor.estado ? "! manobra so funciona com o robo parado (ESPERA)" : `# manobra de borda: re e giro de 135 graus para a ${mb[1] === "d" ? "direita" : "esquerda"}`);
       if (c === "s1") { streamLigado = true; cabecalho(servidor.cfg); }
@@ -254,6 +256,7 @@ export function iniciaRoboFalso(porta = 0) {
       res.writeHead(200, {...cors, "Content-Type": "text/event-stream", Connection: "keep-alive"});
       res.write("retry: 1000\n\n");
       fluxos.set(res, u.searchParams.get("c") === "1");
+      if (u.searchParams.get("c") === "1") servidor.aberturasControle++;
       req.on("close", () => fluxos.delete(res));
       return;
     }
@@ -268,7 +271,9 @@ export function iniciaRoboFalso(porta = 0) {
     derrubaFluxos() { for (const r of fluxos.keys()) r.destroy(); fluxos.clear(); },
     controles: () => [...fluxos.values()].filter(Boolean).length,
     // linha U do controle remoto: o que o robô de mentira "vê" (vias: a chave física; aj.dip passa por cima)
-    u: {vias: 1, f1: 1, visto: 0, ang: 0, dist: -1, borda: 0, v: 0, w: 0, teste: 0}, rssi: -58, mudo: false, segurados: [], pings: 0,
+    u: {vias: 1, f1: 1, visto: 0, ang: 0, dist: -1, borda: 0, v: 0, w: 0, teste: 0, alcance: 0,
+        sens: [[90, -1], [20, -1], [0, -1], [-20, -1], [-90, -1], [160, -1], [-160, -1]]},
+    rssi: -58, mudo: false, segurados: [], pings: 0, congelaU: false, aberturasControle: 0, tSemControle: 0,
     solta() { servidor.mudo = false; for (const r of servidor.segurados) { try { r.writeHead(200, cors); r.end(`ok ${servidor.rssi}`); } catch (e) {} } servidor.segurados = []; },
     fluxosAbertos: () => fluxos.size,
     manda,
@@ -279,9 +284,19 @@ export function iniciaRoboFalso(porta = 0) {
   const linhaU = () => {
     const x = servidor.u, b = aj.dip >= 0 ? aj.dip : x.vias, f1 = x.f1 !== 0;
     const estr = b & 1 ? 0 : b & 2 ? 1 : b & 4 ? 2 : 0, rast = f1 && (b & 8) ? 1 : 0, esc = f1 ? (b === 0 || b === 15 ? 1 : 0) : (b & 8 ? 1 : 0);
-    mandaControle(`U,${servidor.estado},${estr},${esc},${rast},${aj.dip},${x.teste},${x.visto},${x.ang},${x.dist},${x.borda},${x.v},${x.w},0,${b},${x.f1}`);
+    // como no debug.cpp desde 02/12: alcance, quantidade de ToF e o ângulo e a medida de cada um (radar)
+    mandaControle(`U,${servidor.estado},${estr},${esc},${rast},${aj.dip},${x.teste},${x.visto},${x.ang},${x.dist},${x.borda},${x.v},${x.w},0,${b},${x.f1},` +
+                  `${x.alcance},${x.sens.length},${x.sens.map((s) => s.join(",")).join(",")}`);
   };
-  const timerU = setInterval(() => { if (servidor.controles()) linhaU(); }, 200);
+  // 10 linhas U por segundo; congelaU imita uma conexão presa (o fluxo aberto sem mandar nada). Como o telemetria.cpp, o
+  // alcance maior volta ao normal sozinho depois de 8 s sem nenhuma página do controle conectada
+  const timerU = setInterval(() => {
+    if (servidor.controles()) { servidor.tSemControle = 0; if (!servidor.congelaU) linhaU(); }
+    else if (servidor.u.alcance) {
+      if (!servidor.tSemControle) servidor.tSemControle = Date.now();
+      else if (Date.now() - servidor.tSemControle >= 8000) { servidor.u.alcance = 0; servidor.tSemControle = 0; }
+    }
+  }, 100);
   const fechaAntes = servidor.fecha;
   servidor.fecha = () => { clearInterval(timerU); fechaAntes(); };
   return new Promise((ok) => srv.listen(porta, "127.0.0.1", () => ok(servidor)));

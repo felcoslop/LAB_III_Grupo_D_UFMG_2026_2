@@ -78,6 +78,7 @@ struct Percepcao {
   Arena    arena;          // onde fica o centro do dojô visto do robô (arena.cpp)
   Saude    saude;
   bool     start;          // botão de início apertado (evento que dura uma volta do loop)
+  uint32_t start_desde_ms; // com o start: millis() do aperto quando ele foi antes desta volta (no boot); 0 = agora
 };
 
 extern Percepcao P;      // a variável fica no percepcao.cpp e é lida por estados.cpp e debug.cpp
@@ -85,3 +86,9 @@ extern Percepcao P;      // a variável fica no percepcao.cpp e é lida por esta
 void percepcao_init();
 void percepcao_atualiza();     // uma chamada por volta do loop, antes da máquina de estados
 void percepcao_manutencao(bool parado);   // com o robô parado, libera a nova tentativa nos sensores que falharam
+// Botão de início durante o boot: o setup leva uns 2 s (rádio, sete ToF, textos do terminal) sem passar pelo loop, e um
+// aperto nesse meio tempo se perdia. A amostragem começa no início do setup, a cada 2 ms, com o mesmo filtro do loop.
+void percepcao_botao_boot_inicia();       // primeira coisa do setup, depois dos motores
+void percepcao_botao_boot_fim();          // fim do setup: o loop assume o filtro, com o aperto guardado
+bool percepcao_start_no_boot();           // true quando um aperto já foi aceito durante o boot
+void percepcao_botao_boot_amostra();      // uma amostra à mão (testes no computador; no ESP32 quem chama é o esp_timer)
