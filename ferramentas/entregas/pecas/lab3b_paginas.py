@@ -46,11 +46,16 @@ for nome, partes in [('base', ['Base']), ('frente', ['Frente1', 'Frente2']), ('l
     m = robo(partes)
     d[nome] = compacta(m, np.zeros((len(m.faces), 3), np.uint8), False)
     print('montagem', nome, d[nome]['nv'], d[nome]['min'], d[nome]['max'])
+# tampa superior em duas partes e hastes sobre as rodas (02/12/2026), no mesmo referencial do CAD
+for nome, arqs in [('topo', ['cad/stl/Topo.stl', 'cad/stl/Topo_2.stl']), ('hastes', ['cad/stl/Haste_L.stl', 'cad/stl/Haste_R.stl'])]:
+    m = robo([], arqs)
+    d[nome] = compacta(m, np.zeros((len(m.faces), 3), np.uint8), False)
+    print('montagem', nome, d[nome]['nv'], d[nome]['min'], d[nome]['max'])
 open('doc/montagem/pecas.js', 'w', encoding='utf-8').write(pre + json.dumps(d, separators=(',', ':')) + pos)
 
 # combate (referencial do three.js: x para a frente, y para cima, z = -y_robô)
 pre, d, pos = le('doc/combate/malhas.js')
-for nome, partes, extra in [('base', ['Base', 'Frente1', 'Frente2'], ()), ('corpo', ['Lateral_L', 'Lateral_R'], ['cad/stl/Topo.stl'])]:
+for nome, partes, extra in [('base', ['Base', 'Frente1', 'Frente2'], ()), ('corpo', ['Lateral_L', 'Lateral_R'], ['cad/stl/Topo.stl', 'cad/stl/Topo_2.stl'])]:
     # sem simplificar: a decimação some com as placas finas da rampa
     m = robo(partes, extra)
     v = m.vertices

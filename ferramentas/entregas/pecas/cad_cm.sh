@@ -25,5 +25,5 @@ assert t.count('window.pronto=true;') == 1
 open(sys.argv[2], 'w', encoding='utf-8').write(t.replace('window.pronto=true;', conv))
 PY
 python3 "$COTAS/limpa_frente1.py" "$RAIZ/cad/stl/LAB3-B.stl" "$TMP/modelo_limpo.stl"
-for f in Topo Haste_L Haste_R Suporte_L Suporte_R Roda_Motor_D Roda_Motor_L; do cp "$RAIZ/cad/stl/$f.stl" "$TMP/"; done
+for f in Topo Topo_2 Haste_L Haste_R Suporte_L Suporte_R Roda_Motor_D Roda_Motor_L; do cp "$RAIZ/cad/stl/$f.stl" "$TMP/"; done
 NODE_PATH="${NODE_PATH:-$(npm root -g)}" node "$COTAS/gera_cotas.mjs" "$TMP" "$RAIZ/doc/entregas/04_projeto_mecanico/atualizado" "${1:-2}"
