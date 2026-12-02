@@ -6,6 +6,7 @@
 <title>Painel ToF Sumô</title>
 <style>
 :root{
+  color-scheme:dark;   /* listas dos seletores, barras de rolagem e o seletor de arquivo no tema escuro */
   --bg:#0b1014; --panel:#121a20; --panel2:#18222a; --line:#24323c; --txt:#dce6ec; --mut:#8195a3;
   --acc:#35d49a; --warn:#ffcf40; --err:#ff5d5d; --info:#6fb6ff;
   --mono: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
@@ -21,7 +22,30 @@ button{cursor:pointer} button:hover{border-color:var(--mut)}
 a.botao{display:inline-block;color:var(--txt);text-decoration:none;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
 a.botao:hover{border-color:var(--mut)} button.pri{background:#15402f;border-color:var(--acc)} button.danger{border-color:#6a2a2a}
 button:disabled{opacity:.4;cursor:default}
-input[type=number]{width:90px;font-family:var(--mono)}
+input[type=number]{width:90px;font-family:var(--mono);-moz-appearance:textfield;appearance:textfield}
+/* sem as setinhas de subir e descer do campo de número (o valor é digitado) */
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;appearance:none;margin:0}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+input::placeholder{color:#5f7380}
+/* seletores: a seta é desenhada, com folga do texto e da borda; a lista aberta segue o tema */
+select{-webkit-appearance:none;-moz-appearance:none;appearance:none;cursor:pointer;padding-right:32px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238195a3' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 11px center;background-size:12px 8px}
+select:hover{border-color:var(--mut)}
+select option,select optgroup{background:var(--panel2);color:var(--txt)}
+/* seletor de arquivo (gravação pelo Wi-Fi): o botão com a cara dos outros botões do painel */
+input[type=file]{padding:4px 10px 4px 4px;color:var(--mut);max-width:100%;cursor:pointer}
+input[type=file]::file-selector-button{font:inherit;color:var(--txt);background:#1d2932;border:1px solid var(--line);border-radius:6px;
+  padding:5px 12px;margin-right:10px;cursor:pointer}
+input[type=file]::-webkit-file-upload-button{font:inherit;color:var(--txt);background:#1d2932;border:1px solid var(--line);border-radius:6px;
+  padding:5px 12px;margin-right:10px;cursor:pointer}
+input[type=file]:hover::file-selector-button{border-color:var(--mut)}
+/* dica (no lugar do title do navegador, que não aceita estilo): aparece perto do item com o mouse ou o foco */
+#dica{position:fixed;z-index:1000;left:0;top:0;max-width:min(360px,calc(100vw - 16px));padding:7px 10px;border-radius:8px;
+  background:#0d1418;border:1px solid var(--line);color:var(--txt);font-size:12.5px;line-height:1.4;box-shadow:0 8px 22px rgba(0,0,0,.5);
+  pointer-events:none;opacity:0;visibility:hidden;transform:translateY(-3px);transition:opacity .12s,transform .12s,visibility .12s}
+#dica[data-v]{opacity:1;visibility:visible;transform:none}
+@media (prefers-reduced-motion:reduce){#dica{transition:none}}
 kbd{font:11px var(--mono);background:#0d1418;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--warn)}
 main{padding:14px 16px;max-width:1600px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
@@ -202,7 +226,7 @@ code{font:12px var(--mono);background:#0d1418;padding:0 4px;border-radius:4px}
       <tbody id="tbody"></tbody>
     </table></div>
     <div class="row">
-      <span class="mut">distância real do alvo (mm):</span><input id="real" type="number" placeholder="ex.: 50">
+      <span class="mut">distância real do alvo (mm):</span><input id="real" type="number" inputmode="numeric" placeholder="ex.: 50" style="width:120px">
       <button id="bZeraJan">Zerar médias</button>
     </div>
     <div class="note">Coloque o alvo a uma distância conhecida da <b>face do chip</b> e digite o valor: a coluna Erro mostra média menos real. Ruído é o desvio padrão.</div>
@@ -3743,6 +3767,52 @@ if (PELO_ROBO) {
   log(`[painel] painel entregue pelo robô (${location.host}): conectando pelo Wi-Fi`, "u");
   setTimeout(conectar, 300);
 }
+
+// ---- dicas com o tema do painel ----
+// O title nativo do navegador não aceita estilo. Cada title (também os que o painel troca depois, como o da pílula da
+// luta) vira data-dica na hora, e a dica aparece 0,35 s depois de o mouse parar no item, ou com o foco pelo teclado.
+(() => {
+  const dica = document.createElement("div");
+  dica.id = "dica"; dica.setAttribute("role", "tooltip");
+  document.body.appendChild(dica);
+  let alvo = null, espera = 0;
+  const troca = (el) => {
+    const t = el.getAttribute("title");
+    if (t === null) return;
+    el.removeAttribute("title");
+    if (t) { el.setAttribute("data-dica", t); if (!el.hasAttribute("aria-label") && !el.textContent.trim()) el.setAttribute("aria-label", t); }
+    else el.removeAttribute("data-dica");
+    if (el === alvo && dica.hasAttribute("data-v")) { if (t) mostra(el); else esconde(); }
+  };
+  document.querySelectorAll("[title]").forEach(troca);
+  new MutationObserver((ms) => { for (const m of ms) if (m.target.nodeType === 1) troca(m.target); })
+    .observe(document.body, {attributes: true, attributeFilter: ["title"], subtree: true});
+  function mostra(el) {
+    const t = el.getAttribute("data-dica");
+    if (!t || !el.isConnected) return;
+    dica.textContent = t; dica.style.left = "0px"; dica.style.top = "0px";
+    const r = el.getBoundingClientRect(), d = dica.getBoundingClientRect();
+    let x = r.left + r.width / 2 - d.width / 2;
+    x = Math.max(8, Math.min(x, innerWidth - d.width - 8));
+    let y = r.bottom + 8;
+    if (y + d.height > innerHeight - 8) y = r.top - d.height - 8;
+    dica.style.left = Math.round(x) + "px"; dica.style.top = Math.round(Math.max(8, y)) + "px";
+    dica.setAttribute("data-v", "");
+  }
+  function esconde() { clearTimeout(espera); alvo = null; dica.removeAttribute("data-v"); }
+  const entra = (el) => {
+    if (el === alvo) return;
+    esconde();
+    if (!el) return;
+    alvo = el; espera = setTimeout(() => { if (alvo === el) mostra(el); }, 350);
+  };
+  document.addEventListener("pointerover", (ev) => { if (ev.pointerType !== "touch") entra(ev.target.closest && ev.target.closest("[data-dica]")); });
+  document.addEventListener("pointerdown", esconde);
+  document.addEventListener("focusin", (ev) => { if (ev.target.matches && ev.target.matches(":focus-visible")) entra(ev.target.closest("[data-dica]")); });
+  document.addEventListener("focusout", esconde);
+  addEventListener("scroll", esconde, true);
+  addEventListener("keydown", (ev) => { if (ev.key === "Escape") esconde(); });
+})();
 </script>
 </body>
 </html>
