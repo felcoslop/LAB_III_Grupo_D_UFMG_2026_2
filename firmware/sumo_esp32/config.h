@@ -1177,6 +1177,31 @@ inline Ajustes& ajustes() {
 #define RUSH_VARRE_DEG        60
 #define RUSH_FRENTE_ANG_DEG   90
 #define RUSH_FRENTE_MAX_MS    8000
+// Procura da largada em pulsos, no Rush (com RUSH_FRENTE) e no Fan out (PROCURA_LARGADA_FAN), pedido do Felipe em 02/12:
+// a primeira coisa da luta é achar o adversário sem sair do lugar. O robô só gira no eixo (v = 0), em pulsos curtos e
+// devagar separados por pausas em que os ToF medem parados, como na demonstração de alinhamento (ALINHA_*): sem ver o
+// oponente, pulsos de PROCURA_W_DPS por PROCURA_PULSO_MS (uns 20 graus), de PROCURA_VARRE_DEG para cada lado da linha
+// de largada, começando pelo lado em que ele foi visto por último (o ponto cego fica entre o ToF da frente, a 20 graus, e
+// o lateral, a 90); vendo o oponente a até PROCURA_ANG_MAX_DEG da frente, pulsos de acerto proporcionais ao erro
+// (ALINHA_K_DPS_GRAU, ALINHA_W_*, ALINHA_PULSO_*) até ele ficar a PROCURA_TOL_DEG do centro, medido parado. Alinhado, a
+// estratégia de sempre: o Rush ataca reto e o Fan out começa o zigue-zague com a linha até ele. O oponente encostado ou a
+// até PROCURA_PERTO_MM na frente encerra a procura na hora, com o ataque. Sem achar ninguém em PROCURA_MAX_MS, a estratégia
+// segue (Rush: busca normal; Fan out: zigue-zague para a frente). O Flank não muda.
+#ifndef PROCURA_LARGADA_FAN
+#define PROCURA_LARGADA_FAN   1
+#endif
+#define PROCURA_VARRE_DEG     70
+#define PROCURA_ANG_MAX_DEG   110
+#define PROCURA_TOL_DEG       5.0f
+#define PROCURA_W_DPS         110
+#define PROCURA_PULSO_MS      180
+#define PROCURA_PERTO_MM      80
+#define PROCURA_MAX_MS        8000
+// ToF de trás ignorados na largada (pedido do Felipe, 02/12): o adversário larga sempre na frente, e a leitura falsa do TE ou
+// do TD puxava o rastreador para trás. Na contagem e nos primeiros TRAS_IGNORA_LARGADA_MS da luta no Rush e no Fan out
+// (TRAS_IGNORA_FLANK_MS no Flank) a medida deles vira "sem informação"; os sensores seguem ligados e medindo.
+#define TRAS_IGNORA_LARGADA_MS 3000
+#define TRAS_IGNORA_FLANK_MS   1500
 #define RUSH_CONFIRMA_MS      250
 #define RUSH_ARRANCADA_MAX_MS 2000   // segurança: a arrancada acaba nesse tempo (o dojô de 77 cm cruza em uns 1,6 s)
 // Fim da arrancada sem oponente à frente: depois de RUSH_LIVRE_MM sem ver o oponente, a fração RUSH_VEL_FIM da velocidade,
