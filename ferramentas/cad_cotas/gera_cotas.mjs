@@ -15,10 +15,10 @@ const NOVO = {cor: 0xc9ccd2};
 const MANTIDO = {cor: 0xe6d3ad, corAresta: 0x6b5a3a, opArestas: 0.45};
 const COMPRADO = {cor: 0x4b5160, corAresta: 0x111111, opArestas: 0.35, ang: 40};
 const CORES_LEG = [['#c9ccd2', 'chassi LAB3-B (STL de 16/11/2026)'],
-  ['#e6d3ad', 'topo, hastes e suportes dos motores (CAD de 20/10)'],
+  ['#e6d3ad', 'tampa em duas partes e hastes (02/12/2026); suportes dos motores (CAD de 20/10)'],
   ['#4b5160', 'motorredutores e rodas (referência)']];
 
-const MANTIDAS = ['Topo', 'Haste_L', 'Haste_R', 'Suporte_L', 'Suporte_R'];
+const MANTIDAS = ['Topo', 'Topo_2', 'Haste_L', 'Haste_R', 'Suporte_L', 'Suporte_R'];
 const RODAS = ['Roda_Motor_D', 'Roda_Motor_L'];
 
 const SENS = {  // centro da janela de cada sensor no referencial do robô (x, y, altura da lente)
@@ -49,12 +49,12 @@ const imagens = {
     }, [MANTIDAS, RODAS]);
     await p.evaluate(() => vista([-1, -1.15, 0.85], [0, 0, 1], 100, [8, 0, 18]));
     await p.evaluate((L) => {
-      titulo('Robô montado: vista isométrica', 'chassi LAB3-B com as peças que continuam do CAD de 20/10, cotas em mm');
+      titulo('Robô montado: vista isométrica', 'chassi LAB3-B com a tampa superior de 02/12/2026, cotas em mm');
       cota([-67, -74.5, -3], [82, -74.5, -3], [0, -26, 0], 'comprimento 149');
       cota([-67, 74.5, -3], [-67, -74.5, -3], [-26, 0, 0], 'largura 149');
       linha([1.13, -74.5, 53.52], [100, -74.5, 53.52], {cor: '#c2410c', lw: 1.1});
       linha([82, -74.5, -3], [100, -74.5, -3], {cor: '#c2410c', lw: 1.1});
-      cota([96, -74.5, -3], [96, -74.5, 53.52], [0, 0, 0], 'altura 56,5 do chão', {horiz: true, lado: 1});
+      cota([96, -74.5, -3], [96, -74.5, 53.52], [0, 0, 0], 'rampa a 56,5 do chão', {horiz: true, lado: 1});
       legenda(L, 40, 1000);
     }, CORES_LEG);
   },
