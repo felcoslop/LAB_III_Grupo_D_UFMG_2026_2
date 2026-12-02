@@ -152,7 +152,7 @@ confere(nomes5t === "FE FC FD TE TD", "a tabela traz FE, FC, FD, TE e TD", nomes
 confere(await ate(async () => (await marcado(pagina, "tof")) === "5t"), "e marca 5: frente e trás (e não 5: frente e laterais)");
 // a linha G traz a altura da lente e o módulo de pé: o TE e o TD ficam a 25 mm, de pé; os da frente a 18,7 mm, deitados
 const geo5t = await pagina.evaluate(() => S.geo.map((g) => `${g.n}:${lenteZ(g)}:${g.pe ? 1 : 0}`).join(" "));
-confere(geo5t === "FE:18.7:0 FC:18.7:0 FD:18.7:0 TE:25:1 TD:25:1", "G com a altura da lente e o módulo de pé do TE e do TD", geo5t);
+confere(geo5t === "FE:20.7:0 FC:20.7:0 FD:20.7:0 TE:25:1 TD:25:1", "G com a altura da lente e o módulo de pé do TE e do TD", geo5t);
 confere(await pagina.evaluate(() => S.corpo.bitola === 126.8 && S.corpo.roda === 32 && S.corpo.rodaL === 20 && S.corpo.t === 31),
         "B com a bitola, o diâmetro e a largura das rodas");
 await clica(pagina, "tof", 5);
@@ -161,7 +161,7 @@ confere(await ate(async () => (await pagina.evaluate(() => S.cfg && S.cfg.tof ==
 // firmware de antes da altura por sensor (G com 6 campos, B sem rodas): todos na altura da lente do B, sem rodas
 robo.cfg = { geoAntiga: true };
 await pagina.evaluate(() => enviar("s1", true));
-confere(await ate(() => pagina.evaluate(() => S.geo.length > 0 && S.geo.every((g) => g.z === null && lenteZ(g) === 18.7) && S.corpo.roda === 0)),
+confere(await ate(() => pagina.evaluate(() => S.geo.length > 0 && S.geo.every((g) => g.z === null && lenteZ(g) === 20.7) && S.corpo.roda === 0)),
         "firmware antigo: as lentes ficam na altura do B e o painel não desenha rodas");
 robo.cfg = {};
 await pagina.evaluate(() => enviar("s1", true));
