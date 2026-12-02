@@ -17,7 +17,9 @@ header h1{font-size:16px;margin:0 10px 0 0;font-weight:650}
 .pill{font:12px var(--mono);padding:3px 9px;border-radius:99px;border:1px solid var(--line);color:var(--mut);white-space:nowrap}
 .pill.on{color:var(--acc);border-color:var(--acc)} .pill.demo{color:var(--warn);border-color:var(--warn)} .pill.bad{color:var(--err);border-color:var(--err)}
 button,select,input{font:inherit;color:var(--txt);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
-button{cursor:pointer} button:hover{border-color:var(--mut)} button.pri{background:#15402f;border-color:var(--acc)} button.danger{border-color:#6a2a2a}
+button{cursor:pointer} button:hover{border-color:var(--mut)}
+a.botao{display:inline-block;color:var(--txt);text-decoration:none;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+a.botao:hover{border-color:var(--mut)} button.pri{background:#15402f;border-color:var(--acc)} button.danger{border-color:#6a2a2a}
 button:disabled{opacity:.4;cursor:default}
 input[type=number]{width:90px;font-family:var(--mono)}
 kbd{font:11px var(--mono);background:#0d1418;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--warn)}
@@ -46,6 +48,30 @@ td.n{font-family:var(--mono);text-align:right} th.n{text-align:right}
 #cmd{flex:1;min-width:160px;font-family:var(--mono)}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px}
 .kv b{font-family:var(--mono);font-weight:600}
+/* Estabilidade (02/12): com as medidas mudando, nenhuma caixa muda de largura nem de altura, para a tela não pular no
+   celular. Números de largura igual, pílulas do topo com largura fixa (o texto longo termina em "..." e aparece inteiro
+   ao parar o mouse em cima), valores de uma linha só e a tabela dos sensores com as colunas fixas. */
+body{font-variant-numeric:tabular-nums}
+header .pill{overflow:hidden;text-overflow:ellipsis;max-width:100%;flex:none}
+#status{width:19ch}#pGeo{width:20ch}#pSaude{width:10ch}#pEstado{width:23ch}#pBorda{width:11ch}#pLuta{width:min(56ch,100%)}#pRede{width:30ch}
+.kv b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.kv{grid-template-columns:auto minmax(0,1fr)}
+table{table-layout:fixed;min-width:620px}
+th:first-child{width:9ch}
+/* celular: o topo vira uma grade de 6 colunas, com as pílulas em caixas do mesmo tamanho (duas por linha, a da luta e a da
+   rede na linha inteira) e os botões alinhados embaixo; a geometria, que não muda, sai */
+@media (max-width:640px){
+  header{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding:8px 10px}
+  header h1{grid-column:1/-1;font-size:15px;margin:0}
+  header .pill{width:auto;grid-column:span 3;font-size:11px;padding:4px 8px;text-align:center}
+  #status,#pSaude,#pEstado,#pBorda{width:auto}
+  #pLuta,#pRede{grid-column:1/-1;width:auto}
+  #pGeo{display:none}
+  header>span[style]{display:none}
+  #selCon{grid-column:span 2;min-width:0} #ip{grid-column:span 4;min-width:0;width:100%}
+  #bConn,#bDemo,#bDisc{grid-column:span 2;min-width:0;padding:6px 4px;font-size:14px}
+  main{padding:10px}
+}
 .note{font-size:12px;color:var(--mut);margin-top:6px}
 #tcBox{border:1px solid #2a3a44;border-radius:8px;padding:8px 10px;margin:8px 0}
 #tcBox h3{margin:0 0 4px;font-size:13px} #tcTexto{font-size:13px;margin:4px 0} #tcTexto b{color:var(--acc)}
@@ -254,6 +280,7 @@ code{font:12px var(--mono);background:#0d1418;padding:0 4px;border-radius:4px}
       <button id="wsParar" class="danger">PARAR <kbd>espaço</kbd></button>
       <label class="mut"><input type="checkbox" id="wsIgn" checked> ignorar a linha (borda)</label>
       <label class="mut"><input type="checkbox" id="wsInv"> inverter o giro</label>
+      <a id="wsCelular" class="botao" href="http://192.168.4.1/controle" target="_blank" rel="noopener" title="Joystick, setas, manobra de borda e modo de batalha numa página leve, deitada e em tela cheia">Controle para celular</a>
     </div>
     <div class="wsSetas" id="wsSetas">
       <button data-k="fe" title="frente e esquerda">↖</button><button data-k="f" title="W · frente">↑<small>W</small></button><button data-k="fd" title="frente e direita">↗</button>
@@ -292,16 +319,17 @@ code{font:12px var(--mono);background:#0d1418;padding:0 4px;border-radius:4px}
     </div>
     <div class="dipTx"><b id="dipCod">----</b><span id="dipDec" class="mut">sem leitura do robô</span></div>
   </div>
-  <div class="row"><button id="dipFis">Voltar a seguir a chave física</button><span class="mut">A escolha do painel fica gravada no robô e vale no lugar da chave física até voltar a ela. Só muda em ESPERA, antes do botão de início, e cada clique manda um único comando.</span></div>
+  <div class="row"><button id="dipFis">Voltar a seguir a chave física</button><span class="mut">A escolha do painel vale no lugar da chave física até alguém mexer na chave ou o robô desligar: ao ligar, vale sempre a chave. Só muda em ESPERA, antes do botão de início, e cada clique manda um único comando.</span></div>
   <div class="note" id="dipNota"></div>
   <div class="calCx">
     <div class="row"><button id="dipCalBt">Calibrar os fios da chave física</button><span class="mut" id="dipFios">fios da chave: sem leitura</span></div>
     <div class="calPasso" id="dipCalPasso" hidden>
-      <div class="calEnt" id="dipEnt"><span data-e="0"><i></i>GPIO 12</span><span data-e="1"><i></i>GPIO 14</span><span data-e="2"><i></i>GPIO 32</span><span data-e="3"><i></i>GPIO 15</span></div>
+      <div class="calEnt" id="dipEnt"><span data-e="0"><i></i>GPIO 12 ou 33</span><span data-e="1"><i></i>GPIO 14</span><span data-e="2"><i></i>GPIO 32</span><span data-e="3"><i></i>GPIO 15</span></div>
       <b id="dipCalTxt"></b>
       <div class="av" id="dipCalAv"></div>
       <div class="mut" id="dipCalVias"></div>
-      <div class="row"><button id="dipCalCancela">Fechar</button><span class="mut">Cada passo vale depois de a leitura ficar parada por um instante. Nada é gravado até o fim.</span></div>
+      <div class="row"><button id="dipCalOk" class="pri">Pronto</button><button id="dipCalVolta">Voltar um passo</button><button id="dipCalCancela">Fechar</button></div>
+      <span class="mut">Cada passo só vale quando você confirma e a leitura das entradas bate com o pedido. Nada é gravado até o fim.</span>
     </div>
   </div>
 </div>
@@ -1719,12 +1747,13 @@ function dados(n) {
 const ESTRATEGIAS = ["RUSH", "FLANK", "FAN OUT"];
 function dadosLuta(n) {
   if (n.length < 11) return;
-  S.luta = {estr: n[0], escuro: n[1] === 1, dip: n[2], aprox: n[8], contato: n[9] === 1, desc: n[10], ent: n.length >= 17 ? n[16] : null};
+  S.luta = {estr: n[0], escuro: n[1] === 1, dip: n[2], aprox: n[8], contato: n[9] === 1, desc: n[10], ent: n.length >= 17 ? n[16] : null,
+            rastreio: n.length >= 15 && n[14] === 1, painel: n.length >= 18 ? n[17] : null};
   S.lutaT = Date.now();
   S.arena = n[3] === 1 ? {ok: n[4] === 1, cx: n[5], cy: n[6], sig: n[7]} : null;
   const d = S.luta.dip, bits = [0, 1, 2, 3].map(i => (d >> i) & 1).join("");
   const rast = n.length >= 15 && n[14] === 1;
-  let txt = `${ESTRATEGIAS[S.luta.estr] || "?"} · ${S.luta.escuro ? "escuro" : "claro"}${rast ? " · RASTREIO" : ""} · DIP ${bits}`;
+  let txt = `${ESTRATEGIAS[S.luta.estr] || "?"} · ${S.luta.escuro ? "escuro" : "claro"}${rast ? " · RASTREIO" : ""} · DIP ${bits}${S.luta.painel >= 0 ? " (escolha do painel)" : ""}`;
   if (rast && n.length >= 16 && n[15]) txt += ` · ${n[15]} corte${n[15] > 1 ? "s" : ""}`;
   if (S.arena) txt += ` · centro a ${(Math.hypot(S.arena.cx, S.arena.cy) / 10).toFixed(0)} ± ${(S.arena.sig / 10).toFixed(0)} cm`;
   if (S.luta.desc) txt += ` · ${S.luta.desc} de fora`;
@@ -1735,7 +1764,7 @@ function dadosLuta(n) {
     if (n[12]) txt += ` · ${n[12]} destrava${n[12] > 1 ? "s" : ""}`;
     if (n[13] >= 5) txt += ` · motor +${n[13]} K`;
   }
-  $("pLuta").textContent = txt; $("pLuta").className = "pill " + (S.arena && S.arena.ok ? "on" : "");
+  $("pLuta").title = txt; $("pLuta").textContent = txt; $("pLuta").className = "pill " + (S.arena && S.arena.ok ? "on" : "");
 }
 
 // ============================== MAPA DE PROBABILIDADE (rastreador) ==============================
@@ -2139,6 +2168,8 @@ document.querySelectorAll("#wsSetas button[data-k]").forEach(b => {
   const solta = () => { ds.forEach(x => WS.teclas.delete(x)); wsAtualiza(); };
   b.addEventListener("pointerup", solta); b.addEventListener("pointercancel", solta);
 });
+// o controle para celular mora no robô (/controle): o link segue o endereço em uso
+setInterval(() => { const a = $("wsCelular"); const h = (wifiBase || ("http://" + ($("ip").value || "192.168.4.1"))) + "/controle"; if (a.href !== h) a.href = h; }, 1000);
 $("wsLiga").onclick = () => { if (WS.on) wsDesliga(); else { WS.on = true; WS.avisou = false; wsUi(); if (document.activeElement) document.activeElement.blur(); } };
 $("wsParar").onclick = () => wsParar(true);
 $("wsCin").onclick = () => { WS.modo = "cin"; wsParar(false); wsUi(); };
@@ -2374,10 +2405,16 @@ function dipDecodifica(b, f1) {
   const conf = !(f1 && b === 15) && [1, 2, 4].filter(m => b & m).length > 1;
   return {estr, rast, esc, conf};
 }
+// escolha do painel em uso: ao vivo pela linha A (desde 02/12, ela some quando a chave física mexe), senão pela linha F
+function dipPainel() {
+  const c = S.cfg;
+  if (S.luta && S.luta.painel !== null && S.luta.painel !== undefined && Date.now() - (S.lutaT || 0) < 2000) return S.luta.painel;
+  return c ? c.dip : -1;
+}
 function dipBits() {
   const c = S.cfg;
   if (!c || !c.dipOk) return null;
-  if (c.dip >= 0) return c.dip;
+  if (dipPainel() >= 0) return dipPainel();
   return S.luta ? S.luta.dip & 15 : null;          // chave física: a posição vem na linha A
 }
 function dipUi() {
@@ -2387,23 +2424,23 @@ function dipUi() {
   $("dipRast").setAttribute("aria-pressed", String(!!d && d.rast)); $("dipRast").disabled = !pode || !f1;
   $("dipEsc").setAttribute("aria-pressed", String(!!d && d.esc)); $("dipEsc").disabled = !pode;
   document.querySelectorAll("#dipChave button").forEach(x => { x.setAttribute("aria-pressed", String(b !== null && ((b >> +x.dataset.via) & 1) === 1)); x.disabled = !pode; });
-  $("dipFis").disabled = !pode || !c || c.dip < 0;
+  $("dipFis").disabled = !pode || !c || dipPainel() < 0;
   $("dipCod").textContent = b === null ? "----" : [0, 1, 2, 3].map(i => (b >> i) & 1).join("");
   $("dipDec").textContent = !d ? (conectado && c && c.dipOk ? "lendo a chave física" : "sem leitura do robô") : `${ESTRATEGIAS[d.estr]} · ${d.esc ? "oponente escuro" : "oponente claro"}${d.rast ? " · RASTREIO" : ""}${d.conf ? " · mais de uma estratégia: vale a de menor número" : ""}`;
   const pl = $("dipPill");
-  pl.textContent = !conectado ? "sem robô" : !c ? "aguardando" : !c.dipOk ? "firmware sem esta opção" : c.dip >= 0 ? "escolha do painel" : "chave física";
-  pl.className = "pill" + (conectado && c && c.dipOk && c.dip >= 0 ? " on" : "");
+  pl.textContent = !conectado ? "sem robô" : !c ? "aguardando" : !c.dipOk ? "firmware sem esta opção" : dipPainel() >= 0 ? "escolha do painel" : "chave física";
+  pl.className = "pill" + (conectado && c && c.dipOk && dipPainel() >= 0 ? " on" : "");
   const av = [];
   if (!conectado) av.push("Conecte ao robô (USB ou Wi-Fi) para escolher o modo de batalha.");
   else if (c && !c.dipOk) av.push("Este firmware é anterior ao modo de batalha pelo painel: grave o firmware atual uma vez pela IDE do Arduino.");
   else if (!parado) av.push("O robô está em " + (S.estados[S.estado] || "luta") + ": o modo só muda em ESPERA, antes do botão de início. Envie stop.");
-  else if (c && c.dipOk && c.dip < 0) av.push("Vale a chave física do robô. Um clique acima passa a valer a escolha do painel, até \"Voltar a seguir a chave física\".");
+  else if (c && c.dipOk && dipPainel() < 0) av.push("Vale a chave física do robô. Um clique acima passa a valer a escolha do painel até alguém mexer na chave, desligar o robô ou clicar em \"Voltar a seguir a chave física\".");
   $("dipNota").innerHTML = av.map(t => `<div class="av">${esc(t)}</div>`).join("");
 }
 function dipEnvia(n) {
   if (!conectado) { log("[painel] conecte ao robô para escolher o modo de batalha", "e"); return; }
   if (S.estado > 0) { log("[painel] o robô não está em ESPERA: envie stop antes de mudar o modo de batalha", "e"); return; }
-  if (S.cfg && S.cfg.dip === n) return;
+  if (dipPainel() === n) return;
   enviar(`ajuste dip ${n}`);
 }
 function dipClique(acao, arg) {
@@ -2424,71 +2461,97 @@ $("dipFis").onclick = () => { if (conectado && !(S.estado > 0)) enviar("ajuste d
 setInterval(dipUi, 700);
 
 // ------------------------------ Calibração dos fios da chave física ------------------------------
-// Com a chave soldada fora de ordem, o passo a passo descobre em que entrada (GPIO 12, 14, 32 ou 15) ficou cada via:
-// "desligue todas", "ligue só a via 1", "desligue", e assim até a via 4. As entradas vêm cruas no fim da linha A (que já
-// chega sempre); o painel só confere a leitura na tela, e no fim manda um único "ajuste dipmap NNNN". Sem tráfego novo.
-const ENTRADAS = ["GPIO 12", "GPIO 14", "GPIO 32", "GPIO 15"];
+// Com a chave soldada fora de ordem, o passo a passo descobre em que entrada (GPIO 12 ou 33, 14, 32 ou 15) ficou cada via.
+// Cada passo pede uma posição da chave ("desligue as 4 vias", "ligue só a via 1", "desligue a via 1"...) e só avança quando
+// a pessoa confirma em "Pronto" e a leitura das entradas, parada por meio segundo, bate com o pedido. As entradas vêm cruas no
+// fim da linha A (que já chega sempre). No fim, o resumo e um único "ajuste dipmap NNNN"; depois o robô confirma pela linha F
+// e o teste mostra, ao vivo, o modo que a chave dá. Sem tráfego novo.
+const ENTRADAS = ["GPIO 12 ou 33", "GPIO 14", "GPIO 32", "GPIO 15"];
 let fioCal = null, fioTimer = 0;
 function fioEntradas() {
   return S.luta && S.luta.ent !== null && S.luta.ent !== undefined && Date.now() - (S.lutaT || 0) < 2000 ? S.luta.ent & 15 : null;
 }
-function fioTxt(f) { return [0, 1, 2, 3].map(v => `via ${v + 1} → ${ENTRADAS[+f[v] - 1]}`).join(" · "); }
+function fioTxt(f) { return [0, 1, 2, 3].map(v => `via ${v + 1} no ${ENTRADAS[+f[v] - 1]}`).join(", "); }
 function fioVia12(f) { return f.indexOf("1") + 1; }
+// o que o passo atual espera: passos pares, tudo desligado; ímpares, só uma entrada nova ligada
+function fioConfere(ent) {
+  if (!fioCal || ent === null) return {ok: false, erro: ""};
+  if (fioCal.passo % 2 === 0) return ent === 0 ? {ok: true, erro: ""} : {ok: false, erro: `Ainda tem entrada ligada (${[0, 1, 2, 3].filter(i => (ent >> i) & 1).map(i => ENTRADAS[i]).join(", ")}).`};
+  const v = (fioCal.passo - 1) / 2, n = [0, 1, 2, 3].filter(i => (ent >> i) & 1);
+  if (!n.length) return {ok: false, erro: ""};
+  if (n.length > 1) return {ok: false, erro: `Mais de uma entrada ligada (${n.map(i => ENTRADAS[i]).join(", ")}): deixe ligada só a via ${v + 1}.`};
+  const dono = fioCal.mapa.indexOf(n[0]);
+  if (dono >= 0 && dono !== v) return {ok: false, erro: `Essa entrada (${ENTRADAS[n[0]]}) já é da via ${dono + 1}: confira a solda e deixe ligada só a via ${v + 1}.`};
+  return {ok: true, erro: "", entrada: n[0]};
+}
 function fioUi() {
   const c = S.cfg, ok = conectado && !!c && !!c.fios, parado = !(S.estado > 0), ent = fioEntradas();
-  $("dipCalBt").disabled = !ok || !parado || (!!fioCal && !fioCal.fim);
+  $("dipCalBt").disabled = !ok || !parado;
   $("dipFios").textContent = !c || !c.fios ? "fios da chave: sem leitura" : c.fios === "1234" ? "fios da chave em ordem (1234)" : `fios da chave ${c.fios}: ${fioTxt(c.fios)}`;
   document.querySelectorAll("#dipEnt span").forEach(x => x.classList.toggle("on", ent !== null && ((ent >> +x.dataset.e) & 1) === 1));
-  const caixa = $("dipCalPasso");
-  caixa.hidden = !fioCal;
+  $("dipCalPasso").hidden = !fioCal;
   if (!fioCal) return;
-  $("dipCalVias").textContent = [0, 1, 2, 3].map(v => `via ${v + 1} → ${fioCal.mapa[v] >= 0 ? ENTRADAS[fioCal.mapa[v]] : "?"}`).join(" · ");
-  let txt = "", av = "";
-  if (fioCal.fim) {
-    const f = fioCal.enviado, conf = c && c.fios === f;
-    txt = conf ? "Fios gravados no robô. Vale a chave física." : "Gravando no robô...";
-    av = `A via ${fioVia12(f)} ficou no GPIO 12: ela precisa estar desligada na hora de ligar o robô (depois de ligado, pode subir).`;
-  } else if (!conectado) txt = "Conecte ao robô para calibrar.";
+  $("dipCalVias").textContent = fioCal.passo >= 9 ? "" : [0, 1, 2, 3].map(v => `via ${v + 1}: ${fioCal.mapa[v] >= 0 ? ENTRADAS[fioCal.mapa[v]] : "?"}`).join(", ");
+  const v = (fioCal.passo - 1) / 2, cf = fioConfere(ent), firme = fioCal.igual >= 2;
+  let txt = "", av = "", rotulo = "Pronto", pode = false;
+  if (!conectado) txt = "Conecte ao robô para calibrar.";
   else if (!parado) txt = "O robô saiu da ESPERA: envie stop para continuar a calibração.";
-  else if (ent === null) txt = "Esperando a leitura das entradas da chave...";
-  else if (fioCal.passo % 2 === 0) txt = fioCal.passo === 0 ? "Desligue as 4 vias da chave." : `Agora desligue a via ${fioCal.passo / 2}.`;
+  else if (fioCal.passo === 9) {
+    const f = fioCal.mapa.map(e => e + 1).join("");
+    txt = `Resumo: ${fioTxt(f)}.`;
+    av = `A via ${fioVia12(f)} ficou na entrada do GPIO 12: deixe-a desligada na hora de ligar o robô, ou passe o fio dela para o GPIO 33.`;
+    rotulo = "Gravar no robô"; pode = true;
+  } else if (fioCal.passo === 10) {
+    const confirmou = c && c.fios === fioCal.enviado;
+    const l = S.luta, desc = l ? `${ESTRATEGIAS[l.estr] || "?"}, ${l.escuro ? "oponente escuro" : "oponente claro"}${l.rastreio ? ", rastreio" : ""}` : "sem leitura";
+    txt = confirmou ? `Fios gravados no robô. Teste agora: ligue só a via 1 e o modo tem que ser Rush; só a via 2, Flank; só a 3, Fan out. A chave dá agora: ${desc}.`
+                    : "Gravando no robô...";
+    rotulo = "Concluir"; pode = confirmou;
+  } else if (ent === null) txt = "Esperando a leitura das entradas da chave...";
   else {
-    const v = (fioCal.passo - 1) / 2;
-    txt = `Ligue só a via ${v + 1}.`;
-    if (fioCal.erro) av = fioCal.erro;
+    txt = fioCal.passo === 0 ? "Desligue as 4 vias da chave e confirme." : fioCal.passo % 2 === 0 ? `Desligue a via ${fioCal.passo / 2} e confirme.` : `Ligue só a via ${v + 1} e confirme.`;
+    av = cf.erro;
+    pode = cf.ok && firme;
+    rotulo = fioCal.passo === 0 ? "Pronto, todas desligadas" : fioCal.passo % 2 === 0 ? `Pronto, via ${fioCal.passo / 2} desligada`
+           : cf.ok ? `Pronto, via ${v + 1} no ${ENTRADAS[cf.entrada]}` : `Pronto, só a via ${v + 1} ligada`;
   }
   $("dipCalTxt").textContent = txt;
   $("dipCalAv").textContent = av;
+  $("dipCalOk").textContent = rotulo;
+  $("dipCalOk").disabled = !pode || !conectado || !parado;
+  $("dipCalVolta").disabled = fioCal.passo === 0 || fioCal.passo >= 10;
 }
 function fioPasso() {
-  if (!fioCal || fioCal.fim) { clearInterval(fioTimer); fioTimer = 0; fioUi(); return; }
+  if (!fioCal) { clearInterval(fioTimer); fioTimer = 0; fioUi(); return; }
   const ent = fioEntradas();
-  if (!conectado || S.estado > 0 || ent === null) { fioCal.ult = -1; fioCal.igual = 0; fioUi(); return; }
   if (ent === fioCal.ult) fioCal.igual++; else { fioCal.ult = ent; fioCal.igual = 1; }
-  fioCal.erro = "";
-  if (fioCal.igual >= 3) {                              // a mesma leitura por uns 0,75 s
-    if (fioCal.passo % 2 === 0) {
-      if (ent === 0) {
-        if (fioCal.passo === 8) {
-          fioCal.enviado = fioCal.mapa.map(e => e + 1).join("");
-          fioCal.fim = true;
-          enviar(`ajuste dipmap ${fioCal.enviado}`);
-        } else fioCal.passo++;
-      }
-    } else {
-      const v = (fioCal.passo - 1) / 2, n = [0, 1, 2, 3].filter(i => (ent >> i) & 1);
-      if (n.length === 1) {
-        const dono = fioCal.mapa.indexOf(n[0]);
-        if (dono >= 0) fioCal.erro = `Essa entrada (${ENTRADAS[n[0]]}) já é da via ${dono + 1}: confira a solda e deixe ligada só a via ${v + 1}.`;
-        else { fioCal.mapa[v] = n[0]; fioCal.passo++; }
-      } else if (n.length > 1) fioCal.erro = `Mais de uma entrada alta (${n.map(i => ENTRADAS[i]).join(", ")}): deixe ligada só a via ${v + 1}.`;
-    }
-  }
   fioUi();
 }
+$("dipCalOk").onclick = () => {
+  if (!fioCal || !conectado || S.estado > 0) return;
+  if (fioCal.passo === 9) {
+    fioCal.enviado = fioCal.mapa.map(e => e + 1).join("");
+    fioCal.passo = 10;
+    enviar(`ajuste dipmap ${fioCal.enviado}`);
+  } else if (fioCal.passo === 10) { fioCal = null; }
+  else {
+    const cf = fioConfere(fioEntradas());
+    if (!cf.ok || fioCal.igual < 2) return;
+    if (fioCal.passo % 2 === 1) fioCal.mapa[(fioCal.passo - 1) / 2] = cf.entrada;
+    fioCal.passo++;
+    fioCal.igual = 0;
+  }
+  fioUi();
+};
+$("dipCalVolta").onclick = () => {
+  if (!fioCal || fioCal.passo === 0 || fioCal.passo >= 10) return;
+  fioCal.passo--;
+  if (fioCal.passo % 2 === 1) fioCal.mapa[(fioCal.passo - 1) / 2] = -1;
+  fioCal.igual = 0; fioUi();
+};
 $("dipCalBt").onclick = () => {
   if (!conectado || S.estado > 0 || !S.cfg || !S.cfg.fios) return;
-  fioCal = {passo: 0, mapa: [-1, -1, -1, -1], ult: -1, igual: 0, erro: "", fim: false, enviado: ""};
+  fioCal = {passo: 0, mapa: [-1, -1, -1, -1], ult: -1, igual: 0, enviado: ""};
   clearInterval(fioTimer); fioTimer = setInterval(fioPasso, 250);
   fioUi();
 };

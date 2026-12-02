@@ -155,10 +155,38 @@ int main() {
   // ---- /ping e cabeçalhos CORS (o painel abre do disco, origem diferente do robô)
   Cliente c;
   c.abre(); c.manda("GET /ping HTTP/1.1\r\nHost: x\r\n\r\n"); drena(c, 40);
-  confere(c.tem("200 OK") && c.tem("pong"), "/ping responde pong");
+  confere(c.tem("200 OK") && c.tem("Content-Length: 4\r\n\r\npong"), "/ping responde so pong (o painel confere o texto exato)");
   confere(c.tem("Access-Control-Allow-Origin: *"), "/ping libera o CORS");
-  confere(c.fechado(), "/ping fecha a conexao (Connection: close)");
+  // desde 02/12 o /ping e o /cmd mantêm a conexão (keep-alive): o controle remoto manda tudo pela mesma conexão
+  confere(c.tem("Connection: keep-alive") && !c.fechado(), "/ping mantem a conexao (keep-alive)");
+  c.rx.clear(); c.manda("GET /ping?r=1 HTTP/1.1\r\n\r\n"); drena(c, 40);
+  confere(c.tem("\r\n\r\npong 0"), "/ping?r=1 (controle remoto): pong e a forca do sinal (0 sem medida no computador)");
+  c.rx.clear(); c.manda("GET /cmd?c=um HTTP/1.1\r\n\r\n"); drena(c, 40);
+  confere(c.tem("Content-Length: 2\r\n\r\nok"), "/cmd sem r=1: resposta ok de sempre");
+  c.rx.clear(); c.manda("GET /cmd?c=dois HTTP/1.1\r\n\r\nGET /cmd?c=tres HTTP/1.1\r\n\r\n"); drena(c, 60);
+  confere(lidoDoAnel() == "um\ndois\ntres\n", "/cmd pela mesma conexao, um atras do outro e dois juntos: os tres chegam na ordem");
+  {
+    auto respostas = [&]() { size_t n = 0, p = 0; while ((p = c.rx.find("HTTP/1.1 200", p)) != std::string::npos) { n++; p++; } return n; };
+    for (int i = 0; i < 40 && respostas() < 2; i++) { usleep(5000); bombeia(1); c.le(); }   // a segunda resposta, no tempo de verdade
+    confere(respostas() == 2, "e cada um tem a sua resposta", (double)respostas());
+  }
+  bombeia(WIFI_VIVO_MS + 50); c.le();
+  confere(c.fechado(), "conexao mantida parada por mais de WIFI_VIVO_MS: o robo fecha");
   c.fecha();
+  // vagas cheias de conexões mantidas e paradas: a conexão nova é atendida (a parada há mais tempo cede a vaga)
+  {
+    Cliente v[6];
+    for (int i = 0; i < 4; i++) { v[i].abre(); v[i].manda("GET /ping HTTP/1.1\r\n\r\n"); drena(v[i], 30); }
+    Cliente n; n.abre(); n.manda("GET /cmd?c=nova HTTP/1.1\r\n\r\n"); drena(n, 200);
+    confere(n.tem("200 OK") && lidoDoAnel() == "nova\n", "vagas cheias de conexoes paradas: a conexao nova e atendida");
+    for (int i = 0; i < 4; i++) v[i].fecha();
+    n.fecha();
+    bombeia(50);
+  }
+  // o navegador fecha a conexão mantida: a vaga sai na hora
+  { Cliente f; f.abre(); f.manda("GET /ping HTTP/1.1\r\n\r\n"); drena(f, 30); f.fecha(); bombeia(20);
+    Cliente g; g.abre(); g.manda("GET /cmd?c=depois HTTP/1.1\r\n\r\n"); drena(g, 60);
+    confere(lidoDoAnel() == "depois\n", "conexao mantida fechada pelo navegador: o servidor segue atendendo"); g.fecha(); }
 
   // ---- /cmd entra no anel e sai pela entrada_le() como texto digitado
   c = Cliente(); c.abre(); c.manda("GET /cmd?c=mov%20100%200%20250%201 HTTP/1.1\r\n\r\n"); drena(c, 40);
@@ -396,6 +424,24 @@ int main() {
     int g = 0, ii = 0, c = 0, f = 0;
     for (auto& l : linhas) { g += l[0] == 'G'; ii += l[0] == 'I'; c += l[0] == 'C'; f += l[0] == 'F'; }
     confere(g == 7 && ii == 7 && c == 7 && f == 1, "rajada com socket cheio: os 7 G, 7 I, 7 C e o F chegam", g * 1000 + ii * 100 + c * 10 + f);
+  }
+
+  // ---- controle remoto (/stream?c=1): só o texto e a linha U, que não vai para o painel completo nem para a USB
+  {
+    p.fecha(); bombeia(20);
+    Cliente pc; pc.abre(); pc.manda("GET /stream?c=1 HTTP/1.1\r\n\r\n"); drena(pc, 40);
+    Cliente pp; pp.abre(); pp.manda("GET /stream HTTP/1.1\r\n\r\n"); drena(pp, 40);
+    confere(telemetria_controles() == 1 && telemetria_paineis() == 2, "controle remoto e painel conectados juntos", telemetria_controles());
+    pc.rx.clear(); pp.rx.clear(); usb.clear();
+    Log.println("D,9,9,9"); Log.println("A,1,2,3"); Log.println("# texto para todos");
+    telemetria_envia_controle("U,0,1,0,0,-1,0,0,0,-1,0,0,0,0,2,1");
+    drena(pc, 30); pp.le();
+    confere(pc.tem("data: # texto para todos") && !pc.tem("data: D,") && !pc.tem("data: A,"), "o controle recebe o texto e nao as linhas de dados");
+    confere(pc.tem("data: U,0,1,0"), "o controle recebe a linha U");
+    confere(pp.tem("data: D,9,9,9") && !pp.tem("data: U,"), "o painel completo recebe os dados e nao a linha U");
+    confere(usb.find("U,0,1") == std::string::npos, "a linha U nao sai pela USB");
+    pc.fecha(); pp.fecha(); bombeia(20);
+    p = Cliente(); p.abre(); p.manda("GET /stream HTTP/1.1\r\n\r\n"); drena(p, 40);
   }
 
   // ---- desligar o rádio fecha tudo

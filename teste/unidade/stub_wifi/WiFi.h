@@ -15,6 +15,7 @@
 #include <fcntl.h>
 #include <errno.h>
 #include <signal.h>
+#include <poll.h>
 
 inline void delay(unsigned long ms) { relogio_us += (uint32_t)(ms * 1000); }   // o relógio do teste anda
 
@@ -83,6 +84,11 @@ public:
     if (f < 0) return WiFiClient();
     int pequeno = 4096; setsockopt(f, SOL_SOCKET, SO_SNDBUF, &pequeno, sizeof(pequeno));   // enche rápido, como a rede do ESP32
     return WiFiClient(f);
+  }
+  bool hasClient() {                                   // conexão esperando o accept
+    if (lfd < 0) return false;
+    pollfd p{lfd, POLLIN, 0};
+    return ::poll(&p, 1, 0) > 0 && (p.revents & POLLIN);
   }
   void end() { if (lfd >= 0) { ::close(lfd); lfd = -1; } }
 };

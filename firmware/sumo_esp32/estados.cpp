@@ -23,7 +23,23 @@
 #include "chave.h"
 #include "oponente.h"
 #include "antitrava.h"   // ANTI_TRAVA: manobras do empurrão travado (experimental)
+#ifdef ARDUINO_ARCH_ESP32
+#include <esp_attr.h>
+#include <esp_system.h>
+#define CAIXA_ATTR RTC_NOINIT_ATTR
+#else
+#define CAIXA_ATTR
+#endif
 
+struct CaixaPreta { uint32_t magia; uint8_t emLuta, estrategia, escuro, rastreio, retomadas; uint32_t confere; };
+static CAIXA_ATTR CaixaPreta caixa;
+static const uint32_t CAIXA_MAGIA = 0x53554D4Fu;
+static uint32_t caixaSoma(const CaixaPreta& c) {
+  return c.magia ^ ((uint32_t)c.emLuta | (uint32_t)c.estrategia << 8 | (uint32_t)c.escuro << 16 | (uint32_t)c.rastreio << 24) ^
+         ((uint32_t)c.retomadas * 2654435761u);
+}
+static void caixaGrava() { caixa.magia = CAIXA_MAGIA; caixa.confere = caixaSoma(caixa); }
+static bool caixaValida() { return caixa.magia == CAIXA_MAGIA && caixa.confere == caixaSoma(caixa); }
 static Estado   est = ESPERA;
 static uint32_t tEntrada = 0;          // momento em que o estado atual começou
 static uint32_t tBordaLimpa = 0;       // última vez em que a borda ainda estava sendo vista
@@ -82,6 +98,10 @@ static uint32_t tRtCorta = 0;           // ataque: começo do oponente fora de R
 static float    dAtqUlt = 0;            // ataque: última distância com o oponente visto
 static bool     rtFreio = false;        // contrapulso do corte do ataque em curso
 static uint32_t tRtFreio = 0;
+static uint32_t tRtCortou = 0;
+static float    eRtFiltro = 0;          // ângulo do oponente filtrado no RASTREIO (RASTREIO_FILTRO_MS)
+static bool     eRtValido = false;      // o filtro já tem medida
+static bool     rtGirando = false;      // RASTREIO girando parado até o oponente (histerese da zona morta)          // último corte do ataque (o RASTREIO espera RASTREIO_PAUSA_MS antes de atacar de novo)
 static uint16_t rtCortes = 0;           // ataques cortados na luta (painel)
 // Arrancada do Rush (RUSH_ARRANCADA): reto com tudo na largada até o contato, a borda ou o oponente confirmado
 static bool     arrancadaLigada = RUSH_ARRANCADA;
@@ -173,6 +193,12 @@ static uint32_t movFim = 0, movIni = 0;
 static bool     movIgnoraBorda = false; // controle remoto: a linha branca não encerra o mov/pwm
 static bool     movQuieto = false;      // sem as linhas "# mov" e "# pwm" no terminal
 static float    movGiroEst = 0;         // giro estimado no fim do último "mov" (comando "giro real")
+static uint32_t tMovUlt = 0;            // última volta com as rodas comandadas na ESPERA (o botão não larga logo depois)
+// manobra de borda do controle remoto (comando "manobra borda"): ré e giro de ANG_GIRO_BORDA, como depois da linha na luta
+static uint8_t  manFase = 0;            // 0 nenhuma, 1 ré, 2 giro
+static int8_t   manLado = 1;            // +1 gira para a esquerda, -1 para a direita
+static uint32_t tMan = 0;
+static float    manRef = 0;
 float estados_mov_giro() { return movGiroEst; }
 // demonstração de alinhamento (comando "alinha"), só em ESPERA
 static bool     alinhaAtivo = false;
@@ -212,6 +238,7 @@ static void entra(Estado novo) {
   Log.printf("# estado: %s -> %s\n", NOMES[est], NOMES[novo]);
   if (est == FLANCO) { tFimFlanco = P.t_ms; aberturaFlanco = false; }
   if (est == ATAQUE) arrancada = false;
+  if (est == ATAQUE && novo == RASTREIO) tRtCortou = marca_ms(P.t_ms);   // ataque desfeito (corte ou oponente aberto): pausa antes do próximo
   if (est == LEQUE) { tFimLeque = P.t_ms; zigResumo(); }
   if (est == BUSCA) { vigiaLigada = false; vigiaPulso = false; rushFrente = false; }   // fora da BUSCA não há vigia; ao voltar, ela recomeça parada
   saidaDentro = false;                                             // a saída para dentro acaba em qualquer troca de estado
@@ -221,10 +248,11 @@ static void entra(Estado novo) {
   if (novo == GIRO_BORDA) cinematica_zera_odometria();   // o giro de recuperação é medido a partir daqui
   if (novo == ATAQUE_RE) tReVisto = P.t_ms;
   if (novo == ATAQUE) { tAtqFrente = P.op.visto ? marca_ms(P.t_ms) : 0; tAtqAberto = 0; tRtCorta = 0; dAtqUlt = 0; }
-  if (novo == RASTREIO) tRtRef = 0;
+  if (novo == RASTREIO) { tRtRef = 0; eRtValido = false; rtGirando = false; }
   if (novo == LEQUE) zigInicia();
   tBordaLimpa = P.t_ms;
   if (novo == ESPERA || novo == CONTAGEM) oponente_borda_frente_apaga();
+  if ((novo == ESPERA || novo == CONTAGEM) && caixa.emLuta) { caixa.emLuta = 0; caixaGrava(); }
 }
 
 // Os estados de luta são todos os que vêm depois da CONTAGEM na ordem do enum.
@@ -249,6 +277,47 @@ static void ledTrava(bool aceso) {
 #endif
 }
 
+// ---- caixa preta da luta (memória da RTC) ----
+// A memória da RTC sobrevive ao reinício do ESP32 por queda de tensão (brownout), cão de guarda ou erro, mas não a
+// desligar a chave da lógica. Ela guarda se o robô estava lutando e com qual escolha. Se o ESP32 reiniciar no meio da
+// luta por uma falha (RETOMA_LUTA_APOS_REINICIO, config.h), a luta continua na hora, sem a contagem de 5 s e sem o
+// rádio, com a mesma estratégia; antes, o robô acordava parado em ESPERA e parecia ter "desligado sozinho".
+static int  motivoReinicio = 0;          // esp_reset_reason() do boot (no computador, 0)
+static bool retomaPendente = false;      // reinício no meio da luta: a luta volta no primeiro passo
+static const char* nomeMotivo(int m) {
+#ifdef ARDUINO_ARCH_ESP32
+  switch (m) {
+    case ESP_RST_POWERON:  return "ligado na chave";
+    case ESP_RST_EXT:      return "pino EN";
+    case ESP_RST_SW:       return "reinicio pelo firmware";
+    case ESP_RST_PANIC:    return "erro do firmware (panic)";
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT:      return "cao de guarda (travamento)";
+    case ESP_RST_BROWNOUT: return "QUEDA DE TENSAO (brownout)";
+    default:               return "outro";
+  }
+#else
+  (void)m; return "computador";
+#endif
+}
+// Decide no boot, antes do rádio (sumo_esp32.ino): true quando a luta foi interrompida por uma falha e vai continuar.
+bool estados_reinicio_em_luta() {
+#ifdef ARDUINO_ARCH_ESP32
+  motivoReinicio = (int)esp_reset_reason();
+  const bool falha = motivoReinicio == ESP_RST_BROWNOUT || motivoReinicio == ESP_RST_PANIC || motivoReinicio == ESP_RST_INT_WDT ||
+                     motivoReinicio == ESP_RST_TASK_WDT || motivoReinicio == ESP_RST_WDT;
+#else
+  const bool falha = motivoReinicio != 0;
+#endif
+  if (!caixaValida()) { memset(&caixa, 0, sizeof(caixa)); caixaGrava(); return false; }
+  retomaPendente = RETOMA_LUTA_APOS_REINICIO && falha && caixa.emLuta && caixa.retomadas < RETOMA_MAX;
+  if (caixa.emLuta && !retomaPendente) { caixa.emLuta = 0; caixaGrava(); }
+  return retomaPendente;
+}
+void estados_simula_reinicio(int motivo) { motivoReinicio = motivo; }   // testes no computador
+const char* estados_motivo_reinicio() { return nomeMotivo(motivoReinicio); }
+
 void estados_init() {
 #if PINO_LED >= 0
   pinMode(PINO_LED, OUTPUT);
@@ -260,6 +329,12 @@ void estados_init() {
   est = ESPERA; tEntrada = millis(); tAntPasso = millis();
   autoArmado = ajustes().autonomo;     // o painel liga o modo autônomo gravando na NVS, e o robô não larga na hora do clique
   autoFeito = false; autoEspera = false;   // uma partida automática por ligada
+  if (retomaPendente) {
+    estrategia = caixa.estrategia < N_ESTRATEGIAS ? (Estrategia)caixa.estrategia : RUSH;
+    escuro = caixa.escuro != 0; rastreio = caixa.rastreio != 0;
+    tof_perfil(escuro);
+    autoFeito = true;
+  }
 }
 
 uint8_t estados_travado() {
@@ -270,7 +345,7 @@ uint8_t estados_travado() {
   return tEmpurra && P.t_ms - tEmpurra >= T_TRAVA_MS ? 1 : 0;
 }
 void estados_iniciar() { pedidoStart = true; pedidoAuto = false; }
-void estados_parar()   { entra(ESPERA); movAtivo = false; alinhaAtivo = false; alinhaOk = false; alinhaFase = 0; cinematica_para(); }
+void estados_parar()   { entra(ESPERA); movAtivo = false; manFase = 0; tMovUlt = 0; alinhaAtivo = false; alinhaOk = false; alinhaFase = 0; cinematica_para(); }
 
 // Movimento de teste: o robô parado em ESPERA anda com avanço v e giro w por ms milissegundos e
 // no fim o terminal mostra o que a cinemática estimou. A distância medida com a régua e o giro
@@ -279,6 +354,7 @@ void estados_parar()   { entra(ESPERA); movAtivo = false; alinhaAtivo = false; a
 void estados_teste_mov(float v_mms, float w_dps, uint16_t ms, uint8_t flags) {
   if (est != ESPERA) { Log.println(F("! mov so funciona com o robo parado (ESPERA)")); return; }
   estados_alinha(false, 0);
+  manFase = 0;
   movV = v_mms; movW = w_dps; movIni = millis(); movFim = movIni + (ms > 3000 ? 3000 : ms);
   cinematica_zera_odometria();
   movBruto = false;
@@ -293,6 +369,7 @@ void estados_teste_mov(float v_mms, float w_dps, uint16_t ms, uint8_t flags) {
 void estados_teste_pwm(int8_t esq_pct, int8_t dir_pct, uint16_t ms, uint8_t flags) {
   if (est != ESPERA) { Log.println(F("! pwm so funciona com o robo parado (ESPERA)")); return; }
   estados_alinha(false, 0);
+  manFase = 0;
   esq_pct = constrain(esq_pct, -100, 100); dir_pct = constrain(dir_pct, -100, 100);
   movE = esq_pct * 255 / 100; movD = dir_pct * 255 / 100;
   movIni = millis(); movFim = movIni + (ms > 3000 ? 3000 : ms);
@@ -303,7 +380,33 @@ void estados_teste_pwm(int8_t esq_pct, int8_t dir_pct, uint16_t ms, uint8_t flag
                              (unsigned)(movFim - movIni), movIgnoraBorda ? " (linha ignorada)" : "");
 }
 
-bool estados_teste_ativo() { return movAtivo; }
+bool estados_teste_ativo() { return movAtivo || manFase; }
+
+// Manobra de borda pelo controle remoto, com o robô em ESPERA: a fuga da linha da luta sem a linha (ré curta em tensão
+// cheia e giro de ANG_GIRO_BORDA para o lado pedido), para treinar e mostrar a manobra. A linha não encerra a manobra.
+void estados_manobra_borda(int8_t lado) {
+  if (est != ESPERA) { Log.println(F("! manobra so funciona com o robo parado (ESPERA)")); return; }
+  estados_alinha(false, 0);
+  movAtivo = false;
+  manLado = lado < 0 ? -1 : 1;
+  manFase = 1; tMan = P.t_ms; manRef = cinematica_dist();
+  Log.printf("# manobra de borda: re e giro de %d graus para a %s\n", (int)ANG_GIRO_BORDA, manLado > 0 ? "esquerda" : "direita");
+}
+// um passo da manobra; false quando ela acabou
+static bool manobraPasso() {
+  if (manFase == 1) {
+    cinematica_comanda(-VEL_MAX_MMS, 0, PERFIL_BORDA);
+    if (manRef - cinematica_dist() >= MANOBRA_RE_MM || P.t_ms - tMan >= MANOBRA_RE_MAX_MS) { manFase = 2; tMan = P.t_ms; manRef = cinematica_giro(); }
+    return true;
+  }
+  cinematica_comanda(0, manLado * GIRO_BORDA_DPS, PERFIL_BORDA);
+  if (fabsf(cinematica_giro() - manRef) >= ANG_GIRO_BORDA || P.t_ms - tMan >= MANOBRA_GIRO_MAX_MS) {
+    manFase = 0;
+    cinematica_para();
+    return false;
+  }
+  return true;
+}
 
 // ---- demonstração de alinhamento (config.h ALINHA_*) ----
 void estados_alinha(bool liga, uint16_t segundos) {
@@ -1438,12 +1541,24 @@ static void comecaLuta() {
   arena_inicia(P.op.visto, P.op.x, P.op.y);
   arena_le(P.arena);
   tUltVistoLuta = P.t_ms; giroSemVer = 0; vigiaLigada = false; vigiaPulso = false;
-  rtCortes = 0; rtFreio = false; rastreioLibera = false;
+  rtCortes = 0; rtFreio = false; rastreioLibera = false; tRtCortou = 0;
+  caixa.emLuta = 1; caixa.estrategia = (uint8_t)estrategia; caixa.escuro = escuro; caixa.rastreio = rastreio;
+  if (!retomaPendente) caixa.retomadas = 0;
+  caixaGrava();
   Log.printf("# luta: estrategia %s, oponente %s%s%s\n", estrategia_nome(estrategia), escuro ? "ESCURO" : "CLARO",
              rastreio ? ", RASTREIO (ataque sem pulso cego)" : "", P.op.visto ? ", oponente visto na largada" : "");
 }
 
 void estados_passo() {
+  if (retomaPendente) {                 // reinício no meio da luta: ela continua agora, sem contagem
+    caixa.retomadas++;
+    Log.printf("! o ESP32 reiniciou NO MEIO DA LUTA (%s): a luta continua sem contagem (%u de %u retomadas)\n",
+               nomeMotivo(motivoReinicio), (unsigned)caixa.retomadas, (unsigned)RETOMA_MAX);
+    comecaLuta();
+    retomaPendente = false;
+    entra(BUSCA);
+    tEntrada = P.t_ms;
+  }
   uint32_t t = P.t_ms - tEntrada;      // tempo dentro do estado atual
   float dt = (P.t_ms - tAntPasso) * 0.001f;
   tAntPasso = P.t_ms;
@@ -1556,10 +1671,12 @@ void estados_passo() {
                      (unsigned)(P.t_ms - movIni), cinematica_dist(), movGiroEst);
         }
       }
-      if (movAtivo && movBruto) motores(movE, movD);
+      if (manFase)              manobraPasso();           // manobra de borda do controle remoto
+      else if (movAtivo && movBruto) motores(movE, movD);
       else if (movAtivo)        cinematica_comanda(movV, movW);
       else if (alinhaAtivo)     alinhaPasso();            // demo: só gira até alinhar (a linha não é consultada)
       else                      cinematica_para();
+      if (manFase || movAtivo) tMovUlt = marca_ms(P.t_ms);
       // LED aceso fixo indica robô pronto; piscando rápido indica que faltam sensores
       led(P.saude.pronto || (P.t_ms / 100) % 2);
       // partida sem botão (modo autônomo do painel, ou AUTO_START 1 no config.h): com os sensores prontos e o perfil
@@ -1580,9 +1697,15 @@ void estados_passo() {
         pedidoAuto = true;
         Log.println(F("# AUTO_START: contagem de 5 s"));
       }
+      // com as rodas andando pelo controle remoto (e logo depois), o aperto do botão não larga: o ruído dos motores no
+      // GPIO 2 deu largadas falsas na competição de 01/12 (START_APOS_MOV_MS, config.h). O "go" continua valendo.
+      if (P.start && tMovUlt && P.t_ms - tMovUlt < START_APOS_MOV_MS) {
+        Log.println(F("! botao de inicio ignorado: o controle remoto estava andando (ruido dos motores no fio do botao?). Pare e aperte de novo."));
+        P.start = false;
+      }
       if (P.start || pedidoStart) {
         pedidoStart = false;
-        movAtivo = false;
+        movAtivo = false; manFase = 0;
         alinhaAtivo = false; alinhaOk = false; alinhaFase = 0;
         // o start nunca é recusado (pedido do Felipe, 30/10): sensores faltando ou o perfil ainda em troca só geram aviso
         if (!P.saude.pronto)
@@ -1686,14 +1809,18 @@ void estados_passo() {
       if (atrasColado())   { entra(ATAQUE_RE); break; }
       if (!P.op.visto) {
         // sumiu: gira parado para a caixa do mapa enquanto ela vale (MANOBRA_PERDE_MS), depois a busca de sempre
-        tRtRef = 0;
+        tRtRef = 0; eRtValido = false;
         if (!segueCaixa()) { entra(BUSCA); break; }
         cinematica_comanda(0, constrain(K_MIRA * P.op.angulo, -(float)GIRO_MIRA_MAX_DPS, (float)GIRO_MIRA_MAX_DPS));
         break;
       }
       if (podeFlanquear()) { entra(FLANCO); break; }
       if (podeLeque())     { entra(LEQUE); break; }
-      float e = P.op.angulo;
+      // ângulo filtrado: a medida de um oponente quase na frente pula entre os sensores (-20, 0 e +20 graus), e o giro
+      // parado seguia cada pulo, com as rodas trocando de sentido a cada medida (vaivém da competição de 01/12)
+      if (!eRtValido) { eRtFiltro = P.op.angulo; eRtValido = true; }
+      else eRtFiltro += (P.op.angulo - eRtFiltro) * (dt / (RASTREIO_FILTRO_MS / 1000.0f + dt));
+      float e = eRtFiltro;
       float rumo = cinematica_giro() + e;            // rumo do oponente no dojô: giro do robô mais o ângulo medido
       bool alinhado = fabsf(e) <= RASTREIO_ALINHA_DEG;
       if (!tRtRef || !alinhado || fabsf(rumo - rumoRtRef) > RASTREIO_RUMO_DEG) { tRtRef = marca_ms(P.t_ms); rumoRtRef = rumo; }
@@ -1704,6 +1831,8 @@ void estados_passo() {
                          : alinhado && P.t_ms - tRtRef >= RASTREIO_TRAVA_MS            ? "rumo travado"
                          : RASTREIO_PACIENCIA_MS > 0 && alinhado && t >= RASTREIO_PACIENCIA_MS ? "paciencia"
                          : nullptr;
+      // depois de um corte, a mira parada fica pelo menos RASTREIO_PAUSA_MS antes de atacar de novo (contra o vaivém)
+      if (motivo && tRtCortou && P.t_ms - tRtCortou < RASTREIO_PAUSA_MS) motivo = nullptr;
       if (motivo) {
         Log.printf("# rastreio: ataque (%s), oponente a %+.0f graus e %.0f mm\n", motivo, e, distOponente());
         rastreioLibera = true; entra(ATAQUE); break;
@@ -1711,7 +1840,12 @@ void estados_passo() {
       // vindo na direção do robô, ou perto, e ainda fora da frente: a mira de sempre (curva andando), para receber de frente
       // e com embalo; longe, parado ou andando de lado: giro parado, sem avançar
       if ((vindo || rastreioPerto()) && fabsf(e) <= ANG_MIRA_CURVA) { mira(e); break; }
-      cinematica_comanda(0, constrain(K_MIRA * e, -(float)GIRO_MIRA_MAX_DPS, (float)GIRO_MIRA_MAX_DPS));
+      // alinhado: parado, esperando o rumo travar; o giro parado até ele começa com o ângulo filtrado além de
+      // RASTREIO_ALINHA_DEG + RASTREIO_HISTERESE_DEG e acaba dentro de RASTREIO_ALINHA_DEG (sem liga-desliga na borda da faixa)
+      if (fabsf(e) > RASTREIO_ALINHA_DEG + RASTREIO_HISTERESE_DEG) rtGirando = true;
+      else if (alinhado) rtGirando = false;
+      if (!rtGirando) cinematica_comanda(0, 0);
+      else cinematica_comanda(0, constrain(K_MIRA * e, -(float)GIRO_MIRA_MAX_DPS, (float)GIRO_MIRA_MAX_DPS));
       break;
     }
 
@@ -1783,7 +1917,9 @@ void estados_passo() {
       // Rastreio (DIP 4): longe do oponente, sem contato e sem empurrão, o ataque não segue às cegas. O oponente fora de
       // RASTREIO_CORTA_DEG por RASTREIO_CORTA_MS, ou perdido de vista (a última medida longe), corta o ataque.
       // O oponente vindo na direção do robô (RASTREIO_VINDO_MMS) não corta: ele é recebido de frente.
-      if (rastreio && !arrancada && !P.op.contato && !empurra && !colados(true) && P.op.aproximacao < RASTREIO_VINDO_MMS) {
+      // o ataque dura pelo menos RASTREIO_ATAQUE_MIN_MS antes de poder ser cortado (contra o vaivém)
+      if (rastreio && !arrancada && !P.op.contato && !empurra && !colados(true) && P.op.aproximacao < RASTREIO_VINDO_MMS &&
+          t >= RASTREIO_ATAQUE_MIN_MS) {
         if (P.op.visto) dAtqUlt = distOponente();
         bool longe = P.op.visto ? dAtqUlt > RASTREIO_PERTO_MM : (dAtqUlt == 0 || dAtqUlt > RASTREIO_PERTO_MM);
         bool fora = P.op.visto && fabsf(P.op.angulo) > RASTREIO_CORTA_DEG;

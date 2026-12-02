@@ -15,11 +15,18 @@
 // linhas R com os sensores de linha da frente de lado ou no CAD, linhas G com 5 ou 7 ToF), como o debug.cpp; "ajuste tof" diferente do
 // em uso avisa, derruba o fluxo e volta com a quantidade nova (o robô reiniciou); "ajuste padrao" volta ao valor de fábrica; fora de
 // ESPERA recusa com "! pare o robo antes".
+// Controle remoto (/controle): a página vem do painel/controle.html; "/stream?c=1" recebe só o texto e a linha U (servidor.u e o
+// estado), a cada 200 ms; a resposta do /cmd e do /ping leva a força do sinal (servidor.rssi); servidor.mudo segura as respostas
+// (robô sem resposta) e "go", "stop" e "manobra borda e|d" respondem como o firmware.
 import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+const PAGINA_CONTROLE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "painel", "controle.html");
 
 export function iniciaRoboFalso(porta = 0) {
   const recebidos = [];
-  const fluxos = new Set();
+  const fluxos = new Map();           // resposta -> true para a página do controle remoto (/stream?c=1)
   let streamLigado = false, t0 = Date.now(), timer = null, pista = false, seqJ = 0, rng = 12345, alinha = null, tZ = 0;
   const nomes = ["BFE", "BFD", "BTE", "BTD"];
   const aj = {auto: 0, linha: 0, tof: 5, toft: 0, alinha: 0, wifi: 0, leve: 0, dip: -1, dipmap: "1234"};   // toft 1: os 5 ToF são FE, FC, FD, TE e TD
@@ -28,7 +35,9 @@ export function iniciaRoboFalso(porta = 0) {
   const rand = () => { rng = (rng * 1664525 + 1013904223) >>> 0; return rng / 4294967296; };
   const gauss = () => { let s = 0; for (let k = 0; k < 6; k++) s += rand(); return (s - 3) / 0.7071; };
   const cors = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Private-Network": "true", "Cache-Control": "no-cache"};
-  const manda = (l) => { for (const r of fluxos) r.write(`data: ${l}\n\n`); };
+  // as linhas de dados não vão para o controle remoto, como no telemetria.cpp
+  const manda = (l) => { const dado = /^[DQAMJZ],/.test(l); for (const [r, ctl] of fluxos) if (!(dado && ctl)) r.write(`data: ${l}\n\n`); };
+  const mandaControle = (l) => { for (const [r, ctl] of fluxos) if (ctl) r.write(`data: ${l}\n\n`); };
 
   // progresso da calibração no dojô, como o oponente.cpp: fica no servidor (o "robô"), então sobrevive ao refresh da página
   const tcNomes = () => { const f = {tof: aj.tof, toft: aj.toft}; const t = ["FE", "FC", "FD", "LE", "LD", "TE", "TD"];
@@ -97,7 +106,11 @@ export function iniciaRoboFalso(porta = 0) {
   };
   const quadro = () => {
     const ms = Date.now() - t0;
-    const mm = [300, -1, -1, -1, -1, -1, -1].slice(0, aj.tof), br = mm.map((x) => (x > 0 ? x + 10 : x));
+    // servidor.ruido: medidas que mudam a cada quadro (de 1 a 4 algarismos, ou sem medida), como no robô de verdade, para o
+    // teste de que nada pula na tela
+    const rz = servidor.ruido, sorteia = (a, b) => Math.round(a + rand() * (b - a));
+    const mm = (rz ? Array.from({length: 7}, () => (rand() < 0.3 ? -1 : sorteia(5, 1290))) : [300, -1, -1, -1, -1, -1, -1]).slice(0, aj.tof),
+          br = mm.map((x) => (x > 0 ? x + 10 : x));
     const agora = Date.now();
     if (!aj.leve || agora - ultD >= 100) {
       ultD = agora;
@@ -105,11 +118,11 @@ export function iniciaRoboFalso(porta = 0) {
     }
     if (!aj.leve || agora - ultQA >= 250) {
       ultQA = agora;
-      manda("Q,0,0,3000,3000,3000,3000");
+      manda(rz ? `Q,0,0,${sorteia(80, 3300)},${sorteia(80, 3300)},${sorteia(80, 3300)},${sorteia(80, 3300)}` : "Q,0,0,3000,3000,3000,3000");
       // cfg.rastreio imita a DIP 4 do rastreio ligada, com 2 ataques cortados; cfg.semRastreio, o firmware de antes de 17/11
       const fa = servidor.cfg, rt = fa.rastreio ? 1 : 0;
       // entradas: a chave física como chega nos pinos (servidor.entradas, bit 0 GPIO 12 ... bit 3 GPIO 15), para a calibração
-      manda(`A,0,0,${rt ? 8 : 0},1,1,0,0,20,0,0,0,0,0,0${fa.semRastreio ? "" : `,${rt},${rt ? 2 : 0}${fa.semFios ? "" : "," + servidor.entradas}`}`);
+      manda(`A,0,0,${rt ? 8 : 0},1,1,${rz ? sorteia(-350, 350) : 0},${rz ? sorteia(-350, 350) : 0},${rz ? sorteia(3, 180) : 20},${rz ? sorteia(-900, 900) : 0},0,${rz ? sorteia(0, 120) : 0},0,0,${rz ? sorteia(0, 45) : 0}${fa.semRastreio ? "" : `,${rt},${rt ? 2 : 0}${fa.semFios ? "" : "," + servidor.entradas + "," + aj.dip}`}`);
     }
     if (agora - ultM >= (aj.leve ? 500 : 250)) { ultM = agora; manda("M,4,2,100,100,01234567"); }    // mapa de probabilidade: 4 Hz no completo, 2 Hz no leve
     if (pista) manda(janela());
@@ -136,10 +149,18 @@ export function iniciaRoboFalso(porta = 0) {
   const srv = http.createServer((req, res) => {
     const u = new URL(req.url, "http://x");
     if (req.method === "OPTIONS") { res.writeHead(204, {...cors, "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "*"}); res.end(); return; }
-    if (u.pathname === "/ping") { res.writeHead(200, {...cors, "Content-Type": "text/plain"}); res.end("pong"); return; }
+    if (u.pathname === "/controle") {
+      res.writeHead(200, {"Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache"}); res.end(fs.readFileSync(PAGINA_CONTROLE)); return;
+    }
+    if (servidor.mudo && (u.pathname === "/ping" || u.pathname === "/cmd")) { servidor.segurados.push(res); return; }   // robô sem resposta
+    if (u.pathname === "/ping") { servidor.pings++; res.writeHead(200, {...cors, "Content-Type": "text/plain"}); res.end(u.searchParams.get("r") === "1" ? `pong ${servidor.rssi}` : "pong"); return; }
     if (u.pathname === "/cmd") {
       const c = u.searchParams.get("c") ?? "";
       recebidos.push(c);
+      if (c === "go" && servidor.estado === 0) { servidor.estado = 1; manda("# largada pelo comando go: contagem de 5 s"); }
+      if (c === "stop") servidor.estado = 0;
+      const mb = /^manobra borda(?: ([ed]))?$/.exec(c);
+      if (mb) manda(servidor.estado ? "! manobra so funciona com o robo parado (ESPERA)" : `# manobra de borda: re e giro de 135 graus para a ${mb[1] === "d" ? "direita" : "esquerda"}`);
       if (c === "s1") { streamLigado = true; cabecalho(servidor.cfg); }
       if (c === "s0") streamLigado = false;
       const al = /^alinha on(?: (\d+))?$/.exec(c);
@@ -227,12 +248,12 @@ export function iniciaRoboFalso(porta = 0) {
           cabecalho(servidor.cfg);
         }
       }
-      res.writeHead(200, {...cors, "Content-Type": "text/plain"}); res.end("ok"); return;
+      res.writeHead(200, {...cors, "Content-Type": "text/plain"}); res.end(u.searchParams.get("r") === "1" ? `ok ${servidor.rssi}` : "ok"); return;
     }
     if (u.pathname === "/stream") {
       res.writeHead(200, {...cors, "Content-Type": "text/event-stream", Connection: "keep-alive"});
       res.write("retry: 1000\n\n");
-      fluxos.add(res);
+      fluxos.set(res, u.searchParams.get("c") === "1");
       req.on("close", () => fluxos.delete(res));
       return;
     }
@@ -244,12 +265,24 @@ export function iniciaRoboFalso(porta = 0) {
     cena: {faixa: []},
     perfil: {pretoMv: 2800, brancoMv: 300, ruidoMv: 40, arranhaoProb: 0, arranhaoMv: 1700, sujeiraProb: 0, sujeiraMv: 900, invertido: false, digital: false},
     pistaLigada: () => pista,
-    derrubaFluxos() { for (const r of fluxos) r.destroy(); fluxos.clear(); },
+    derrubaFluxos() { for (const r of fluxos.keys()) r.destroy(); fluxos.clear(); },
+    controles: () => [...fluxos.values()].filter(Boolean).length,
+    // linha U do controle remoto: o que o robô de mentira "vê" (vias: a chave física; aj.dip passa por cima)
+    u: {vias: 1, f1: 1, visto: 0, ang: 0, dist: -1, borda: 0, v: 0, w: 0, teste: 0}, rssi: -58, mudo: false, segurados: [], pings: 0,
+    solta() { servidor.mudo = false; for (const r of servidor.segurados) { try { r.writeHead(200, cors); r.end(`ok ${servidor.rssi}`); } catch (e) {} } servidor.segurados = []; },
     fluxosAbertos: () => fluxos.size,
     manda,
     porta: () => srv.address().port,
     fecha() { clearInterval(timer); servidor.derrubaFluxos(); srv.close(); srv.closeAllConnections?.(); },
   };
   timer = setInterval(() => { if (streamLigado && fluxos.size) quadro(); }, 20);
+  const linhaU = () => {
+    const x = servidor.u, b = aj.dip >= 0 ? aj.dip : x.vias, f1 = x.f1 !== 0;
+    const estr = b & 1 ? 0 : b & 2 ? 1 : b & 4 ? 2 : 0, rast = f1 && (b & 8) ? 1 : 0, esc = f1 ? (b === 0 || b === 15 ? 1 : 0) : (b & 8 ? 1 : 0);
+    mandaControle(`U,${servidor.estado},${estr},${esc},${rast},${aj.dip},${x.teste},${x.visto},${x.ang},${x.dist},${x.borda},${x.v},${x.w},0,${b},${x.f1}`);
+  };
+  const timerU = setInterval(() => { if (servidor.controles()) linhaU(); }, 200);
+  const fechaAntes = servidor.fecha;
+  servidor.fecha = () => { clearInterval(timerU); fechaAntes(); };
   return new Promise((ok) => srv.listen(porta, "127.0.0.1", () => ok(servidor)));
 }

@@ -36,12 +36,17 @@ void setup() {
   // para o Partition Scheme escolhido) e o robô continua com o firmware antigo
   Log.printf("# firmware compilado em %s %s | USAR_WIFI %d | USAR_MOTORES %d | modo autonomo %s\n", __DATE__, __TIME__,
              (int)USAR_WIFI, (int)USAR_MOTORES, ajustes().autonomo ? "LIGADO" : "desligado");
+  // reinício por falha no meio da luta (queda de tensão, cão de guarda, erro): a luta continua, sem rádio (estados.cpp)
+  const bool retoma = estados_reinicio_em_luta();
   // motivo do reinício: queda de tensão (brownout) indica bateria da lógica fraca ou regulador no limite
   if (esp_reset_reason() == ESP_RST_BROWNOUT)
     Log.println(F("! o ESP32 reiniciou por QUEDA DE TENSAO (brownout): bateria da logica fraca ou regulador no limite; meca e recarregue"));
-  else Log.printf("# motivo do reinicio: %d (1 ligou, 3 software, 4 erro, 9 brownout)\n", (int)esp_reset_reason());
+  else Log.printf("# motivo do reinicio: %s (%d)\n", estados_motivo_reinicio(), (int)esp_reset_reason());
   // ordem de antes (Wi-Fi e depois a percepção), a que funcionava no robô; o boot mostra se o rastreador ficou pronto
-  telemetria_init();       // com USAR_WIFI 1 a rede (SUMO-ROBO) e o servidor do painel começam aqui; com 0 só avisa
+  // com USAR_WIFI 1 a rede (SUMO-ROBO) e o servidor do painel começam aqui; com 0 só avisa. Na luta retomada o rádio
+  // fica desligado e volta quando o robô voltar para a ESPERA, como depois de qualquer luta.
+  if (retoma) telemetria_radio_volta_na_espera();
+  else        telemetria_init();
   percepcao_init();        // inicialização do I2C, dos ToF, da borda e do botão (percepcao.cpp)
   estados_init();          // máquina de estados começa em ESPERA (estados.cpp)
   debug_init();            // a lista de comandos aparece no terminal (debug.cpp)

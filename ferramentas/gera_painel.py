@@ -2,8 +2,9 @@
 # Este script monta o painel completo, com o three.js embutido, em um único arquivo HTML que
 # abre direto no navegador, sem internet. Uso: python ferramentas/gera_painel.py
 # Saídas: painel/painel_sumo.html e firmware/sumo_esp32/src/painel_gz.h, o painel comprimido (gzip) que o robô entrega
-# em http://192.168.4.1 com USAR_WIFI 1 (WIFI_SERVE_PAINEL no config.h), em duas partes: a página sem o three.js e a
-# vista 3D separada. O script precisa rodar de novo toda vez que o painel/painel_src.html mudar.
+# em http://192.168.4.1 com USAR_WIFI 1 (WIFI_SERVE_PAINEL no config.h), em três partes: a página sem o three.js, a
+# vista 3D separada e o controle remoto (painel/controle.html, em http://192.168.4.1/controle). O script precisa rodar de
+# novo toda vez que o painel/painel_src.html ou o painel/controle.html mudar.
 # O cabeçalho só é escrito de novo quando o painel que está nele (descomprimido) é diferente do novo: assim o
 # arquivo não muda só porque outra versão do zlib comprimiu os mesmos bytes de outro jeito (o CI confere os dois).
 import gzip
@@ -28,7 +29,8 @@ print(f"painel: {len(html) / 1024:.0f} KB")
 # (PAINEL3D_GZ, three.js e OrbitControls, uns 155 KB), que a página busca em /3d.js só quando o botão dela pede.
 leve = src.replace("<script>/*THREE_JS*/</script>", "").replace("<script>/*ORBIT_JS*/</script>", "")
 tres_d = "/* three.js r147 (MIT) */\n" + three + "\n/* OrbitControls (MIT) */\n" + orbit
-partes = {"PAINEL_GZ": leve.encode("utf-8"), "PAINEL3D_GZ": tres_d.encode("utf-8")}
+controle = open(os.path.join(raiz, "painel", "controle.html"), encoding="utf-8").read()
+partes = {"PAINEL_GZ": leve.encode("utf-8"), "PAINEL3D_GZ": tres_d.encode("utf-8"), "CONTROLE_GZ": controle.encode("utf-8")}
 cab = os.path.join(raiz, "firmware", "sumo_esp32", "src", "painel_gz.h")
 
 
@@ -55,9 +57,10 @@ else:
     os.makedirs(os.path.dirname(cab), exist_ok=True)
     with open(cab, "w", encoding="utf-8", newline="\n") as f:
         f.write("// painel_gz.h\n")
-        f.write("// Gerado por ferramentas/gera_painel.py a partir do painel/painel_src.html: não edite à mão.\n")
-        f.write("// PAINEL_GZ é a página do painel sem o three.js e PAINEL3D_GZ é a vista 3D (three.js e OrbitControls), as duas em\n")
-        f.write("// gzip, que o telemetria.cpp entrega em http://192.168.4.1 e em /3d.js (WIFI_SERVE_PAINEL).\n")
+        f.write("// Gerado por ferramentas/gera_painel.py a partir do painel/painel_src.html e do painel/controle.html: não edite à mão.\n")
+        f.write("// PAINEL_GZ é a página do painel sem o three.js, PAINEL3D_GZ é a vista 3D (three.js e OrbitControls) e CONTROLE_GZ é o\n")
+        f.write("// controle remoto (painel/controle.html), em gzip, que o telemetria.cpp entrega em http://192.168.4.1, em /3d.js e em\n")
+        f.write("// /controle (WIFI_SERVE_PAINEL).\n")
         f.write("// Fica na pasta src/ para a Arduino IDE não abrir este arquivo grande numa aba.\n")
         f.write("#pragma once\n#include <stdint.h>\n#include <stddef.h>\n")
         for nome, dados in partes.items():

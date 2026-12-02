@@ -9,7 +9,9 @@
 
 uint32_t relogio_us = 0;
 static uint8_t pinosAltos = 0;          // entradas em nível alto: bit 0 GPIO 12, 1 GPIO 14, 2 GPIO 32, 3 GPIO 15
+static bool segundaEntrada = false;      // GPIO 33 (PINO_DIP1_ALT) em nível alto
 int digitalRead(int pino) {
+  if (pino == PINO_DIP1_ALT) return segundaEntrada ? 1 : 0;
   const int idx = pino == PINO_DIP1 ? 0 : pino == PINO_DIP2 ? 1 : pino == PINO_DIP3 ? 2 : pino == PINO_DIP4 ? 3 : -1;
   return idx >= 0 && ((pinosAltos >> idx) & 1) ? 1 : 0;
 }
@@ -71,8 +73,22 @@ int main() {
 #endif
   pinos(0x00);
   confere(chave_bits() == 0x00, "3142 com tudo para baixo: 0000", chave_bits());
-  ajustes().dip = 0x02; pinos(0x04);
+  pinos(0x04); ajustes().dip = 0x02;
   confere(chave_bits() == 0x02 && chave_entradas() == 0x04, "a escolha do painel continua passando por cima, e as entradas seguem cruas", chave_entradas());
+  // desde 02/12: a chave física mexida descarta a escolha do painel e a dos comandos (vale o último que mudou)
+  (void)chave_descartou_painel();
+  pinos(0x01);
+  confere(!chave_virtual() && ajustes().dip == -1 && chave_descartou_painel(), "chave mexida: a escolha do painel sai e o aviso vem uma vez", ajustes().dip);
+  confere(!chave_descartou_painel(), "o aviso nao se repete", 0);
+  chave_forca_estrategia(FAN_OUT); chave_forca_rastreio(1);
+  pinos(0x00);
+  confere(chave_estrategia() == RUSH && !chave_rastreio() && chave_descartou_painel(), "chave mexida: os comandos estrategia e rastreio tambem saem", chave_estrategia());
+  pinos(0x00);
+  confere(!chave_descartou_painel(), "chave parada nao descarta nada", 0);
+  // segunda entrada da via 1 (GPIO 33): o fio pode sair do GPIO 12, que pesa no boot
+  ajustes().dipmap = DIPMAP_PADRAO; segundaEntrada = true; pinos(0x00);
+  confere(chave_entradas() == 0x01 && chave_bits() == 0x01, "GPIO 33 alto vale como a entrada 1 (a do GPIO 12)", chave_entradas());
+  segundaEntrada = false; pinos(0x00);
   ajustes().dip = -1; ajustes().dipmap = DIPMAP_PADRAO; pinos(0x05);
   confere(chave_bits() == 0x05, "fios em ordem (1234): as entradas são as vias", chave_bits());
 

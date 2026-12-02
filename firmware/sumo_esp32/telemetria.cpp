@@ -112,7 +112,7 @@ bool entrada_da_usb() { return daUsb; }
 #include "motores.h"
 #endif
 
-#define MAX_PAINEIS   2
+#define MAX_PAINEIS   3                  // painel completo e controle remoto ao mesmo tempo (o controle é leve)
 #define WIFI_PASSO_MS 3                  // intervalo mínimo entre duas atendidas da rede
 
 // Um painel conectado no /stream. As linhas de texto (cabeçalho do s1, respostas de comando, avisos) que a rede não
@@ -125,6 +125,7 @@ struct Painel {
   uint16_t   nFila;        // bytes esperando a rede (quadros SSE inteiros; o primeiro pode já ter saído em parte)
   uint16_t   capFila;      // tamanho da fila (0 = sem fila)
   char*      fila;
+  bool       controle;     // página do controle remoto (/stream?c=1): só as linhas de texto e a linha U, leve
 };
 static WiFiServer srv(80);
 static Painel     painel[MAX_PAINEIS];
@@ -141,6 +142,7 @@ struct Req {
   uint8_t    nc;
   uint32_t   tam;                        // Content-Length (corpo do POST /ota)
   bool       alheio;                     // Host de outro endereço (teste de internet do celular, pelo DNS do portal)
+  bool       vivo;                       // conexão mantida (keep-alive) depois de um /cmd ou /ping: espera o próximo pedido
 };
 static Req        reqs[MAX_REQ];
 static bool algumaReq() { for (uint8_t k = 0; k < MAX_REQ; k++) if (reqs[k].c) return true; return false; }
@@ -240,6 +242,7 @@ static void enviaPaineis(const char* s, uint16_t n, bool dado) {
   for (uint8_t k = 0; k < MAX_PAINEIS; k++) {
     Painel& p = painel[k];
     if (!p.c) continue;
+    if (dado && p.controle) continue;                // o controle remoto não recebe as linhas de dados do painel (só a U)
     if (!esvazia(p)) continue;                       // painel desconectado
     if (p.nFila) {                                   // a fila ainda não esvaziou: dado sai fora, texto entra no fim dela
       if (dado) { descartes++; continue; }
@@ -257,6 +260,51 @@ static void enviaPaineis(const char* s, uint16_t n, bool dado) {
   }
 }
 
+// Linha U do controle remoto (debug.cpp monta, umas 5 vezes por segundo): vai só para as páginas do controle, sem passar
+// pela USB nem pelos painéis completos. Como linha de dados, com a rede cheia ela é descartada (a próxima vem logo).
+uint8_t telemetria_controles() {
+  uint8_t n = 0;
+  if (!ligado) return 0;
+  for (uint8_t k = 0; k < MAX_PAINEIS; k++) if (painel[k].c && painel[k].controle) n++;
+  return n;
+}
+void telemetria_envia_controle(const char* s) {
+  if (!ligado) return;
+  char msg[160];
+  int n = snprintf(msg, sizeof(msg), "data: %s\n\n", s);
+  if (n <= 0 || n >= (int)sizeof(msg)) return;
+  for (uint8_t k = 0; k < MAX_PAINEIS; k++) {
+    Painel& p = painel[k];
+    if (!p.c || !p.controle) continue;
+    if (!esvazia(p)) continue;
+    if (p.nFila) { descartes++; continue; }
+    int r = manda(p, msg, n);
+    if (r < 0) { fechaPainel(p); continue; }
+    if (r > 0 && r < n && n - r <= p.capFila) { memcpy(p.fila, msg + r, n - r); p.nFila = n - r; }   // o resto sai na próxima volta
+    else if (r == 0) descartes++;
+  }
+}
+
+// Força do sinal do Wi-Fi (dBm) do aparelho mais fraco na rede própria, ou do robô no roteador; 0 sem medida. Vai na
+// resposta do /cmd e do /ping, para o controle remoto avisar antes de a conexão cair (o robô longe demais).
+static int rssiAparelhos() {
+#ifdef ARDUINO_ARCH_ESP32
+  static uint32_t t = 0;
+  static int ult = 0;
+  if (t && millis() - t < 500) return ult;
+  t = millis(); if (!t) t = 1;
+  if (modoSta) { ult = WiFi.RSSI(); return ult; }
+  wifi_sta_list_t lista;
+  memset(&lista, 0, sizeof(lista));
+  ult = 0;
+  if (esp_wifi_ap_get_sta_list(&lista) == ESP_OK)
+    for (int i = 0; i < lista.num; i++) if (!ult || lista.sta[i].rssi < ult) ult = lista.sta[i].rssi;
+  return ult;
+#else
+  return 0;
+#endif
+}
+
 // Envio do que ficou na fila dos painéis.
 static void descarrega() {
   for (uint8_t k = 0; k < MAX_PAINEIS; k++) if (painel[k].c) esvazia(painel[k]);
@@ -264,10 +312,16 @@ static void descarrega() {
 
 // Servidor HTTP mínimo, só com o necessário para o painel. O navegador abre o painel_sumo.html
 // do disco (origem diferente do robô), então toda resposta libera o CORS.
-static void responde(WiFiClient& c, const char* status, const char* tipo, const char* corpo) {
+static void responde(WiFiClient& c, const char* status, const char* tipo, const char* corpo, bool mantem = false) {
   c.printf("HTTP/1.1 %s\r\nContent-Type: %s\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Private-Network: true\r\n"
-           "Cache-Control: no-cache\r\nConnection: close\r\nContent-Length: %u\r\n\r\n%s",
-           status, tipo, (unsigned)strlen(corpo), corpo);
+           "Cache-Control: no-cache\r\nConnection: %s\r\nContent-Length: %u\r\n\r\n%s",
+           status, tipo, mantem ? "keep-alive" : "close", (unsigned)strlen(corpo), corpo);
+}
+// Conexão mantida (keep-alive) depois de um /cmd ou /ping: o navegador manda o próximo comando pela mesma conexão, sem
+// abrir outra a cada pacote do controle remoto (uns 8 por segundo). Menos pacotes no ar e nenhuma conexão sobrando no lwIP.
+static void mantem(Req& r) {
+  r.n = 0; r.linha1Ok = false; r.linhaVazia = false; r.nc = 0; r.tam = 0; r.alheio = false;
+  r.vivo = true; r.t0 = millis();
 }
 
 // conversão de um dígito hexadecimal em número, usada para decodificar o %XX da URL
@@ -284,7 +338,8 @@ static int hex(char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <
 struct SessaoCmd { uint32_t id, n, uso; int32_t desvio; };
 static SessaoCmd sessoes[CMD_SESSOES];
 static bool cmdMovimento(const char* c) {
-  return !strcmp(c, "go") || !strncmp(c, "mov ", 4) || !strncmp(c, "pwm ", 4) || !strncmp(c, "alinha on", 9);
+  return !strcmp(c, "go") || !strncmp(c, "mov ", 4) || !strncmp(c, "pwm ", 4) || !strncmp(c, "alinha on", 9) ||
+         !strncmp(c, "manobra", 7);
 }
 static bool cmdConfere(const char* c, uint32_t id, uint32_t n, int32_t t, uint32_t agora) {
   if (!id || !n || t < 0) return true;
@@ -444,7 +499,8 @@ static void atende(Req& r) {
 #if WIFI_DNS_PORTAL
   // teste de internet conhecido, ou endereço de outro nome que o painel não usa: redirecionamento para o painel (os
   // endereços do painel valem com qualquer nome no Host)
-  bool nosso = doPainel || !strcmp(caminho, "/") || !strcmp(caminho, "/index.html") || !strcmp(caminho, "/3d.js");
+  bool nosso = doPainel || !strcmp(caminho, "/") || !strcmp(caminho, "/index.html") || !strcmp(caminho, "/3d.js") ||
+               !strcmp(caminho, "/controle");
   if (!modoSta && (testeDeInternet(caminho) || (r.alheio && !nosso))) {
     if (millis() - tLogPortal > 5000) {
       tLogPortal = millis();
@@ -460,13 +516,20 @@ static void atende(Req& r) {
 
   // "/stream" mantém a conexão aberta e passa a receber todas as linhas do Log
   if (!strcmp(caminho, "/stream")) {
+    // "/stream?c=1": a página do controle remoto, que recebe só o texto e a linha U (leve, umas 5 por segundo)
+    const char* pc = consulta ? parametro(consulta, "c") : nullptr;
+    const bool ctl = pc && *pc == '1';
     uint8_t k = 0;
     while (k < MAX_PAINEIS && painel[k].c) k++;                    // busca de uma vaga livre
     if (k == MAX_PAINEIS) { fechaPainel(painel[0]); k = 0; }       // sem vaga: o painel mais antigo sai
     Painel& pn = painel[k];
-    if (!pn.fila) {                                                // a fila fica com a vaga até o rádio desligar
-      pn.fila = (char*)malloc(WIFI_FILA_TEXTO);
-      pn.capFila = pn.fila ? WIFI_FILA_TEXTO : 0;
+    // a fila fica com a vaga até o rádio desligar; o controle usa uma menor, e a vaga que recebe um painel completo
+    // depois de um controle ganha a fila inteira
+    const uint16_t precisa = ctl ? 1536 : WIFI_FILA_TEXTO;
+    if (pn.fila && pn.capFila < precisa) { free(pn.fila); pn.fila = nullptr; pn.capFila = 0; }
+    if (!pn.fila) {
+      pn.fila = (char*)malloc(precisa);
+      pn.capFila = pn.fila ? precisa : 0;
       if (!pn.fila) { pn.fila = (char*)malloc(sizeof(lbuf) + 16); pn.capFila = pn.fila ? sizeof(lbuf) + 16 : 0; }
     }
     if (!pn.fila) {
@@ -480,7 +543,8 @@ static void atende(Req& r) {
               "Connection: keep-alive\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Private-Network: true\r\n\r\nretry: 1000\n\n");
     pn.c = cli;
     pn.nFila = 0;
-    Log.printf("# WiFi: painel conectado de %s\n", cli.remoteIP().toString().c_str());
+    pn.controle = ctl;
+    Log.printf("# WiFi: %s conectado de %s\n", ctl ? "controle remoto" : "painel", cli.remoteIP().toString().c_str());
     r.c = WiFiClient();
     return;
   }
@@ -504,13 +568,25 @@ static void atende(Req& r) {
     bool vale = cmdConfere(cmd, ps ? (uint32_t)strtoul(ps, nullptr, 10) : 0, pn ? (uint32_t)strtoul(pn, nullptr, 10) : 0,
                            pt ? (int32_t)strtol(pt, nullptr, 10) : -1, millis());
     if (vale) { for (uint8_t i = 0; i < nc; i++) anelPoe(cmd[i]); anelPoe('\n'); }
-    responde(cli, "200 OK", "text/plain", vale ? "ok" : "ignorado");
-    cli.stop();
+    // com "&r=1" (controle remoto), a resposta leva a força do sinal (dBm) do aparelho mais fraco na rede, para avisar
+    // antes de a conexão cair; sem ele, a resposta de sempre ("ok" ou "ignorado"), que o painel antigo espera
+    char corpo[24];
+    const char* pr = consulta ? parametro(consulta, "r") : nullptr;
+    if (pr && *pr == '1') snprintf(corpo, sizeof(corpo), "%s %d", vale ? "ok" : "ignorado", rssiAparelhos());
+    else snprintf(corpo, sizeof(corpo), "%s", vale ? "ok" : "ignorado");
+    responde(cli, "200 OK", "text/plain", corpo, true);
+    mantem(r);
     return;
   }
   if (!strcmp(caminho, "/ping")) {
-    if (millis() - tLogPing > 3000) { tLogPing = millis(); Log.printf("# WiFi: ping do painel de %s\n", cli.remoteIP().toString().c_str()); }
-    responde(cli, "200 OK", "text/plain", "pong"); cli.stop(); return;
+    if (millis() - tLogPing > 30000) { tLogPing = millis(); Log.printf("# WiFi: ping do painel de %s\n", cli.remoteIP().toString().c_str()); }
+    char corpo[24];                           // "pong", e com "?r=1" também o sinal (o painel confere o "pong" exato)
+    const char* pr = consulta ? parametro(consulta, "r") : nullptr;
+    if (pr && *pr == '1') snprintf(corpo, sizeof(corpo), "pong %d", rssiAparelhos());
+    else snprintf(corpo, sizeof(corpo), "pong");
+    responde(cli, "200 OK", "text/plain", corpo, true);
+    mantem(r);
+    return;
   }
 #if WIFI_SERVE_PAINEL
   // "/" entrega o painel comprimido. Só com o robô parado (ESPERA): o envio é aos poucos, sem segurar o loop, mas na luta
@@ -533,6 +609,16 @@ static void atende(Req& r) {
       return;
     }
     entregaArquivo(r, PAINEL3D_GZ, PAINEL3D_GZ_N, "application/javascript; charset=utf-8", "max-age=86400", "vista 3D");
+    return;
+  }
+  // "/controle": a página do controle remoto, pequena (uns 12 KB), para o celular deitado em tela cheia
+  if (!strcmp(caminho, "/controle")) {
+    if (estado_atual() != ESPERA) {
+      responde(cli, "503 Service Unavailable", "text/plain; charset=utf-8", "o robo so entrega o controle parado (ESPERA): mande stop");
+      cli.stop();
+      return;
+    }
+    entregaArquivo(r, CONTROLE_GZ, CONTROLE_GZ_N, "text/html; charset=utf-8", "no-cache", "controle remoto");
     return;
   }
 #endif
@@ -811,6 +897,8 @@ void telemetria_wifi_desliga(const char* motivo) {
 #endif
 }
 
+void telemetria_radio_volta_na_espera() { desligouNaLuta = true; tVoltaEspera = 0; }
+
 void telemetria_wifi_liga() {
   if (ligado) { telemetria_wifi_info(); return; }
   querLigar = true;
@@ -919,13 +1007,26 @@ void telemetria_passo() {
 #endif
   if (!algumaReq() && agora - tPasso < WIFI_PASSO_MS) return;   // com uma requisição chegando, lê sem esperar o intervalo
   tPasso = agora;
-  // conexões novas: todas as que couberem nas vagas (as outras esperam na fila do lwIP)
+  // conexões novas: todas as que couberem nas vagas (as outras esperam na fila do lwIP). Com as vagas cheias e alguém
+  // esperando, a conexão mantida (keep-alive) parada há mais tempo cede a vaga: o navegador reabre outra quando precisar.
+  {
+    bool cheio = true;
+    for (uint8_t k = 0; k < MAX_REQ; k++) if (!reqs[k].c) cheio = false;
+    if (cheio && srv.hasClient()) {
+      int8_t velho = -1;
+      for (uint8_t k = 0; k < MAX_REQ; k++) {
+        const Req& q = reqs[k];
+        if (q.vivo && !q.n && !q.linha1Ok && (velho < 0 || (int32_t)(q.t0 - reqs[velho].t0) < 0)) velho = (int8_t)k;
+      }
+      if (velho >= 0) reqs[velho].c.stop();
+    }
+  }
   for (uint8_t k = 0; k < MAX_REQ; k++) {
     if (reqs[k].c) continue;
     WiFiClient c = srv.accept();
     if (!c) break;
     Req& r = reqs[k];
-    r.c = c; r.n = 0; r.linha1Ok = false; r.linhaVazia = false; r.t0 = agora; r.nc = 0; r.tam = 0; r.alheio = false;
+    r.c = c; r.n = 0; r.linha1Ok = false; r.linhaVazia = false; r.t0 = agora; r.nc = 0; r.tam = 0; r.alheio = false; r.vivo = false;
   }
   // cada conexão lê só o que já chegou; a primeira linha fica guardada e os cabeçalhos são pulados até a linha vazia
   for (uint8_t k = 0; k < MAX_REQ; k++) {
@@ -951,7 +1052,12 @@ void telemetria_passo() {
         else if (ch != '\r') { r.linhaVazia = false; if (r.nc < sizeof(r.cab) - 1) r.cab[r.nc++] = ch; }
       }
     }
-    if (r.c && agora - r.t0 > 1500) r.c.stop();   // conexão parada ou requisição incompleta: encerrada sem segurar as outras
+    // conexão parada ou requisição incompleta: encerrada sem segurar as outras; a mantida (keep-alive) espera o próximo
+    // pedido por WIFI_VIVO_MS, e a que o navegador fechou sai na hora
+    if (!r.c) continue;
+    const bool parada = r.vivo && !r.n && !r.linha1Ok;
+    if (parada && !r.c.available() && !r.c.connected()) { r.c.stop(); continue; }
+    if ((int32_t)(millis() - r.t0) > (int32_t)(parada ? WIFI_VIVO_MS : 1500)) r.c.stop();
   }
 }
 
@@ -968,5 +1074,8 @@ void     telemetria_wifi_desliga(const char*) {}
 void     telemetria_wifi_info() { Log.println(F("# WiFi desligado no firmware (USAR_WIFI 0 em config.h)")); }
 uint32_t telemetria_descartes_wifi() { return 0; }
 void     telemetria_wifi_liga() { telemetria_wifi_info(); }
+void     telemetria_radio_volta_na_espera() {}
+uint8_t  telemetria_controles() { return 0; }
+void     telemetria_envia_controle(const char*) {}
 int      telemetria_aparelhos() { return 0; }
 #endif
