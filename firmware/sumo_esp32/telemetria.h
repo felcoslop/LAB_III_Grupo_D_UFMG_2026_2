@@ -39,4 +39,6 @@ uint32_t telemetria_descartes_wifi(); // linhas de dados não enviadas pelo WiFi
 void     telemetria_wifi_liga();  // comando "wifi on": o rádio volta, com o robô parado (o mapa do rastreador sai antes)
 void     telemetria_radio_volta_na_espera();   // boot na luta retomada: o rádio fica desligado e volta na ESPERA
 int      telemetria_aparelhos();  // aparelhos na rede própria na última conferida (0 sem rádio)
+bool     telemetria_alcance(bool maior);   // controle remoto: potência WIFI_TX_ALCANCE (true) ou a de fábrica; devolve a que vale
+bool     telemetria_alcance_maior();       // true com o alcance maior ligado
 bool     entrada_da_usb();        // true quando o último caractere do entrada_le() veio da USB (e não do Wi-Fi)

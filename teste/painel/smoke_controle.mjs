@@ -120,10 +120,44 @@ confere(await ate(async () => /Sem resposta do robô/.test(await p.textContent("
 robo.solta();
 confere(await ate(async () => (await p.getAttribute("#aviso", "data-v")) === null, 5000), "o robô volta a responder: o aviso some");
 
+// radar ao vivo: a medida de cada ToF vira um eco na direção dele, 10 leituras por segundo
+robo.u.sens = [[90, -1], [20, 400], [0, 300], [-20, -1], [-90, 150], [160, -1], [-160, -3]];
+Object.assign(robo.u, { visto: 1, ang: 5, dist: 300 });
+confere(await ate(async () => /ao vivo, \d+ leituras por segundo/.test(await p.textContent("#vivoTx"))), "radar: ao vivo, com as leituras por segundo", await p.textContent("#vivoTx"));
+await espera(1200);
+const taxa = +(/(\d+) leituras/.exec(await p.textContent("#vivoTx")) || [0, 0])[1];
+confere(taxa >= 7 && taxa <= 12, "radar: perto de 10 leituras por segundo", taxa);
+const ecos = await p.evaluate(() => [...document.querySelectorAll("#ecos circle")].map((c) => ({ o: +c.style.opacity, t: c.style.transform })));
+const visiveis = ecos.filter((e) => e.o > 0.5).length;
+confere(ecos.length === 7 && visiveis === 3, "radar: um eco por ToF, aceso só nos que medem algo (3 de 7)", `${visiveis} de ${ecos.length}`);
+const fc = /translate\((-?[\d.]+)px, ?(-?[\d.]+)px\)/.exec(ecos[2].t), ld = /translate\((-?[\d.]+)px, ?(-?[\d.]+)px\)/.exec(ecos[4].t);
+confere(fc && Math.abs(+fc[1]) < 1 && +fc[2] < -50 && ld && +ld[1] > 30 && Math.abs(+ld[2]) < 1, "radar: o eco do FC na frente e o do LD à direita", `${ecos[2].t} | ${ecos[4].t}`);
+confere(await p.evaluate(() => document.querySelectorAll("#raios line")[6].getAttribute("stroke-dasharray") === "3 3"), "radar: sensor sem resposta com o raio tracejado");
+// conexão presa: o fluxo aberto sem nada chegando. O radar escurece e diz há quanto tempo; o vigia abre o fluxo de novo
+const ab0 = robo.aberturasControle;
+robo.congelaU = true;
+confere(await ate(async () => /sem leitura há/.test(await p.textContent("#vivoTx")) && (await p.getAttribute("#radarBox", "data-parado")) !== null, 2000),
+        "fluxo parado: o radar escurece e diz há quanto tempo está sem leitura", await p.textContent("#vivoTx"));
+confere(await ate(async () => robo.aberturasControle > ab0, 4500), "fluxo parado por 2,5 s: a página abre o fluxo de novo sozinha", robo.aberturasControle - ab0);
+robo.congelaU = false;
+confere(await ate(async () => /ao vivo/.test(await p.textContent("#vivoTx")) && (await p.getAttribute("#radarBox", "data-parado")) === null), "fluxo de volta: radar ao vivo de novo");
+robo.u.sens = robo.u.sens.map(([a]) => [a, -1]);
+Object.assign(robo.u, { visto: 0, dist: -1 });
+
+// alcance maior do Wi-Fi: o botão pede, o estado vem do robô; sem o controle por 8 s, o robô volta ao normal sozinho
+robo.recebidos.length = 0;
+await p.tap("#btAlcance");
+confere(await ate(async () => robo.recebidos.includes("wifi alcance 1") && (await p.getAttribute("#btAlcance", "aria-pressed")) === "true"),
+        "botão de alcance: wifi alcance 1, e o botão aceso pelo estado do robô", robo.recebidos.join(" | "));
+await p.tap("#btAlcance");
+confere(await ate(async () => robo.recebidos.includes("wifi alcance 0") && (await p.getAttribute("#btAlcance", "aria-pressed")) === "false"),
+        "segundo toque: wifi alcance 0, botão apagado", robo.recebidos.join(" | "));
+
 // nada pulando na tela com as medidas mudando (oponente e linha)
 await p.evaluate(() => { window.__cls = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: "layout-shift", buffered: false }); });
 for (let i = 0; i < 25; i++) {
   Object.assign(robo.u, { visto: i % 3 ? 1 : 0, ang: (i * 37) % 120 - 60, dist: 50 + (i * 113) % 750, borda: i % 4 === 0 ? 5 : 0 });
+  robo.u.sens = robo.u.sens.map(([a], k) => [a, (i + k) % 3 ? 40 + ((i * 97 + k * 131) % 760) : -1]);
   robo.rssi = -50 - (i * 7) % 30;
   await espera(120);
 }
@@ -141,7 +175,7 @@ for (const [nome, vp] of telas) {
   await ate(async () => (await t.p.textContent("#estado")) === "Em espera");
   const r = await t.p.evaluate(() => {
     const W = innerWidth, H = innerHeight, fora = [];
-    for (const id of ["joy", "btParar", "btBordaE", "btBordaD", "btModo", "btLargar", "radar", "estado", "sinal", "btTela", "btAjustes", "tJoy", "tSetas", "vMax"]) {
+    for (const id of ["joy", "btParar", "btBordaE", "btBordaD", "btModo", "btLargar", "radar", "estado", "sinal", "btAlcance", "btTela", "btAjustes", "tJoy", "tSetas", "vMax", "vivoTx"]) {
       const b = document.getElementById(id).getBoundingClientRect();
       const minimo = /^(bt|t[JS])/.test(id) ? 44 : id === "joy" || id === "radar" ? 100 : 10;
       if (b.width < minimo || b.height < Math.min(minimo, 28) || b.left < 0 || b.top < 0 || b.right > W + 0.5 || b.bottom > H + 0.5) fora.push(`${id} ${Math.round(b.left)},${Math.round(b.top)} ${Math.round(b.width)}x${Math.round(b.height)}`);

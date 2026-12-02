@@ -111,6 +111,7 @@ static void ajuda() {
   Log.println(F("# go | stop          inicia (5 s) / para a maquina de estados"));
   Log.println(F("# s1 | s0            liga/desliga stream para o painel (HTML)"));
   Log.println(F("# wifi | wifi off | wifi on   rede e paineis / desliga o radio (modo USB, rastreador completo) / liga de novo"));
+  Log.println(F("# wifi alcance 1|0       alcance maior do Wi-Fi para o controle remoto (15 dBm; volta sozinho sem o controle)"));
   Log.println(F("# ============================================"));
 }
 
@@ -683,19 +684,24 @@ static void streamDados() {
 }
 
 // Linha U do controle remoto (a letra C já é a calibração dos ToF no cabeçalho):
-//   U,estado,estrategia,escuro,rastreio,painel,teste,visto,angulo,distancia,borda,v,w,travado,vias,dip4Funcao
+//   U,estado,estrategia,escuro,rastreio,painel,teste,visto,angulo,distancia,borda,v,w,travado,vias,dip4Funcao,alcance,n,
+//     ang0,mm0,...,angN-1,mmN-1
 // (painel: a escolha do modo pelo painel, 0 a 15, ou -1 seguindo a chave; teste: rodas andando pelo controle na ESPERA;
 // distancia em mm, -1 sem medida; borda: máscara dos sensores de linha no branco; v em mm/s e w em graus/s do modelo;
-// vias: as 4 vias em uso, bit 0 = via 1, da chave ou do painel)
+// vias: as 4 vias em uso, bit 0 = via 1, da chave ou do painel; alcance: 1 com o Wi-Fi em WIFI_TX_ALCANCE; n ToF em uso,
+// cada um com o ângulo em graus e a medida em mm para o radar, -1 nada no alcance e -3 sensor sem resposta)
 static void linhaControle() {
   const bool ativa = estado_atual() != ESPERA;
-  char b[150];
-  snprintf(b, sizeof(b), "U,%u,%u,%u,%u,%d,%u,%u,%d,%d,%u,%d,%d,%u,%u,%d", (unsigned)estado_atual(),
+  char b[300];
+  int n = snprintf(b, sizeof(b), "U,%u,%u,%u,%u,%d,%u,%u,%d,%d,%u,%d,%d,%u,%u,%d,%u,%u", (unsigned)estado_atual(),
            (unsigned)(ativa ? estados_estrategia() : chave_estrategia()), (ativa ? estados_escuro() : chave_escuro()) ? 1u : 0u,
            (ativa ? estados_rastreio() : chave_rastreio()) ? 1u : 0u, (int)ajustes().dip, estados_teste_ativo() ? 1u : 0u,
            P.op.visto ? 1u : 0u, (int)lroundf(P.op.angulo), (int)P.op.dist_mm, (unsigned)P.borda.mascara,
            (int)lroundf(cinematica_v_mms()), (int)lroundf(cinematica_w_dps()), (unsigned)estados_travado(),
-           (unsigned)chave_bits(), DIP4_FUNCAO);
+           (unsigned)chave_bits(), DIP4_FUNCAO, telemetria_alcance_maior() ? 1u : 0u, (unsigned)N_TOF);
+  // radar: ângulo e medida de cada ToF em uso (mm; -1 nada no alcance, -3 sensor sem resposta)
+  for (uint8_t i = 0; i < N_TOF && n > 0 && n < (int)sizeof(b) - 16; i++)
+    n += snprintf(b + n, sizeof(b) - n, ",%d,%d", (int)TOF[i].ang, tof_ok(i) ? (int)tof_mm(i) : -3);
   telemetria_envia_controle(b);
 }
 
@@ -1066,11 +1072,18 @@ static void executa(char* c) {
       telemetria_wifi_desliga("painel pela USB sem aparelho na rede Wi-Fi: modo USB, com o rastreador completo (\"wifi on\" volta ao Wi-Fi)");
 #endif
     streamCabecalho();
+    // painel que acabou de conectar: há quanto tempo o robô está ligado e por que reiniciou (as linhas do boot saíram
+    // antes de ele conectar). Um robô que "parou sozinho" e aparece ligado há poucos segundos reiniciou.
+    if (!strcmp(c, "s1")) {
+      Log.printf("# ligado ha %lu s | motivo do ultimo reinicio: %s\n", (unsigned long)(millis() / 1000), estados_motivo_reinicio());
+      if (estados_aviso_boot()) Log.println(estados_aviso_boot());
+    }
   }
   else if (!strcmp(c, "s0"))     modoStream = false;
   else if (!strcmp(c, "wifi"))     telemetria_wifi_info();
   else if (!strcmp(c, "wifi off")) { if (telemetria_wifi_ligado()) telemetria_wifi_desliga("comando wifi off (modo USB, com o rastreador completo)"); else telemetria_wifi_info(); }
   else if (!strcmp(c, "wifi on"))  telemetria_wifi_liga();
+  else if (!strcmp(c, "wifi alcance 1") || !strcmp(c, "wifi alcance 0")) telemetria_alcance(c[13] == '1');
   else Log.printf("! comando desconhecido: %s (digite help)\n", c);
 }
 

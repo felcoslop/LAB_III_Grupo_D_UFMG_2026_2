@@ -440,7 +440,19 @@ int main() {
     confere(pc.tem("data: U,0,1,0"), "o controle recebe a linha U");
     confere(pp.tem("data: D,9,9,9") && !pp.tem("data: U,"), "o painel completo recebe os dados e nao a linha U");
     confere(usb.find("U,0,1") == std::string::npos, "a linha U nao sai pela USB");
-    pc.fecha(); pp.fecha(); bombeia(20);
+    // alcance maior do controle (wifi alcance 1): 15 dBm com o controle conectado, de volta a 8,5 dBm sem ele por 8 s
+    confere(WiFi.txPower == WIFI_POWER_8_5dBm, "rede propria na potencia de fabrica (8,5 dBm)", WiFi.txPower);
+    confere(telemetria_alcance(true) && WiFi.txPower == WIFI_POWER_15dBm && telemetria_alcance_maior(), "wifi alcance 1: 15 dBm", WiFi.txPower);
+    bombeia(WIFI_ALCANCE_SOLTA_MS + 500);
+    confere(telemetria_alcance_maior() && WiFi.txPower == WIFI_POWER_15dBm, "com o controle conectado o alcance maior continua", WiFi.txPower);
+    pc.fecha(); bombeia(20);
+    confere(telemetria_controles() == 0, "controle desconectado", telemetria_controles());
+    bombeia(WIFI_ALCANCE_SOLTA_MS - 1000);
+    confere(telemetria_alcance_maior(), "sem o controle ha menos de 8 s: alcance maior ainda", WiFi.txPower);
+    bombeia(1500);
+    confere(!telemetria_alcance_maior() && WiFi.txPower == WIFI_POWER_8_5dBm, "sem o controle por 8 s: de volta a 8,5 dBm sozinho", WiFi.txPower);
+    confere(!telemetria_alcance(false) && WiFi.txPower == WIFI_POWER_8_5dBm, "wifi alcance 0: potencia de fabrica", WiFi.txPower);
+    pp.fecha(); bombeia(20);
     p = Cliente(); p.abre(); p.manda("GET /stream HTTP/1.1\r\n\r\n"); drena(p, 40);
   }
 

@@ -26,6 +26,7 @@
 #ifdef ARDUINO_ARCH_ESP32
 #include <esp_attr.h>
 #include <esp_system.h>
+#include <Preferences.h>
 #define CAIXA_ATTR RTC_NOINIT_ATTR
 #else
 #define CAIXA_ATTR
@@ -40,6 +41,32 @@ static uint32_t caixaSoma(const CaixaPreta& c) {
 }
 static void caixaGrava() { caixa.magia = CAIXA_MAGIA; caixa.confere = caixaSoma(caixa); }
 static bool caixaValida() { return caixa.magia == CAIXA_MAGIA && caixa.confere == caixaSoma(caixa); }
+// Marca de luta na NVS (namespace "luta"): gravada quando a contagem começa e apagada na volta à ESPERA. A RTC some quando
+// a lógica fica sem energia; a NVS não. Se o boot acha a marca, o ESP32 desligou com a luta em andamento: o firmware não
+// para sozinho, então foi falta de energia (cabo USB, chave ou bateria da lógica), ou o robô foi desligado de propósito
+// sem o botão. As duas gravações acontecem com o robô parado (no aperto do botão), nunca no meio da luta.
+static int8_t lutaNvs = -1;              // o que está gravado (-1: ainda não lido)
+static void marcaLutaNvs(bool sim) {
+#ifdef ARDUINO_ARCH_ESP32
+  if (lutaNvs == (sim ? 1 : 0)) return;
+  Preferences pr;
+  if (pr.begin("luta", false)) { if (sim) pr.putUChar("em", 1); else pr.remove("em"); pr.end(); }
+#endif
+  lutaNvs = sim ? 1 : 0;
+}
+static bool lutaNvsNoBoot() {
+#ifdef ARDUINO_ARCH_ESP32
+  Preferences pr;
+  bool m = false;
+  if (pr.begin("luta", true)) { m = pr.isKey("em"); pr.end(); }
+  lutaNvs = m ? 1 : 0;
+  return m;
+#else
+  lutaNvs = 0;
+  return false;
+#endif
+}
+static bool desligouNaLuta = false;      // o boot achou a marca sem ser uma retomada
 static Estado   est = ESPERA;
 static uint32_t tEntrada = 0;          // momento em que o estado atual começou
 static uint32_t tBordaLimpa = 0;       // última vez em que a borda ainda estava sendo vista
@@ -176,6 +203,7 @@ static void buscaComeca() {
 }
 static uint32_t tAntPasso = 0;
 static uint32_t tReVisto = 0;          // última vez com o oponente colado atrás
+static uint32_t tUltContatoRe = 0;     // última vez com o oponente encostado na traseira (0 sem encostar neste ATAQUE_RE)
 static uint32_t tEmpurra = 0;          // começo do empurrão em contato atual (0 sem empurrão)
 static bool     avisouEmpurrao = false;
 static uint32_t tGiroRef = 0;          // janela da conferência do giro preso (0 fora da mira)
@@ -246,13 +274,14 @@ static void entra(Estado novo) {
   tEntrada = P.t_ms;
   if (novo == BUSCA) { buscaAvanca = false; tBusca = P.t_ms; buscaNova = true; }
   if (novo == GIRO_BORDA) cinematica_zera_odometria();   // o giro de recuperação é medido a partir daqui
-  if (novo == ATAQUE_RE) tReVisto = P.t_ms;
+  if (novo == ATAQUE_RE) { tReVisto = P.t_ms; tUltContatoRe = 0; }
   if (novo == ATAQUE) { tAtqFrente = P.op.visto ? marca_ms(P.t_ms) : 0; tAtqAberto = 0; tRtCorta = 0; dAtqUlt = 0; }
   if (novo == RASTREIO) { tRtRef = 0; eRtValido = false; rtGirando = false; }
   if (novo == LEQUE) zigInicia();
   tBordaLimpa = P.t_ms;
   if (novo == ESPERA || novo == CONTAGEM) oponente_borda_frente_apaga();
   if ((novo == ESPERA || novo == CONTAGEM) && caixa.emLuta) { caixa.emLuta = 0; caixaGrava(); }
+  if (novo == CONTAGEM) marcaLutaNvs(true);       // robô parado, 5 s antes da largada (a ESPERA apaga depois, parada)
 }
 
 // Os estados de luta são todos os que vêm depois da CONTAGEM na ordem do enum.
@@ -287,7 +316,7 @@ static bool retomaPendente = false;      // reinício no meio da luta: a luta vo
 static const char* nomeMotivo(int m) {
 #ifdef ARDUINO_ARCH_ESP32
   switch (m) {
-    case ESP_RST_POWERON:  return "ligado na chave";
+    case ESP_RST_POWERON:  return "energia ligada (chave, cabo ou botao EN)";
     case ESP_RST_EXT:      return "pino EN";
     case ESP_RST_SW:       return "reinicio pelo firmware";
     case ESP_RST_PANIC:    return "erro do firmware (panic)";
@@ -310,10 +339,21 @@ bool estados_reinicio_em_luta() {
 #else
   const bool falha = motivoReinicio != 0;
 #endif
-  if (!caixaValida()) { memset(&caixa, 0, sizeof(caixa)); caixaGrava(); return false; }
-  retomaPendente = RETOMA_LUTA_APOS_REINICIO && falha && caixa.emLuta && caixa.retomadas < RETOMA_MAX;
-  if (caixa.emLuta && !retomaPendente) { caixa.emLuta = 0; caixaGrava(); }
+  const bool marca = lutaNvsNoBoot();
+  if (!caixaValida()) { memset(&caixa, 0, sizeof(caixa)); caixaGrava(); retomaPendente = false; }
+  else {
+    retomaPendente = RETOMA_LUTA_APOS_REINICIO && falha && caixa.emLuta && caixa.retomadas < RETOMA_MAX;
+    if (caixa.emLuta && !retomaPendente) { caixa.emLuta = 0; caixaGrava(); }
+  }
+  desligouNaLuta = marca && !retomaPendente;
+  if (desligouNaLuta) marcaLutaNvs(false);
   return retomaPendente;
+}
+// Aviso do boot para o terminal e para o painel (debug.cpp manda de novo quando um painel conecta); nullptr sem aviso
+const char* estados_aviso_boot() {
+  if (!desligouNaLuta) return nullptr;
+  return "! o ESP32 DESLIGOU com a contagem ou a luta em andamento (o firmware nunca para sozinho): faltou energia na logica "
+         "(cabo USB da bateria da ESP, chave ou bateria fraca) ou o robo foi desligado sem o botao";
 }
 void estados_simula_reinicio(int motivo) { motivoReinicio = motivo; }   // testes no computador
 const char* estados_motivo_reinicio() { return nomeMotivo(motivoReinicio); }
@@ -651,8 +691,11 @@ static bool doisDeTras() {
     if (abs(TOF[i].ang) >= 140) { n++; if (P.op.mascara & (1u << i)) v++; }
   return n >= 2 && v >= 2;
 }
+static uint16_t colados(bool frente);
 static float angRe() {
-  return P.rumo.dist_mm > 0 && P.rumo.dist_mm <= DIST_RE_PERTO_MM && doisDeTras() ? ANG_RE_PERTO_DEG : ANG_RE_DEG;
+  // Encostado de lado na traseira (02/12: oponente atrás e um pouco para um lado), só um ToF de trás o vê; a leitura abaixo
+  // do mínimo (colado) vale como os dois, porque o chão nunca dá essa leitura (o cone de trás só pega o chão a uns 11 cm)
+  return P.rumo.dist_mm > 0 && P.rumo.dist_mm <= DIST_RE_PERTO_MM && (doisDeTras() || colados(false)) ? ANG_RE_PERTO_DEG : ANG_RE_DEG;
 }
 static bool atrasColado() {
   if (largadaSemRe()) return false;
@@ -1656,6 +1699,8 @@ void estados_passo() {
 
   switch (est) {
     case ESPERA:
+      // a marca de luta da NVS sai com o robô já parado há 300 ms: a gravação na flash não atrasa a parada dos motores
+      if (lutaNvs == 1 && t >= 300) marcaLutaNvs(false);
       // parado, a chave manda: estratégia e perfil do oponente seguem a DIP (o perfil vai para os sensores)
       estrategia = chave_estrategia();
       escuro = chave_escuro();
@@ -1716,7 +1761,15 @@ void estados_passo() {
         {
           if (chave_conflito()) Log.println(F("! chave DIP com mais de uma estrategia ligada: vale a de menor numero"));
           Log.printf("# largada pelo %s: contagem de 5 s\n", origemStart());
+          const bool doBoot = P.start && P.start_desde_ms;
           entra(CONTAGEM);
+          // aperto feito durante o boot: a contagem conta a partir dele (até START_BOOT_RECUA_MAX_MS antes de agora)
+          if (doBoot) {
+            uint32_t atras = P.t_ms - P.start_desde_ms;
+            if (atras > START_BOOT_RECUA_MAX_MS) atras = START_BOOT_RECUA_MAX_MS;
+            tEntrada = P.t_ms - atras;
+            Log.printf("# contagem contada desde o aperto no boot: faltam %lu ms\n", (unsigned long)(T_CONTAGEM_MS - atras));
+          }
           autoFeito = true;                          // botão, "go" ou partida automática: só vale uma vez por ligada
         }
       }
@@ -1860,14 +1913,25 @@ void estados_passo() {
       break;
 
     case ATAQUE_RE: {                                // empurrão de ré com o oponente colado atrás
-      // Colado na traseira, o ToF de trás também pode perder a leitura: o empurrão continua por
-      // T_SEGURA_CONTATO_MS depois da última vez em que o oponente foi visto ali.
+      // Colado na traseira, o ToF de trás perde a leitura: a lente fica 4 mm para dentro da face de trás, e com o
+      // oponente encostado ela fica cega. Antes do encosto, o empurrão continua por T_SEGURA_CONTATO_MS depois da última
+      // vez em que o oponente foi visto ali; depois do encosto, como no ATAQUE de frente (EMPURRA_SEGURA_MS), a ré segue
+      // com tudo, reta, mesmo sem ver o oponente, e só larga se ele aparecer claramente em outro lado. A borda de trás
+      // (decideFuga, acima do switch) encerra. Na competição de 01/12 o robô dava uma batidinha de ré, perdia o oponente
+      // encostado e saía girando.
       float e = erroRe();
+      const bool encostado = colados(false) || (atrasColado() && P.rumo.dist_mm <= OPONENTE_LADO_MM / 2 + CONTATO_MM + 20);
       if (atrasColado()) tReVisto = P.t_ms;
-      bool segura = P.t_ms - tReVisto <= T_SEGURA_CONTATO_MS;
-      if (!P.op.visto && !segura) { entra(BUSCA); break; }
-      if (P.op.visto && (fabsf(e) > angRe() + 15 || P.rumo.dist_mm > DIST_RE_MM + 80)) { entra(MIRA); break; }
-      cinematica_comanda(-VEL_MAX_MMS, P.op.visto ? K_MIRA * e : 0);
+      if (encostado) tUltContatoRe = marca_ms(P.t_ms);
+      const bool segura = P.t_ms - tReVisto <= T_SEGURA_CONTATO_MS;
+      const bool empurra = tUltContatoRe && P.t_ms - tUltContatoRe <= EMPURRA_SEGURA_MS;
+      const bool outroLado = P.op.visto && fabsf(e) > 60 && P.op.dist_mm > CONTATO_MM * 2 && !colados(false);
+      if (!P.op.visto && !segura && !empurra) { entra(BUSCA); break; }
+      if (P.op.visto && (fabsf(e) > angRe() + 15 || P.rumo.dist_mm > DIST_RE_MM + 80) && (!empurra || outroLado)) { entra(MIRA); break; }
+      // antes do encosto a correção de giro é a da mira (K_MIRA); encostado, a do empurrão de frente (K_ATAQUE), para as duas
+      // rodas ficarem perto do máximo; sem ver o oponente, ou com ele fora da faixa da ré, reto
+      const bool mira = P.op.visto && fabsf(e) <= angRe() + 15;
+      cinematica_comanda(-VEL_MAX_MMS, mira ? (empurra ? K_ATAQUE : K_MIRA) * e : 0);
       break;
     }
 

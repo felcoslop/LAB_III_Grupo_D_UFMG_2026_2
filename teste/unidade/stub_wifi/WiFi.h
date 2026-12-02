@@ -116,5 +116,5 @@ struct WiFiFalso {
   int  txPower = 0, estacoes = 0, aps = 0;
   bool apFalha = false;                 // o teste faz a rede própria não subir
 };
-enum { WIFI_POWER_19_5dBm = 78, WIFI_POWER_11dBm = 44, WIFI_POWER_8_5dBm = 34 };
+enum { WIFI_POWER_19_5dBm = 78, WIFI_POWER_15dBm = 60, WIFI_POWER_11dBm = 44, WIFI_POWER_8_5dBm = 34 };
 extern WiFiFalso WiFi;

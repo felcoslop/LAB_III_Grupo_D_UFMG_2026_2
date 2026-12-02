@@ -20,6 +20,50 @@
 Percepcao P;   // foto do mundo, lida pela máquina de estados (estados.cpp) e pelo debug.cpp
 
 static FiltroBotao botaoStart;       // filtro do botão de início (botao.h)
+static BotaoBoot botaoBoot;          // aperto aceito durante o boot, guardado para o loop (botao.h)
+static volatile bool botaoBootAtivo = false;   // amostragem do boot ligada
+#ifdef ARDUINO_ARCH_ESP32
+#include <esp_timer.h>
+static esp_timer_handle_t tmBotaoBoot = nullptr;
+#endif
+static bool botaoApertado() { return digitalRead(PINO_START) == (START_ATIVO_ALTO ? HIGH : LOW); }
+static void configuraBotao() {
+  // botão ao 3,3 V com o pull-down interno, ou ao GND com o pull-up; os GPIO 34 a 39 não têm nenhum dos dois (resistor externo)
+  pinMode(PINO_START, PINO_START >= 34 ? INPUT : (START_ATIVO_ALTO ? INPUT_PULLDOWN : INPUT_PULLUP));
+}
+// uma amostra do boot (tarefa do esp_timer, a cada 2 ms): o mesmo filtro e a mesma regra do loop (só depois de ver o botão
+// solto, aperto de START_SEGURA_MS); o primeiro aperto aceito fica guardado para o loop
+static void amostraBotaoBoot(void*) {
+  if (botaoBootAtivo) botaoBoot.amostra(botaoApertado(), millis(), START_SEGURA_MS);
+}
+void percepcao_botao_boot_inicia() {
+  configuraBotao();
+  botaoBoot.f = &botaoStart;
+#ifdef ARDUINO_ARCH_ESP32
+  esp_timer_create_args_t a = {};
+  a.callback = amostraBotaoBoot;
+  a.name = "botao_boot";
+  if (esp_timer_create(&a, &tmBotaoBoot) == ESP_OK) {
+    botaoBootAtivo = true;
+    if (esp_timer_start_periodic(tmBotaoBoot, 2000) != ESP_OK) botaoBootAtivo = false;
+  }
+#else
+  botaoBootAtivo = true;                 // no computador, o teste chama a amostra à mão (percepcao_botao_boot_amostra)
+#endif
+}
+void percepcao_botao_boot_fim() {
+  botaoBootAtivo = false;
+#ifdef ARDUINO_ARCH_ESP32
+  if (tmBotaoBoot) {
+    esp_timer_stop(tmBotaoBoot);
+    delay(3);                            // uma amostra que já tinha começado termina antes de o loop usar o filtro
+    esp_timer_delete(tmBotaoBoot);
+    tmBotaoBoot = nullptr;
+  }
+#endif
+}
+bool percepcao_start_no_boot() { return botaoBoot.guardado; }
+void percepcao_botao_boot_amostra() { amostraBotaoBoot(nullptr); }   // testes no computador
 static bool     avisouBotao = false;
 static uint32_t tCicloAnt = 0;      // início da volta anterior do loop, para medir o ciclo
 static uint32_t tContato = 0;       // última vez em que o oponente estava colado na frente
@@ -55,8 +99,7 @@ static void atualizaSaude() {
 
 void percepcao_init() {
   memset(&P, 0, sizeof(P));
-  // botão ao 3,3 V com o pull-down interno, ou ao GND com o pull-up; os GPIO 34 a 39 não têm nenhum dos dois (resistor externo)
-  pinMode(PINO_START, PINO_START >= 34 ? INPUT : (START_ATIVO_ALTO ? INPUT_PULLDOWN : INPUT_PULLUP));
+  configuraBotao();
   chave_init();                        // chave DIP: estratégia e perfil do oponente (chave.cpp)
   arena_init();                        // a localização começa no start (estados.cpp)
 
@@ -125,8 +168,14 @@ void percepcao_atualiza() {
   // Botão de início: com START_ATIVO_ALTO, nível alto significa apertado; o evento P.start sai uma vez por aperto, depois
   // do filtro (botao.h).
   // na ESPERA o aperto só larga (START_SEGURA_MS); na contagem e na luta ele para o robô e exige mais (START_PARA_SEGURA_MS)
-  P.start = botaoStart.atualiza(digitalRead(PINO_START) == (START_ATIVO_ALTO ? HIGH : LOW), P.t_ms,
-                                estado_atual() == ESPERA ? START_SEGURA_MS : START_PARA_SEGURA_MS);
+  P.start = botaoStart.atualiza(botaoApertado(), P.t_ms, estado_atual() == ESPERA ? START_SEGURA_MS : START_PARA_SEGURA_MS);
+  P.start_desde_ms = 0;
+  // aperto aceito durante o boot (setup): vale como start na primeira volta, com a contagem a partir do aperto
+  uint32_t tBoot;
+  if (!botaoBootAtivo && botaoBoot.entrega(tBoot) && estado_atual() == ESPERA) {
+    P.start = true; P.start_desde_ms = tBoot;
+    Log.printf("# botao de inicio apertado durante o boot (%lu ms atras): vale como start\n", (unsigned long)(P.t_ms - tBoot));
+  }
   if (!avisouBotao && botaoStart.presoDesdeOBoot() && P.t_ms > 2000) {
     avisouBotao = true;
     Log.printf("! botao de inicio (GPIO %d) lido como apertado desde o boot: %s. "

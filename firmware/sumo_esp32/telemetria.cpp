@@ -154,6 +154,8 @@ static bool       desligouNaLuta = false; // rádio desligado pela luta (volta n
 static uint32_t   tVoltaEspera = 0;      // começo da ESPERA depois da luta
 static bool       modoSta = false;       // true quando entrou no roteador, false na rede própria
 static uint32_t   tNovaTentativa = 0;    // rede própria que não subiu: nova tentativa neste instante (0 = nenhuma)
+static bool       alcanceMaior = false;  // potência WIFI_TX_ALCANCE pedida pelo controle remoto (só na RAM)
+static uint32_t   tSemControle = 0;      // com o alcance maior: desde quando não há página do controle conectada
 static int        nEstacoes = 0;         // aparelhos na rede própria na última conferida
 static bool       querLigar = false;     // comando "wifi on" esperando o robô parado
 static char       ipTxt[16] = "192.168.4.1";   // endereço do robô na rede (o redirecionamento do portal manda para ele)
@@ -838,6 +840,7 @@ void telemetria_init() {
   esp_wifi_set_bandwidth(sta ? WIFI_IF_STA : WIFI_IF_AP, WIFI_BW_HT20);   // canal de 20 MHz: mais estável que o de 40 MHz em 2,4 GHz
   WiFi.setSleep(false);                       // sem economia de energia = menor atraso
   if (!sta) WiFi.setTxPower(WIFI_TX_POTENCIA); // menos corrente nos picos do rádio (config.h)
+  alcanceMaior = false; tSemControle = 0;       // o alcance maior do controle não passa de um rádio para o outro
   if (MDNS.begin(WIFI_NOME_MDNS)) MDNS.addService("http", "tcp", 80);
   srv.begin();
   srv.setNoDelay(true);
@@ -871,6 +874,7 @@ void telemetria_wifi_desliga(const char* motivo) {
   uint32_t t0 = millis();
   ligado = false;
   nEstacoes = 0;
+  alcanceMaior = false; tSemControle = 0;
   estados_aparelho_na_rede(false);
 #if OTA_WIFI
   if (otaPronto) { ArduinoOTA.end(); otaPronto = false; }
@@ -898,6 +902,21 @@ void telemetria_wifi_desliga(const char* motivo) {
 }
 
 void telemetria_radio_volta_na_espera() { desligouNaLuta = true; tVoltaEspera = 0; }
+
+// Alcance maior do controle remoto (WIFI_TX_ALCANCE, config.h): só com a rede própria ligada; devolve o que ficou valendo
+bool telemetria_alcance(bool maior) {
+  if (!ligado || modoSta) {
+    Log.println(F("! wifi alcance: so com a rede propria do robo ligada"));
+    return false;
+  }
+  if (maior == alcanceMaior) return alcanceMaior;
+  WiFi.setTxPower(maior ? WIFI_TX_ALCANCE : WIFI_TX_POTENCIA);
+  alcanceMaior = maior; tSemControle = 0;
+  Log.printf("# WiFi: alcance %s (%s)\n", maior ? "MAIOR, 15 dBm" : "normal, 8,5 dBm",
+             maior ? "volta ao normal sozinho sem o controle conectado, ao religar o radio e ao reiniciar" : "potencia de fabrica");
+  return alcanceMaior;
+}
+bool telemetria_alcance_maior() { return alcanceMaior; }
 
 void telemetria_wifi_liga() {
   if (ligado) { telemetria_wifi_info(); return; }
@@ -948,6 +967,17 @@ void telemetria_passo() {
     } else tVoltaEspera = 0;
 #endif
     return;
+  }
+  // alcance maior sem nenhuma página do controle conectada por WIFI_ALCANCE_SOLTA_MS: volta ao normal (a página que caiu
+  // por causa da potência reconecta com a rede de fábrica)
+  if (alcanceMaior) {
+    if (telemetria_controles()) tSemControle = 0;
+    else if (!tSemControle) tSemControle = marca_ms(millis());
+    else if (millis() - tSemControle >= WIFI_ALCANCE_SOLTA_MS) {
+      Log.println(F("# WiFi: nenhum controle conectado: alcance de volta ao normal"));
+      WiFi.setTxPower(WIFI_TX_POTENCIA);
+      alcanceMaior = false; tSemControle = 0;
+    }
   }
 #if WIFI_DESLIGA_SEM_PAINEL
   // A luta começou (fim da contagem): o rádio sai, para não dividir o núcleo 0 com os ToF e o rastreador. Só depois da
@@ -1075,6 +1105,8 @@ void     telemetria_wifi_info() { Log.println(F("# WiFi desligado no firmware (U
 uint32_t telemetria_descartes_wifi() { return 0; }
 void     telemetria_wifi_liga() { telemetria_wifi_info(); }
 void     telemetria_radio_volta_na_espera() {}
+bool     telemetria_alcance(bool) { return false; }
+bool     telemetria_alcance_maior() { return false; }
 uint8_t  telemetria_controles() { return 0; }
 void     telemetria_envia_controle(const char*) {}
 int      telemetria_aparelhos() { return 0; }

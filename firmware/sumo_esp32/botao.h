@@ -26,3 +26,17 @@ struct FiltroBotao {
   // true enquanto o botão nunca foi visto solto (pino preso em 0 V desde o boot)
   bool presoDesdeOBoot() const { return !jaSolto; }
 };
+
+// Aperto durante o boot (percepcao_botao_boot_inicia): o setup leva uns 2 s sem passar pelo loop, e o mesmo filtro é
+// amostrado nesse tempo. O primeiro aperto aceito fica guardado até o loop pegar (entrega), e o loop segue com o mesmo
+// filtro, então o aperto ainda segurado na passagem não vira um segundo start.
+struct BotaoBoot {
+  FiltroBotao* f = nullptr;
+  bool     guardado = false;
+  uint32_t tAperto = 0;
+  void amostra(bool apertadoAgora, uint32_t t_ms, uint32_t segura_ms) {
+    if (!guardado && f && f->atualiza(apertadoAgora, t_ms, segura_ms)) { guardado = true; tAperto = t_ms ? t_ms : 1; }
+  }
+  // true uma vez, com o momento em que o aperto foi aceito
+  bool entrega(uint32_t& t_ms) { if (!guardado) return false; guardado = false; t_ms = tAperto; return true; }
+};
