@@ -170,23 +170,23 @@ A DIP 1, no GPIO 12, precisa estar desligada na hora de ligar o ESP32: nível al
 
 ### Posição dos sensores
 
-A origem do referencial fica no meio do eixo das rodas, no chão, com x para a frente e y para a esquerda, em milímetros. As posições do `config.h` saem do STEP de 20/10 do projeto mecânico (contas em [`cad/README.md`](cad/README.md)): x e y são o centro da janela de 6 x 3 mm do suporte de PLA (SS_*), atrás da qual fica a lente. Todos os suportes são verticais, então os feixes são horizontais.
+A origem do referencial fica no meio do eixo das rodas, no chão, com x para a frente e y para a esquerda, em milímetros. As posições do `config.h` saem do chassi final LAB3-B, impresso numa peça só (base, rampa, laterais e os sete suportes; contas em [`cad/README.md`](cad/README.md)): x e y são o centro da janela de 6 x 3 mm do suporte de PLA (SS_*), atrás da qual fica a lente. Todos os suportes são verticais, então os feixes são horizontais.
 
 | Sensor | XSHUT | Endereço | x | y | Ângulo | Lente (altura) | Módulo |
 |---|---|---|---|---|---|---|---|
-| LE | 17 | 0x30 | 54 | 72 | 90° | 18,7 mm | deitado |
-| FE | 23 | 0x31 | 77 | 33 | 20° | 18,7 mm | deitado |
-| FC | 19 | 0x32 | 85 | 0 | 0° | 18,7 mm | deitado |
-| FD | 18 | 0x33 | 77 | -33 | -20° | 18,7 mm | deitado |
-| LD | 5 | 0x34 | 54 | -72 | -90° | 18,7 mm | deitado |
+| LE | 17 | 0x30 | 54 | 72 | 90° | 20,7 mm | deitado |
+| FE | 23 | 0x31 | 83 | 33 | 20° | 20,7 mm | deitado |
+| FC | 19 | 0x32 | 90 | 0 | 0° | 20,7 mm | deitado |
+| FD | 18 | 0x33 | 83 | -33 | -20° | 20,7 mm | deitado |
+| LD | 5 | 0x34 | 54 | -72 | -90° | 20,7 mm | deitado |
 | TE (7 sensores ou 5t) | 16 | 0x35 | -27 | 12 | 160° | 25 mm | de pé |
 | TD (7 sensores ou 5t) | 4 | 0x36 | -27 | -12 | -160° | 25 mm | de pé |
 
-No chassi LAB3-B (16/11/2026), os suportes do FC, do FE e do FD ficam mais à frente (FC em x = 90,3 mm, FE e FD em x = 82,8 mm, de 5,3 a 5,8 mm a mais) e as lentes dos cinco sensores deitados ficam a 20,7 mm do chão. O `config.h` continua com a tabela acima, a do firmware testado no dojô; a comparação sensor por sensor e as trocas para seguir o LAB3-B estão no [`cad/README.md`](cad/README.md#posição-dos-sensores-no-chassi-lab3-b-e-no-configh).
+Até 02/12/2026 o `config.h` seguia o STEP de 20/10, com o FC em x = 85 mm, o FE e o FD em x = 77 mm e as lentes deitadas a 18,7 mm do chão; no chassi LAB3-B impresso, os suportes do FC, do FE e do FD ficam de 5 a 6 mm mais à frente e as lentes 2 mm mais altas, e a tabela passou a ser a do LAB3-B. Nenhum limite da lógica depende dessa diferença: com o oponente encostado na ponta da rampa, o FC lê uns 28 mm, dentro do contato (`CONTATO_MM`, 60 mm), e a altura das lentes só entra no desenho do painel, porque as placas são verticais e o firmware trata os feixes como horizontais. A comparação sensor por sensor está no [`cad/README.md`](cad/README.md#posição-dos-sensores-no-chassi-lab3-b-e-no-configh).
 
 ![Chassi LAB3-B visto de cima, com as cotas a partir do eixo das rodas e a posição da janela de cada sensor](doc/img/cad_topo.png)
 
-Os quatro TCRT5000 ficam com a face do par infravermelho a 3 mm do chão: BFE e BFD em (71, ±62) e BTE e BTD em (-24, ±71). O corpo vai de 31 mm atrás do eixo até a ponta da rampa, 118 mm à frente, com 149 mm de largura e 55 mm de altura no `config.h` (56,5 mm no chassi LAB3-B, na quina de cima da rampa). O painel recebe tudo isso no cabeçalho e desenha cada sensor no lugar, na altura e com o módulo como no robô. A tabela da bancada do `config.h` (`GEOMETRIA_BANCADA 1`) só alimenta os PDFs de `doc/pdf/`, que são da bancada com protoboard.
+Os quatro TCRT5000 ficam com a face do par infravermelho a 3 mm do chão: BFE e BFD em (71, ±62) e BTE e BTD em (-24, ±71). O corpo vai de 31 mm atrás do eixo até a ponta da rampa, 118 mm à frente, com 149 mm de largura e 56,5 mm de altura, na quina de cima da rampa. O painel recebe tudo isso no cabeçalho e desenha cada sensor no lugar, na altura e com o módulo como no robô. A tabela da bancada do `config.h` (`GEOMETRIA_BANCADA 1`) só alimenta os PDFs de `doc/pdf/`, que são da bancada com protoboard.
 
 ### 5, 5t ou 7 sensores
 
@@ -579,7 +579,7 @@ A distância do VL53L0X tem um erro fixo de fábrica que a biblioteca não corri
 
 #### Calibração dos ToF no dojô
 
-Com nada na frente, um VL53L0X ainda solta leituras: um fio ou uma quina do chassi no cone, o chão que entra pela borda de baixo do cone (a lente fica a 20,7 mm do chão no chassi LAB3-B, 18,7 mm no `config.h`, e o cone tem 25°) ou uma leitura firme sem causa visível, como os 126 mm do FE no robô em 29/10. O rastreador toma essas leituras por oponente. No centro do dojô vazio, tudo o que cada sensor vê antes da borda só pode ser o próprio robô, o chão ou ruído, e a calibração aproveita isso. O comando `tofcal` (cartão Calibração do painel, **Calibração dos ToF no dojô**) faz três medidas, com o robô parado em ESPERA e o centro do corpo (43,5 mm à frente do eixo das rodas, no meio da largura) no centro do dojô, a frente para qualquer lado:
+Com nada na frente, um VL53L0X ainda solta leituras: um fio ou uma quina do chassi no cone, o chão que entra pela borda de baixo do cone (a lente fica a 20,7 mm do chão no chassi LAB3-B, e o cone tem 25°) ou uma leitura firme sem causa visível, como os 126 mm do FE no robô em 29/10. O rastreador toma essas leituras por oponente. No centro do dojô vazio, tudo o que cada sensor vê antes da borda só pode ser o próprio robô, o chão ou ruído, e a calibração aproveita isso. O comando `tofcal` (cartão Calibração do painel, **Calibração dos ToF no dojô**) faz três medidas, com o robô parado em ESPERA e o centro do corpo (43,5 mm à frente do eixo das rodas, no meio da largura) no centro do dojô, a frente para qualquer lado:
 
 1. **Sem nada no dojô** (`tofcal vazio`, 3 s): ninguém dentro do dojô e nada perto dele. A faixa de distância das peças fixas no cone (fio, quina, leitura firme a até 250 mm, `FUNDO_FIXO_MAX_MM`) vira fundo, que vale como "sem informação"; o sinal mais forte das leituras falsas que sobram define o sinal mínimo que o sensor passa a exigir. O que cada sensor lê além da borda do dojô (gente em volta) não conta. Dentro da faixa do fundo, uma leitura 5 vezes mais forte que a do fundo (e com pelo menos 1,5 MCPS, `FUNDO_SINAL_*`) é um objeto de verdade e vale: o chão aprendido a 8 a 11 cm do FE escondia o oponente justamente a essa distância. O sinal do fundo é gravado neste passo, então ele precisa ser refeito depois de gravar o firmware de 30/10 à noite; a faixa gravada antes continua escondendo tudo, e o terminal avisa. As amostras dessa medida ficam no rascunho do rastreador, que para durante os 3 s e volta com o mapa zerado: desde os alcances de 650 mm o mapa ocupa uns 78 KB, e com o Wi-Fi não sobrava memória para elas ("sem memoria livre para as amostras", corrigido em 31/10).
 2. **Adversário perto** (`tofcal perto NOME`, 2 s), um sensor por vez: o adversário de frente para o quadradinho preto do sensor, a 5 cm dele e centralizado no eixo. A medida confere que o sensor vê o adversário encostado e avisa se os 5 cm caem dentro do fundo dele. No FE e no FD o adversário encosta na quina da rampa antes dos 5 cm (lê uns 57 a 60 mm), o que é normal; o erro de distância só é mostrado, e a calibração de distância continua sendo a do `cal`.

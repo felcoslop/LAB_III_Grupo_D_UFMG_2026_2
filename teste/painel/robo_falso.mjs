@@ -48,8 +48,8 @@ export function iniciaRoboFalso(porta = 0) {
     const f = Object.assign({motores: 1, wifi: 1, auto: aj.auto, borda: 1, tof: aj.tof, toft: aj.toft, bancada: 0, radio: 1, linha: aj.linha, alinhaC: aj.alinha, wifiLuta: aj.wifi, leve: aj.leve}, cfg);
     // posição, ângulo, altura da lente e módulo de pé do robô montado (config.h); cfg.geoAntiga imita o firmware de antes
     // da altura por sensor (G com 6 campos e B sem as rodas)
-    const todos = [["FE", 77, 33, 20, 18.7, 0], ["FC", 85, 0, 0, 18.7, 0], ["FD", 77, -33, -20, 18.7, 0], ["LE", 54, 72, 90, 18.7, 0],
-                   ["LD", 54, -72, -90, 18.7, 0], ["TE", -27, 12, 160, 25, 1], ["TD", -27, -12, -160, 25, 1]];
+    const todos = [["FE", 83, 33, 20, 20.7, 0], ["FC", 90, 0, 0, 20.7, 0], ["FD", 83, -33, -20, 20.7, 0], ["LE", 54, 72, 90, 20.7, 0],
+                   ["LD", 54, -72, -90, 20.7, 0], ["TE", -27, 12, 160, 25, 1], ["TD", -27, -12, -160, 25, 1]];
     const sens = f.tof === 5 && f.toft ? todos.filter(([, , , a]) => Math.abs(a) < 60 || Math.abs(a) > 120) : todos;   // 5t: sem as laterais
     // cfg.fundo = {LE: [27, 63]} imita o fundo gravado pelo comando "fundo" (C com 7 campos) e cfg.sinal = {FE: 0.49} o sinal
     // mínimo aprendido junto (C com 8 campos); sem eles, a C antiga (5 campos). Depois de um "tofcal longe NOME" a C sai
@@ -70,7 +70,7 @@ export function iniciaRoboFalso(porta = 0) {
       const b = bordas[i];
       manda(`R,${i},${n},${x},${y},2.7,${b.lim},${b.preto},${b.branco},${b.grav},${b.preto > b.branco ? 1 : 0},${b.pista}` + (f.geoAntiga || f.semTotal ? "" : ",4"));
     });
-    manda("B,118.00,31.00,74.50,74.50,55.0,18.7,ROBO" + (f.geoAntiga ? "" : ",126.8,32.0,20.0"));
+    manda("B,118.00,31.00,74.50,74.50,56.5,20.7,ROBO" + (f.geoAntiga ? "" : ",126.8,32.0,20.0"));
     manda("E,ESPERA,CONTAGEM,BUSCA,MIRA,ATAQUE,FLANCO,ATAQUE_RE,DESTRAVA,RECUO,GIRO_BORDA,AVANCO_BORDA,SAIDA_LATERAL,LEQUE,RASTREIO");
     manda("K,600,0,1,2,3,4,0,0,0,0");
     manda("X,1,152,550,0.25,80,200");

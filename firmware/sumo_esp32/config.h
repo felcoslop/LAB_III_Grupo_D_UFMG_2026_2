@@ -139,8 +139,9 @@ static const CfgToF TOF_TABELA[] = {
 #define TOF_TRAS_DE_PE    0
 #define GEOMETRIA_NOME    "BANCADA"
 #else
-// Robô montado, pelo STEP final do projeto mecânico (LAB3-Modelagem_2.step, 20/10; um STL por peça em cad/stl e as
-// contas em cad/README.md). A origem fica no meio do eixo das rodas, que é o centro de giro, no chão, com x para a
+// Robô montado, pelo chassi final LAB3-B (cad/stl/LAB3-B.stl, 16/11: base, rampa, laterais e os sete suportes impressos
+// numa peça só; contas em cad/README.md). Até 02/12 a tabela era a do STEP de 20/10 (LAB3-Modelagem_2.step), com o FC
+// 5 mm e o FE e o FD 6 mm mais para trás e as lentes deitadas 2 mm mais baixas. A origem fica no meio do eixo das rodas, que é o centro de giro, no chão, com x para a
 // frente e y para a esquerda: a ponta da rampa fica 118 mm à frente dele, a traseira da base 31 mm atrás, e o corpo
 // tem 149 mm de largura (o gabarito da largada é 152 mm).
 // Cada VL53L0X fica num suporte de PLA (SS_* no CAD), com a lente atrás de uma janela de 6 x 3 mm numa parede de
@@ -150,15 +151,16 @@ static const CfgToF TOF_TABELA[] = {
 //   - TE e TD juntos no meio da traseira, nos suportes altos (SS_TL e SS_TR) colados na base, olhando para trás a
 //     160 graus (par atrás, como no estudo de 7 sensores). No CAD o direito fica 1 mm mais perto do centro (y de
 //     12,5 e -11,5 mm); a tabela usa 12 e -12.
-// Os cinco da frente e das laterais ficam com o módulo deitado (25 mm na horizontal) e a lente a 18,7 mm do chão
+// Os cinco da frente e das laterais ficam com o módulo deitado (25 mm na horizontal) e a lente a 20,7 mm do chão
 // (LENTE_ALTURA_MM); o TE e o TD ficam com o módulo de pé e a lente a 25 mm (LENTE_TRAS_ALTURA_MM). Só o painel usa
 // as alturas; o firmware supõe todos os feixes horizontais.
 static const CfgToF TOF_TABELA[] = {
   //  nome   xshut  endereço   x     y    ang   offset
   {  "LE",   17,    0x30,     54,    72,   90,    0  },   // lateral esquerda, 54 mm à frente do eixo
-  {  "FE",   23,    0x31,     77,    33,   20,    0  },   // face da frente, lado esquerdo
-  {  "FC",   19,    0x32,     85,     0,    0,    0  },   // face da frente, meio, decide o ataque
-  {  "FD",   18,    0x33,     77,   -33,  -20,    0  },   // face da frente, lado direito
+  {  "FE",   23,    0x31,     83,    33,   20,    0  },   // face da frente, lado esquerdo (LAB3-B: 82,8; 32,8; 19,9°)
+  {  "FC",   19,    0x32,     90,     0,    0,    0  },   // face da frente, meio, decide o ataque (LAB3-B: 90,3; 0),
+                                                           // 28 mm atrás da ponta da rampa
+  {  "FD",   18,    0x33,     83,   -33,  -20,    0  },   // face da frente, lado direito (LAB3-B: 82,8; -32,8; -19,9°)
   {  "LD",    5,    0x34,     54,   -72,  -90,    0  },   // lateral direita, alinhado com o LE
   {  "TE",   16,    0x35,    -27,    12,  160,    0  },   // meio da traseira, de pé, para trás e para a esquerda
   {  "TD",    4,    0x36,    -27,   -12, -160,    0  },   // meio da traseira, de pé, para trás e para a direita
@@ -167,8 +169,8 @@ static const CfgToF TOF_TABELA[] = {
 #define CORPO_TRAS_MM     31.0f    // face de trás da base
 #define CORPO_ESQ_MM      74.5f
 #define CORPO_DIR_MM      74.5f
-#define CORPO_ALTURA_MM   55.0f    // topo da tampa em relação ao chão
-#define LENTE_ALTURA_MM   18.7f    // lentes da frente e das laterais (módulo deitado)
+#define CORPO_ALTURA_MM   56.5f    // quina de cima da rampa (LAB3-B), em relação ao chão
+#define LENTE_ALTURA_MM   20.7f    // lentes da frente e das laterais (módulo deitado), no LAB3-B
 #define LENTE_TRAS_ALTURA_MM 25.0f // lentes do TE e do TD (módulo de pé)
 #define TOF_TRAS_DE_PE    1        // o TE e o TD ficam com o módulo de pé (só o desenho do painel muda)
 #define GEOMETRIA_NOME    "ROBO"
