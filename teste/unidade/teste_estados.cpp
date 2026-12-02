@@ -108,6 +108,7 @@ int main() {
   estados_rush_frente(false);                    // a largada do Rush pela frente também
   estados_flanco_linha(false);                   // a abertura do Flank até a linha também
 #endif
+  estados_procura_largada(false);                // e a procura em pulsos da largada do Fan out (bloco dela, mais abaixo)
 
   luta();
   confere(estado_atual() == BUSCA, "start + 5 s: entra na BUSCA", estado_atual());
@@ -354,33 +355,73 @@ int main() {
 
 #if RUSH_FRENTE
   {
-    // largada do Rush pela frente: sem o oponente à vista, varredura parada de RUSH_VARRE_DEG para cada lado da linha
+    // Procura da largada em pulsos (02/12), no Rush e no Fan out: sem o oponente, só gira no eixo, em pulsos com pausas
+    // em que os ToF medem parados, até PROCURA_VARRE_DEG para cada lado da linha de largada, sem sair do lugar
     estados_rush_frente(true); estados_arrancada(false);
     oponente(false, 0); dip = 0; luta();
     const float ref = cinematica_giro(), d0 = cinematica_dist();
-    float relMin = 0, relMax = 0; bool parado = true, busca = true;
-    for (int k = 0; k < 1500; k++) {
+    float relMin = 0, relMax = 0; bool parado = true, busca = true; int pausas = 0; bool girando = false;
+    for (int k = 0; k < 3000; k++) {
       passo(2);
       float rel = cinematica_giro() - ref;
       if (rel > relMax) relMax = rel;
       if (rel < relMin) relMin = rel;
       if (pwmE * pwmD > 0) parado = false;       // as duas rodas no mesmo sentido: andando
       if (estado_atual() != BUSCA) busca = false;
+      bool g = pwmE != 0 || pwmD != 0;
+      if (girando && !g) pausas++;
+      girando = g;
     }
-    confere(busca, "Rush pela frente sem oponente: fica na BUSCA", estado_atual());
-    confere(parado && fabsf(cinematica_dist() - d0) < 15, "Rush pela frente: a varredura nao tira o robo do lugar (mm)", cinematica_dist() - d0);
-    confere(relMax >= RUSH_VARRE_DEG - 5 && relMax <= RUSH_VARRE_DEG + 15 && relMin <= -(RUSH_VARRE_DEG - 5) && relMin >= -(RUSH_VARRE_DEG + 15),
-            "Rush pela frente: varredura de RUSH_VARRE_DEG para cada lado da linha de largada (graus)", relMax - relMin);
-    // leitura de trás (170 graus da linha de largada): não conta, a varredura segue sem girar para trás
-    bool segue = true;
-    for (int k = 0; k < 300; k++) { oponente(true, 170 - (cinematica_giro() - ref), 150); P.op.aproximacao = 0; passo(2); if (estado_atual() != BUSCA) segue = false; }
-    confere(segue && fabsf(cinematica_giro() - ref) <= RUSH_VARRE_DEG + 15, "Rush pela frente: leitura de tras nao vira giro para tras", cinematica_giro() - ref);
-    // oponente na frente, de lado: mira; centrado: ataque
-    oponente(true, 25, 300); P.op.aproximacao = 0; passo(6);
-    confere(estado_atual() == MIRA, "Rush pela frente: oponente visto a 25 graus, mira", estado_atual());
-    oponente(false, 0); luta(); oponente(true, 2, 300); P.op.centrado = true; passo(6);
-    confere(estado_atual() == ATAQUE, "Rush pela frente: oponente centrado na largada, ataque direto", estado_atual());
-    estados_rush_frente(false); oponente(false, 0);
+    confere(busca, "procura da largada sem oponente: fica na BUSCA por 6 s", estado_atual());
+    confere(parado && fabsf(cinematica_dist() - d0) < 15, "procura da largada: so gira no eixo, nao sai do lugar (mm)", cinematica_dist() - d0);
+    confere(pausas >= 10, "procura da largada: pulsos separados por pausas", pausas);
+    confere(relMax >= PROCURA_VARRE_DEG - 5 && relMax <= PROCURA_VARRE_DEG + 30 && relMin <= -(PROCURA_VARRE_DEG - 5) && relMin >= -(PROCURA_VARRE_DEG + 30),
+            "procura da largada: varredura de PROCURA_VARRE_DEG para cada lado da linha de largada (graus)", relMax - relMin);
+    // oponente no ponto cego, a 55 graus: pulsos de acerto parados até ele ficar reto na frente, e então o ataque do Rush
+    oponente(false, 0); luta();
+    float g0 = cinematica_giro(); parado = true; int k = 0;
+    for (; k < 2000 && estado_atual() == BUSCA; k++) {
+      oponente(true, 55 - (cinematica_giro() - g0), 300);
+      passo(2);
+      if (pwmE * pwmD > 0) parado = false;
+    }
+    confere(estado_atual() == ATAQUE && parado && fabsf(55 - (cinematica_giro() - g0)) <= PROCURA_TOL_DEG + 3,
+            "Rush: oponente a 55 graus, alinha em pulsos sem andar e entao ataca (graus que sobraram)", 55 - (cinematica_giro() - g0));
+    // oponente já reto na frente na largada: ataque direto
+    estados_parar(); semBorda(); oponente(true, 2, 300); P.arena = Arena{}; passo(40);
+    P.saude.pronto = true; P.start = true; passo(); passo(T_CONTAGEM_MS + 6); P.arena = Arena{};
+    confere(estado_atual() == ATAQUE, "Rush: oponente centrado na largada, ataque direto (sem pulso nenhum)", estado_atual());
+    // encostado na frente: ataque na hora, sem terminar o alinhamento
+    oponente(false, 0); luta(); oponente(true, 20, 60); passo(6);
+    confere(estado_atual() == ATAQUE, "procura da largada: oponente a 6 cm na frente, ataque na hora", estado_atual());
+    // Fan out: alinha em pulsos e só então o zigue-zague, com a linha até ele
+    estados_procura_largada(true);
+    oponente(false, 0); dip = 4; luta();
+    confere(estado_atual() == BUSCA, "Fan out: a luta comeca na procura em pulsos", estado_atual());
+    g0 = cinematica_giro(); parado = true;
+    for (k = 0; k < 2000 && estado_atual() == BUSCA; k++) {
+      oponente(true, -40 - (cinematica_giro() - g0), 400);
+      passo(2);
+      if (pwmE * pwmD > 0) parado = false;
+    }
+    confere(estado_atual() == LEQUE && parado && fabsf(-40 - (cinematica_giro() - g0)) <= PROCURA_TOL_DEG + 3,
+            "Fan out: oponente a 40 graus, alinha sem andar e entao o zigue-zague (graus que sobraram)", -40 - (cinematica_giro() - g0));
+    estados_procura_largada(false);
+    // ToF de trás: não contam na contagem e por TRAS_IGNORA_*_MS da luta (3 s no Rush e no Fan out, 1,5 s no Flank)
+    dip = 0; oponente(false, 0); luta();
+    passo(TRAS_IGNORA_LARGADA_MS - 200);
+    confere(estados_ignora_tras(), "Rush: ToF de tras ignorados ate 3 s de luta", 0);
+    passo(400);
+    confere(!estados_ignora_tras(), "Rush: depois de 3 s, os ToF de tras contam de novo", 0);
+    estados_rush_frente(false); estados_flanco_linha(false);
+    dip = 2; oponente(false, 0); luta();
+    passo(TRAS_IGNORA_FLANK_MS - 200);
+    confere(estados_ignora_tras(), "Flank: ToF de tras ignorados ate 1,5 s", 0);
+    passo(400);
+    confere(!estados_ignora_tras(), "Flank: depois de 1,5 s, contam de novo", 0);
+    estados_parar(); passo(10);
+    confere(!estados_ignora_tras(), "na ESPERA os ToF de tras contam", 0);
+    dip = 0; oponente(false, 0);
   }
 #endif
 #if 1

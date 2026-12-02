@@ -115,6 +115,7 @@ void percepcao_init() {
 }
 
 void percepcao_atualiza() {
+  tof_ignora_tras(estados_ignora_tras());   // largada: os ToF de trás não contam por um tempo (estados.cpp)
   // medição do tempo de cada volta do loop (aparece no comando "tempo")
   uint32_t us = micros();
   P.saude.ciclo_us = us - tCicloAnt;

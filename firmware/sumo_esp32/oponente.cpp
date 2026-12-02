@@ -1004,6 +1004,8 @@ void tof_libera_manutencao(bool sim) { manutencaoLiberada = sim; }
 
 // pedido de perfil (núcleo 1); a tarefa aplica no próximo ciclo
 void tof_perfil(bool escuro) { escuroPedido = escuro; }
+static volatile bool ignoraTras = false;   // largada: TE e TD não contam (a tarefa dos sensores lê, o loop escreve)
+void tof_ignora_tras(bool sim) { ignoraTras = sim; }
 bool tof_perfil_escuro() { return escuroAtual; }
 
 bool oponente_borda_tras_recente() { return trasBrancoJa && millis() - tTrasBranco < T_TRAS_BRANCO_MS; }
@@ -1166,7 +1168,13 @@ static void leSensores() {
     }
     if (aprendendo && apT[i] < 65535) apT[i]++;
 
-    if (motivo == 1 || motivo == 2) {
+    if (ignoraTras && tof_de_tras(TOF[i])) {
+      // Largada (pedido do Felipe, 02/12): o adversário larga sempre na frente, e a leitura falsa dos ToF de trás puxava
+      // o rastreador para trás. Na contagem e no começo da luta (estados_ignora_tras) a medida deles vira "sem
+      // informação": nem oponente nem espaço livre. Os sensores continuam ligados e medindo.
+      ultZ[i] = -2; c = -1; obstruido[i] = false;
+    }
+    else if (motivo == 1 || motivo == 2) {
       // o chip marcou a medida como inválida, ou o retorno é mais fraco que o do chão: nada à vista
       ultZ[i] = -1; c = -1; obstruido[i] = false;
     }

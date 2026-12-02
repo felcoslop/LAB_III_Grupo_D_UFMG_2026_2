@@ -15,6 +15,7 @@ void     tof_atualiza();              // sem a tarefa do núcleo 0, faz a leitur
 void     tof_libera_manutencao(bool sim);   // nova tentativa automática nos sensores que caíram (só parado)
 void     tof_perfil(bool escuro);     // perfil do oponente pedido pela chave DIP 4 (aplicado pela tarefa)
 bool     tof_perfil_escuro();         // perfil já aplicado nos sensores
+void     tof_ignora_tras(bool sim);   // true: as leituras do TE e do TD viram "sem informação" (largada, estados_ignora_tras)
 void     oponente_borda_tras(bool branco);  // borda de trás no branco: os ToF de trás ignoram o que fica além dela
 bool     oponente_borda_tras_recente();     // borda de trás vista há menos de T_TRAS_BRANCO_MS
 // Memória da borda da frente (BORDA_MEM_* no config.h). A reta é dada no referencial do robô na hora da batida: um
