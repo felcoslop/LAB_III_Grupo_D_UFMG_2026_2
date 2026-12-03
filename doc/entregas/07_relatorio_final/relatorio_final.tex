@@ -121,31 +121,31 @@ Os objetivos específicos decorrem dos requisitos do projeto e da demonstração
 
 O sumô de robôs autônomos tem literatura técnica consolidada, com guias de projeto escritos por fabricantes, relatos de equipes de competição e fundamentos teóricos de robótica móvel. Esta seção apresenta os quatro trabalhos que mais influenciaram as decisões do Grupo D: um guia de projeto de robôs de sumô, um robô da mesma classe premiado em competição, os robôs do desafio anterior da disciplina e o referencial de robótica probabilística usado na percepção. A Tabela~\ref{tab:trabalhos} resume a contribuição de cada trabalho ao projeto.
 
-\subsection{Sumo Robot Blackbook}
+\subsection{Sumo Robot Black Book}
 \label{sec:blackbook}
 
-O \textit{Sumo Robot Blackbook}, escrito pelo engenheiro mecânico da JSumo Fırat Faris Dede, reúne recomendações práticas para robôs de sumô de competição \citep{dede2020blackbook}. O guia defende a ordem mecânica, eletrônica e programação, com prioridade para rodas pequenas e duras, folga mínima entre a lâmina e o piso e painéis inclinados que desviam a luz infravermelha dos sensores do oponente \citep{dede2020blackbook}. Na percepção, o guia recomenda um número ímpar de sensores de oponente com um sensor central, que permite centrar o ataque, e sensores infravermelhos no lugar de ultrassônicos \citep{dede2020blackbook}. Na borda, o guia alerta que os arranhões do dojô enganam a leitura digital e propõe a leitura analógica, a confirmação por tempo e o recuo comandado pela leitura dos sensores, e não por tempo fixo \citep{dede2020blackbook}.
+O \textit{Sumo Robot Black Book}, escrito pelo engenheiro mecânico Fırat Faris Dede, fundador da JSumo, foi a principal referência do Grupo D e reúne recomendações práticas para robôs de sumô de competição \citep{dede2020blackbook}. O guia defende a ordem mecânica, eletrônica e programação, com prioridade para rodas pequenas e duras, folga mínima entre a lâmina e o piso e painéis inclinados que desviam a luz infravermelha dos sensores do oponente \citep{dede2020blackbook}. Na percepção, o guia recomenda um número ímpar de sensores de oponente com um sensor central, que permite centrar o ataque, e sensores infravermelhos no lugar de ultrassônicos \citep{dede2020blackbook}. Na borda, o guia alerta que os arranhões do dojô enganam a leitura digital e propõe a leitura analógica, a confirmação por tempo e o recuo comandado pela leitura dos sensores, e não por tempo fixo \citep{dede2020blackbook}.
 
-O guia ilustra essas recomendações com robôs modelados em CAD, e a Figura~\ref{fig:blackbook} reproduz o exemplo de sete sensores de oponente do guia, com um sensor central, sensores nas diagonais da frente e sensores nas laterais, que serviu de base para a disposição dos sensores do Grupo D \citep{dede2020blackbook}.
+A Figura~\ref{fig:blackbook} reproduz a capa do guia, com robôs de competição no dojô. O exemplo de sete sensores de oponente do guia, com um sensor central, sensores nas diagonais da frente e sensores nas laterais, serviu de base para a disposição dos sensores do Grupo D \citep{dede2020blackbook}.
 
 \begin{figure}[H]
 \centering
-\caption{Exemplo de robô de sumô com sete sensores de oponente, com os feixes de detecção em vermelho}
+\caption{Capa do \textit{Sumo Robot Black Book}, principal referência do projeto}
 \label{fig:blackbook}
-\includegraphics[width=0.62\textwidth]{blackbook_sete_sensores.jpg}
-\fonte{\citet[p.~5]{dede2020blackbook}.}
+\includegraphics[width=0.42\textwidth]{blackbook_capa.png}
+\fonte{\citet{dede2020blackbook}.}
 \end{figure}
 
 O robô do Grupo D segue essas recomendações: três sensores de distância na frente, com um central, sensores de borda lidos pela saída analógica com confirmação por tempo, recuo até a frente sair do branco, rampa com a ponta a 0,3\,cm do piso e placas inclinadas a $62^\circ$ do chão. A estratégia Fan out, com o zigue-zague de aproximação, também parte de uma tática de abertura descrita no guia \citep{dede2020blackbook}.
 
-\subsection{Sumo Trap}
+\subsection{Pangolim e o artigo Sumo Trap}
 \label{sec:sumotrap}
 
-O robô Sumo Trap, da classe de 1\,kg, conquistou o segundo lugar na competição CoRA 2025 com uma estratégia de armadilha: uma rampa fina, abaixada depois da largada, desliza por baixo do oponente e retira dele parte ou toda a tração \citep{cros2026sumotrap}. O desenvolvimento seguiu a mesma metodologia desta disciplina, com análise de requisitos baseada nas regras da RoboCore, mapas conceituais no Excalidraw e máquina de estados para o comportamento autônomo \citep{cros2026sumotrap}. O robô usou uma placa Arduino Mega 2560, três sensores VL53L0X, um sensor ultrassônico HC-SR04, quatro sensores infravermelhos de borda, ponte H L298N e motores JGB37-520 de 12\,V, com massa final de 953\,g \citep{cros2026sumotrap}. A Figura~\ref{fig:sumotrap} mostra o robô construído, com o chassi impresso em PLA vermelho, os sensores ultrassônicos e de tempo de voo na frente e a rampa da armadilha abaixada. Os próprios autores apontam, como trabalho futuro, os atrasos na detecção do oponente e nas transições de estado \citep{cros2026sumotrap}.
+O artigo Sumo Trap descreve o Pangolim, robô da classe de 1\,kg feito por um grupo da turma de 2025/1 desta disciplina, que conquistou o segundo lugar na competição CoRA 2025 com uma estratégia de armadilha: uma rampa fina, abaixada depois da largada, desliza por baixo do oponente e retira dele parte ou toda a tração \citep{cros2026sumotrap}. O desenvolvimento seguiu a mesma metodologia desta disciplina, com análise de requisitos baseada nas regras da RoboCore, mapas conceituais no Excalidraw e máquina de estados para o comportamento autônomo \citep{cros2026sumotrap}. O robô usou uma placa Arduino Mega 2560, três sensores VL53L0X, um sensor ultrassônico HC-SR04, quatro sensores infravermelhos de borda, ponte H L298N e motores JGB37-520 de 12\,V, com massa final de 953\,g \citep{cros2026sumotrap}. A apresentação da disciplina mostra o Pangolim entre os robôs do desafio 2025/1 \citep{freitas2026ele635}, e a Figura~\ref{fig:sumotrap} mostra o robô construído, com o chassi impresso em PLA vermelho, os sensores ultrassônicos e de tempo de voo na frente e a rampa da armadilha abaixada. Os próprios autores apontam, como trabalho futuro, os atrasos na detecção do oponente e nas transições de estado \citep{cros2026sumotrap}.
 
 \begin{figure}[H]
 \centering
-\caption{Robô Sumo Trap, segundo lugar na CoRA 2025, com a rampa da armadilha abaixada}
+\caption{Robô Pangolim, do desafio 2025/1 da disciplina e segundo lugar na CoRA 2025, com a rampa da armadilha abaixada}
 \label{fig:sumotrap}
 \includegraphics[width=0.6\textwidth]{sumotrap_robo.jpg}
 \fonte{\citet{cros2026sumotrap}.}
@@ -202,8 +202,8 @@ O firmware do Grupo D usa as duas formas. O rastreador do oponente é um filtro 
 \toprule
 \rowcolor{cabecalho} \textbf{Trabalho} & \textbf{Uso no projeto do Grupo D} \\
 \midrule
-Sumo Robot Blackbook \citep{dede2020blackbook} & número ímpar de sensores na frente, com um central; borda lida pela saída analógica, com confirmação por tempo; recuo pela leitura dos sensores; rampa baixa e placas inclinadas; zigue-zague do Fan out \\
-Sumo Trap \citep{cros2026sumotrap} & validação do JGB37-520 e do VL53L0X na classe de 1\,kg; foco no tempo de reação, com leitura dos sensores e decisão em núcleos separados \\
+Sumo Robot Black Book \citep{dede2020blackbook} & número ímpar de sensores na frente, com um central; borda lida pela saída analógica, com confirmação por tempo; recuo pela leitura dos sensores; rampa baixa e placas inclinadas; zigue-zague do Fan out \\
+Pangolim, do artigo Sumo Trap \citep{cros2026sumotrap} & validação do JGB37-520 e do VL53L0X na classe de 1\,kg; foco no tempo de reação, com leitura dos sensores e decisão em núcleos separados \\
 Desafio 2025/2 \citep{freitas2026ele635} & troca dos ultrassônicos pelos sensores de tempo de voo; baterias de íon de lítio; ligações na placa extensora, sem protoboard \\
 Robótica probabilística \citep{thrun2005probabilistic} & rastreador bayesiano do oponente em grade polar e localização no dojô por filtro de partículas \\
 \bottomrule
@@ -1127,7 +1127,7 @@ A implementação reuniu o chassi impresso, a eletrônica e o firmware em um rob
 \subsection{Arquitetura do firmware}
 \label{sec:arquitetura}
 
-O firmware separa a percepção da decisão. Os módulos de sensores escrevem em uma estrutura única de percepção, a máquina de estados lê essa estrutura e comanda os motores, e o terminal e a telemetria mostram tudo. Com essa separação, um sensor novo entra sem alterar a estratégia, e a estratégia pode ser testada com a percepção preenchida à mão. Uma tarefa do FreeRTOS no núcleo 0 lê os sete VL53L0X e atualiza o rastreador do oponente. O laço principal, no núcleo 1, roda a cada 1\,ms, aproximadamente: lê a borda, atualiza a localização no dojô, aplica a função de transição e comanda os motores. Assim, a reação à borda nunca espera o barramento I$^2$C, ponto que o trabalho do Sumo Trap apontou como limitação \citep{cros2026sumotrap}. O firmware compilado ocupa cerca de 1,18\,MB, 60\,\% da partição de 1,97\,MB que permite a gravação pelo Wi-Fi.
+O firmware separa a percepção da decisão. Os módulos de sensores escrevem em uma estrutura única de percepção, a máquina de estados lê essa estrutura e comanda os motores, e o terminal e a telemetria mostram tudo. Com essa separação, um sensor novo entra sem alterar a estratégia, e a estratégia pode ser testada com a percepção preenchida à mão. Uma tarefa do FreeRTOS no núcleo 0 lê os sete VL53L0X e atualiza o rastreador do oponente. O laço principal, no núcleo 1, roda a cada 1\,ms, aproximadamente: lê a borda, atualiza a localização no dojô, aplica a função de transição e comanda os motores. Assim, a reação à borda nunca espera o barramento I$^2$C, ponto que o artigo Sumo Trap, sobre o Pangolim, apontou como limitação \citep{cros2026sumotrap}. O firmware compilado ocupa cerca de 1,18\,MB, 60\,\% da partição de 1,97\,MB que permite a gravação pelo Wi-Fi.
 
 \subsection{Percepção}
 \label{sec:percepcao}
