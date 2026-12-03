@@ -61,7 +61,7 @@ O texto segue as mesmas regras das entregas: português, sem primeira pessoa, se
 | Diagramas de blocos no estilo dos mapas conceituais (Excalidraw): alimentação, leitura dos sensores, ciclo do rastreador e cinemática | `eletrico_alimentacao.pdf`, `fw_sensores.pdf`, `fw_rastreador_ciclo.pdf` e `fw_cinematica.pdf`, com a cena editável em `fontes/*.excalidraw`; saem do `sh ferramentas/entregas/relatorio/diagramas.sh` |
 | Figuras do firmware em escala e gráficos: mapa do rastreador, verossimilhança, localização, modelo do motor e antitravamento | `fw_rastreador.pdf`, `fw_verossimilhanca.pdf`, `fw_localizacao.pdf`, `fw_motor.pdf` e `fw_antitrava.pdf`, gerados por [`ferramentas/entregas/relatorio/figuras_firmware.py`](../../../ferramentas/entregas/relatorio/figuras_firmware.py) |
 | Fotos do robô final e da pesagem de 927,2 g | `robo_final_*.jpg` |
-| Robôs dos trabalhos relacionados | `blackbook_sete_sensores.jpg` (Sumo Robot Blackbook, p. 5), `sumotrap_robo.jpg` (artigo Sumo Trap) e `desafio_2025_2_*.jpg` (apresentação da disciplina) |
+| Robôs dos trabalhos relacionados | `blackbook_capa.png` (capa do Sumo Robot Black Book), `sumotrap_robo.jpg` (robô Pangolim, do artigo Sumo Trap) e `desafio_2025_2_*.jpg` (apresentação da disciplina) |
 | Capas dos vídeos da competição, com o botão de play, e códigos QR | `video_lutas_capa.jpg` e `video_tres_robos_capa.jpg`; os vídeos ficam em [`doc/videos`](../../videos/) e os códigos QR saem do pacote `qrcode` do LaTeX |
 | Painel de calibração e telemetria | `../../img/painel_demo.jpg`, `radar_7_sensores.jpg`, `radar_procurar.jpg` e `radar_atacar.jpg` |
 
