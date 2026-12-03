@@ -1,6 +1,6 @@
 # 07 Relatório final do projeto
 
-Pasta do relatório final, a última entrega escrita da disciplina (20 pontos). O [`relatorio_final.tex`](relatorio_final.tex) já traz o texto completo, na estrutura pedida pelo professor, e o [`relatorio_final.pdf`](relatorio_final.pdf) é a versão compilada, com 71 páginas. O texto parte das versões `atualizado/` das entregas 01 a 06 e do repositório inteiro; as tabelas de requisitos, de rastreabilidade, de peças, de massa, de componentes, do alfabeto e das funções de transição vêm dessas entregas, com as medidas em centímetros. O que o relatório ainda não traz está na seção [O que ainda falta levantar](#o-que-ainda-falta-levantar).
+Pasta do relatório final, a última entrega escrita da disciplina (20 pontos). O [`relatorio_final.tex`](relatorio_final.tex) já traz o texto completo, na estrutura pedida pelo professor, e o [`relatorio_final.pdf`](relatorio_final.pdf) é a versão compilada, com 74 páginas, já com o resultado da competição (primeiro lugar), a pesagem final de 927,2 g e os vídeos da competição, guardados em [`doc/videos`](../../videos/). O texto parte das versões `atualizado/` das entregas 01 a 06 e do repositório inteiro; as tabelas de requisitos, de rastreabilidade, de peças, de massa, de componentes, do alfabeto e das funções de transição vêm dessas entregas, com as medidas em centímetros. O que o relatório ainda não traz está na seção [O que ainda falta levantar](#o-que-ainda-falta-levantar).
 
 | Arquivo | O que tem |
 |---|---|
@@ -56,18 +56,20 @@ O texto segue as mesmas regras das entregas: português, sem primeira pessoa, se
 | Mapas conceituais | `../03_mapas_conceituais/atualizado/mapa_geral.pdf`, `mapa_mecanico.pdf`, `mapa_eletrico.pdf` e `mapa_software.pdf` |
 | Diagramas das estratégias e do rastreio | `../06_maquinas_de_estados/atualizado/diagrama_rush.pdf`, `diagrama_flank.pdf`, `diagrama_fanout.pdf` e `diagrama_rastreio.pdf` |
 | Ilustrações das estratégias | `../06_maquinas_de_estados/atualizado/estrategia_rush.pdf`, `estrategia_flank.pdf` e `estrategia_fanout.pdf` |
-| Diagramas de requisitos (SysML) | `../02_analise_de_requisitos/atualizado/diagrama_requisitos_*_corrigido.pdf` |
+| Diagramas de requisitos (SysML) | `../02_analise_de_requisitos/atualizado/diagrama_requisitos_*_corrigido.pdf`, com o bloco e a legenda do Kanban trocados por "decisões de projeto" nesta pasta |
 | Diagramas de ligações de sinal e de ligações completas, refeitos a partir do firmware | `eletrico_sinais.pdf` e `eletrico_ligacoes.pdf`, gerados por [`ferramentas/entregas/relatorio/figuras.py`](../../../ferramentas/entregas/relatorio/figuras.py) (as mesmas figuras estão em `../05_projeto_eletrico/atualizado/`) |
 | Diagramas de blocos no estilo dos mapas conceituais (Excalidraw): alimentação, leitura dos sensores, ciclo do rastreador e cinemática | `eletrico_alimentacao.pdf`, `fw_sensores.pdf`, `fw_rastreador_ciclo.pdf` e `fw_cinematica.pdf`, com a cena editável em `fontes/*.excalidraw`; saem do `sh ferramentas/entregas/relatorio/diagramas.sh` |
 | Figuras do firmware em escala e gráficos: mapa do rastreador, verossimilhança, localização, modelo do motor e antitravamento | `fw_rastreador.pdf`, `fw_verossimilhanca.pdf`, `fw_localizacao.pdf`, `fw_motor.pdf` e `fw_antitrava.pdf`, gerados por [`ferramentas/entregas/relatorio/figuras_firmware.py`](../../../ferramentas/entregas/relatorio/figuras_firmware.py) |
-| Quadro Kanban (página inteira) | `kanban_trello.pdf`, exportado do Trello e recortado no quadro; as fotos do robô final e da pesagem são os arquivos `robo_final_*.jpg` |
+| Fotos do robô final e da pesagem de 927,2 g | `robo_final_*.jpg` |
+| Robôs dos trabalhos relacionados | `blackbook_sete_sensores.jpg` (Sumo Robot Blackbook, p. 5), `sumotrap_robo.jpg` (artigo Sumo Trap) e `desafio_2025_2_*.jpg` (apresentação da disciplina) |
+| Capas dos vídeos da competição, com o botão de play, e códigos QR | `video_lutas_capa.jpg` e `video_tres_robos_capa.jpg`; os vídeos ficam em [`doc/videos`](../../videos/) e os códigos QR saem do pacote `qrcode` do LaTeX |
 | Painel de calibração e telemetria | `../../img/painel_demo.jpg`, `radar_7_sensores.jpg`, `radar_procurar.jpg` e `radar_atacar.jpg` |
 
 Pela regra da equipe, as figuras usadas no relatório vão para esta pasta, ao lado do `.tex`.
 
 ## O que ainda falta levantar
 
-O relatório não traz medidas da corrente dos motores nem da duração da bateria e não inclui os resultados da competição de 01/12.
+O relatório não traz medidas da corrente dos motores nem da duração da bateria.
 
 ## Como compilar
 

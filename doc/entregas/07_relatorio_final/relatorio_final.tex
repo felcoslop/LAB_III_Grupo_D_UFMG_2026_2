@@ -27,8 +27,14 @@
 \usepackage[numbers]{natbib}
 \usepackage{xurl}
 \usepackage[colorlinks=true, urlcolor=blue, linkcolor=black, citecolor=black]{hyperref}
+\usepackage[hyperlink]{qrcode}
 
 \newcommand{\fonte}[1]{\par\vspace{0.2cm}{\small Fonte: #1}}
+% Vídeos da competição, guardados no repositório da equipe no GitHub
+\newcommand{\videolutas}{https://github.com/felcoslop/LAB_III_Grupo_D_UFMG_2026_2/raw/main/doc/videos/grupo_d_competicao_lutas.mp4}
+\newcommand{\videotres}{https://github.com/felcoslop/LAB_III_Grupo_D_UFMG_2026_2/raw/main/doc/videos/grupo_d_competicao_tres_robos.mp4}
+\newcommand{\qrvideolutas}{https://github.com/felcoslop/LAB\_III\_Grupo\_D\_UFMG\_2026\_2/raw/main/doc/videos/grupo\_d\_competicao\_lutas.mp4}
+\newcommand{\qrvideotres}{https://github.com/felcoslop/LAB\_III\_Grupo\_D\_UFMG\_2026\_2/raw/main/doc/videos/grupo\_d\_competicao\_tres\_robos.mp4}
 \newcommand{\cn}[1]{\texttt{#1}}
 \newcolumntype{I}{>{\raggedright\arraybackslash}p{0.068\textwidth}}
 \newcolumntype{F}{>{\raggedright\arraybackslash}p{0.135\textwidth}}
@@ -74,7 +80,7 @@ Nathan Caldeira Silva Ramos 2020098940\\[1.5cm]
 
 O robô de sumô autônomo é um sistema pequeno, mas completo: percebe o ambiente, decide por conta própria e age sobre o mundo físico em frações de segundo, dentro de limites rígidos de massa, de tamanho e de regras de conduta. Este relatório apresenta o desenvolvimento do robô de sumô do Grupo D na disciplina ELE635 Laboratório de Sistemas III, do curso de Engenharia de Sistemas da Universidade Federal de Minas Gerais (UFMG), no semestre 2026/2. A disciplina percorre o ciclo de vida completo de um projeto de engenharia, da concepção à validação de um protótipo funcional, com o uso encadeado de ferramentas formais de Engenharia de Sistemas: análise e gestão de requisitos, mapas conceituais, máquinas de estados e gestão ágil \citep{nesio2020laboratorio}.
 
-O documento reúne as seis entregas parciais do semestre, revisadas com as correções do professor e com o projeto final do robô, e acrescenta a implementação, a validação experimental e as lições aprendidas. Todo o material do projeto, com o firmware, o painel de calibração, os modelos tridimensionais, os testes e o histórico de alterações, está no repositório da equipe no GitHub, disponível em \url{https://github.com/felcoslop/LAB_III_Grupo_D_UFMG_2026_2/} \citep{grupod2026repositorio}. A Seção~\ref{sec:introducao} apresenta a motivação, os impactos da robotização na sociedade e os objetivos. A Seção~\ref{sec:trabalhos} discute os trabalhos relacionados. A Seção~\ref{sec:descricao} descreve os requisitos, os mapas conceituais e as máquinas de estados. A Seção~\ref{sec:projetos} apresenta os projetos mecânico e elétrico. As Seções~\ref{sec:implementacao} e~\ref{sec:validacao} tratam da implementação e da validação, e a Seção~\ref{sec:conclusao} reúne a discussão, as conclusões e as lições aprendidas.
+O documento reúne as entregas parciais do semestre, revisadas com as correções do professor e com o projeto final do robô, e acrescenta a implementação, a validação experimental, o resultado da competição, em que o robô do Grupo D conquistou o primeiro lugar, e as lições aprendidas. Todo o material do projeto, com o firmware, o painel de calibração, os modelos tridimensionais, os testes e o histórico de alterações, está no repositório da equipe no GitHub, disponível em \url{https://github.com/felcoslop/LAB_III_Grupo_D_UFMG_2026_2/} \citep{grupod2026repositorio}. A Seção~\ref{sec:introducao} apresenta a motivação, os impactos da robotização na sociedade e os objetivos. A Seção~\ref{sec:trabalhos} discute os trabalhos relacionados. A Seção~\ref{sec:descricao} descreve os requisitos, os mapas conceituais e as máquinas de estados. A Seção~\ref{sec:projetos} apresenta os projetos mecânico e elétrico. As Seções~\ref{sec:implementacao} e~\ref{sec:validacao} tratam da implementação e da validação, e a Seção~\ref{sec:conclusao} reúne a discussão, as conclusões e as lições aprendidas.
 
 \subsection{Motivação}
 \label{sec:motivacao}
@@ -120,19 +126,64 @@ O sumô de robôs autônomos tem literatura técnica consolidada, com guias de p
 
 O \textit{Sumo Robot Blackbook}, escrito pelo engenheiro mecânico da JSumo Fırat Faris Dede, reúne recomendações práticas para robôs de sumô de competição \citep{dede2020blackbook}. O guia defende a ordem mecânica, eletrônica e programação, com prioridade para rodas pequenas e duras, folga mínima entre a lâmina e o piso e painéis inclinados que desviam a luz infravermelha dos sensores do oponente \citep{dede2020blackbook}. Na percepção, o guia recomenda um número ímpar de sensores de oponente com um sensor central, que permite centrar o ataque, e sensores infravermelhos no lugar de ultrassônicos \citep{dede2020blackbook}. Na borda, o guia alerta que os arranhões do dojô enganam a leitura digital e propõe a leitura analógica, a confirmação por tempo e o recuo comandado pela leitura dos sensores, e não por tempo fixo \citep{dede2020blackbook}.
 
+O guia ilustra essas recomendações com robôs modelados em CAD, e a Figura~\ref{fig:blackbook} reproduz o exemplo de sete sensores de oponente do guia, com um sensor central, sensores nas diagonais da frente e sensores nas laterais, que serviu de base para a disposição dos sensores do Grupo D \citep{dede2020blackbook}.
+
+\begin{figure}[H]
+\centering
+\caption{Exemplo de robô de sumô com sete sensores de oponente, com os feixes de detecção em vermelho}
+\label{fig:blackbook}
+\includegraphics[width=0.62\textwidth]{blackbook_sete_sensores.jpg}
+\fonte{\citet[p.~5]{dede2020blackbook}.}
+\end{figure}
+
 O robô do Grupo D segue essas recomendações: três sensores de distância na frente, com um central, sensores de borda lidos pela saída analógica com confirmação por tempo, recuo até a frente sair do branco, rampa com a ponta a 0,3\,cm do piso e placas inclinadas a $62^\circ$ do chão. A estratégia Fan out, com o zigue-zague de aproximação, também parte de uma tática de abertura descrita no guia \citep{dede2020blackbook}.
 
 \subsection{Sumo Trap}
 \label{sec:sumotrap}
 
-O robô Sumo Trap, da classe de 1\,kg, conquistou o segundo lugar na competição CoRA 2025 com uma estratégia de armadilha: uma rampa fina, abaixada depois da largada, desliza por baixo do oponente e retira dele parte ou toda a tração \citep{cros2026sumotrap}. O desenvolvimento seguiu a mesma metodologia desta disciplina, com análise de requisitos baseada nas regras da RoboCore, mapas conceituais no Excalidraw e máquina de estados para o comportamento autônomo \citep{cros2026sumotrap}. O robô usou uma placa Arduino Mega 2560, três sensores VL53L0X, um sensor ultrassônico HC-SR04, quatro sensores infravermelhos de borda, ponte H L298N e motores JGB37-520 de 12\,V, com massa final de 953\,g \citep{cros2026sumotrap}. Os próprios autores apontam, como trabalho futuro, os atrasos na detecção do oponente e nas transições de estado \citep{cros2026sumotrap}.
+O robô Sumo Trap, da classe de 1\,kg, conquistou o segundo lugar na competição CoRA 2025 com uma estratégia de armadilha: uma rampa fina, abaixada depois da largada, desliza por baixo do oponente e retira dele parte ou toda a tração \citep{cros2026sumotrap}. O desenvolvimento seguiu a mesma metodologia desta disciplina, com análise de requisitos baseada nas regras da RoboCore, mapas conceituais no Excalidraw e máquina de estados para o comportamento autônomo \citep{cros2026sumotrap}. O robô usou uma placa Arduino Mega 2560, três sensores VL53L0X, um sensor ultrassônico HC-SR04, quatro sensores infravermelhos de borda, ponte H L298N e motores JGB37-520 de 12\,V, com massa final de 953\,g \citep{cros2026sumotrap}. A Figura~\ref{fig:sumotrap} mostra o robô construído, com o chassi impresso em PLA vermelho, os sensores ultrassônicos e de tempo de voo na frente e a rampa da armadilha abaixada. Os próprios autores apontam, como trabalho futuro, os atrasos na detecção do oponente e nas transições de estado \citep{cros2026sumotrap}.
+
+\begin{figure}[H]
+\centering
+\caption{Robô Sumo Trap, segundo lugar na CoRA 2025, com a rampa da armadilha abaixada}
+\label{fig:sumotrap}
+\includegraphics[width=0.6\textwidth]{sumotrap_robo.jpg}
+\fonte{\citet{cros2026sumotrap}.}
+\end{figure}
 
 Esse trabalho confirmou para a equipe a viabilidade do motorredutor JGB37-520 e do VL53L0X na classe de 1\,kg e indicou o ponto a melhorar: o tempo de reação. Por isso, o projeto do Grupo D separa a leitura dos sensores de distância e a decisão em núcleos diferentes do processador, de modo que a reação à borda nunca espera o barramento I$^2$C, e usa sete sensores de distância, inclusive na traseira.
 
 \subsection{Robôs do desafio 2025/2 da disciplina}
 \label{sec:desafio_anterior}
 
-A apresentação da disciplina mostra os robôs do desafio de sumô do semestre 2025/2 \citep{freitas2026ele635}. Os modelos e as fotos mostram chassis impressos em 3D ou montados em chapas, rampas frontais, conjuntos de sensores ultrassônicos na frente, placas da família Arduino e alimentação por pilhas, com muitos fios soltos sobre o chassi \citep{freitas2026ele635}. A observação desses robôs levou a três decisões do Grupo D: a troca dos sensores ultrassônicos pelos sensores de tempo de voo, menores e mais rápidos, a alimentação por células de íon de lítio, com uma bateria só para os motores, e a placa extensora do ESP32, que organiza as ligações em trios de sinal, tensão e terra sem protoboard.
+A apresentação da disciplina mostra os robôs do desafio de sumô do semestre 2025/2 \citep{freitas2026ele635}. Os modelos e as fotos mostram chassis impressos em 3D ou montados em chapas, rampas frontais, conjuntos de sensores ultrassônicos na frente, placas da família Arduino e alimentação por pilhas, com muitos fios soltos sobre o chassi \citep{freitas2026ele635}. As Figuras~\ref{fig:desafio_a}, \ref{fig:desafio_tremilique} e~\ref{fig:desafio_gambiarra} apresentam três desses robôs, entre eles o Tremilique e o Gambiarra, todos com sensores ultrassônicos na frente.
+
+\begin{figure}[H]
+\centering
+\begin{minipage}[t]{0.31\textwidth}
+\centering
+\caption{Robô do desafio 2025/2 com sensores ultrassônicos na frente}
+\label{fig:desafio_a}
+\includegraphics[width=\linewidth,height=4.2cm,keepaspectratio]{desafio_2025_2_robo_a.jpg}
+\fonte{\citet{freitas2026ele635}.}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.31\textwidth}
+\centering
+\caption{Robô Tremilique, do desafio 2025/2}
+\label{fig:desafio_tremilique}
+\includegraphics[width=\linewidth,height=4.2cm,keepaspectratio]{desafio_2025_2_tremilique.jpg}
+\fonte{\citet{freitas2026ele635}.}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.31\textwidth}
+\centering
+\caption{Robô Gambiarra, do desafio 2025/2}
+\label{fig:desafio_gambiarra}
+\includegraphics[width=\linewidth,height=4.2cm,keepaspectratio]{desafio_2025_2_gambiarra.jpg}
+\fonte{\citet{freitas2026ele635}.}
+\end{minipage}
+\end{figure}
+
+A observação desses robôs levou a três decisões do Grupo D: a troca dos sensores ultrassônicos pelos sensores de tempo de voo, menores e mais rápidos, a alimentação por células de íon de lítio, com uma bateria só para os motores, e a placa extensora do ESP32, que organiza as ligações em trios de sinal, tensão e terra sem protoboard.
 
 \subsection{Robótica probabilística}
 \label{sec:thrun}
@@ -165,16 +216,16 @@ Robótica probabilística \citep{thrun2005probabilistic} & rastreador bayesiano 
 \label{sec:descricao}
 % =============================================================================
 
-A descrição do projeto parte do que o robô precisa fazer, passa pela organização dos conceitos envolvidos na solução e chega ao comportamento que o software executa. A Subseção~\ref{sec:requisitos} apresenta os requisitos, a rastreabilidade com as regras da competição e a gestão do projeto. A Subseção~\ref{sec:mapas} apresenta os mapas conceituais dos subsistemas mecânico, elétrico/eletrônico e de software. A Subseção~\ref{sec:maquinas} apresenta as máquinas de estados das três estratégias de combate e do rastreio.
+A descrição do projeto parte do que o robô precisa fazer, passa pela organização dos conceitos envolvidos na solução e chega ao comportamento que o software executa. A Subseção~\ref{sec:requisitos} apresenta os requisitos e a rastreabilidade com as regras da competição. A Subseção~\ref{sec:mapas} apresenta os mapas conceituais dos subsistemas mecânico, elétrico/eletrônico e de software. A Subseção~\ref{sec:maquinas} apresenta as máquinas de estados das três estratégias de combate e do rastreio.
 
 \subsection{Análise e gestão de requisitos}
 \label{sec:requisitos}
 
 Requisitos são as condições necessárias para que um sistema alcance seu propósito: traduzem as necessidades das partes interessadas para uma linguagem técnica e delimitam o escopo da solução \citep{mccahan2017projetos}. Como os requisitos mudam ao longo do projeto, o registro precisa ser versionado \citep{sommerville2018engenharia}. No sumô, a formalização é crítica porque as condições de vitória, de penalidade e de desclassificação estão em um regulamento externo, cujo descumprimento não aparece como mau desempenho, mas como derrota administrativa ou reprovação na inspeção técnica.
 
-A engenharia de requisitos seguiu quatro etapas: descobrir, analisar, documentar e validar. As fontes foram as Regras Oficiais de Sumô, restritas à classe Lego/Vex de 1\,kg \citep{robocore2008sumo}, e o quadro Kanban da equipe, que registra as decisões de arquitetura e os componentes adquiridos \citep{grupod2026kanban}. Como o projeto não tem cliente externo, o papel de parte interessada coube ao regulamento e aos critérios de avaliação da disciplina. Os requisitos funcionais declaram como o sistema reage a entradas e situações, e os não funcionais impõem condições sobre a forma como essas funções são entregues \citep{bourque2014swebok}. Por orientação do professor, os não funcionais formam quatro categorias: Qualidade (\texttt{RQ}), Performance (\texttt{RP}), Ambiente e Interface (\texttt{RAI}) e Recurso e Físicos (\texttt{RRF}) \citep{sebok2023guide}.
+A engenharia de requisitos seguiu quatro etapas: descobrir, analisar, documentar e validar. As fontes foram as Regras Oficiais de Sumô, restritas à classe Lego/Vex de 1\,kg \citep{robocore2008sumo}, e o registro de decisões de projeto da equipe, com as decisões de arquitetura e os componentes adquiridos. Como o projeto não tem cliente externo, o papel de parte interessada coube ao regulamento e aos critérios de avaliação da disciplina. Os requisitos funcionais declaram como o sistema reage a entradas e situações, e os não funcionais impõem condições sobre a forma como essas funções são entregues \citep{bourque2014swebok}. Por orientação do professor, os não funcionais formam quatro categorias: Qualidade (\texttt{RQ}), Performance (\texttt{RP}), Ambiente e Interface (\texttt{RAI}) e Recurso e Físicos (\texttt{RRF}) \citep{sebok2023guide}.
 
-A Tabela~\ref{tab:req} reúne os 37 requisitos na versão aprovada pelo professor no prazo da entrega da análise de requisitos; as alterações posteriores, decorrentes do projeto final, estão descritas depois da tabela. Na coluna Fonte, \texttt{R} remete ao item das Regras Oficiais de Sumô, \texttt{K} ao quadro Kanban e \texttt{D} à documentação do componente. Na coluna Verificação, \texttt{I} indica inspeção e \texttt{T} indica teste. Na coluna Risco, \texttt{A}, \texttt{M} e \texttt{B} indicam o impacto do não atendimento sobre a competição: alto quando causa derrota administrativa, reprovação na inspeção ou concessão direta de Yukô; médio quando compromete o desempenho sem impedir a participação; baixo quando afeta apenas conformidade secundária. Os valores ainda não determinados aparecem como \texttt{[TBD]}, e os de baixa confiança, pendentes de ensaio, como \texttt{[TBR]} \citep{sebok2023guide}.
+A Tabela~\ref{tab:req} reúne os 37 requisitos na versão aprovada pelo professor no prazo da entrega da análise de requisitos; as alterações posteriores, decorrentes do projeto final, estão descritas depois da tabela. Na coluna Fonte, \texttt{R} remete ao item das Regras Oficiais de Sumô, \texttt{K} às decisões de projeto da equipe e \texttt{D} à documentação do componente. Na coluna Verificação, \texttt{I} indica inspeção e \texttt{T} indica teste. Na coluna Risco, \texttt{A}, \texttt{M} e \texttt{B} indicam o impacto do não atendimento sobre a competição: alto quando causa derrota administrativa, reprovação na inspeção ou concessão direta de Yukô; médio quando compromete o desempenho sem impedir a participação; baixo quando afeta apenas conformidade secundária. Os valores ainda não determinados aparecem como \texttt{[TBD]}, e os de baixa confiança, pendentes de ensaio, como \texttt{[TBR]} \citep{sebok2023guide}.
 
 \begingroup
 \footnotesize
@@ -254,7 +305,7 @@ A latência do \texttt{RP01} decorre da cinemática do robô. À rotação nomin
 
 Depois da aprovação, a evolução do projeto alterou a redação de doze requisitos, sem mudar o número de requisitos, as fontes, os métodos de verificação nem os riscos. O aumento de cinco para sete sensores de distância atualizou o \texttt{RF05}, que passou a citar a fusão das sete leituras no rastreador bayesiano, o \texttt{RP02}, o \texttt{RAI07} e o \texttt{RRF05}. A tradução dos nomes dos estados para o português mudou as referências do \texttt{RF04} e do \texttt{RF06}, de \texttt{SEARCH} e \texttt{ATTACK} para BUSCA e ATAQUE. O \texttt{RF10} passou a indicar as três estratégias nas três primeiras vias da chave DIP e o modo de rastreio na quarta via. O \texttt{RF11} deixou de exigir o Wi-Fi desabilitado e passou a exigir o Wi-Fi desligado no aperto do botão de início, porque o painel de calibração e a gravação do firmware usam o Wi-Fi fora da luta; o Bluetooth continua desabilitado. A célula 18650 separada para a lógica alterou o \texttt{RP04}, que passou a considerar a alimentação da lógica por uma célula 18650 separada e os onze sensores, e o \texttt{RRF03}, que passou a descrever os dois circuitos de alimentação. O \texttt{RAI06} ganhou a frequência usada no firmware, de 1\,kHz, o \texttt{RRF05} passou a listar as saídas analógicas dos sensores de borda, as quatro vias da chave DIP e o botão de início, e o \texttt{RRF06} deixou de prever usinagem, com o chassi todo impresso em PLA.
 
-Os requisitos foram modelados em diagramas SysML, com o estereótipo \texttt{<<requirement>>} e os atributos de texto, identificador, fonte, tipo, método de verificação, risco e situação \citep{omg2019sysml}. A relação \texttt{<<trace>>} liga cada requisito a uma das nove fontes do diagrama: oito blocos com os itens 2, 3, 4, 5.1, 5.2, 6 a 8, 9 e 10 das regras e um bloco com as decisões registradas no Kanban. Os requisitos estão agrupados em cinco pacotes, correspondentes às categorias da Tabela~\ref{tab:req}. As Figuras~\ref{fig:req_funcionais} e~\ref{fig:req_nao_funcionais} apresentam os diagramas da versão aprovada, e a Tabela~\ref{tab:rastreio} apresenta a cobertura das regras pelos requisitos. Os itens 1, 11 e 12 das regras não originam requisitos, porque o primeiro é introdutório e os outros dois tratam de acidentes com competidores e de objeções aos juízes.
+Os requisitos foram modelados em diagramas SysML, com o estereótipo \texttt{<<requirement>>} e os atributos de texto, identificador, fonte, tipo, método de verificação, risco e situação \citep{omg2019sysml}. A relação \texttt{<<trace>>} liga cada requisito a uma das nove fontes do diagrama: oito blocos com os itens 2, 3, 4, 5.1, 5.2, 6 a 8, 9 e 10 das regras e um bloco com as decisões de projeto da equipe. Os requisitos estão agrupados em cinco pacotes, correspondentes às categorias da Tabela~\ref{tab:req}. As Figuras~\ref{fig:req_funcionais} e~\ref{fig:req_nao_funcionais} apresentam os diagramas da versão aprovada, e a Tabela~\ref{tab:rastreio} apresenta a cobertura das regras pelos requisitos. Os itens 1, 11 e 12 das regras não originam requisitos, porque o primeiro é introdutório e os outros dois tratam de acidentes com competidores e de objeções aos juízes.
 
 \begin{landscape}
 \begin{figure}[p]
@@ -311,39 +362,6 @@ Os requisitos foram modelados em diagramas SysML, com o estereótipo \texttt{<<r
 \endgroup
 \medskip
 
-
-A gestão do projeto usou o método Kanban, que nasceu como subsistema do Sistema Toyota de Produção e foi adaptado ao trabalho do conhecimento como um método evolutivo de gestão do fluxo \citep{ohno1997sistema,anderson2010kanban}. Suas práticas são a visualização do fluxo, o limite do trabalho em progresso, a medição do fluxo, as políticas explícitas e a melhoria contínua \citep{anderson2010kanban}. O quadro da equipe, no Trello, teve quatro colunas (Backlog, Tarefas Não Iniciadas, Tarefas Iniciadas e Tarefas Concluídas) e 39 cartões, cada um com a frente de trabalho, a complexidade relativa na sequência de Fibonacci e os responsáveis \citep{atlassian2026trello,grupod2026kanban}. Ao longo do semestre, o quadro recebeu as tarefas que surgiram com o projeto final, e cada integrante concentrou as tarefas da sua frente: o desenvolvimento do código, os testes no dojô, as melhorias e as calibrações ficaram com Felipe; Luan auxiliou nos testes e na máquina de estados; Nathan fez o projeto elétrico, a compra dos equipamentos, parte da modelagem 3D e a pintura do chassi de preto; e Ana fez a modelagem 3D, a preparação e a impressão 3D das peças.
-
-A partir de outubro, o acompanhamento passou para o repositório da equipe no GitHub, com o histórico de alterações, os ramos de desenvolvimento e as versões do firmware, do painel e do CAD, que somou 394 registros de alteração (\textit{commits}) entre 2 de outubro e 26 de novembro de 2026 \citep{grupod2026repositorio}. A Figura~\ref{fig:kanban} apresenta o quadro no fim do projeto, com 60 cartões: 36 dos 39 cartões originais e 24 tarefas acrescentadas ao longo do semestre, como o painel de calibração, as calibrações no dojô, o rastreio, a modelagem e a impressão do chassi LAB3-B, a pintura do chassi e as demonstrações. Os cartões do teste do BMS, da medição da corrente de rotor bloqueado e das melhorias de sobretensão dos motores saíram do quadro. A Tabela~\ref{tab:kanban_situacao} resume a situação final por frente de trabalho: só a escrita deste relatório e a pesagem do robô no gabarito seguem em andamento.
-
-\begin{figure}[p]
-\centering
-\caption{Quadro Kanban do projeto no Trello no fim do projeto}
-\label{fig:kanban}
-\includegraphics[width=\textwidth,height=0.86\textheight,keepaspectratio]{kanban_trello.pdf}
-\fonte{Elaborado pelos autores (2026). Disponível em: \url{https://trello.com/b/gOB1PkuV/robo-sumo-grupo-d}.}
-\end{figure}
-
-\begin{table}[H]
-\centering
-\caption{Situação dos cartões do quadro Kanban no fim do projeto, por frente de trabalho}
-\label{tab:kanban_situacao}
-\small
-\rowcolors{2}{white}{linhaclara}
-\begin{tabularx}{\textwidth}{X c c c}
-\toprule
-\rowcolor{cabecalho} \textbf{Frente} & \textbf{Cartões} & \textbf{Concluídos} & \textbf{Em andamento} \\
-\midrule
-Projeto mecânico & 18 & 17 & 1 \\
-Projeto elétrico & 10 & 10 & 0 \\
-Software (máquina de estados) & 21 & 21 & 0 \\
-Documentação & 11 & 10 & 1 \\
-\midrule
-\textbf{Total} & \textbf{60} & \textbf{58} & \textbf{2} \\
-\bottomrule
-\end{tabularx}
-\fonte{Elaborado pelos autores (2026), com os cartões do quadro do Trello.}
-\end{table}
 
 \subsection{Mapas conceituais}
 \label{sec:mapas}
@@ -409,7 +427,7 @@ O mapa de software, na Figura~\ref{fig:mapa_software}, segue a ordem de execuç�
 \rowcolor{cabecalho} \textbf{Conceito} & \textbf{Mecânico} & \textbf{Elétrico/eletrônico} & \textbf{Software} \\
 \midrule
 Sensores VL53L0X e TCRT5000 & VL53L0X nos sete suportes do chassi e TCRT5000 na base & Detectam o oponente e a borda e enviam leituras ao ESP32 & Aquisição por I$^2$C, rastreador bayesiano e leitura analógica com limiares calibrados \\
-Bateria 3S & Sustentada pela tampa da frente & Fonte de potência protegida pelo BMS e ligada ao \textit{driver} & Sem representação direta \\
+Bateria 3S & Presa no alto da tampa superior, centralizada & Fonte de potência protegida pelo BMS e ligada ao \textit{driver} & Sem representação direta \\
 ESP32 e \textit{driver} & ESP32 e placa extensora na prateleira, \textit{driver} na base & Processamento e acionamento dos motores & Configuração dos periféricos, comandos de PWM e sentido \\
 Motores JGB37-520 & Acionam as caixas de redução, que transmitem torque às rodas por eixos e acopladores & Acionados pela ponte H em 12\,V & Recebem comandos independentes por canal \\
 Chave DIP e botão de início & Sem representação direta & Ligados aos 3,3\,V, nas entradas do ESP32 & Seleção da estratégia e do rastreio e espera de 5\,s \\
@@ -867,11 +885,11 @@ Os projetos de engenharia detalham o robô físico a partir dos mapas conceituai
 
 O subsistema mecânico tem três estruturas: a de suporte, que é o chassi impresso em PLA; a de locomoção, com as caixas de redução, os eixos, os cubos e os pneus; e a de ataque, com a rampa frontal e as placas inclinadas \citep{grupod2026mapas}. O motorredutor JGB37-520 reúne um motor de corrente contínua de 12\,V e uma redução de engrenagens com 319\,rpm na saída \citep{mercadolivre2026jgb37}. O eixo de saída, de 0,60\,cm de diâmetro e perfil em D, é excêntrico em relação ao motor, o que permite rodas menores que a carcaça da redução. Os cubos das rodas, impressos em PLA, prendem o eixo por um parafuso de trava M4, e os pneus StickyMAX S20 têm 3,2\,cm de diâmetro \citep{robocore2026pneus}.
 
-O chassi passou por três versões: a de 18/10/2026, entregue no relatório do projeto mecânico, a de 20/10/2026 e o chassi LAB3-B, de 16/11/2026, que é o modelo final do robô. O LAB3-B tem dois andares. No andar de baixo ficam a ponte H, os motorredutores, os quatro sensores de borda e os sete sensores de distância; na prateleira, a placa extensora com o ESP32; sobre a tampa de trás, o módulo da bateria da lógica, com a célula, a chave DIP e o botão de início; sobre a tampa da frente, as três células da bateria 3S e o BMS. A Figura~\ref{fig:cad_montado} apresenta o robô montado.
+O chassi passou por três versões: a de 18/10/2026, entregue no relatório do projeto mecânico, a de 20/10/2026 e o chassi LAB3-B, de 16/11/2026, que é o modelo final do robô. Na semana da competição, a tampa superior foi refeita em duas partes, sem os furos dos botões, com a parte da frente elevada até 6,80\,cm do chão, e as hastes sobre as rodas também foram refeitas; os sensores não mudaram de lugar. O LAB3-B tem dois andares. No andar de baixo ficam a ponte H, os motorredutores, os quatro sensores de borda e os sete sensores de distância; na prateleira, a placa extensora com o ESP32; sobre a parte de trás da tampa, o módulo da bateria da lógica, com a célula; e, no alto da tampa, centralizada, a bateria 3S com o BMS, posição definida na competição pelo equilíbrio do robô, como descreve a Subseção~\ref{sec:dificuldades}. A Figura~\ref{fig:cad_montado} apresenta o modelo tridimensional do robô montado, e as fotos do robô construído estão na Subseção~\ref{sec:prototipo}.
 
 \begin{figure}[H]
 \centering
-\caption{Robô montado com o chassi LAB3-B, em vista isométrica}
+\caption{Modelo tridimensional do robô montado com o chassi LAB3-B, em vista isométrica}
 \label{fig:cad_montado}
 \includegraphics[width=\textwidth]{cad_montado_iso.png}
 \fonte{Elaborado pelos autores (2026).}
@@ -913,11 +931,11 @@ Os suportes dos três sensores da frente ficaram de 0,55\,cm a 0,60\,cm mais à 
 \fonte{Elaborado pelos autores (2026).}
 \end{figure}
 
-Com os sensores de borda traseiros dentro da face traseira da base, o robô mede 14,90\,cm de comprimento e 14,90\,cm de largura, com 0,30\,cm de folga em cada eixo em relação ao limite de 15,2\,cm \citep{robocore2008sumo}. O eixo das rodas fica a 11,80\,cm da ponta da rampa e a 3,10\,cm da traseira, e a face inferior da base fica 0,30\,cm acima do solo. As Figuras~\ref{fig:cad_lateral} e~\ref{fig:cad_frente} apresentam as vistas cotadas do conjunto.
+Com os sensores de borda traseiros dentro da face traseira da base, o robô mede 14,90\,cm de comprimento e 14,90\,cm de largura, com 0,30\,cm de folga em cada eixo em relação ao limite de 15,2\,cm \citep{robocore2008sumo}. O eixo das rodas fica a 11,80\,cm da ponta da rampa e a 3,10\,cm da traseira, e a face inferior da base fica 0,30\,cm acima do solo. O ponto mais alto do chassi é a parte da frente da tampa superior, a 6,80\,cm do chão, sem contar a bateria 3S presa sobre ela. As Figuras~\ref{fig:cad_lateral} e~\ref{fig:cad_frente} apresentam as vistas cotadas do conjunto.
 
 \begin{figure}[H]
 \centering
-\caption{Robô montado com o chassi LAB3-B, em vista lateral esquerda}
+\caption{Modelo tridimensional do robô montado com o chassi LAB3-B, em vista lateral esquerda}
 \label{fig:cad_lateral}
 \includegraphics[width=\textwidth]{cad_lateral.png}
 \fonte{Elaborado pelos autores (2026).}
@@ -925,13 +943,13 @@ Com os sensores de borda traseiros dentro da face traseira da base, o robô mede
 
 \begin{figure}[H]
 \centering
-\caption{Robô montado com o chassi LAB3-B, em vista frontal}
+\caption{Modelo tridimensional do robô montado com o chassi LAB3-B, em vista frontal}
 \label{fig:cad_frente}
 \includegraphics[width=\textwidth]{cad_frente.png}
 \fonte{Elaborado pelos autores (2026).}
 \end{figure}
 
-A Tabela~\ref{tab:pecas_finais} relaciona as 17 peças impressas do modelo final, com as dimensões da caixa envolvente na posição de montagem. O volume somado é de 181,5\,cm\textsuperscript{3}, o que corresponde a cerca de 225\,g de PLA maciço, com massa específica de 1,24\,g/cm\textsuperscript{3}; com o preenchimento de 20\,\% adotado no fatiador PrusaSlicer, a massa impressa fica abaixo desse valor \citep{prusa2024prusaslicer}. Embora o CAD trate cada peça separadamente, a impressão junta as peças da base em um único bloco: a base, as duas placas da rampa e os suportes dos sensores frontais, laterais e traseiros saem da impressora já unidos, como uma peça só, o que elimina a montagem e as folgas entre essas partes e deixa a frente e os sensores mais rígidos no choque com o oponente. As demais peças são presas por 14 parafusos M3 com porca, por encaixe ou por cola, e as células, o BMS e o conversor, por fita isolante sobre as tampas.
+A Tabela~\ref{tab:pecas_finais} relaciona as 18 peças impressas do modelo final, com as dimensões da caixa envolvente na posição de montagem. O volume somado é de 184,4\,cm\textsuperscript{3}, o que corresponde a cerca de 229\,g de PLA maciço, com massa específica de 1,24\,g/cm\textsuperscript{3}; com o preenchimento de 20\,\% adotado no fatiador PrusaSlicer, a massa impressa fica abaixo desse valor \citep{prusa2024prusaslicer}. Embora o CAD trate cada peça separadamente, a impressão junta as peças da base em um único bloco: a base, as duas placas da rampa e os suportes dos sensores frontais, laterais e traseiros saem da impressora já unidos, como uma peça só, o que elimina a montagem e as folgas entre essas partes e deixa a frente e os sensores mais rígidos no choque com o oponente. As demais peças são presas por 14 parafusos M3 com porca, por encaixe ou por cola, e a bateria 3S, o BMS e o módulo da bateria da lógica, por fita isolante sobre a tampa.
 
 \begin{table}[H]
 \centering
@@ -948,15 +966,16 @@ Placa da rampa (direita e esquerda) & 2 & LAB3-B & 5,05 $\times$ 7,45 $\times$ 4
 Lateral (direita e esquerda) & 2 & LAB3-B & 5,22 $\times$ 0,20 $\times$ 3,49 & 2,37 \\
 Suporte do VL53L0X, frontal e lateral & 5 & LAB3-B & 0,35 $\times$ 2,60 $\times$ 1,65 & 0,56 \\
 Suporte do VL53L0X, traseiro & 2 & LAB3-B & 0,77 $\times$ 1,34 $\times$ 3,20 & 0,90 \\
-Topo & 1 & modelo de 20/10 & 10,25 $\times$ 14,90 $\times$ 0,93 & 28,11 \\
-Haste & 2 & modelo de 20/10 & 4,80 $\times$ 3,40 $\times$ 3,39 & 6,31 \\
+Tampa superior, parte da frente & 1 & modelo de 02/12 & 6,84 $\times$ 14,90 $\times$ 2,11 & 21,08 \\
+Tampa superior, parte de trás & 1 & modelo de 02/12 & 5,06 $\times$ 14,50 $\times$ 0,12 & 8,78 \\
+Haste (direita e esquerda) & 2 & modelo de 02/12 & 4,86 $\times$ 3,60 $\times$ 3,51 & 6,88 \\
 Suporte do motor & 2 & modelo de 20/10 & 5,30 $\times$ 2,10 $\times$ 3,17 & 13,76 \\
 \bottomrule
 \end{tabularx}
 \fonte{Elaborado pelos autores (2026), com as malhas do modelo final.}
 \end{table}
 
-A Tabela~\ref{tab:massa} apresenta o balanço de massa estimado do robô completo, com 823,6\,g e margem de 176,4\,g em relação ao limite de 1\,kg, sem o módulo 18650 Battery Shield V3, o cabo USB da lógica e a chave dos motores, que entram na pesagem do robô montado \citep{robocore2008sumo}. Os motorredutores concentram a maior parcela, 340\,g, e a soma das estimativas sem medição direta chega a 639,0\,g. A massa das peças impressas vem do fatiador, na versão de 18/10, e a dos demais componentes, de folhas de dados, anúncios e catálogos.
+A Tabela~\ref{tab:massa} apresenta o balanço de massa estimado do robô completo, com 823,6\,g e margem de 176,4\,g em relação ao limite de 1\,kg, sem o módulo 18650 Battery Shield V3, o cabo USB da lógica e a chave dos motores, que entram na pesagem do robô construído, apresentada na Subseção~\ref{sec:prototipo} \citep{robocore2008sumo}. Os motorredutores concentram a maior parcela, 340\,g, e a soma das estimativas sem medição direta chega a 639,0\,g. A massa das peças impressas vem do fatiador, na versão de 18/10, e a dos demais componentes, de folhas de dados, anúncios e catálogos.
 
 \begin{table}[!htbp]
 \centering
@@ -996,25 +1015,10 @@ Fita isolante & 2 & 0,75 & 1,5 & Anúncio do fornecedor \\
 \midrule
 \textbf{Massa total estimada, sem o módulo da lógica, o cabo USB e a chave dos motores} & & & \textbf{823,6} & \\
 Margem em relação ao limite de 1000\,g & & & 176,4 & \\
-\midrule
-\textbf{Massa medida do robô final completo} & & & \textbf{829,0} & Pesagem em balança (Figura~\ref{fig:pesagem}) \\
-Margem medida em relação ao limite de 1000\,g & & & 171,0 & \\
 \bottomrule
 \end{tabularx}
-\fonte{Elaborado pelos autores (2026). O balanço vem do projeto mecânico; a massa do módulo 18650 Battery Shield V3, do cabo USB da lógica e da chave dos motores, sem dado do fornecedor, entra na pesagem do robô montado.}
+\fonte{Elaborado pelos autores (2026). O balanço vem do projeto mecânico; a massa do módulo 18650 Battery Shield V3, do cabo USB da lógica e da chave dos motores, sem dado do fornecedor, entra na pesagem do robô construído.}
 \end{table}
-
-A pesagem do robô final completo, com o módulo da lógica, o cabo USB e a chave dos motores, resultou em 829\,g, como mostra a Figura~\ref{fig:pesagem}. A massa medida fica 5,4\,g acima da estimada, diferença de 0,7\,\%, e deixa 171\,g de margem em relação ao limite de 1\,kg \citep{robocore2008sumo}.
-
-A conferência no gabarito de 15,2\,cm por 15,2\,cm confirmou que o robô final cabe na base exigida pelo regulamento \citep{robocore2008sumo}.
-
-\begin{figure}[H]
-\centering
-\caption{Pesagem do robô final na balança}
-\label{fig:pesagem}
-\includegraphics[width=0.6\textwidth]{robo_final_pesagem.jpg}
-\fonte{Elaborado pelos autores (2026).}
-\end{figure}
 
 \subsection{Elétrica e eletrônica}
 \label{sec:eletrica}
@@ -1281,7 +1285,7 @@ Margem até a roda sair do dojô & 4,88\,cm \\
 \subsection{Antitravamento}
 \label{sec:antitrava}
 
-Quando dois robôs de força parecida ficam frente a frente, nenhum avança, os motores aquecem com a corrente de rotor bloqueado, e a regra encerra o \textit{round} depois de 5\,s sem progresso \citep{robocore2008sumo}. O antitravamento detecta esse empate e tira o robô dele com uma manobra, resumida na Figura~\ref{fig:fw_antitrava}.
+Quando dois robôs de força parecida ficam frente a frente, nenhum avança, os motores ficam com a corrente de rotor bloqueado e aquecem, e a regra encerra o \textit{round} depois de 5\,s sem progresso \citep{robocore2008sumo}. O antitravamento detecta esse empate e tira o robô dele com uma manobra. A Figura~\ref{fig:fw_antitrava} resume a detecção, a manobra e o tempo de cada fase.
 
 \begin{figure}[htbp]
 \centering
@@ -1291,16 +1295,16 @@ Quando dois robôs de força parecida ficam frente a frente, nenhum avança, os 
 \fonte{Elaborado pelos autores (2026).}
 \end{figure}
 
-A detecção dispensa \textit{encoder} e usa a caixa do rastreador bayesiano, a posição estimada do oponente no referencial do robô. Com o robô no ATAQUE, o PWM alto para a frente e o oponente encostado ou a menos de 10\,cm, a caixa parada por mais de 1\,s, com tolerância de 2,5\,cm na distância e de $12^\circ$ no ângulo, indica o empate; saídas da tolerância com menos de 150\,ms, causadas por saltos da estimativa, não reiniciam a contagem. O tempo de 1\,s vem da geometria: um empurrão que funciona também deixa a caixa parada, mas leva o oponente para fora do dojô de 77\,cm em pouco mais de 1\,s. Com o motor quente no modelo térmico, a janela cai para 0,6\,s.
+A detecção dispensa \textit{encoder} e usa a caixa do rastreador bayesiano, a posição estimada do oponente no referencial do robô. Com o robô no ATAQUE, o PWM alto para a frente e o oponente encostado ou a menos de 10\,cm, a caixa parada por mais de 1\,s, dentro de uma tolerância de 2,5\,cm na distância e de $12^\circ$ no ângulo, indica o empate. Saídas da tolerância mais curtas que 150\,ms, causadas por saltos da estimativa, não reiniciam a contagem. O tempo de 1\,s vem da geometria do dojô: um empurrão que funciona também deixa a caixa parada, mas leva o oponente para fora do dojô de 77\,cm em pouco mais de 1\,s, e passado esse tempo os dois robôs estão empatados na força. Com o motor quente no modelo térmico, a janela cai para 0,6\,s.
 
-A manobra padrão, a recua, tem três fases: uma ré reta com a tensão toda até um sensor de borda traseiro ver a faixa branca, uma curva de $45^\circ$ para a diagonal, com a roda de dentro parada e a de fora com a tensão toda, e uma saída reta de 12\,cm, fora da linha do oponente. Depois, o robô volta à máquina de estados normal. A borda traseira vista na ré pertence à manobra, e a borda da frente cancela a manobra e leva à fuga. No pior caso, com a ré atravessando o dojô inteiro, o robô volta a buscar e atacar 3,35\,s depois de travar, com 1,65\,s de folga em relação ao limite da regra, e a detecção espera 1\,s depois de cada manobra antes de valer de novo.
+A manobra padrão, chamada recua, tem três fases. A primeira é uma ré reta com a tensão toda até um dos sensores de borda traseiros ver a faixa branca; a segunda é uma curva de $45^\circ$ para a diagonal, com a roda de dentro parada e a de fora com a tensão toda; e a terceira é uma saída reta de 12\,cm, fora da linha do oponente. Depois da saída, o robô volta à máquina de estados normal, no ATAQUE, na MIRA ou na BUSCA. A borda traseira vista durante a ré pertence à manobra, e a borda da frente cancela a manobra e leva à fuga. No pior caso, com a ré atravessando o dojô inteiro, o robô volta a buscar e atacar 3,35\,s depois de travar, com 1,65\,s de folga em relação ao limite da regra, e a ré, que começa 1\,s depois do empate, já afasta os dois robôs. Depois de cada manobra, a detecção espera 1\,s antes de valer de novo.
 
-O firmware guarda outras cinco manobras para ensaio, escolhidas pelo comando \cn{trava}: a lateral, que recua em arco e volta pela lateral do oponente; o torque, que continua empurrando com giro para mostrar a quina do oponente; o zigue, que alterna o lado do torque; o giro no eixo com a tensão toda; e o pulso, que solta as rodas por 20\,ms e volta com tudo, três vezes. As conferências extras da recua, que evitariam a ré contra um adversário que a acompanha, cortam a ré no robô real e ficam desligadas.
+O firmware guarda outras cinco manobras para ensaio, selecionáveis pelo comando \cn{trava} do terminal: a lateral, que recua em arco e volta pela lateral do oponente; o torque, que continua empurrando com giro para mostrar a quina do oponente; o zigue, que alterna o lado do torque; o giro no eixo com a tensão toda; e o pulso, que solta as rodas por 20\,ms e volta com tudo, três vezes. As conferências extras da recua, que evitariam a ré contra um adversário que a acompanha, cortam a ré no robô real e por isso ficam desligadas no robô.
 
 \subsection{Painel de calibração e telemetria}
 \label{sec:painel}
 
-O painel é uma página HTML que abre no navegador sem internet e conversa com o robô pela USB ou pelo Wi-Fi do próprio robô. Ele mostra os sete sensores de distância, os quatro de borda, o mapa de probabilidade do rastreador, o rumo e o estado da máquina, em 2D e em 3D, e conduz as calibrações no dojô: os limiares da borda e, para cada sensor de distância, as leituras do dojô vazio, do oponente perto e do oponente longe. A Figura~\ref{fig:painel} apresenta o painel em modo de demonstração. O Wi-Fi liga só fora da luta e desliga no aperto do botão de início, e o robô opera sem comunicação externa durante a partida, como exige o regulamento \citep{robocore2008sumo}. O mesmo Wi-Fi grava o firmware pelo navegador, com os motores parados e só na ESPERA.
+O painel é uma página HTML que abre no navegador sem internet e conversa com o robô pela USB ou pelo Wi-Fi do próprio robô. Ele mostra os sete sensores de distância, os quatro sensores de borda, o mapa de probabilidade do rastreador, o rumo e o estado da máquina, em 2D e em 3D, e conduz as calibrações no dojô: os limiares da borda e, para cada sensor de distância, as leituras do dojô vazio, do oponente perto e do oponente longe. A Figura~\ref{fig:painel} apresenta o painel em modo de demonstração. O Wi-Fi liga só fora da luta e desliga no aperto do botão de início, de modo que o robô opera sem comunicação externa durante a partida, como exige o regulamento \citep{robocore2008sumo}. O mesmo Wi-Fi permite gravar o firmware pelo navegador, com os motores parados e só na ESPERA.
 
 \begin{figure}[H]
 \centering
@@ -1340,21 +1344,23 @@ v2.6.0 & 24/11/2026 & combinações 0000 e 1111 da chave com o perfil do oponent
 \subsection{Dificuldades e soluções}
 \label{sec:dificuldades}
 
-A passagem do projeto para o robô real trouxe problemas que os modelos não previam. Cada dificuldade a seguir traz a causa identificada pela equipe e a solução adotada, porque essas soluções definem o robô final tanto quanto o projeto inicial.
+A passagem do projeto para o robô real trouxe problemas que os modelos não previam, nos sensores, na mecânica, na calibração e no código. Esta subseção registra cada dificuldade, a causa identificada pela equipe e a solução adotada, porque essas soluções definem o robô final tanto quanto o projeto inicial.
 
-Os sensores de borda foram a primeira dificuldade. A saída digital D0 dos módulos TCRT5000, ajustada por um potenciômetro, alucinava: os arranhões e as manchas do piso passavam do limiar e apareciam como faixa branca, e o ajuste não separava os dois casos, porque a saída só tem dois níveis \citep{dede2020blackbook}. A equipe passou a usar a saída analógica A0, ligada ao conversor ADC1 do ESP32 nos GPIO 34, 35, 39 e 36, com limiares calibrados no dojô pelo assistente do painel, que mede o pior preto e o pior branco de cada sensor, e a classe da borda só muda depois de confirmada por tempo, o que rejeita os arranhões.
+Os sensores de borda foram a primeira dificuldade. Os módulos TCRT5000 têm um comparador LM393 com saída digital D0, ajustada por um potenciômetro, e essa saída alucinava: os arranhões e as manchas do piso do dojô passavam do limiar e apareciam como faixa branca, e o ajuste do potenciômetro não separava os dois casos, porque a saída só tem dois níveis \citep{dede2020blackbook}. A equipe passou a usar a versão analógica do sensor, com a saída A0 ligada ao conversor ADC1 do ESP32 nos GPIO 34, 35, 39 e 36, e o firmware compara a tensão de cada sensor com limiares calibrados no próprio dojô. O assistente de calibração da pista, no painel, mede o pior preto e o pior branco de cada sensor e calcula o limiar, e a classe da borda só muda depois de confirmada por tempo, o que rejeita os arranhões.
 
-Os sensores de distância também alucinavam: o chassi foi impresso em PLA vermelho, que refletia o infravermelho de 940\,nm emitido pelos próprios VL53L0X \citep{st2024vl53l0xrev6}, e o reflexo voltava ao receptor como um oponente perto, sem nada na frente. Uma fita isolante preta sobre a superfície na frente dos sensores absorveu o infravermelho e eliminou essas leituras, o que confirma a recomendação de superfícies foscas e escuras em volta dos sensores \citep{dede2020blackbook}.
+Os sensores de distância também alucinavam, por um motivo inesperado: o chassi foi impresso em PLA vermelho, e a superfície das placas em volta das janelas dos sensores refletia a luz infravermelha de 940\,nm emitida pelos próprios VL53L0X \citep{st2024vl53l0xrev6}. O reflexo voltava ao receptor e aparecia como um oponente perto do robô, sem nada na frente. A solução foi uma fita isolante preta colada sobre essa superfície, na frente dos sensores, que absorve o infravermelho e eliminou as leituras falsas. Esse resultado confirma a recomendação de superfícies foscas e escuras em volta dos sensores \citep{dede2020blackbook}.
 
-Mesmo com a fita, cada VL53L0X ainda enxergava parte do piso e quinas do próprio chassi dentro do cone de medida, como a leitura falsa firme de 12,6\,cm do sensor frontal esquerdo com o dojô vazio, em 29/10. A calibração dos sensores de distância, medida com o dojô vazio e refeita sensor por sensor (Subseção~\ref{sec:leitura_tof}), resolveu o problema.
+Mesmo com a fita, cada VL53L0X ainda enxergava parte do piso e quinas do próprio chassi dentro do cone de medida. Em 29/10, o sensor frontal esquerdo mediu uma leitura falsa firme de 12,6\,cm com o dojô vazio. A calibração dos sensores de distância resolveu o problema: com o robô no centro do dojô, o firmware mede o fundo de cada sensor com o dojô vazio e, depois, o sinal do oponente perto e longe, e grava os limites de cada sensor na memória não volátil do ESP32. A calibração pode ser refeita sensor por sensor e continua do ponto em que parou depois de uma queda do Wi-Fi ou de um reinício do robô.
 
-O centro de massa causou uma dificuldade mecânica. Pelo balanço de massa, ficava cerca de 2,7\,cm à frente do eixo das rodas e 2,4\,cm acima do chão, e o robô inclinava para a frente nas frenagens, com a traseira levantando e perda de tração. A equipe reposicionou as baterias na parte de cima do chassi, o que aproximou o centro de massa do eixo, e o robô deixou de empinar.
+O centro de massa causou uma dificuldade mecânica. Pelo balanço de massa, o centro de massa ficava cerca de 2,7\,cm à frente do eixo das rodas e 2,4\,cm acima do chão, e o robô inclinava levemente para a frente nas frenagens e nas inversões de sentido, com a traseira levantando, o que podia tirar tração das rodas. A equipe reposicionou as baterias na parte de cima do chassi, em posição que aproxima o centro de massa do eixo das rodas, e o robô deixou de empinar.
 
-Sem \textit{encoder} nem unidade de medida inercial, o giro do robô sai do modelo das rodas, e o giro real dependia do atrito dos pneus, do piso e da tensão da bateria. A calibração do giro, medida no dojô com o comando \cn{mov 0 360 1000} e gravada pelo comando \cn{giro real}, acerta a varredura da busca, a mira e o giro de volta ao centro, e uma segunda escala, das retas do Fan out, corrigiu os trechos do zigue-zague (Subseção~\ref{sec:cinematica}).
+O centro de massa voltou a causar problema no dia da competição. Com a tampa superior elevada, a equipe levou a bateria 3S para dentro do robô, e o centro de massa saiu do ponto de equilíbrio. Nas acelerações, a frente levantava e o robô empinava; com a traseira inclinada para baixo, os dois sensores de distância traseiros passavam a medir o piso do dojô como um oponente colado atrás, e o robô alternava a ré do ATAQUE\_RE e o avanço, preso em um vaivém. A correção foi a retirada da bateria 3S de dentro do robô e a fixação dela no alto da tampa, centralizada, com cerca de uma célula e meia avançando sobre a frente do robô e a outra célula e meia sobre a tampa, posição que devolveu o equilíbrio ao robô. O espaço livre dentro do robô recebeu lastro, com pacotes de parafusos e uma bateria 3S reserva usada só como peso, e a massa subiu para 927,2\,g, mais perto do limite de 1\,kg, como mostra a Subseção~\ref{sec:prototipo}.
 
-No código, a leitura sequencial dos sete VL53L0X no mesmo barramento I$^2$C atrasava o laço de controle e a reação à borda. O firmware foi dividido nos dois núcleos do ESP32, com os sensores de distância e o rastreador em uma tarefa própria, a tarefa dos sensores mais leve e o barramento a 400\,kHz, de modo que a borda passou a ser lida a cada 1\,ms. Um sensor que parava de medir sem sair do barramento passou a ser religado pelo pino XSHUT. Como um programa maior que a partição de gravação pelo Wi-Fi não inicia, o painel vai comprimido no firmware.
+A calibração do giro foi necessária porque o robô não tem \textit{encoder} nem unidade de medida inercial: o quanto o robô gira sai do modelo das rodas, e o giro real dependia do atrito dos pneus, do piso e da tensão da bateria. O procedimento ficou simples: com o robô parado no dojô, o comando \cn{mov 0 360 1000} gira o robô por 1\,s, a equipe mede quantos graus ele girou de verdade e informa o valor pelo comando \cn{giro real}, que grava a escala do giro na memória do robô. Essa escala acerta a varredura da busca, a mira e o giro de volta ao centro. No Fan out, as retas curtas com a potência máxima andavam mais que o modelo calculava, e uma segunda escala, das retas, medida no dojô e gravada pelo comando \cn{zig}, corrigiu o tamanho dos trechos do zigue-zague.
 
-Os pinos de inicialização do ESP32 causaram falhas difíceis de entender. Com a via 1 da chave DIP ligada no GPIO 12 na hora de ligar o robô, o ESP32 não iniciava, porque esse pino escolhe a tensão da memória \textit{flash} na partida; por isso a via 1 fica desligada ao ligar o robô. O botão de início, no GPIO 2, ficava com a leitura no limite por causa do LED azul da placa, ligado ao terra no mesmo pino, e passou a ser ligado aos 3,3\,V, com o resistor interno de \textit{pull-down}. O ruído dos fios dos motores produzia apertos falsos do botão durante a luta, e o firmware passou a exigir 80\,ms seguidos de aperto para parar o robô.
+No código, a leitura sequencial dos sete VL53L0X no mesmo barramento I$^2$C atrasava o laço de controle e, com ele, a reação à borda. A solução foi a divisão do firmware nos dois núcleos do ESP32, com os sensores de distância e o rastreador em uma tarefa própria, a tarefa dos sensores mais leve e o barramento I$^2$C a 400\,kHz, de modo que a borda passou a ser lida a cada 1\,ms. Um sensor de distância às vezes parava de medir sem sair do barramento, e o firmware passou a religar o sensor travado pelo pino XSHUT. A memória também exigiu cuidado: o firmware, com o painel embutido, ocupa cerca de 1,18\,MB, e a partição que permite a gravação pelo Wi-Fi tem 1,97\,MB; um programa maior que a partição não inicia, e por isso o painel vai comprimido no firmware.
+
+Os pinos de inicialização do ESP32 causaram falhas difíceis de entender. Com a via 1 da chave DIP ligada no GPIO 12 na hora de ligar o robô, o ESP32 não iniciava, porque esse pino escolhe a tensão da memória \textit{flash} na partida; a regra de operação passou a ser ligar o robô com essa via desligada. O botão de início, no GPIO 2, ficava com a leitura no limite por causa do LED azul da placa, ligado ao terra no mesmo pino, e passou a ser ligado aos 3,3\,V, com o resistor interno de \textit{pull-down}. O ruído dos fios dos motores produzia apertos falsos do botão durante a luta, e o firmware passou a exigir 80\,ms seguidos de aperto para parar o robô. A chave DIP também falhou no dia da competição: um curto-circuito na chave deixou a seleção presa na estratégia Flank durante as lutas. O Flank, com a abertura pela borda e o ataque pela lateral do oponente, foi a estratégia mais usada na competição e funcionou muito bem, como descreve a Subseção~\ref{sec:demonstracoes}.
 
 Dois comportamentos do firmware precisaram de revisão depois dos testes no dojô. No empurrão contra um oponente que não cede, os motores ficavam parados com a corrente de rotor bloqueado e aqueciam; a manobra recua, descrita na Subseção~\ref{sec:antitrava}, tira o robô dessa situação depois de 1\,s. O fim de luta pela borda, que parava o robô depois de empurrar o oponente para fora, também parava o robô por conta própria em situações indesejadas e saiu do firmware: o robô só para pelo botão de início ou pelo comando \cn{stop}.
 
@@ -1426,6 +1432,26 @@ O robô final reúne a mesma eletrônica e o mesmo firmware na impressão 3D def
 \end{minipage}
 \end{figure}
 
+No dia da competição, o robô recebeu a configuração final de massa: a tampa superior elevada, a bateria 3S centralizada no alto da tampa e o lastro interno, resultado da correção do centro de massa descrita na Subseção~\ref{sec:dificuldades}. A Figura~\ref{fig:final_nome} mostra o robô com a tampa elevada e o nome RUBER afixado na tampa, como exige o regulamento \citep{robocore2008sumo}, e a Figura~\ref{fig:pesagem} mostra a pesagem final, já com a bateria 3S presa sobre a tampa. O robô completo, com o módulo da bateria da lógica, o cabo USB, a chave dos motores e o lastro, tem 927,2\,g, 72,8\,g abaixo do limite de 1\,kg da classe \citep{robocore2008sumo}. Em relação aos 823,6\,g do balanço estimado da Tabela~\ref{tab:massa}, os 103,6\,g a mais correspondem ao módulo da lógica, ao cabo USB, à chave dos motores, à tampa superior refeita e ao lastro.
+
+\begin{figure}[H]
+\centering
+\begin{minipage}[t]{0.44\textwidth}
+\centering
+\caption{Robô final em vista frontal, com a tampa superior elevada e o nome afixado}
+\label{fig:final_nome}
+\includegraphics[width=\linewidth,height=6cm,keepaspectratio]{robo_final_nome.jpg}
+\fonte{Elaborado pelos autores (2026).}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.52\textwidth}
+\centering
+\caption{Pesagem do robô final, com 927,2\,g}
+\label{fig:pesagem}
+\includegraphics[width=\linewidth,height=6cm,keepaspectratio]{robo_final_pesagem.jpg}
+\fonte{Elaborado pelos autores (2026).}
+\end{minipage}
+\end{figure}
+
 % =============================================================================
 \section{Validação experimental e resultados}
 \label{sec:validacao}
@@ -1472,6 +1498,42 @@ O cronograma da disciplina previu a demonstração da parte elétrica e do chass
 
 O robô cumpriu todos os itens que o professor solicitou nas demonstrações, sem nenhuma falha, e a equipe recebeu o elogio do professor pelo resultado. Na demonstração de 27/10, a parte elétrica e o chassi funcionaram como projetados. Na demonstração de 17/11, o robô operou no modo autônomo com a largada depois de 5\,s, a prioridade da borda, a detecção do oponente em volta do robô e as três estratégias selecionadas pela chave DIP.
 
+Na competição de 01/12/2026, o robô do Grupo D enfrentou os robôs dos outros três grupos que chegaram à competição com o robô em funcionamento e conquistou o primeiro lugar. Por causa do curto-circuito na chave DIP, descrito na Subseção~\ref{sec:dificuldades}, as lutas foram disputadas com a estratégia Flank: depois dos 5\,s de espera, o robô abre em curva até a borda, gira para dentro do dojô, procura o adversário e o ataca pela lateral, fora da linha de ataque dele. A Figura~\ref{fig:video_lutas} dá acesso ao vídeo com uma luta contra cada um dos três robôs, todas encerradas com o adversário empurrado para fora do dojô pelo robô do Grupo D \citep{grupod2026videolutas}.
+
+\begin{figure}[H]
+\centering
+\caption{Vídeo das lutas do robô do Grupo D contra os robôs dos outros três grupos na competição}
+\label{fig:video_lutas}
+\begin{minipage}[c]{0.30\textwidth}
+\centering
+\href{\videolutas}{\includegraphics[width=\linewidth]{video_lutas_capa.jpg}}
+\end{minipage}\hspace{0.8cm}%
+\begin{minipage}[c]{0.42\textwidth}
+\raggedright\small
+\qrcode[height=3cm]{\qrvideolutas}\par\vspace{0.4cm}
+Vídeo de 33\,s, em formato MP4, com 12,8\,MB. Para assistir, basta clicar na imagem ou ler o código com a câmera do celular; o arquivo também fica na pasta \texttt{doc/videos} do repositório da equipe \citep{grupod2026repositorio}.
+\end{minipage}
+\fonte{\citet{grupod2026videolutas}.}
+\end{figure}
+
+Fora da competição, os grupos também colocaram três robôs no dojô ao mesmo tempo, o do Grupo D e os de dois outros grupos, em uma luta livre. Mesmo contra dois adversários, o robô do Grupo D empurrou os dois para fora do dojô e terminou sozinho no ringue, como mostra o vídeo da Figura~\ref{fig:video_tres} \citep{grupod2026videotres}.
+
+\begin{figure}[H]
+\centering
+\caption{Vídeo da luta livre com três robôs no dojô ao mesmo tempo}
+\label{fig:video_tres}
+\begin{minipage}[c]{0.30\textwidth}
+\centering
+\href{\videotres}{\includegraphics[width=\linewidth]{video_tres_robos_capa.jpg}}
+\end{minipage}\hspace{0.8cm}%
+\begin{minipage}[c]{0.42\textwidth}
+\raggedright\small
+\qrcode[height=3cm]{\qrvideotres}\par\vspace{0.4cm}
+Vídeo de 16\,s, em formato MP4, com 12,1\,MB. Para assistir, basta clicar na imagem ou ler o código com a câmera do celular; o arquivo também fica na pasta \texttt{doc/videos} do repositório da equipe \citep{grupod2026repositorio}.
+\end{minipage}
+\fonte{\citet{grupod2026videotres}.}
+\end{figure}
+
 \subsection{Verificação dos requisitos}
 \label{sec:verificacao_req}
 
@@ -1491,11 +1553,11 @@ RF01, RF08 & CONTAGEM de 5\,s com os motores parados, fixada no firmware e confe
 RF02, RF03 & prioridade da borda em todos os estados de luta, testes da máquina de estados e ensaios no dojô & atendido \\
 RF11 & Wi-Fi desligado no aperto do botão de início e Bluetooth desabilitado & atendido \\
 RF12 & robô nunca parado por 5\,s na luta: busca, destrava e manobra recua & atendido no firmware \\
-RRF01 & massa estimada em 823,6\,g, sem o módulo da lógica e a chave dos motores & massa medida de 829\,g, com margem de 171\,g \\
+RRF01 & massa estimada em 823,6\,g, sem o módulo da lógica e a chave dos motores, e pesagem do robô final com o lastro & massa medida de 927,2\,g, com margem de 72,8\,g \\
 RRF02 & 14,90\,cm por 14,90\,cm no CAD, com 0,30\,cm de folga & robô final conferido no gabarito de 15,2\,cm \\
 RRF03 & bateria 3S só para os motores e célula separada para a lógica & atendido \\
 RRF04 & sem ímãs, vácuo ou adesivos; pneus de borracha macia & atendido; teste do cartão a inserir \\
-RAI05 & nome do robô afixado no corpo & nome a definir \\
+RAI05 & nome do robô afixado no corpo & atendido, com o nome RUBER na tampa \\
 \bottomrule
 \end{tabularx}
 \fonte{Elaborado pelos autores (2026).}
@@ -1506,18 +1568,28 @@ RAI05 & nome do robô afixado no corpo & nome a definir \\
 \label{sec:conclusao}
 % =============================================================================
 
-O projeto cumpriu os objetivos de engenharia propostos na Seção~\ref{sec:objetivos}. Os 37 requisitos, rastreados até as regras da competição, orientaram as decisões dos três subsistemas, e os mapas conceituais tornaram visíveis as dependências entre eles. A máquina de estados, formalizada como autômato finito determinístico, virou a especificação do firmware: cada regra das tabelas de transição corresponde a uma regra do código. O robô final cabe no gabarito com 0,30\,cm de folga em cada eixo, tem massa medida de 829\,g, oferece três estratégias e o rastreio na chave DIP e dá prioridade à borda em todos os estados de luta.
+O projeto cumpriu os objetivos de engenharia propostos na Seção~\ref{sec:objetivos} e terminou com o primeiro lugar na competição da disciplina. Os 37 requisitos, rastreados até as regras da competição, orientaram as decisões dos três subsistemas, e os mapas conceituais tornaram visíveis as dependências entre eles. A máquina de estados, formalizada como autômato finito determinístico, virou a especificação do firmware: cada regra das tabelas de transição corresponde a uma regra do código. O robô final cabe no gabarito com 0,30\,cm de folga em cada eixo, tem massa medida de 927,2\,g, com 72,8\,g de margem até o limite de 1\,kg, oferece três estratégias e o rastreio na chave DIP e dá prioridade à borda em todos os estados de luta.
 
-O projeto também tem limitações. Sem \textit{encoder} nem unidade de medida inercial, o robô estima o próprio movimento pelo modelo das rodas, e a localização depende dos toques na borda e da calibração no dojô. A corrente dos motores e a duração da bateria não foram medidas.
+O resultado da competição confirma as escolhas ligadas à força e à percepção. Alguns adversários eram mais rápidos que o robô do Grupo D, mas tinham motores mais fracos e não sustentavam o empurrão. O motorredutor JGB37-520, com a redução de 18,8:1, e a massa perto do limite da classe deram ao robô mais torque nas rodas e mais força normal sobre o piso, e por isso o robô do Grupo D empurrava os adversários para fora do dojô depois do contato. A vantagem também não veio da velocidade máxima, de 47,8\,cm/s, mas do tempo de resposta: o laço de controle de cerca de 1\,ms, a leitura dos sensores de distância em outro núcleo do ESP32 e o rastreador bayesiano fazem o robô virar e avançar contra o adversário logo que ele aparece nos sensores.
+
+O perfil baixo do robô foi outra vantagem. Com a ponta da rampa a 0,3\,cm do piso, as placas inclinadas e o chassi pintado de preto fosco, o robô ficava abaixo do campo de visão dos sensores de alguns robôs mais altos, que não o detectavam direito. Esse efeito confirma a recomendação de perfis baixos, de painéis inclinados e de superfícies escuras e foscas, que desviam ou absorvem a luz infravermelha dos sensores do oponente \citep{dede2020blackbook}. A estratégia Flank, imposta pelo curto-circuito na chave DIP, também funcionou muito bem: a abertura pela borda tira o robô da linha de ataque do adversário na largada, e o ataque pela lateral evita o choque frontal de rampa contra rampa.
+
+O projeto também tem limitações. Sem \textit{encoder} nem unidade de medida inercial, o robô estima o próprio movimento pelo modelo das rodas, e a localização depende dos toques na borda e da calibração no dojô. A mesma falta da unidade inercial impede o robô de perceber a própria inclinação, e por isso o robô empinado da competição interpretou o piso como um oponente atrás. A corrente dos motores e a duração da bateria não foram medidas, e a chave DIP, sem proteção contra curto-circuito, mostrou ser um ponto frágil da montagem. Os trabalhos futuros mais diretos são uma unidade inercial para medir a inclinação e o giro, \textit{encoders} nas rodas, a medição da corrente dos motores e uma seleção de estratégia com fixação e ligações mais robustas.
 
 \subsection{Lições aprendidas}
 \label{sec:licoes}
 
 A lição técnica mais clara do projeto é que o robô real difere do modelo, e que o comportamento certo só aparece com medida e calibração no próprio dojô. As dificuldades da Subseção~\ref{sec:dificuldades} mostram esse padrão: a saída digital dos sensores de borda parecia suficiente na bancada e alucinava no dojô; o PLA vermelho, escolhido sem relação com os sensores, gerava leituras falsas de oponente; o giro calculado pelo modelo das rodas diferia do giro real; e a posição das baterias, decidida pelo espaço disponível, deslocava o centro de massa e fazia o robô empinar. Em todos os casos, a solução veio da observação do robô, de uma medida simples e de um procedimento de calibração repetível, e não de um modelo mais sofisticado.
 
-A segunda lição é o valor de ferramentas de diagnóstico. O painel de calibração e telemetria, que mostra os sensores, o mapa do rastreador e o estado da máquina em tempo real, tornou visíveis as leituras falsas e os erros de giro, e transformou as calibrações em operações que qualquer integrante consegue repetir. No software, a retirada do fim de luta pela borda mostrou que uma regra correta no papel pode ser ruim na luta, e o rastreio da quarta via nasceu da observação do robô de outro grupo, que acompanha o oponente com giro parado, o que mostrou o valor de observar os concorrentes antes de alterar a estratégia \citep{dede2020blackbook}.
+A competição acrescentou uma lição sobre o que decide uma luta de sumô na classe de 1\,kg: força e tempo de resposta valem mais que velocidade. Um robô rápido com motores fracos chega primeiro, mas perde o empurrão; um robô com torque, com massa perto do limite e com reação rápida aos sensores ganha o contato. A massa, portanto, é um recurso a usar até o limite da regra, e não apenas uma restrição a respeitar, e o lastro de 927,2\,g do robô final seguiu esse raciocínio.
 
-No processo, a documentação versionada no repositório, com o firmware, o CAD, os testes e os relatórios, permitiu rastrear cada mudança até o motivo e voltar a uma versão estável quando um teste falhava. O quadro Kanban organizou o início do projeto, mas o acompanhamento migrou para o repositório quando o trabalho passou a ser de código e de ensaio. O chassi precisou de três versões até acomodar os sensores e os motorredutores com folga, o que confirma a recomendação de resolver a mecânica antes da eletrônica e da programação \citep{dede2020blackbook}. Por fim, a integração entre mecânica, elétrica e software mostrou que uma decisão em um domínio, como a altura dos sensores, altera os outros dois, como a calibração da borda e a lógica de percepção, e que essas dependências precisam aparecer cedo, nos mapas conceituais, e não na montagem.
+A distribuição da massa importa tanto quanto a massa total. A bateria 3S dentro do robô, que parecia a posição mais protegida, desequilibrou o robô, que empinava nas acelerações, e o problema mecânico apareceu como um defeito de percepção: com o robô inclinado, os sensores traseiros enxergavam o piso como um oponente, e a máquina de estados respondia com ré. A bateria centralizada no alto da tampa e o lastro interno resolveram o problema. A lição é reservar, desde o projeto mecânico, um lugar definido para a bateria e para o lastro, com o centro de massa baixo e perto do eixo das rodas, e conferir o equilíbrio do robô sempre que um componente muda de lugar.
+
+A falha da chave DIP mostrou que um componente de interface barato pode decidir a estratégia de uma luta. Como o curto-circuito deixou só o Flank disponível, a equipe dependeu de uma única estratégia, que precisou estar pronta para a competição sozinha. Duas práticas decorrem dessa experiência: proteger e fixar bem os componentes de seleção e de partida, que sofrem com a vibração e com o manuseio entre as lutas, e testar cada estratégia até que ela seja competitiva por conta própria, e não apenas como alternativa às outras.
+
+Outra lição técnica é o valor de ferramentas de diagnóstico. O painel de calibração e telemetria, que mostra os sensores, o mapa do rastreador e o estado da máquina em tempo real, tornou visíveis as leituras falsas e os erros de giro, e transformou as calibrações em operações que qualquer integrante consegue repetir. No software, a retirada do fim de luta pela borda mostrou que uma regra correta no papel pode ser ruim na luta, e o rastreio da quarta via nasceu da observação do robô de outro grupo, que acompanha o oponente com giro parado, o que mostrou o valor de observar os concorrentes antes de alterar a estratégia \citep{dede2020blackbook}.
+
+No processo, a documentação versionada no repositório, com o firmware, o CAD, os testes, os relatórios e os vídeos da competição, permitiu rastrear cada mudança até o motivo e voltar a uma versão estável quando um teste falhava. O chassi precisou de três versões e de uma tampa refeita até acomodar os sensores, os motorredutores e as baterias, o que confirma a recomendação de resolver a mecânica antes da eletrônica e da programação \citep{dede2020blackbook}. Por fim, a integração entre mecânica, elétrica e software mostrou que uma decisão em um domínio, como a altura dos sensores ou a posição da bateria, altera os outros dois, como a calibração da borda e a lógica de percepção, e que essas dependências precisam aparecer cedo, nos mapas conceituais, e não na montagem.
 
 \newpage
 \renewcommand{\bibsection}{\section{Referências}\label{sec:bibliografia}}
