@@ -73,10 +73,10 @@ O STL não diz o material. As peças seguem o PLA do chassi do grupo. O volume s
 | SS_R | `LAB3-B.stl` | suporte do VL53L0X LD (lateral direita) | x -16,4 a 9,6; y 69,0 a 72,5; z 10,0 a 26,5 | 0,56 |
 | SS_TL | `LAB3-B.stl` | suporte do VL53L0X TE (trás, esquerda) | x 73,9 a 81,6; y -16,7 a -3,3; z 6,0 a 38,0 | 0,90 |
 | SS_TR | `LAB3-B.stl` | suporte do VL53L0X TD (trás, direita) | x 73,9 a 81,6; y 2,3 a 15,7; z 6,0 a 38,0 | 0,90 |
-| Topo | `Topo.stl` | tampa superior, parte de trás (02/12) | x -23,9 a 44,6; y -74,5 a 74,5; z 43,9 a 65,0 | |
-| Topo_2 | `Topo_2.stl` | tampa superior, parte da frente, sobre as hastes (02/12) | x 26,1 a 76,7; y -72,5 a 72,5; z 42,7 a 43,9 | |
-| Haste_R | `Haste_R.stl` | haste lateral direita (02/12) | x 28,1 a 76,7; y 38,5 a 74,5; z 8,8 a 43,9 | |
-| Haste_L | `Haste_L.stl` | haste lateral esquerda (02/12) | x 28,1 a 76,7; y -74,5 a -38,5; z 8,8 a 43,9 | |
+| Topo | `Topo.stl` | tampa superior, parte da frente, elevada até 68 mm do chão (02/12) | x -23,9 a 44,6; y -74,5 a 74,5; z 43,9 a 65,0 | 21,08 |
+| Topo_2 | `Topo_2.stl` | tampa superior, parte de trás, sobre as hastes (02/12) | x 26,1 a 76,7; y -72,5 a 72,5; z 42,7 a 43,9 | 8,78 |
+| Haste_R | `Haste_R.stl` | haste lateral direita (02/12) | x 28,1 a 76,7; y 38,5 a 74,5; z 8,8 a 43,9 | 6,88 |
+| Haste_L | `Haste_L.stl` | haste lateral esquerda (02/12) | x 28,1 a 76,7; y -74,5 a -38,5; z 8,8 a 43,9 | 6,88 |
 | Suporte_R | `Suporte_R.stl` | suporte do motor direito | x 24,5 a 77,5; y 9,0 a 30,0; z 9,0 a 40,7 | 13,76 |
 | Suporte_L | `Suporte_L.stl` | suporte do motor esquerdo | x 24,5 a 77,5; y -31,0 a -10,0; z 9,0 a 40,7 | 13,76 |
 
