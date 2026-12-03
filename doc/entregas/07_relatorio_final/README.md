@@ -1,6 +1,6 @@
 # 07 Relatório final do projeto
 
-Pasta do relatório final, a última entrega escrita da disciplina (20 pontos). O [`relatorio_final.tex`](relatorio_final.tex) já traz o texto completo, na estrutura pedida pelo professor, e o [`relatorio_final.pdf`](relatorio_final.pdf) é a versão compilada, com 74 páginas, já com o resultado da competição (primeiro lugar), a pesagem final de 927,2 g e os vídeos da competição, guardados em [`doc/videos`](../../videos/). O texto parte das versões `atualizado/` das entregas 01 a 06 e do repositório inteiro; as tabelas de requisitos, de rastreabilidade, de peças, de massa, de componentes, do alfabeto e das funções de transição vêm dessas entregas, com as medidas em centímetros. O que o relatório ainda não traz está na seção [O que ainda falta levantar](#o-que-ainda-falta-levantar).
+Pasta do relatório final, a última entrega escrita da disciplina (20 pontos). O [`relatorio_final.tex`](relatorio_final.tex) já traz o texto completo, na estrutura pedida pelo professor, e o [`relatorio_final.pdf`](relatorio_final.pdf) é a versão compilada, com 69 páginas, já com o resultado da competição (primeiro lugar), a pesagem final de 927,2 g e os vídeos da competição, guardados em [`doc/videos`](../../videos/). O texto parte das versões `atualizado/` das entregas 01 a 06 e do repositório inteiro; as tabelas de requisitos, de rastreabilidade, de peças, de massa, de componentes, do alfabeto e das funções de transição vêm dessas entregas, com as medidas em centímetros. O que o relatório ainda não traz está na seção [O que ainda falta levantar](#o-que-ainda-falta-levantar).
 
 | Arquivo | O que tem |
 |---|---|
@@ -63,7 +63,7 @@ O texto segue as mesmas regras das entregas: português, sem primeira pessoa, se
 | Fotos do robô final e da pesagem de 927,2 g | `robo_final_*.jpg` |
 | Robôs dos trabalhos relacionados | `blackbook_capa.png` (capa do Sumo Robot Black Book), `sumotrap_robo.jpg` (robô Pangolim, do artigo Sumo Trap) e `desafio_2025_2_*.jpg` (apresentação da disciplina) |
 | Capas dos vídeos da competição, com o botão de play, e códigos QR | `video_lutas_capa.jpg` e `video_tres_robos_capa.jpg`; os vídeos ficam em [`doc/videos`](../../videos/) e os códigos QR saem do pacote `qrcode` do LaTeX |
-| Painel de calibração e telemetria | `../../img/painel_demo.jpg`, `radar_7_sensores.jpg`, `radar_procurar.jpg` e `radar_atacar.jpg` |
+| Painel de calibração e telemetria | `painel_completo.pdf`, a página inteira do `painel/painel_sumo.html` em modo demo, vetorial, gerada por [`ferramentas/entregas/relatorio/painel_pdf.mjs`](../../../ferramentas/entregas/relatorio/painel_pdf.mjs); o relatório usa a parte de cima e a parte de baixo em duas figuras; `radar_7_sensores.jpg`, `radar_procurar.jpg` e `radar_atacar.jpg` |
 
 Pela regra da equipe, as figuras usadas no relatório vão para esta pasta, ao lado do `.tex`.
 

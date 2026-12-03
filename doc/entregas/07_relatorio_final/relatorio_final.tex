@@ -141,7 +141,7 @@ O robô do Grupo D segue essas recomendações: três sensores de distância na 
 \subsection{Pangolim e o artigo Sumo Trap}
 \label{sec:sumotrap}
 
-O artigo Sumo Trap descreve o Pangolim, robô da classe de 1\,kg feito por um grupo da turma de 2025/1 desta disciplina, que conquistou o segundo lugar na competição CoRA 2025 com uma estratégia de armadilha: uma rampa fina, abaixada depois da largada, desliza por baixo do oponente e retira dele parte ou toda a tração \citep{cros2026sumotrap}. O desenvolvimento seguiu a mesma metodologia desta disciplina, com análise de requisitos baseada nas regras da RoboCore, mapas conceituais no Excalidraw e máquina de estados para o comportamento autônomo \citep{cros2026sumotrap}. O robô usou uma placa Arduino Mega 2560, três sensores VL53L0X, um sensor ultrassônico HC-SR04, quatro sensores infravermelhos de borda, ponte H L298N e motores JGB37-520 de 12\,V, com massa final de 953\,g \citep{cros2026sumotrap}. A apresentação da disciplina mostra o Pangolim entre os robôs do desafio 2025/1 \citep{freitas2026ele635}, e a Figura~\ref{fig:sumotrap} mostra o robô construído, com o chassi impresso em PLA vermelho, os sensores ultrassônicos e de tempo de voo na frente e a rampa da armadilha abaixada. Os próprios autores apontam, como trabalho futuro, os atrasos na detecção do oponente e nas transições de estado \citep{cros2026sumotrap}.
+O artigo Sumo Trap descreve o Pangolim, robô da classe de 1\,kg feito por um grupo da turma de 2025/1 desta disciplina, que conquistou o segundo lugar na competição CoRA 2025 com uma estratégia de armadilha: uma rampa fina, abaixada depois da largada, desliza por baixo do oponente e retira dele parte ou toda a tração \citep{cros2026sumotrap}. O desenvolvimento seguiu a mesma metodologia desta disciplina, com análise de requisitos baseada nas regras da RoboCore, mapas conceituais no Excalidraw e máquina de estados para o comportamento autônomo \citep{cros2026sumotrap}. O robô usou uma placa Arduino Mega 2560, três sensores VL53L0X, sensores ultrassônicos HC-SR04, quatro sensores infravermelhos de borda, ponte H L298N e motores JGB37-520 de 12\,V, com massa final de 953\,g \citep{cros2026sumotrap}. A apresentação da disciplina mostra o Pangolim entre os robôs do desafio 2025/1 \citep{freitas2026ele635}, e a Figura~\ref{fig:sumotrap} mostra o robô construído, com o chassi impresso em PLA vermelho, os sensores de tempo de voo e um par de sensores ultrassônicos na frente e a rampa da armadilha abaixada; a lista de componentes do artigo cita um único HC-SR04, mas a foto mostra dois módulos na frente do robô. Os próprios autores apontam, como trabalho futuro, os atrasos na detecção do oponente e nas transições de estado \citep{cros2026sumotrap}.
 
 \begin{figure}[H]
 \centering
@@ -895,58 +895,56 @@ O chassi passou por três versões: a de 18/10/2026, entregue no relatório do p
 \fonte{Elaborado pelos autores (2026).}
 \end{figure}
 
-Em relação à versão de 18/10, a base trocou o apoio plano dos motorredutores por um berço em meia-cana, com 3,30\,cm de diâmetro, centrado no eixo das rodas, e perdeu os pilares da placa extensora, de modo que a altura da peça passou de 2,45\,cm para 1,00\,cm (Figura~\ref{fig:lab3b_base}). A rampa forma cerca de $19^\circ$ com a face inferior da base, e a ponta da lâmina fica a 0,3\,cm do piso, condição que favorece a entrada por baixo do oponente no contato frontal \citep{dede2020blackbook}. As duas placas da rampa ficaram 0,35\,cm mais altas, com a quina de cima a 5,65\,cm do chão, a $62^\circ$ do chão e abertas em V a $17^\circ$ para cada lado da frente (Figura~\ref{fig:lab3b_frente}). As laterais terminam antes da roda, com 5,22\,cm de comprimento no lugar de 10,02\,cm (Figura~\ref{fig:lab3b_lateral}).
+As Figuras~\ref{fig:lab3b_base} a~\ref{fig:cad_frente} reúnem as vistas cotadas do modelo, com as medidas em centímetros. Em relação à versão de 18/10, a base ganhou um berço em meia-cana para os motorredutores e ficou com 1,00\,cm de altura (Figura~\ref{fig:lab3b_base}). A rampa forma cerca de $19^\circ$ com a base, com a ponta da lâmina a 0,3\,cm do piso, e as placas da rampa sobem até 5,65\,cm do chão, a $62^\circ$ do chão e abertas em V a $17^\circ$ para cada lado da frente (Figura~\ref{fig:lab3b_frente}) \citep{dede2020blackbook}. As laterais terminam antes da roda (Figura~\ref{fig:lab3b_lateral}), e a vista de cima marca a janela de cada sensor de distância, com os frontais a $19{,}9^\circ$, os laterais a $90^\circ$ e os traseiros a $160^\circ$ da frente, e com as lentes dos sensores deitados a 2,07\,cm do chão (Figura~\ref{fig:cad_topo}).
+
+O robô montado mede 14,90\,cm de comprimento e 14,90\,cm de largura, com 0,30\,cm de folga em cada eixo em relação ao limite de 15,2\,cm \citep{robocore2008sumo}. O eixo das rodas fica a 11,80\,cm da ponta da rampa e a 3,10\,cm da traseira, a base fica 0,30\,cm acima do solo, e o ponto mais alto do chassi é a parte da frente da tampa superior, a 6,80\,cm do chão, sem contar a bateria 3S presa sobre ela (Figuras~\ref{fig:cad_lateral} e~\ref{fig:cad_frente}).
 
 \begin{figure}[H]
 \centering
-\caption{Base do chassi LAB3-B, com as vistas no 1º diedro e as cotas em centímetros}
+\begin{minipage}[t]{0.31\textwidth}
+\centering
+\caption{Base do chassi LAB3-B}
 \label{fig:lab3b_base}
-\includegraphics[width=\textwidth]{lab3b_base.png}
+\includegraphics[width=\linewidth]{lab3b_base.png}
 \fonte{Elaborado pelos autores (2026).}
-\end{figure}
-
-\begin{figure}[H]
+\end{minipage}\hfill
+\begin{minipage}[t]{0.31\textwidth}
 \centering
-\caption{Placa esquerda da rampa do chassi LAB3-B, na posição de montagem}
+\caption{Placa esquerda da rampa}
 \label{fig:lab3b_frente}
-\includegraphics[width=\textwidth]{lab3b_frente.png}
+\includegraphics[width=\linewidth]{lab3b_frente.png}
 \fonte{Elaborado pelos autores (2026). A placa direita é simétrica.}
-\end{figure}
-
-\begin{figure}[H]
+\end{minipage}\hfill
+\begin{minipage}[t]{0.31\textwidth}
 \centering
-\caption{Lateral esquerda do chassi LAB3-B}
+\caption{Lateral esquerda do chassi}
 \label{fig:lab3b_lateral}
-\includegraphics[width=\textwidth]{lab3b_lateral.png}
+\includegraphics[width=\linewidth]{lab3b_lateral.png}
 \fonte{Elaborado pelos autores (2026). A lateral direita é simétrica.}
-\end{figure}
+\end{minipage}
 
-Os suportes dos três sensores da frente ficaram de 0,55\,cm a 0,60\,cm mais à frente, e os cinco sensores deitados ficaram com a lente a 2,07\,cm do chão. Os sensores frontais esquerdo e direito apontam a $19,9^\circ$ da frente, os laterais a $90^\circ$ e os traseiros a $160^\circ$. A Figura~\ref{fig:cad_topo} mostra a posição da janela de cada sensor, com as coordenadas medidas a partir do meio do eixo das rodas.
-
-\begin{figure}[H]
+\vspace{0.4cm}
+\begin{minipage}[t]{0.31\textwidth}
 \centering
-\caption{Chassi LAB3-B visto de cima, com a posição da janela de cada sensor de distância}
+\caption{Chassi visto de cima, com as janelas dos sensores}
 \label{fig:cad_topo}
-\includegraphics[width=\textwidth]{cad_topo.png}
+\includegraphics[width=\linewidth]{cad_topo.png}
 \fonte{Elaborado pelos autores (2026).}
-\end{figure}
-
-Com os sensores de borda traseiros dentro da face traseira da base, o robô mede 14,90\,cm de comprimento e 14,90\,cm de largura, com 0,30\,cm de folga em cada eixo em relação ao limite de 15,2\,cm \citep{robocore2008sumo}. O eixo das rodas fica a 11,80\,cm da ponta da rampa e a 3,10\,cm da traseira, e a face inferior da base fica 0,30\,cm acima do solo. O ponto mais alto do chassi é a parte da frente da tampa superior, a 6,80\,cm do chão, sem contar a bateria 3S presa sobre ela. As Figuras~\ref{fig:cad_lateral} e~\ref{fig:cad_frente} apresentam as vistas cotadas do conjunto.
-
-\begin{figure}[H]
+\end{minipage}\hfill
+\begin{minipage}[t]{0.31\textwidth}
 \centering
-\caption{Modelo tridimensional do robô montado com o chassi LAB3-B, em vista lateral esquerda}
+\caption{Robô montado em vista lateral esquerda}
 \label{fig:cad_lateral}
-\includegraphics[width=\textwidth]{cad_lateral.png}
+\includegraphics[width=\linewidth]{cad_lateral.png}
 \fonte{Elaborado pelos autores (2026).}
-\end{figure}
-
-\begin{figure}[H]
+\end{minipage}\hfill
+\begin{minipage}[t]{0.31\textwidth}
 \centering
-\caption{Modelo tridimensional do robô montado com o chassi LAB3-B, em vista frontal}
+\caption{Robô montado em vista frontal}
 \label{fig:cad_frente}
-\includegraphics[width=\textwidth]{cad_frente.png}
+\includegraphics[width=\linewidth]{cad_frente.png}
 \fonte{Elaborado pelos autores (2026).}
+\end{minipage}
 \end{figure}
 
 A Tabela~\ref{tab:pecas_finais} relaciona as 18 peças impressas do modelo final, com as dimensões da caixa envolvente na posição de montagem. O volume somado é de 184,4\,cm\textsuperscript{3}, o que corresponde a cerca de 229\,g de PLA maciço, com massa específica de 1,24\,g/cm\textsuperscript{3}; com o preenchimento de 20\,\% adotado no fatiador PrusaSlicer, a massa impressa fica abaixo desse valor \citep{prusa2024prusaslicer}. Embora o CAD trate cada peça separadamente, a impressão junta as peças da base em um único bloco: a base, as duas placas da rampa e os suportes dos sensores frontais, laterais e traseiros saem da impressora já unidos, como uma peça só, o que elimina a montagem e as folgas entre essas partes e deixa a frente e os sensores mais rígidos no choque com o oponente. As demais peças são presas por 14 parafusos M3 com porca, por encaixe ou por cola, e a bateria 3S, o BMS e o módulo da bateria da lógica, por fita isolante sobre a tampa.
@@ -1200,7 +1198,7 @@ Duas regras complementam o modelo. A primeira exclui as células em que o oponen
 
 A estimativa publicada é o pico do mapa, refinado pela média de uma janela de $\pm 18^\circ$ e $\pm 10$\,cm, e entrega o ângulo, a distância, a incerteza $\sigma$ e a existência. O oponente conta como visto quando a existência passa de 0,5, o mapa está concentrado e algum sensor o confirmou nos últimos 100\,ms. Uma leitura falsa isolada leva a existência a no máximo 0,07, e um oponente de verdade é confirmado em duas a três medidas, de 40\,ms a 60\,ms. Como o mapa persiste entre as medidas, a posição estimada continua disponível por alguns instantes depois que o oponente some dos sensores, e a máquina de estados usa essa memória na condição \textit{caixa} das estratégias.
 
-O rastreador roda em uma tarefa do FreeRTOS no núcleo 0, logo depois da leitura dos sensores. Toda a geometria, isto é, a leitura esperada de cada sensor para cada célula, o cone de cada sensor e o espaço livre em volta do robô, é calculada uma vez na inicialização, e durante a luta sobram multiplicações com tabelas, sem trigonometria. O passo custa alguns milissegundos, e o laço principal, no núcleo 1, lê só o resultado por uma cópia protegida por trava. Na simulação com a bancada de cinco sensores, o rastreador reduziu o erro mediano de ângulo entre os sensores da frente e os laterais de $23,3^\circ$ para $10,7^\circ$ e elevou a detecção, com o oponente à vista, de 88\,\% para 97\,\%. Com o dojô vazio, ele acusou oponente falso em 0,06\,\% do tempo \citep{grupod2026repositorio}. Os sete sensores finais, com o par traseiro, estendem a cobertura à região atrás do robô.
+O rastreador roda em uma tarefa do FreeRTOS no núcleo 0, logo depois da leitura dos sensores. Toda a geometria, isto é, a leitura esperada de cada sensor para cada célula, o cone de cada sensor e o espaço livre em volta do robô, é calculada uma vez na inicialização, e durante a luta sobram multiplicações com tabelas, sem trigonometria. O passo custa alguns milissegundos, e o laço principal, no núcleo 1, lê só o resultado por uma cópia protegida por trava. Na simulação com a bancada de cinco sensores, o rastreador reduziu o erro mediano de ângulo entre os sensores da frente e os laterais de $23{,}3^\circ$ para $10{,}7^\circ$ e elevou a detecção, com o oponente à vista, de 88\,\% para 97\,\%. Com o dojô vazio, ele acusou oponente falso em 0,06\,\% do tempo \citep{grupod2026repositorio}. Os sete sensores finais, com o par traseiro, estendem a cobertura à região atrás do robô.
 
 \subsection{Localização do robô no dojô}
 \label{sec:localizacao}
@@ -1304,14 +1302,24 @@ O firmware guarda outras cinco manobras para ensaio, selecionáveis pelo comando
 \subsection{Painel de calibração e telemetria}
 \label{sec:painel}
 
-O painel é uma página HTML que abre no navegador sem internet e conversa com o robô pela USB ou pelo Wi-Fi do próprio robô. Ele mostra os sete sensores de distância, os quatro sensores de borda, o mapa de probabilidade do rastreador, o rumo e o estado da máquina, em 2D e em 3D, e conduz as calibrações no dojô: os limiares da borda e, para cada sensor de distância, as leituras do dojô vazio, do oponente perto e do oponente longe. A Figura~\ref{fig:painel} apresenta o painel em modo de demonstração. O Wi-Fi liga só fora da luta e desliga no aperto do botão de início, de modo que o robô opera sem comunicação externa durante a partida, como exige o regulamento \citep{robocore2008sumo}. O mesmo Wi-Fi permite gravar o firmware pelo navegador, com os motores parados e só na ESPERA.
+O painel é uma página HTML que abre no navegador sem internet e conversa com o robô pela USB ou pelo Wi-Fi do próprio robô. Ele mostra os sete sensores de distância, os quatro sensores de borda, o mapa de probabilidade do rastreador, o rumo e o estado da máquina, em 2D e em 3D, e conduz as calibrações no dojô: os limiares da borda e, para cada sensor de distância, as leituras do dojô vazio, do oponente perto e do oponente longe. As Figuras~\ref{fig:painel} e~\ref{fig:painel_baixo} apresentam a página inteira do painel em modo de demonstração, na largura de uma tela de computador, com a geometria do robô final e os sete sensores. A parte de cima reúne o radar 2D, o ambiente 3D, o oponente estimado, a precisão de cada sensor, a calibração dos sensores de distância, o alinhamento com o oponente e o controle remoto; a parte de baixo reúne o modo de batalha da chave DIP, as opções gravadas no robô, as chaves do \texttt{config.h}, a gravação do firmware pelo Wi-Fi, os sensores de borda, o terminal e a calibração da pista. As duas figuras são vetoriais e podem ser ampliadas na versão digital deste relatório. O Wi-Fi liga só fora da luta e desliga no aperto do botão de início, de modo que o robô opera sem comunicação externa durante a partida, como exige o regulamento \citep{robocore2008sumo}. O mesmo Wi-Fi permite gravar o firmware pelo navegador, com os motores parados e só na ESPERA.
 
 \begin{figure}[H]
 \centering
-\caption{Painel de calibração e telemetria em modo de demonstração}
+\begin{minipage}[t]{0.485\textwidth}
+\centering
+\caption{Painel de calibração e telemetria em modo de demonstração, parte de cima}
 \label{fig:painel}
-\includegraphics[width=0.62\textwidth]{painel_demo.jpg}
+\includegraphics[width=\linewidth,trim=0 1869bp 0 0,clip]{painel_completo.pdf}
 \fonte{Elaborado pelos autores (2026).}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.485\textwidth}
+\centering
+\caption{Painel de calibração e telemetria em modo de demonstração, parte de baixo}
+\label{fig:painel_baixo}
+\includegraphics[width=\linewidth,trim=0 0 0 1785bp,clip]{painel_completo.pdf}
+\fonte{Elaborado pelos autores (2026).}
+\end{minipage}
 \end{figure}
 
 \subsection{Versões do firmware}
@@ -1432,20 +1440,20 @@ O robô final reúne a mesma eletrônica e o mesmo firmware na impressão 3D def
 \end{minipage}
 \end{figure}
 
-No dia da competição, o robô recebeu a configuração final de massa: a tampa superior elevada, a bateria 3S centralizada no alto da tampa e o lastro interno, resultado da correção do centro de massa descrita na Subseção~\ref{sec:dificuldades}. A Figura~\ref{fig:final_nome} mostra o robô com a tampa elevada e o nome RUBER afixado na tampa, como exige o regulamento \citep{robocore2008sumo}, e a Figura~\ref{fig:pesagem} mostra a pesagem final, já com a bateria 3S presa sobre a tampa. O robô completo, com o módulo da bateria da lógica, o cabo USB, a chave dos motores e o lastro, tem 927,2\,g, 72,8\,g abaixo do limite de 1\,kg da classe \citep{robocore2008sumo}. Em relação aos 823,6\,g do balanço estimado da Tabela~\ref{tab:massa}, os 103,6\,g a mais correspondem ao módulo da lógica, ao cabo USB, à chave dos motores, à tampa superior refeita e ao lastro.
+No dia da competição, o robô recebeu a configuração final de massa: a tampa superior elevada, a bateria 3S centralizada no alto da tampa e o lastro interno, resultado da correção do centro de massa descrita na Subseção~\ref{sec:dificuldades}. A Figura~\ref{fig:final_nome} mostra o robô com a tampa elevada e o nome RUBER afixado na tampa, como exige o regulamento, ainda sem a bateria 3S sobre a tampa \citep{robocore2008sumo}. A Figura~\ref{fig:pesagem} mostra o robô na configuração final da competição, com a bateria 3S colada por cima da tampa, durante a pesagem final. O robô completo, com o módulo da bateria da lógica, o cabo USB, a chave dos motores e o lastro, tem 927,2\,g, 72,8\,g abaixo do limite de 1\,kg da classe \citep{robocore2008sumo}. Em relação aos 823,6\,g do balanço estimado da Tabela~\ref{tab:massa}, os 103,6\,g a mais correspondem ao módulo da lógica, ao cabo USB, à chave dos motores, à tampa superior refeita e ao lastro.
 
 \begin{figure}[H]
 \centering
 \begin{minipage}[t]{0.44\textwidth}
 \centering
-\caption{Robô final em vista frontal, com a tampa superior elevada e o nome afixado}
+\caption{Robô em vista frontal, com a tampa superior elevada e o nome afixado, antes da fixação da bateria 3S sobre a tampa}
 \label{fig:final_nome}
 \includegraphics[width=\linewidth,height=6cm,keepaspectratio]{robo_final_nome.jpg}
 \fonte{Elaborado pelos autores (2026).}
 \end{minipage}\hfill
 \begin{minipage}[t]{0.52\textwidth}
 \centering
-\caption{Pesagem do robô final, com 927,2\,g}
+\caption{Robô final, com a bateria 3S colada sobre a tampa, na pesagem de 927,2\,g}
 \label{fig:pesagem}
 \includegraphics[width=\linewidth,height=6cm,keepaspectratio]{robo_final_pesagem.jpg}
 \fonte{Elaborado pelos autores (2026).}
