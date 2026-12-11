@@ -556,10 +556,12 @@ inline float tof_alvo_longe_mm(const CfgToF& s) {
 // andando; o robô entrava na contagem, parava de obedecer ao controle e o rádio desligava. Um aperto de dedo passa de
 // 100 ms com folga.
 #define START_SEGURA_MS   60
-// Na contagem e na luta o aperto PARA o robô, e um aperto falso o desligaria no meio da luta (na competição, o robô parou
-// sozinho depois de levantar na borda). Por isso o aperto que para exige bem mais tempo contínuo do que o que larga (era
-// 80 ms até 02/12). O robô nunca para sozinho: só o botão de início, o stop e o go o levam à ESPERA.
-#define START_PARA_SEGURA_MS 250
+// Na contagem e na luta o aperto PARA o robô e volta a máquina de estados para a ESPERA; o aperto seguinte começa outra
+// contagem de 5 s, e assim por diante. Esse aperto exige um pouco mais de tempo contínuo do que o que larga, contra o ruído
+// dos fios dos motores no GPIO 2. Foi 250 ms de 02/12 a 11/12 e voltou a 80 ms (pedido do Felipe): com 250 ms, um toque
+// normal de dedo (uns 100 a 200 ms) não parava o robô. O robô nunca para sozinho: só o botão de início, o stop e o go o
+// levam à ESPERA.
+#define START_PARA_SEGURA_MS 80
 // Com o controle remoto andando (mov, pwm ou a manobra de borda) e até START_APOS_MOV_MS depois, o botão não larga (os
 // motores ligados na ESPERA são a fonte do ruído). 0 desde 02/12 (pedido do Felipe): o botão de início larga na hora, até
 // com o controle remoto andando, e a luta liga tudo (linha, os ToF todos e a estratégia), como em cima do dojô; o aperto

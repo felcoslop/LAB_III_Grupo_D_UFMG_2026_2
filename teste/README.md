@@ -47,7 +47,7 @@ Cada teste compila os módulos do firmware de que precisa com o g++ e um `Arduin
 | `teste_contagem.cpp` | contagem de 5 s: botão de início na contagem e na luta, giro sem andar, modo autônomo ligado e desligado |
 | `teste_vigia.cpp` | dojô vazio, compilado com `-DVIGIA_DOJO_VAZIO=1` (de fábrica a vigia fica desligada): busca normal no começo, vigia parada, saída ao ver o oponente e borda com prioridade |
 | `teste_borda.cpp` | limiar da calibração de pista gravado e lido de volta, janelas de mínimo e máximo |
-| `teste_botao.cpp` | filtro do botão de início (aperto de verdade, pulsos falsos de até 200 ms que não param a luta, aperto segurado que para, pino preso desde o boot, trepidação, aperto durante o boot guardado e entregue uma vez ao loop) e pinagem do `config.h`: nenhum GPIO com dois usos, sensores de linha no ADC1, botão e chave DIP fora dos GPIO 34 a 39, XSHUT e IN em pinos de saída e nada nos GPIO 0, 1, 3 e 6 a 11 |
+| `teste_botao.cpp` | filtro do botão de início (aperto de verdade, pulsos falsos de até 60 ms que não param a luta, toque de dedo que para, pino preso desde o boot, trepidação, aperto durante o boot guardado e entregue uma vez ao loop) e pinagem do `config.h`: nenhum GPIO com dois usos, sensores de linha no ADC1, botão e chave DIP fora dos GPIO 34 a 39, XSHUT e IN em pinos de saída e nada nos GPIO 0, 1, 3 e 6 a 11 |
 
 O `teste_arena.cpp` roda 150 lutas de um robô de mentira que larga como manda a CoRA, anda até a borda, recua, gira para o centro estimado e repete cinco vezes, com o modelo das rodas certo ou errado em 15%. Com 12 sementes e as duas geometrias (9000 medidas):
 
