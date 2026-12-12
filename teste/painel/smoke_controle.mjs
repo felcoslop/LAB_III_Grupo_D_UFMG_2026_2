@@ -1,6 +1,7 @@
 // smoke_controle.mjs
 // Teste no navegador (Chromium sem tela, com celular emulado) da página do controle remoto (painel/controle.html), servida
-// pelo robô de mentira em /controle, como o firmware faz: joystick, setas e pulsos, PARAR, manobra de borda, largada
+// pelo robô de mentira em /controle, como o firmware faz: joystick de direção, gatilhos de frente e ré com a rampa de
+// velocidade e o toque rápido, curva com os dois juntos, PARAR, manobra de borda, largada
 // segurada, modo de batalha, avisos de sinal fraco e de robô sem resposta, a página travada com o robô em luta, nada fora
 // da tela no celular deitado e em pé e nada pulando na tela com as medidas mudando.
 // Uso: node teste/painel/smoke_controle.mjs   (precisa de "playwright" ou "playwright-core"; CHROME_PATH aponta o Chrome)
@@ -42,25 +43,82 @@ confere(await ate(async () => /-58 dBm/.test(await p.textContent("#sinalTx"))), 
 confere(/Rush, oponente claro \(chave física\)/.test(await p.textContent("#escolha")), "a escolha em uso e de onde ela vem", await p.textContent("#escolha"));
 confere(robo.controles() === 1, "a página abre o fluxo leve do controle (/stream?c=1)", robo.controles());
 
-// joystick: para cima anda para a frente, para a esquerda gira para a esquerda; soltar para
+// joystick de direção: para o lado gira no lugar, sem andar; para cima ou para baixo não faz nada; soltar para
 const jb = await p.locator("#joy").boundingBox();
 const cx = jb.x + jb.width / 2, cy = jb.y + jb.height / 2;
 robo.recebidos.length = 0;
-await p.mouse.move(cx, cy); await p.mouse.down(); await p.mouse.move(cx, cy - jb.height * 0.4, { steps: 4 });
+await p.mouse.move(cx, cy); await p.mouse.down(); await p.mouse.move(cx + jb.width * 0.4, cy, { steps: 4 });
 await espera(150);
 const n0 = movs().length;
 await espera(1000);
-const frente = ultimoMov();
-confere(frente && frente[1] > 200 && Math.abs(frente[2]) < 20 && frente[3] === 300, "joystick para cima: mov para a frente, pacotes de 0,3 s", frente && frente.join(" "));
+const direita = ultimoMov();
+confere(direita && direita[1] === 0 && direita[2] < -100 && direita[3] === 300, "joystick para a direita: gira para a direita no lugar, avanço zero, pacotes de 0,3 s", direita && direita.join(" "));
 const n1s = movs().length - n0;
 confere(n1s >= 7 && n1s <= 13, "segurando 1 s: um pacote a cada 100 ms (o robô para sozinho sem pacote novo)", n1s);
 await p.mouse.move(cx - jb.width * 0.4, cy, { steps: 4 }); await espera(300);
-const giro = ultimoMov();
-confere(giro && Math.abs(giro[1]) < 20 && giro[2] > 100, "joystick para a esquerda: gira para a esquerda no lugar", giro && giro.join(" "));
+const esquerda = ultimoMov();
+confere(esquerda && esquerda[1] === 0 && esquerda[2] > 100, "joystick para a esquerda: gira para a esquerda no lugar", esquerda && esquerda.join(" "));
+await p.mouse.move(cx - jb.width * 0.06, cy - jb.height * 0.4, { steps: 4 }); await espera(300);
+const cima = ultimoMov();
+confere(cima && cima[1] === 0 && Math.abs(cima[2]) < 15, "joystick para cima: não anda (só a posição de lado conta)", cima && cima.join(" "));
 await p.mouse.up(); await espera(300);
 const solto = ultimoMov();
 confere(solto && solto[1] === 0 && solto[2] === 0, "soltar o joystick: mov 0 0 (parada)", solto && solto.join(" "));
 confere(robo.recebidos.every((c) => !/^mov .* [013]$/.test(c) || / 3$/.test(c)), "o controle ignora a linha branca de fábrica (flag 3)");
+
+// gatilho de frente segurado: começa devagar (70 mm/s) e sobe aos poucos até o máximo (480 mm/s) em 1,5 s; soltar para
+const gf = await p.locator("#gFrente").boundingBox(), gr = await p.locator("#gRe").boundingBox();
+robo.recebidos.length = 0;
+await p.mouse.move(gf.x + gf.width / 2, gf.y + gf.height / 2); await p.mouse.down();
+await espera(250);
+const comeco = movs().map((c) => +c.split(" ")[1]);
+await espera(600);
+const meio = ultimoMov();
+await espera(1100);
+const topo = ultimoMov();
+confere(comeco.length && comeco[0] >= 60 && comeco[0] <= 100, "gatilho de frente: começa devagar", comeco.join(" "));
+confere(meio && meio[1] > comeco[0] + 40 && meio[1] < 400 && meio[2] === 0, "segurando 0,85 s: mais rápido, ainda abaixo do máximo, reto", meio && meio.join(" "));
+confere(topo && topo[1] === 480 && topo[2] === 0, "segurando 1,9 s: no máximo, 480 mm/s", topo && topo.join(" "));
+const vs = movs().map((c) => +c.split(" ")[1]);
+confere(vs.every((v, i) => i === 0 || v >= vs[i - 1]), "a velocidade só sobe enquanto o gatilho está segurado", vs.join(" "));
+const pacotes = movs().length;
+confere(pacotes >= 14 && pacotes <= 24, "a rampa vai nos pacotes de 100 ms, sem encher o rádio", pacotes);
+await p.mouse.up(); await espera(300);
+const soltoG = ultimoMov();
+confere(soltoG && soltoG[1] === 0 && soltoG[2] === 0, "soltar o gatilho: mov 0 0 (parada)", soltoG && soltoG.join(" "));
+
+// gatilho de ré segurado: anda para trás
+robo.recebidos.length = 0;
+await p.mouse.move(gr.x + gr.width / 2, gr.y + gr.height / 2); await p.mouse.down(); await espera(500);
+const re = ultimoMov();
+confere(re && re[1] < -60 && re[2] === 0, "gatilho de ré: anda para trás", re && re.join(" "));
+await p.mouse.up(); await espera(250);
+
+// toque rápido no gatilho: um pulso devagar de 200 ms, sem a parada logo em seguida
+robo.recebidos.length = 0;
+await p.tap("#gFrente"); await espera(400);
+const pulso = movs().find((c) => / 200 3$/.test(c));
+confere(!!pulso && +pulso.split(" ")[1] === 70 && +pulso.split(" ")[2] === 0, "toque rápido no gatilho de frente: pulso de 70 mm/s por 200 ms", movs().join(" | "));
+confere(movs().indexOf(pulso) === movs().length - 1, "e nada de parada logo depois do pulso", movs().join(" | "));
+
+// gatilho e joystick juntos (dois dedos): curva; os dois gatilhos juntos: freio
+const cdp = await ctx.newCDPSession(p);
+const ponto = (x, y, id) => ({ x, y, id });
+const pj = ponto(cx, cy, 1), pf = ponto(gf.x + gf.width / 2, gf.y + gf.height / 2, 2), pr = ponto(gr.x + gr.width / 2, gr.y + gr.height / 2, 3);
+robo.recebidos.length = 0;
+await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [pj, pf] });
+for (let i = 1; i <= 4; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [ponto(cx - jb.width * 0.1 * i, cy, 1), pf] });
+await espera(500);
+const curvaE = ultimoMov();
+confere(curvaE && curvaE[1] > 60 && curvaE[2] > 50, "frente com o joystick para a esquerda: curva para a esquerda", curvaE && curvaE.join(" "));
+await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [ponto(cx - jb.width * 0.4, cy, 1), pf, pr] });
+await espera(400);
+const freio = ultimoMov();
+confere(freio && freio[1] === 0 && freio[2] > 50, "os dois gatilhos juntos: avanço zero (freio), o giro continua", freio && freio.join(" "));
+await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+await espera(300);
+const soltoTudo = ultimoMov();
+confere(soltoTudo && soltoTudo[1] === 0 && soltoTudo[2] === 0, "soltar os dedos: mov 0 0", soltoTudo && soltoTudo.join(" "));
 
 // PARAR passa na frente
 robo.recebidos.length = 0;
@@ -70,14 +128,6 @@ confere(robo.recebidos.includes("stop"), "PARAR manda stop");
 // manobra de borda para os dois lados
 await p.tap("#btBordaE"); await p.tap("#btBordaD"); await espera(400);
 confere(robo.recebidos.includes("manobra borda e") && robo.recebidos.includes("manobra borda d"), "manobra de borda para a esquerda e para a direita");
-
-// setas: toque rápido é um pulso; segurar anda e soltar para
-await p.tap("#tSetas"); await espera(100);
-robo.recebidos.length = 0;
-await p.tap('#setas button[data-k="f"]'); await espera(400);
-const pulso = movs().find((c) => / 250 3$/.test(c));
-confere(!!pulso && +pulso.split(" ")[1] > 0, "seta para a frente com um toque: um pulso de 250 ms", movs().join(" | "));
-await p.tap("#tJoy");
 
 // largada: soltar antes de 1 s não larga; segurar 1 s larga
 robo.recebidos.length = 0;
@@ -89,10 +139,11 @@ confere(robo.recebidos.includes("go"), "largada segurada por 1 s: go");
 confere(await ate(async () => (await p.textContent("#estado")) === "Contagem"), "o robô em contagem aparece no topo", await p.textContent("#estado"));
 confere(await ate(async () => await p.locator("#fora").isVisible()), "com o robô fora da ESPERA, o joystick trava com o aviso");
 robo.recebidos.length = 0;
-await p.mouse.move(cx, cy); await p.mouse.down(); await p.mouse.move(cx, cy - 100, { steps: 3 }); await espera(400); await p.mouse.up();
+await p.mouse.move(cx, cy); await p.mouse.down(); await p.mouse.move(cx + 100, cy, { steps: 3 }); await espera(400); await p.mouse.up();
 confere(movs().filter((c) => !/^mov 0 0 /.test(c)).length === 0, "em contagem ou luta o joystick nao manda movimento", movs().join(" | "));
-confere(await p.locator("#btBordaE").isDisabled() && await p.locator("#btLargar").isDisabled() && !(await p.locator("#btParar").isDisabled()),
-        "em luta, manobra e largada travadas; PARAR sempre livre");
+confere(await p.locator("#btBordaE").isDisabled() && await p.locator("#btLargar").isDisabled() && await p.locator("#gFrente").isDisabled() &&
+        await p.locator("#gRe").isDisabled() && !(await p.locator("#btParar").isDisabled()),
+        "em luta, gatilhos, manobra e largada travados; PARAR sempre livre");
 await p.tap("#btParar");
 confere(await ate(async () => (await p.textContent("#estado")) === "Em espera" && !(await p.locator("#fora").isVisible())), "PARAR na luta: de volta à espera, controles livres");
 
@@ -175,18 +226,18 @@ for (const [nome, vp] of telas) {
   await ate(async () => (await t.p.textContent("#estado")) === "Em espera");
   const r = await t.p.evaluate(() => {
     const W = innerWidth, H = innerHeight, fora = [];
-    for (const id of ["joy", "btParar", "btBordaE", "btBordaD", "btModo", "btLargar", "radar", "estado", "sinal", "btAlcance", "btTela", "btAjustes", "tJoy", "tSetas", "acel", "vivoTx"]) {
+    for (const id of ["joy", "btParar", "btBordaE", "btBordaD", "btModo", "btLargar", "radar", "estado", "sinal", "btAlcance", "btTela", "btAjustes", "gFrente", "gRe", "lv", "lw", "vivoTx"]) {
       const b = document.getElementById(id).getBoundingClientRect();
-      const minimo = /^(bt|t[JS])/.test(id) ? 44 : id === "joy" || id === "radar" ? 100 : 10;
+      const minimo = /^g[FR]/.test(id) ? 60 : /^bt/.test(id) ? 44 : id === "joy" || id === "radar" ? 100 : 10;
       if (b.width < minimo || b.height < Math.min(minimo, 28) || b.left < 0 || b.top < 0 || b.right > W + 0.5 || b.bottom > H + 0.5) fora.push(`${id} ${Math.round(b.left)},${Math.round(b.top)} ${Math.round(b.width)}x${Math.round(b.height)}`);
     }
     // nada se sobrepõe: os botões, o joystick e o radar não podem se cruzar
-    const ids = ["joy", "radar", "btParar", "btBordaE", "btBordaD", "btModo", "btLargar", "acel"];
+    const ids = ["joy", "radar", "btParar", "btBordaE", "btBordaD", "btModo", "btLargar", "gFrente", "gRe", "lv"];
     for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
       const a = document.getElementById(ids[i]).getBoundingClientRect(), b = document.getElementById(ids[j]).getBoundingClientRect();
       if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) fora.push(`${ids[i]} cruza ${ids[j]}`);
     }
-    const alvos = ["btParar", "btBordaE", "btBordaD", "btModo", "btLargar"].map((id) => document.getElementById(id).getBoundingClientRect());
+    const alvos = ["btParar", "btBordaE", "btBordaD", "btModo", "btLargar", "gFrente", "gRe"].map((id) => document.getElementById(id).getBoundingClientRect());
     const pequenos = alvos.filter((b) => b.height < 44).length;
     return { fora, rolagem: document.documentElement.scrollWidth > W || document.documentElement.scrollHeight > H, pequenos };
   });

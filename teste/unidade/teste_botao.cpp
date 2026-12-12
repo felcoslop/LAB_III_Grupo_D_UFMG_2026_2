@@ -59,23 +59,21 @@ int main() {
     l.roda(100, true);
     confere(l.starts == 1, "e logo depois um aperto de verdade ainda funciona", l.starts);
   }
-  // 3b. aperto que PARA o robô (contagem e luta): exige START_PARA_SEGURA_MS, um pouco mais que o aperto que larga, então
-  // pulsos de ruído de até 60 ms no meio da luta não desligam o robô, e um toque normal de dedo (100 ms) para. Com 250 ms
-  // (02/12 a 11/12) o toque normal não parava o robô.
+  // 3b. aperto que PARA o robô (contagem e luta): exige START_PARA_SEGURA_MS, bem mais que o aperto que larga, então um pulso
+  // falso de até 200 ms de ruído no meio da luta não desliga o robô (02/12: o robô parou sozinho na competição), e um aperto
+  // de dedo segurado (400 ms) ainda para
   {
     const uint32_t PARA = START_PARA_SEGURA_MS;
-    confere(PARA > SEGURA && PARA <= 100, "START_PARA_SEGURA_MS é maior que START_SEGURA_MS e cabe num toque de dedo", PARA);
+    confere(PARA > SEGURA && PARA >= 200 && PARA <= 400, "START_PARA_SEGURA_MS é bem maior que START_SEGURA_MS e cabe num aperto segurado", PARA);
     FiltroBotao f; uint32_t t = 0; int paradas = 0;
     auto roda = [&](uint32_t ms, bool baixo) { for (uint32_t i = 0; i < ms; i++) { if (f.atualiza(baixo, t, PARA)) paradas++; t++; } };
     roda(500, false);
     srand(11);
     uint32_t fim = t + 600000; int pulsos = 0;
-    while (t < fim) { roda(3 + rand() % 200, false); roda(1 + rand() % 60, true); pulsos++; }
-    confere(paradas == 0, "pulsos falsos de até 60 ms em 10 minutos: o robô nunca para", pulsos);
-    roda(300, false); roda(100, true);
-    confere(paradas == 1, "toque de dedo (100 ms): para o robô", paradas);
-    roda(300, false); roda(150, true);
-    confere(paradas == 2, "toque seguinte (150 ms): conta de novo", paradas);
+    while (t < fim) { roda(3 + rand() % 200, false); roda(1 + rand() % 200, true); pulsos++; }
+    confere(paradas == 0, "pulsos falsos de até 200 ms em 10 minutos: o robô nunca para", pulsos);
+    roda(300, false); roda(400, true);
+    confere(paradas == 1, "aperto de dedo segurado (400 ms): para o robô", paradas);
   }
   // 4. pino preso em "apertado" desde o boot (botão em curto ou fio errado): nada de largada, e o firmware sabe disso
   {
