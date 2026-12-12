@@ -40,6 +40,9 @@ bool tof_mapa_ativo() { return mapaAtivo; }
 Estado estado_atual() { return ESPERA; }
 bool estados_teste_ativo() { return false; }
 bool estados_alinha_ativo() { return false; }
+const char* estados_origem_largada() { return ""; }
+bool estados_reinicio_por_falha() { return false; }
+const char* estados_motivo_reinicio() { return "computador"; }
 void motores_para() {}
 size_t SerialFalso::write(uint8_t c) { fputc(c, stderr); return 1; }
 SerialFalso Serial;

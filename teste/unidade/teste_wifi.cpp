@@ -57,6 +57,11 @@ Estado estado_atual() { return estadoFalso; }
 static bool testeAtivo = false, alinhaAtivo = false;
 bool estados_teste_ativo() { return testeAtivo; }
 bool estados_alinha_ativo() { return alinhaAtivo; }
+// motivo da queda da rede (desde 12/12): de onde veio a largada e se o ESP32 reiniciou por falha
+static const char* origemFalsa = "";
+const char* estados_origem_largada() { return origemFalsa; }
+bool estados_reinicio_por_falha() { return false; }
+const char* estados_motivo_reinicio() { return "computador"; }
 static int motoresParados = 0;
 void motores_para() { motoresParados++; }
 
@@ -472,12 +477,15 @@ int main() {
   telemetria_init();
   bombeia(10);
   confere(telemetria_wifi_ligado(), "na ESPERA o radio fica ligado mesmo sem painel");
+  origemFalsa = "botao de inicio";                  // largada pelo botão (de verdade ou ruído dos motores no fio)
   estadoFalso = CONTAGEM; bombeia(5);
 #if !WIFI_NA_LUTA && WIFI_DESLIGA_ANTES_MS >= T_CONTAGEM_MS
   // desde 09/11: o rádio sai no aperto do botão, com os 5 s inteiros de folga até a largada
   confere(!telemetria_wifi_ligado(), "aperto do botao (comeco da contagem): radio desligado na hora, 5 s antes da largada");
   confere(usb.find("contagem da luta") != std::string::npos && usb.find("radio parado em") != std::string::npos,
           "o desligamento explica o motivo e mostra quanto segurou o loop");
+  confere(usb.find("largada pelo botao de inicio; se ninguem apertou, foi ruido dos motores") != std::string::npos,
+          "o desligamento diz que a largada veio do botao (ruido dos motores, se ninguem apertou)");
   estadoFalso = BUSCA; bombeia(5);
   confere(!telemetria_wifi_ligado(), "na luta o radio continua desligado");
 #else
@@ -514,6 +522,15 @@ int main() {
   telemetria_init();
   p = Cliente(); p.abre(); p.manda("GET /stream HTTP/1.1\r\n\r\n"); drena(p, 40);
   confere(telemetria_paineis() == 1, "painel reconectado depois de religar o radio", telemetria_paineis());
+  // a rede tinha caído (o rádio desligou na luta ou pelo wifi off): o painel que volta recebe o motivo, uma vez só
+  confere(usb.find("! a rede caiu ha ") != std::string::npos && usb.find("o radio do robo desligou (") != std::string::npos,
+          "o painel que conecta depois da queda recebe o motivo num aviso");
+  {
+    const size_t antes = usb.size();
+    Cliente p2; p2.abre(); p2.manda("GET /stream?c=1 HTTP/1.1\r\n\r\n"); drena(p2, 40);
+    confere(usb.find("! a rede caiu ha ", antes) == std::string::npos, "o motivo da queda sai uma vez so (o controle que conecta depois nao repete)");
+    p2.fecha(); bombeia(20);
+  }
 #if WIFI_NA_LUTA
   // WIFI_NA_LUTA 1 (demonstração): a luta não desliga o rádio com o painel conectado; o painel sair desliga
   estadoFalso = BUSCA; bombeia(20);

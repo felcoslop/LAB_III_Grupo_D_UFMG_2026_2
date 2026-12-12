@@ -168,8 +168,12 @@ void percepcao_atualiza() {
 
   // Botão de início: com START_ATIVO_ALTO, nível alto significa apertado; o evento P.start sai uma vez por aperto, depois
   // do filtro (botao.h).
-  // na ESPERA o aperto só larga (START_SEGURA_MS); na contagem e na luta ele para o robô e exige mais (START_PARA_SEGURA_MS)
-  P.start = botaoStart.atualiza(botaoApertado(), P.t_ms, estado_atual() == ESPERA ? START_SEGURA_MS : START_PARA_SEGURA_MS);
+  // na ESPERA o aperto só larga (START_SEGURA_MS); na contagem e na luta ele para o robô e exige mais (START_PARA_SEGURA_MS).
+  // Com o controle remoto mexendo as rodas na ESPERA, o aperto que larga também exige START_PARA_SEGURA_MS (ruído dos
+  // motores no fio do botão, config.h)
+  const uint32_t segura = estado_atual() != ESPERA ? START_PARA_SEGURA_MS
+                        : estados_rodas_no_controle(P.t_ms) ? START_PARA_SEGURA_MS : START_SEGURA_MS;
+  P.start = botaoStart.atualiza(botaoApertado(), P.t_ms, segura);
   P.start_desde_ms = 0;
   // aperto aceito durante o boot (setup): vale como start na primeira volta, com a contagem a partir do aperto
   uint32_t tBoot;
