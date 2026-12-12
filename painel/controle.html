@@ -597,9 +597,9 @@ if (ios && !document.documentElement.requestFullscreen) $("dicaIos").hidden = fa
 
 // ---- recados e avisos ----
 let tRecado = 0;
-function recado(t, tipo) {
+function recado(t, tipo, ms = 4000) {
   const r = $("recado"); r.textContent = t; r.setAttribute("data-v", tipo || "info");
-  clearTimeout(tRecado); tRecado = setTimeout(() => r.removeAttribute("data-v"), 4000);
+  clearTimeout(tRecado); tRecado = setTimeout(() => r.removeAttribute("data-v"), ms);
 }
 
 // ---- fluxo leve do robô (/stream?c=1) ----
@@ -632,7 +632,9 @@ function linha(l) {
     return;
   }
   if (l.startsWith("# WiFi desligado")) { R.radio = false; return; }
-  if (l.startsWith("! ")) recado(l.slice(2), "aviso");
+  // o motivo da última queda da rede (largada, aparelho que saiu ou reinício do robô) chega quando a página volta a
+  // conectar e fica 15 s na tela
+  if (l.startsWith("! ")) recado(l.slice(2), "aviso", /^(a rede caiu|o robo reiniciou)/.test(l.slice(2)) ? 15000 : 4000);
   else if (/^# (largada|luta:|botao de inicio|manobra de borda|chave DIP mexida)/.test(l)) recado(l.slice(2));
 }
 conecta();

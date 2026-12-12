@@ -562,9 +562,14 @@ inline float tof_alvo_longe_mm(const CfgToF& s) {
 #define START_PARA_SEGURA_MS 250
 // Com o controle remoto andando (mov, pwm ou a manobra de borda) e até START_APOS_MOV_MS depois, o botão não larga (os
 // motores ligados na ESPERA são a fonte do ruído). 0 desde 02/12 (pedido do Felipe): o botão de início larga na hora, até
-// com o controle remoto andando, e a luta liga tudo (linha, os ToF todos e a estratégia), como em cima do dojô; o aperto
-// de 60 ms (START_SEGURA_MS) segura o ruído. Acima de 0, o aperto é ignorado nesse tempo, com aviso no terminal.
+// com o controle remoto andando, e a luta liga tudo (linha, os ToF todos e a estratégia), como em cima do dojô. Acima de
+// 0, o aperto é ignorado nesse tempo, com aviso no terminal.
 #define START_APOS_MOV_MS 0
+// Com o controle remoto mexendo as rodas na ESPERA, e até START_ANDANDO_FOLGA_MS depois, o aperto que larga exige o mesmo
+// tempo do que para (START_PARA_SEGURA_MS, 250 ms) em vez dos 60 ms de START_SEGURA_MS. Desde 12/12: com os gatilhos do
+// controle em 480 mm/s e trocas de frente e ré, o ruído dos motores no GPIO 2 passava pelos 60 ms, a luta largava sozinha
+// e o rádio desligava na hora, e o celular perdia a rede no meio do controle. O botão segurado continua largando.
+#define START_ANDANDO_FOLGA_MS 500
 // Aperto durante o boot (02/12: reiniciar a ESP e apertar logo em seguida não largava). O setup leva uns 2 s sem passar
 // pelo loop; o botão é amostrado desde o começo do setup (percepcao_botao_boot_inicia), e o aperto aceito ali vale como
 // start na primeira volta do loop. A contagem conta a partir do aperto, para o robô não largar atrasado, mas sempre com
@@ -694,6 +699,9 @@ inline float tof_alvo_longe_mm(const CfgToF& s) {
 // ao normal sozinho), quando o rádio religa e quando o robô reinicia.
 #define WIFI_TX_ALCANCE   WIFI_POWER_15dBm
 #define WIFI_ALCANCE_SOLTA_MS 8000
+// Por que a rede caiu (rádio desligado por largada, aparelho que saiu da rede ou reinício do ESP32 por queda de tensão):
+// o primeiro painel ou controle que conectar até WIFI_AVISO_QUEDA_MS depois recebe o motivo num aviso (desde 12/12)
+#define WIFI_AVISO_QUEDA_MS 600000
 // Entrega do painel (página de 51 KB e vista 3D de 154 KB) aos poucos: WIFI_PAINEL_PEDACOS pedaços de 1436 bytes por volta, e só com mais de
 // WIFI_HEAP_MIN bytes livres, para a pilha do Wi-Fi não ficar sem memória no meio (a rede caía ao abrir o painel)
 #define WIFI_PAINEL_PEDACOS 2

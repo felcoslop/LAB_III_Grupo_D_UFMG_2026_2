@@ -220,6 +220,16 @@ int main() {
   confere(pwmE > 0 && pwmD > 0, "mov 300 0 500: as duas rodas para a frente", pwmE);
   passo(300);
   confere(pwmE == 0 && pwmD == 0, "mov: para sozinho no fim do tempo", pwmE);
+  // com o controle remoto mexendo as rodas (e até START_ANDANDO_FOLGA_MS depois), o aperto que larga vira o longo
+  // (percepcao.cpp): o ruído dos motores no fio do botão não larga a luta nem derruba o rádio (12/12)
+  estados_parar(); semBorda(); passo(START_ANDANDO_FOLGA_MS + 50);
+  confere(!estados_rodas_no_controle(P.t_ms), "parado na ESPERA: aperto curto do botao vale (60 ms)", 0);
+  estados_teste_mov(300, 0, 400); passo(100);
+  confere(estados_rodas_no_controle(P.t_ms), "controle remoto andando: o botao pede o aperto longo (250 ms)", 1);
+  passo(400 + START_ANDANDO_FOLGA_MS / 2);
+  confere(estados_rodas_no_controle(P.t_ms), "logo depois do controle parar: ainda o aperto longo", 1);
+  passo(START_ANDANDO_FOLGA_MS);
+  confere(!estados_rodas_no_controle(P.t_ms), "START_ANDANDO_FOLGA_MS depois: o aperto curto volta a valer", 0);
   estados_teste_mov(300, 0, 2000); passo(100); bordaFrente(0); passo();
   confere(pwmE == 0 && pwmD == 0, "mov: borda vista para o teste na hora", pwmE);
 

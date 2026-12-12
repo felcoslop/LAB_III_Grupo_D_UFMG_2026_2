@@ -155,6 +155,26 @@ static uint32_t   tVoltaEspera = 0;      // começo da ESPERA depois da luta
 static bool       modoSta = false;       // true quando entrou no roteador, false na rede própria
 static uint32_t   tNovaTentativa = 0;    // rede própria que não subiu: nova tentativa neste instante (0 = nenhuma)
 static bool       alcanceMaior = false;  // potência WIFI_TX_ALCANCE pedida pelo controle remoto (só na RAM)
+// por que a rede caiu da última vez: o primeiro painel ou controle que conectar até WIFI_AVISO_QUEDA_MS depois recebe o
+// motivo num aviso, uma vez. O reinício do ESP32 por falha (queda de tensão) apaga a RAM e é contado à parte, uma vez.
+static char       quedaMotivo[200] = "";
+static uint32_t   tQueda = 0;            // 0: nada a contar
+static bool       reinicioContado = false;
+static void anotaQueda(const char* motivo) {
+  snprintf(quedaMotivo, sizeof(quedaMotivo), "%s", motivo);
+  tQueda = millis(); if (!tQueda) tQueda = 1;
+}
+static void contaQueda() {
+  const uint32_t ag = millis();
+  if (tQueda && ag - tQueda < WIFI_AVISO_QUEDA_MS) {
+    Log.printf("! a rede caiu ha %lu s: %s\n", (unsigned long)((ag - tQueda) / 1000), quedaMotivo);
+    tQueda = 0;
+  } else if (!reinicioContado && estados_reinicio_por_falha() && ag < WIFI_AVISO_QUEDA_MS) {
+    Log.printf("! o robo reiniciou ha %lu s por %s: bateria da logica fraca ou pico de corrente dos motores (troca seca de "
+               "frente e re em velocidade alta); recarregue a bateria da ESP\n", (unsigned long)(ag / 1000), estados_motivo_reinicio());
+  }
+  reinicioContado = true;
+}
 static uint32_t   tSemControle = 0;      // com o alcance maior: desde quando não há página do controle conectada
 static int        nEstacoes = 0;         // aparelhos na rede própria na última conferida
 static bool       querLigar = false;     // comando "wifi on" esperando o robô parado
@@ -547,6 +567,7 @@ static void atende(Req& r) {
     pn.nFila = 0;
     pn.controle = ctl;
     Log.printf("# WiFi: %s conectado de %s\n", ctl ? "controle remoto" : "painel", cli.remoteIP().toString().c_str());
+    contaQueda();                                                // a rede tinha caído: por quê
     r.c = WiFiClient();
     return;
   }
@@ -871,6 +892,11 @@ void telemetria_init() {
 void telemetria_wifi_desliga(const char* motivo) {
   if (!ligado) return;
   Log.printf("# WiFi desligado: %s\n", motivo);   // a linha sai antes de cortar a conexão dos painéis
+  {
+    char m[sizeof(quedaMotivo)];
+    snprintf(m, sizeof(m), "o radio do robo desligou (%s)", motivo);
+    anotaQueda(m);
+  }
   uint32_t t0 = millis();
   ligado = false;
   nEstacoes = 0;
@@ -999,8 +1025,14 @@ void telemetria_passo() {
   }
 #else
   if (luta) {
-    telemetria_wifi_desliga(e == CONTAGEM ? "contagem da luta (o radio volta quando o robo voltar para a ESPERA)"
-                                          : "luta (o radio volta quando o robo voltar para a ESPERA)");
+    // a largada que desligou o rádio: pelo botão sem ninguém apertar, foi o ruído dos motores no fio dele
+    const char* o = estados_origem_largada();
+    const bool botao = !strcmp(o, "botao de inicio");
+    char m[170];
+    snprintf(m, sizeof(m), "%s, largada pelo %s%s (o radio volta quando o robo voltar para a ESPERA)",
+             e == CONTAGEM ? "contagem da luta" : "luta", *o ? o : "?",
+             botao ? "; se ninguem apertou, foi ruido dos motores no fio dele" : "");
+    telemetria_wifi_desliga(m);
     desligouNaLuta = true;
     return;
   }
@@ -1017,6 +1049,9 @@ void telemetria_passo() {
     int n = WiFi.softAPgetStationNum();
     if (n != nEstacoes) {
       Log.printf("# WiFi: %d aparelho(s) na rede %s%s\n", n, WIFI_AP_SSID, n > nEstacoes ? " (entrou um)" : " (saiu um)");
+      if (n < nEstacoes)
+        anotaQueda("o aparelho saiu da rede do robo com o radio ligado e o robo sem reiniciar (sinal fraco, ou o celular "
+                   "trocou para outra rede por falta de internet)");
       nEstacoes = n;
       estados_aparelho_na_rede(n > 0);     // com aparelho na rede, a partida automática espera (estados.cpp)
     }

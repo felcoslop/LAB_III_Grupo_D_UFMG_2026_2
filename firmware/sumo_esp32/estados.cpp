@@ -85,6 +85,8 @@ static bool     pedidoStart = false;   // start pedido pelo comando "go" (debug 
 static bool     pedidoAuto = false;    // o pedido de start veio da partida automática (modo autônomo), não do "go"
 // origem de um start, para o terminal dizer quem largou (o botão, o comando go ou o modo autônomo)
 static const char* origemStart() { return P.start ? "botao de inicio" : (pedidoAuto ? "modo autonomo" : "comando go"); }
+static const char* origemUlt = "";      // de onde veio a última largada (o rádio desliga nela; telemetria.cpp conta depois)
+const char* estados_origem_largada() { return origemUlt; }
 static bool     autoFeito = false;     // a partida automática vale uma vez por ligada (qualquer start já conta)
 static bool     autoEspera = false;    // sensores prontos e contando AUTO_START_ESPERA_MS
 static uint32_t tAutoPronto = 0;       // momento em que os sensores ficaram prontos
@@ -369,6 +371,15 @@ const char* estados_aviso_boot() {
          "(cabo USB da bateria da ESP, chave ou bateria fraca) ou o robo foi desligado sem o botao";
 }
 void estados_simula_reinicio(int motivo) { motivoReinicio = motivo; }   // testes no computador
+// reinício por falha (queda de tensão, travamento ou erro), e não por ligar a chave ou gravar o firmware
+bool estados_reinicio_por_falha() {
+#ifdef ARDUINO_ARCH_ESP32
+  return motivoReinicio == ESP_RST_BROWNOUT || motivoReinicio == ESP_RST_PANIC || motivoReinicio == ESP_RST_INT_WDT ||
+         motivoReinicio == ESP_RST_TASK_WDT || motivoReinicio == ESP_RST_WDT;
+#else
+  return motivoReinicio != 0;
+#endif
+}
 const char* estados_motivo_reinicio() { return nomeMotivo(motivoReinicio); }
 
 void estados_init() {
@@ -399,6 +410,11 @@ uint8_t estados_travado() {
 }
 void estados_iniciar() { pedidoStart = true; pedidoAuto = false; }
 void estados_parar()   { entra(ESPERA); movAtivo = false; manFase = 0; tMovUlt = 0; alinhaAtivo = false; alinhaOk = false; alinhaFase = 0; cinematica_para(); }
+// controle remoto mexendo as rodas na ESPERA, ou há menos de START_ANDANDO_FOLGA_MS: o aperto que larga vira o longo
+// (percepcao.cpp), contra o ruído dos motores no fio do botão
+bool estados_rodas_no_controle(uint32_t t_ms) {
+  return manFase || movAtivo || (tMovUlt && t_ms - tMovUlt < START_ANDANDO_FOLGA_MS);
+}
 
 // Movimento de teste: o robô parado em ESPERA anda com avanço v e giro w por ms milissegundos e
 // no fim o terminal mostra o que a cinemática estimou. A distância medida com a régua e o giro
@@ -1836,6 +1852,7 @@ void estados_passo() {
         {
           if (chave_conflito()) Log.println(F("! chave DIP com mais de uma estrategia ligada: vale a de menor numero"));
           Log.printf("# largada pelo %s: contagem de 5 s\n", origemStart());
+          origemUlt = origemStart();
           const bool doBoot = P.start && P.start_desde_ms;
           entra(CONTAGEM);
           // aperto feito durante o boot: a contagem conta a partir dele (até START_BOOT_RECUA_MAX_MS antes de agora)
