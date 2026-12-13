@@ -34,7 +34,9 @@ void setup() {
   if (!retoma) percepcao_botao_boot_inicia();
   Serial.setTxBufferSize(4096);   // buffer de 4 KB na serial: um print grande não segura o loop
   Serial.begin(SERIAL_BAUD);
-  delay(300);
+  // depois de um reinício por falha (queda de tensão, travamento), a rede volta o quanto antes, sem a espera da serial:
+  // com a rede de volta em menos de 1 s, o celular só se reassocia, sem trocar de rede (desde 13/12)
+  if (!estados_reinicio_por_falha()) delay(300);
   ajustes_carrega();       // opções do painel gravadas na NVS (quantidade de ToF, modo autônomo...), antes de qualquer módulo
   Log.println(F("\n# ===== ROBO SUMO | ESP32 ====="));
   // data da compilação: se ela não muda depois de gravar, a gravação não aconteceu (por exemplo, programa grande demais

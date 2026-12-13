@@ -230,6 +230,54 @@ int main() {
   confere(estados_rodas_no_controle(P.t_ms), "logo depois do controle parar: ainda o aperto longo", 1);
   passo(START_ANDANDO_FOLGA_MS);
   confere(!estados_rodas_no_controle(P.t_ms), "START_ANDANDO_FOLGA_MS depois: o aperto curto volta a valer", 0);
+
+  // controle remoto (mov com a flag quieto, 13/12): a troca seca de frente e ré em velocidade máxima não põe tensão de
+  // ré com o robô ainda andando para a frente (a corrente da inversão derrubava a tensão e reiniciava o ESP32): o comando
+  // freia até zero, espera CTRL_PAUSA_MS e só então inverte. O mov do terminal (sem a flag) segue como antes.
+  {
+    const uint8_t RC = TESTE_IGNORA_BORDA | TESTE_QUIETO;
+    auto frente = [&](int ms) { for (int i = 0; i < ms; i += 100) { estados_teste_mov(480, 0, 300, RC); passo(100); } };
+    // volta: ms até a primeira tensão de ré numa roda, e quantos ms as duas ficaram sem tensão antes disso
+    auto re = [&](int& zeros) {
+      int tRe = -1; zeros = 0;
+      for (int ms = 0; ms < 1200; ms += 2) {
+        if (ms % 100 == 0) estados_teste_mov(-480, 0, 300, RC);
+        passo(2);
+        if (tRe < 0 && (pwmE < 0 || pwmD < 0)) tRe = ms;
+        if (tRe < 0 && pwmE == 0 && pwmD == 0) zeros += 2;
+      }
+      return tRe;
+    };
+    estados_parar(); semBorda(); passo(1500);
+    frente(1200);
+    confere(pwmE > 150 && pwmD > 150, "controle remoto a 480 mm/s: as duas rodas para a frente", pwmE);
+    int zeros = 0;
+    const int tRe = re(zeros);
+    const int esperado = (int)(480.0f / CTRL_FREIO_MMS2 * 1000.0f) + CTRL_PAUSA_MS;
+    confere(tRe >= esperado - 20, "frente para re de uma vez: a tensao de re so vem depois de frear ate zero e da pausa", tRe);
+    confere(zeros >= CTRL_PAUSA_MS - 10, "as rodas ficam sem tensao na pausa antes de inverter", zeros);
+    confere(pwmE < -100 && pwmD < -100, "depois da pausa, as duas rodas para tras", pwmE);
+    // soltar a frente (o mov 0 0 60 do controle) e apertar a ré logo depois: a ré também espera o robô parar
+    estados_parar(); passo(1500);
+    frente(1200);
+    estados_teste_mov(0, 0, 60, RC); passo(80);
+    const int tRe2 = re(zeros);
+    confere(tRe2 >= 200, "soltar a frente e apertar a re logo depois: a re espera o robo parar", tRe2);
+    // giro no lugar de um lado para o outro (joystick de direção): a roda que girava para trás não recebe tensão para a
+    // frente antes da pausa
+    estados_parar(); passo(1500);
+    for (int i = 0; i < 10; i++) { estados_teste_mov(0, 220, 300, RC); passo(100); }
+    confere(pwmE < 0 && pwmD > 0, "giro para a esquerda: roda esquerda para tras e direita para a frente", pwmE);
+    int tTroca = -1;
+    for (int ms = 0; ms < 1200; ms += 2) {
+      if (ms % 100 == 0) estados_teste_mov(0, -220, 300, RC);
+      passo(2);
+      if (tTroca < 0 && (pwmE > 0 || pwmD < 0)) tTroca = ms;
+    }
+    confere(tTroca >= CTRL_PAUSA_MS, "giro de um lado para o outro: a roda so inverte depois de parar e da pausa", tTroca);
+    confere(pwmE > 0 && pwmD < 0, "depois, giro para a direita", pwmE);
+    estados_parar(); passo(1500);
+  }
   estados_teste_mov(300, 0, 2000); passo(100); bordaFrente(0); passo();
   confere(pwmE == 0 && pwmD == 0, "mov: borda vista para o teste na hora", pwmE);
 
@@ -882,6 +930,34 @@ int main() {
       printf("        oponente andando para a direita: fim a %.0f mm, estado %d\n", dFim, (int)estado_atual());
       confere(dFim <= ZIG4_ATACA_MM + 40 && estado_atual() == ATAQUE,
               "LEQUE com o oponente andando de lado: a linha segue e o zigue-zague chega nele (mm)", dFim);
+    }
+    // 3b. Oponente perto, como no dojô de verdade (13/12): depois de mirar, o zigue-zague sempre sai até ele, com as
+    // pernas do tamanho da distância (ZIG4_MIRA_PERNAS pernas, 2 para cada lado), e só depois o ataque
+    const float dists[] = {180.0f, 250.0f, 350.0f}, angs[] = {0.0f, 12.0f};
+    for (const float dist : dists) {
+      for (const float ang : angs) {
+        Mundo m{}; m.ve = true; comeca(m, ang, dist);
+        float dAnt = cinematica_dist(), vMin = 0;
+        int pernas = 0, ladoAnt = 0, pernasNoAtaque = -1;
+        for (int k = 0; k < 6000 && (estado_atual() == LEQUE || estado_atual() == MIRA); k++) {
+          ve(m); passo(); anda(m, dAnt);
+          if (cinematica_v_mms() < vMin) vMin = cinematica_v_mms();
+          if (estado_atual() == LEQUE && pwmE > 0 && pwmD > 0) {
+            float r = cinematica_giro() - m.h0 - ang;
+            int lado = r > 0 ? 1 : -1;
+            if (lado != ladoAnt) { pernas++; ladoAnt = lado; }
+          }
+        }
+        pernasNoAtaque = pernas;
+        float dx = m.ox - m.x, dy = m.oy - m.y, dFim = sqrtf(dx * dx + dy * dy) - 80;
+        printf("        oponente a %.0f mm e %+.0f graus: %d pernas no zigue-zague, fim a %.0f mm, estado %d\n", dist, ang, pernasNoAtaque, dFim, (int)estado_atual());
+        char t[160];
+        snprintf(t, sizeof(t), "LEQUE mirado no oponente a %.0f mm e %+.0f graus: zigue-zague de %d pernas ate ele (pernas)", dist, ang, (int)ZIG4_MIRA_PERNAS);
+        confere(pernasNoAtaque >= ZIG4_MIRA_PERNAS, t, pernasNoAtaque);
+        snprintf(t, sizeof(t), "LEQUE mirado no oponente a %.0f mm e %+.0f graus: depois, o ataque perto dele (mm)", dist, ang);
+        confere(estado_atual() == ATAQUE && dFim <= ZIG4_ATACA_MM, t, dFim);
+        confere(vMin > -30, "LEQUE mirado: nunca de re (mm/s)", vMin);
+      }
     }
     // 4. Leitura falsa atrás na largada (o chão, a faixa, a mão de quem apertou o botão): sem giro para trás, zigue-zague
     // para a frente como sem oponente

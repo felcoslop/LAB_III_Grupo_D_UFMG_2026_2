@@ -39,7 +39,8 @@ constexpr float DIST_PARADA_MM = CIN_VEL_CHEIA * (BORDA_CONFIRMA_MS + 3) / 1000.
 
 enum Perfil : uint8_t {
   PERFIL_NORMAL,   // manobras de luta: com limitador de aceleração e feed-forward
-  PERFIL_BORDA     // fuga da borda: sem limitador, tensão toda no sentido pedido
+  PERFIL_BORDA,    // fuga da borda: sem limitador, tensão toda no sentido pedido
+  PERFIL_CONTROLE  // controle remoto: como o normal, sem tensão contra o sentido em que a roda gira (config.h, CTRL_*)
 };
 
 void  cinematica_init();

@@ -733,7 +733,7 @@ function tela() {
   if (av) {
     poe("aviso", "data-v", av);
     poe("aviso", "text", av === "radio" ? "Rádio do robô desligado pela luta: ele volta quando o robô parar."
-                      : av === "sem" ? "Sem resposta do robô. Se ele andava, parou sozinho. Chegue mais perto ou confira o Wi-Fi."
+                      : av === "sem" ? "Sem resposta do robô: se ele andava, parou sozinho. Reconectando; a página volta sozinha quando o celular voltar para a rede do robô."
                       : "Sinal fraco: chegue mais perto do robô antes de perder o controle.");
   } else tira("aviso", "data-v");
   // controles: só com o robô em ESPERA
