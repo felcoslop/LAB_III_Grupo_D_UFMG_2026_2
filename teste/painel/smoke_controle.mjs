@@ -171,6 +171,28 @@ confere(await ate(async () => /Sem resposta do robô/.test(await p.textContent("
 robo.solta();
 confere(await ate(async () => (await p.getAttribute("#aviso", "data-v")) === null, 5000), "o robô volta a responder: o aviso some");
 
+// robô que reinicia no meio do controle (queda de tensão, 13/12): o fluxo cai e nada responde por 2 s; a página volta
+// sozinha, sem recarregar, mostra por que a rede caiu e os gatilhos voltam a andar
+{
+  const aberturas0 = robo.aberturasControle;
+  robo.mudo = true; robo.congelaU = true; robo.derrubaFluxos();
+  confere(await ate(async () => /Reconectando; a página volta sozinha/.test(await p.textContent("#aviso")), 4000),
+          "robô fora do ar: o aviso diz que a página reconecta sozinha", await p.textContent("#aviso"));
+  await espera(800);
+  robo.congelaU = false; robo.solta();
+  confere(await ate(async () => robo.aberturasControle > aberturas0 && robo.controles() > 0, 6000), "o fluxo do controle foi reaberto sozinho", robo.aberturasControle - aberturas0);
+  confere(await ate(async () => (await p.textContent("#estado")) === "Em espera" && (await p.getAttribute("#aviso", "data-v")) === null, 6000),
+          "robô de volta: a página volta sozinha para Em espera, sem recarregar e sem aviso", await p.textContent("#estado"));
+  robo.manda("! o robo reiniciou ha 1 s por QUEDA DE TENSAO (brownout): bateria da logica fraca ou pico de corrente dos motores");
+  confere(await ate(async () => /o robo reiniciou ha 1 s/.test(await p.textContent("#recado"))), "o motivo da queda aparece na tela", await p.textContent("#recado"));
+  await espera(5000);
+  confere(/o robo reiniciou/.test(await p.textContent("#recado")) && (await p.getAttribute("#recado", "data-v")) !== null, "o motivo fica na tela mais que um recado comum (15 s)");
+  robo.recebidos.length = 0;
+  const gfb = await p.locator("#gFrente").boundingBox();
+  await p.mouse.move(gfb.x + gfb.width / 2, gfb.y + gfb.height / 2); await p.mouse.down(); await espera(400); await p.mouse.up(); await espera(250);
+  confere(movs().some((c) => +c.split(" ")[1] > 0), "depois da volta, o gatilho de frente anda de novo", movs().join(" | "));
+}
+
 // radar ao vivo: a medida de cada ToF vira um eco na direção dele, 10 leituras por segundo
 robo.u.sens = [[90, -1], [20, 400], [0, 300], [-20, -1], [-90, 150], [160, -1], [-160, -3]];
 Object.assign(robo.u, { visto: 1, ang: 5, dist: 300 });

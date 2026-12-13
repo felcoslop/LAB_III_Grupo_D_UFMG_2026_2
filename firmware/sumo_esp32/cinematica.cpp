@@ -67,6 +67,15 @@ static void desatura(float& v, float& w) {
 
 // Feed-forward de uma roda: tensão para andar a v (mm/s) com aceleração a (mm/s²), em fração da
 // tensão disponível no motor (-1 a 1). Abaixo de 2 mm/s a roda fica parada (freada).
+// Controle remoto: a roda que gira (pelo comando ou pelo modelo do motor) acima de CTRL_SEM_RE_MMS não recebe tensão
+// contra esse sentido; ela freia pela queda da tensão, sem a corrente da inversão (config.h)
+static float semContraMao(float u, float alvo, float roda) {
+  const float g = CTRL_SEM_RE_MMS;
+  if (u < 0 && (alvo > g || roda > g)) return 0;
+  if (u > 0 && (alvo < -g || roda < -g)) return 0;
+  return u;
+}
+
 static float fracao(float v, float a) {
   if (fabsf(v) < 2.0f) return 0;
   float u = (CIN_KS * sinal(v) + CIN_KV * v + CIN_KA * a) / CIN_V_DISP;
@@ -113,6 +122,7 @@ void cinematica_comanda(float v_mms, float w_dps, Perfil perfil) {
   } else {
     uE = fracao(alvoE, (alvoE - eAnt) / dt);
     uD = fracao(alvoD, (alvoD - dAnt) / dt);
+    if (perfil == PERFIL_CONTROLE) { uE = semContraMao(uE, alvoE, rodaE); uD = semContraMao(uD, alvoD, rodaD); }
     if (quente) {                             // proteção térmica: só nas manobras normais
       uE = constrain(uE, -MOTOR_PWM_QUENTE, MOTOR_PWM_QUENTE);
       uD = constrain(uD, -MOTOR_PWM_QUENTE, MOTOR_PWM_QUENTE);

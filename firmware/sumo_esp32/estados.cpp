@@ -194,6 +194,11 @@ static uint32_t    tZ3Frente = 0;                 // começo do oponente visto n
 #if ZIG_MODO == 4
 // modo 4: giro parado até o oponente antes das pernas, linha seguindo o oponente e as marcas de tempo dele
 static bool        z4Alinha = false, z4Segue = false, z4Final = false;   // z4Final: giro parado até o oponente, perto dele
+#if ZIG_MODO == 4
+static bool        z4Mirou = false;          // o zigue-zague saiu mirado no oponente (pernas pela distância, config.h)
+static float       z4PernaMm = ZIG4_PERNA_MM;   // perna inteira na diagonal, em mm de verdade
+static void        z4PernaPelaDistancia();   // (mais abaixo)
+#endif
 static uint32_t    tZ4Visto = 0, tZ4Chegou = 0;   // última vez com o oponente na frente da linha; começo dele perto
 #endif
 static float       zigEscala = ZIG4_ESCALA;       // modo 4: distância real / distância do modelo nas pernas (comando zig)
@@ -236,6 +241,30 @@ static bool     movIgnoraBorda = false; // controle remoto: a linha branca não 
 static bool     movQuieto = false;      // sem as linhas "# mov" e "# pwm" no terminal
 static float    movGiroEst = 0;         // giro estimado no fim do último "mov" (comando "giro real")
 static uint32_t tMovUlt = 0;            // última volta com as rodas comandadas na ESPERA (o botão não larga logo depois)
+// Controle remoto (mov com a flag quieto): avanço e giro suavizados, com parada em zero e pausa na troca de sentido
+// (config.h, CTRL_*). O estado segue descendo até zero entre os pacotes, para uma ré logo depois de soltar a frente
+// também esperar o robô parar.
+static float    rcV = 0, rcW = 0;       // avanço (mm/s) e giro (graus/s) que vão para a cinemática
+static uint32_t rcPausaV = 0, rcPausaW = 0;   // fim da pausa em zero de cada um (0: sem pausa)
+static uint32_t rcT = 0;
+// um passo de x até o alvo: sobe a 'acel' e desce a 'freio' por segundo; trocar de sentido passa por zero e espera
+static float rcPasso(float x, float alvo, float acel, float freio, float dt, uint32_t& pausa, uint32_t t) {
+  if (pausa) { if ((int32_t)(t - pausa) < 0) return 0; pausa = 0; }
+  const bool troca = (x > 0 && alvo < 0) || (x < 0 && alvo > 0);
+  const float meta = troca ? 0.0f : alvo;
+  const float passo = (fabsf(meta) < fabsf(x) ? freio : acel) * dt;
+  const float novo = meta > x ? fminf(meta, x + passo) : fmaxf(meta, x - passo);
+  if (troca && novo == 0.0f) { pausa = t + CTRL_PAUSA_MS; if (!pausa) pausa = 1; }
+  return novo;
+}
+static void rcAtualiza(float alvoV, float alvoW, uint32_t t, float freio = CTRL_FREIO_MMS2) {
+  const float dt = rcT ? fminf((t - rcT) / 1000.0f, 0.05f) : 0.0f;
+  rcT = t;
+  // o giro sobe e desce com a mesma aceleração na roda: graus/s² = (mm/s²) / (meia bitola) em radianos
+  const float k = (float)RAD_TO_DEG / (BITOLA_MM / 2.0f);
+  rcV = rcPasso(rcV, alvoV, CTRL_ACEL_MMS2, freio, dt, rcPausaV, t);
+  rcW = rcPasso(rcW, alvoW, CTRL_ACEL_MMS2 * k, freio * k, dt, rcPausaW, t);
+}
 // manobra de borda do controle remoto (comando "manobra borda"): ré e giro de ANG_GIRO_BORDA, como depois da linha na luta
 static uint8_t  manFase = 0;            // 0 nenhuma, 1 ré, 2 giro
 static int8_t   manLado = 1;            // +1 gira para a esquerda, -1 para a direita
@@ -1222,6 +1251,8 @@ static void zigInicia() {
   bool usaOp = P.op.visto && fabsf(P.op.angulo) <= ZIG4_ALINHA_MAX_DEG;
   z4Segue = usaOp; z4Alinha = usaOp && fabsf(P.op.angulo) > ZIG4_ALINHA_TOL_DEG;
   tZ4Visto = usaOp ? marca_ms(P.t_ms) : 0; tZ4Chegou = 0; z4Final = false;
+  z4PernaMm = ZIG4_PERNA_MM; z4Mirou = false;
+  if (usaOp) z4PernaPelaDistancia();
 #else
   // a linha de largada: o robô larga de frente para o adversário, então o rumo atual; com o oponente visto quase na
   // frente, a linha até ele (uma medida só, na largada: o rumo das pernas não acompanha o ângulo medido depois)
@@ -1351,7 +1382,7 @@ static bool z3Freio(float dt) {
 // cada lado, dividida pela escala do zigue-zague (o robô anda zigEscala vezes o que o modelo calcula).
 static float z3Lateral() {
 #if ZIG_MODO == 4
-  return ZIG4_PERNA_MM / 2.0f * sinf(ZIG4_DIAG_DEG * (float)DEG_TO_RAD) / zigEscala;
+  return z4PernaMm / 2.0f * sinf(ZIG4_DIAG_DEG * (float)DEG_TO_RAD) / zigEscala;
 #else
   return z3Pernas == 0 ? ZIG_LATERAL1_MM : ZIG_LATERAL_MM;
 #endif
@@ -1370,12 +1401,23 @@ static float anguloEntre(float a) {              // ângulo em graus levado para
   while (a < -180) a += 360;
   return a;
 }
+// Zigue-zague mirado no oponente: a perna sai do tamanho que a distância medida pede para caberem ZIG4_MIRA_PERNAS pernas
+// (a primeira é meia perna) até uns ZIG_PERTO_MM dele, cada uma avançando perna x cos(ZIG4_DIAG_DEG)
+static void z4PernaPelaDistancia() {
+  const float d = distOponente();
+  if (!P.op.visto || d <= 0) return;
+  const float avanco = (ZIG4_MIRA_PERNAS - 0.5f) * cosf(ZIG4_DIAG_DEG * (float)DEG_TO_RAD);
+  z4PernaMm = constrain((d - ZIG_PERTO_MM) / avanco, (float)ZIG4_PERNA_MIN_MM, (float)ZIG4_PERNA_MM);
+  z4Mirou = true;
+  Log.printf("# zigue-zague: mirado no oponente a %.0f mm, %d pernas de %.0f mm ate ele\n", d, (int)ZIG4_MIRA_PERNAS, z4PernaMm);
+}
 // Fim do giro parado até o oponente: a linha do zigue-zague é a frente agora, corrigida pela medida nova do oponente
 // quando ele está quase reto na frente, e começa a primeira perna, a meia perna na diagonal do lado ZIG_LADO.
 static void z4FimAlinha() {
   z4Alinha = false;
   bool ve = P.op.visto && fabsf(P.op.angulo) <= 20;
   z3Ref = cinematica_giro() + (ve ? P.op.angulo : 0);
+  if (ve) z4PernaPelaDistancia();               // a distância medida já de frente para ele
   z3X = z3Y = z3YMax = 0; z3DistAnt = cinematica_dist();
   z3Rumo = z3Ref + z3Perna * Z3_DIAG_DEG;
   zigSentido = z3Rumo >= cinematica_giro() ? 1 : -1;
@@ -1488,7 +1530,8 @@ static void leque(float dt) {
   bool firme = naFrente && P.t_ms - tZ3Frente >= (uint32_t)ZIG4_FIRME_MS;
   bool encostado = P.op.contato || colados(true);
   bool perto = P.op.visto && P.op.dist_mm >= 0 && P.op.dist_mm <= ZIG_PERTO_MM && fabsf(P.op.angulo) <= 30;
-  if (!(firme && distOponente() <= ZIG4_ATACA_MM)) tZ4Chegou = 0;
+  // mirado no oponente: o fim por ZIG4_ATACA_MM só depois das ZIG4_MIRA_PERNAS pernas (o zigue-zague até ele sai inteiro)
+  if (!(firme && distOponente() <= ZIG4_ATACA_MM) || (z4Mirou && z3Pernas < ZIG4_MIRA_PERNAS)) tZ4Chegou = 0;
   else if (!tZ4Chegou) tZ4Chegou = marca_ms(P.t_ms);
   bool chegou = tZ4Chegou && P.t_ms - tZ4Chegou >= 40;   // duas ou três medidas seguidas perto
   bool sumiu = z4Segue && (!tZ4Visto || P.t_ms - tZ4Visto > ZIG4_PERDE_MS);
@@ -1805,8 +1848,14 @@ void estados_passo() {
                      (unsigned)(P.t_ms - movIni), cinematica_dist(), movGiroEst);
         }
       }
+      // controle remoto: o avanço e o giro descem até zero também entre os pacotes (a roda segue girando um pouco)
+      if (!(movAtivo && !movBruto && movQuieto)) rcAtualiza(0, 0, P.t_ms, CTRL_SOLTO_MMS2);
       if (manFase)              manobraPasso();           // manobra de borda do controle remoto
       else if (movAtivo && movBruto) motores(movE, movD);
+      else if (movAtivo && movQuieto) {                   // controle remoto: suave, sem inverter com a roda girando
+        rcAtualiza(movV, movW, P.t_ms);
+        cinematica_comanda(rcV, rcW, PERFIL_CONTROLE);
+      }
       else if (movAtivo)        cinematica_comanda(movV, movW);
       else if (alinhaAtivo)     alinhaPasso();            // demo: só gira até alinhar (a linha não é consultada)
       else                      cinematica_para();

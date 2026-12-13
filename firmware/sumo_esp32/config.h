@@ -517,6 +517,20 @@ inline int16_t borda_y(uint8_t i) {
 #define GIRO_ESCALA       1.0f
 #define ACEL_MAX_MMS2     6000.0f  // limite das manobras normais, abaixo da tração (atrito ~1)
 #define FREIO_MIN_MMS2    4400.0f  // pior frenagem: roda patinando, atrito 0,7 e 80% do peso nas rodas
+// Controle remoto (mov com a flag quieto, do controle do celular e das teclas do painel), desde 13/12: a troca seca de
+// frente e ré em 480 mm/s, com o limite de ACEL_MAX_MMS2 e o termo de aceleração do feed-forward, punha tensão de ré com
+// a roda ainda girando para a frente. A corrente é a da bateria somada à do motor girando, perto do dobro da de partida,
+// e a queda de tensão reiniciava o ESP32 (o rádio caía e o celular perdia a rede). No controle remoto:
+//  - o avanço e o giro sobem até CTRL_ACEL_MMS2 e descem até CTRL_FREIO_MMS2 (na roda);
+//  - na troca de sentido, o comando vai primeiro a zero, espera CTRL_PAUSA_MS e só depois inverte;
+//  - nenhuma roda recebe tensão contra o sentido em que ela gira (pelo comando ou pelo modelo do motor) acima de
+//    CTRL_SEM_RE_MMS: a roda freia pela queda da tensão, sem inversão.
+// A luta autônoma, as manobras e o mov do terminal (calibração do giro) não mudam.
+#define CTRL_ACEL_MMS2    2000.0f
+#define CTRL_FREIO_MMS2   2500.0f  // 480 mm/s até parar em 0,19 s, uns 5 cm
+#define CTRL_SOLTO_MMS2   1200.0f  // entre os pacotes, sem tensão, o robô desliza: a conta supõe que ele para devagar
+#define CTRL_PAUSA_MS     120
+#define CTRL_SEM_RE_MMS   30.0f
 #define BORDA_FAIXA_MM    25.0f    // largura da faixa branca da borda (regra RoboCore)
 // Robô com o centro do corpo no centro do dojô (calibração "tofcal"): distância, ao longo do eixo do sensor s, da lente
 // até o círculo de raio r em volta do centro do corpo. -1 se a lente já estiver fora do círculo.
@@ -1371,6 +1385,14 @@ inline Ajustes& ajustes() {
 #define ZIG4_ALINHA_TOL_DEG   5     // modo 4: oponente visto na largada mais aberto que isso: giro parado até ele antes
 #define ZIG4_ALINHA_MAX_DEG   90    // modo 4: só o oponente na metade da frente conta na largada (leitura de trás não gira)
 #define ZIG4_ATACA_MM         150   // modo 4: oponente firme na frente da linha a menos disso: fim do zigue-zague, mira e ataque
+// Modo 4 com o oponente achado e mirado na largada (desde 13/12, pedido do Felipe): depois de mirar, o robô sempre vai em
+// zigue-zague até ele, rápido. As pernas saem do tamanho que a distância medida pede para caberem ZIG4_MIRA_PERNAS pernas
+// (2 para cada lado) até uns ZIG_PERTO_MM dele, entre ZIG4_PERNA_MIN_MM e ZIG4_PERNA_MM; e o fim por ZIG4_ATACA_MM só vale
+// depois delas. No dojô, o adversário fica a uns 15 a 25 cm na largada: com as pernas fixas de 32 cm e o ataque a 15 cm,
+// o robô mirava, saía na primeira perna e já voltava de frente para atacar, sem zigue-zague. O contato e a medida a até
+// ZIG_PERTO_MM na frente continuam levando ao ataque na hora.
+#define ZIG4_MIRA_PERNAS      4
+#define ZIG4_PERNA_MIN_MM     60    // perna mais curta (sai 2,6 cm para cada lado da linha a 60 graus)
 #define ZIG4_FIRME_MS         60    // modo 4: oponente visto sem interrupção por isso antes de a linha ir até ele ou do ataque
 #define ZIG4_SEGUE_MAX_DEG    45    // modo 4: no fim de cada perna, a linha gira no máximo isso para apontar para o oponente
 #define ZIG4_PERDE_MS         1500  // modo 4: oponente seguido e sumido por mais que isso, com as ZIG4_PERNAS feitas: busca
