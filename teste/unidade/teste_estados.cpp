@@ -706,6 +706,47 @@ int main() {
   confere(estado_atual() == FLANCO, "Flank ate a linha: oponente aberto no caminho nao interrompe", estado_atual());
   sumido(MANOBRA_PERDE_MS + 100); passo(300);
   confere(estado_atual() == FLANCO && pwmE > 200 && pwmD > 200, "Flank ate a linha: oponente sumido, reta com tudo", pwmE < pwmD ? pwmE : pwmD);
+#if FLANCO_LARGADA_PELO_OPONENTE
+  {
+    // lado da abertura pelo adversário visto na contagem (13/12): visto à esquerda, a curva vai para a direita, mais
+    // aberta (FLANCO_LARGADA_ABRE_DEG mais o ângulo dele); à direita, para a esquerda; visto só na contagem (a medida da
+    // largada falhou) também vale; quase na frente, o lado de sempre (FLANCO_LARGADA_LADO)
+    auto curva = [&](float ang, bool soContagem) {   // giro (graus) da curva de saída, positivo para a esquerda
+      dip = 0x02; estados_parar(); semBorda(); oponente(false, 0); P.arena = Arena{}; passo(40);
+      oponente(true, ang, 350);
+      P.saude.pronto = true; P.start = true; passo(); passo(T_CONTAGEM_MS - 100);
+      if (soContagem) oponente(false, 0);
+      passo(110);
+      const float g0 = cinematica_giro();
+      for (int k = 0; k < 400 && !(pwmE > 200 && pwmD > 200); k++) {
+        if (soContagem) oponente(false, 0); else oponente(true, ang - (cinematica_giro() - g0), 350);
+        passo();
+      }
+      return cinematica_giro() - g0;
+    };
+    const float c1 = curva(20, false), c2 = curva(-15, false), c3 = curva(25, true), c4 = curva(2, false);
+    printf("        abertura do Flank: oponente a +20 -> %+.0f graus, -15 -> %+.0f, +25 so na contagem -> %+.0f, +2 -> %+.0f\n", c1, c2, c3, c4);
+    confere(c1 < 0 && fabsf(c1 + fminf(FLANCO_LARGADA_ABRE_DEG + 20, FLANCO_LARGADA_ABRE_MAX_DEG)) <= 12,
+            "Flank: oponente a 20 graus na esquerda: abre para a direita, 70 + 20 graus", c1);
+    confere(c2 > 0 && fabsf(c2 - fminf(FLANCO_LARGADA_ABRE_DEG + 15, FLANCO_LARGADA_ABRE_MAX_DEG)) <= 12,
+            "Flank: oponente a 15 graus na direita: abre para a esquerda, 70 + 15 graus", c2);
+    confere(c3 < 0 && fabsf(c3 + fminf(FLANCO_LARGADA_ABRE_DEG + 25, FLANCO_LARGADA_ABRE_MAX_DEG)) <= 12,
+            "Flank: oponente visto so na contagem, a esquerda: abre para a direita", c3);
+    confere(c4 * FLANCO_LARGADA_LADO > 0 && fabsf(fabsf(c4) - FLANCO_LARGADA_ABRE_DEG) <= 12,
+            "Flank: oponente quase na frente: o lado de sempre, 70 graus", c4);
+  }
+#endif
+#if CONTAGEM_LONGO
+  {
+    // contagem em longo alcance (13/12): os ToF no perfil longo até CONTAGEM_LONGO_FIM_MS antes do fim, e o perfil da
+    // luta (claro com a DIP 2) na largada
+    dip = 0x02; estados_parar(); semBorda(); oponente(false, 0); P.arena = Arena{}; passo(40);
+    P.saude.pronto = true; P.start = true; passo(); passo(1000);
+    const bool longo = perfilEscuro;
+    passo(T_CONTAGEM_MS - 1000 + 10);
+    confere(longo && !perfilEscuro, "contagem: ToF em longo alcance no comeco, perfil da luta na largada", longo);
+  }
+#endif
   P.op.angulo = -120; bordaFrente(0); passo(4);
   confere(estado_atual() == FLANCO && pwmE < 0 && pwmD < 0, "Flank na linha: freio com re enquanto a frente ve o branco, sem virar RECUO", pwmE);
   semBorda();
@@ -1443,15 +1484,25 @@ int main() {
       confere(estado_atual() == RASTREIO && millis() - t0 <= RASTREIO_CORTA_MS + 30, "rastreio: oponente mudou de rumo no ataque: o ataque acaba em ~RASTREIO_CORTA_MS", millis() - t0); }
     mundo(250, 0);
     confere(fabsf(cinematica_v_mms()) < 120, "rastreio: depois do ataque desfeito o robo para e mira", cinematica_v_mms());
-    // o oponente some longe no meio de um ataque já firme (RASTREIO_ATAQUE_MIN_MS): corte com contrapulso
+    // o oponente some por um instante no meio de um ataque já firme (o adversário preto falha na medida): desde 13/12 o
+    // ataque segue reto, sem corte e sem a ré do contrapulso; a perda de vista é a do ataque normal (ATAQUE_SEGURA_MS)
     { uint16_t c0 = estados_rastreio_cortes();
       lutaRast(); rumoOp = cinematica_giro() + 2; distOp = 400;
       { uint32_t t0 = millis(); while (estado_atual() != ATAQUE && millis() - t0 < 1500) mundo(2, 0); }
       mundo(RASTREIO_ATAQUE_MIN_MS + 20, 0);
       confere(estado_atual() == ATAQUE, "rastreio: ataque firme depois de RASTREIO_ATAQUE_MIN_MS", estado_atual());
-      oponente(false, 0); passo(4);
-      confere(estado_atual() == RASTREIO && (pwmE < 0 || pwmD < 0), "rastreio: oponente sumiu longe no ataque firme: corte com contrapulso", pwmE + pwmD);
-      confere(estados_rastreio_cortes() == c0 + 1 || estados_rastreio_cortes() == 1, "rastreio: um corte contado na luta", estados_rastreio_cortes()); }
+      int16_t pMin = 255;
+      for (int k = 0; k < 60; k++) { oponente(false, 0); passo(); if (pwmE < pMin) pMin = pwmE; if (pwmD < pMin) pMin = pwmD; }
+      confere(estado_atual() == ATAQUE && pMin > 0, "rastreio: oponente sumiu 120 ms no ataque firme: o ataque segue, sem re", pMin);
+      mundo(100, 0);
+      confere(estado_atual() == ATAQUE && estados_rastreio_cortes() == c0, "rastreio: a falha de medida nao conta corte", estados_rastreio_cortes());
+      // de lado de verdade (45 graus, fora dos três ToF da frente): o ataque é desfeito e o robô para, sem contrapulso
+      // (o giro parado até ele põe uma roda para trás; as duas para trás seria a ré do contrapulso)
+      rumoOp += 45; int reMs = 0;
+      { uint32_t t0 = millis(); while (estado_atual() == ATAQUE && millis() - t0 < 800) { mundo(2, 0); if (pwmE < -40 && pwmD < -40) reMs += 2; } }
+      for (int k = 0; k < 100; k++) { mundo(2, 0); if (pwmE < -40 && pwmD < -40) reMs += 2; }
+      confere(estado_atual() == RASTREIO, "rastreio: oponente de lado a 45 graus no ataque: o robo para e mira de novo", estado_atual());
+      confere(reMs == 0, "rastreio: o ataque desfeito para sem o contrapulso de re (ms com as duas rodas para tras)", reMs); }
 
     // vaivém (competição de 01/12): no RASTREIO, esperando o oponente, as rodas iam e voltavam muito rápido, parecendo
     // travadas. O ângulo medido de um oponente quase na frente pula entre os sensores (-20, 0 e +20 graus), e o giro parado
@@ -1475,10 +1526,11 @@ int main() {
     lutaRast(); rumoOp = cinematica_giro() + 1; distOp = 450;
     mundo(4, 0); P.op.aproximacao = 400; passo(10);
     confere(estado_atual() == ATAQUE, "rastreio: oponente vindo de frente a 400 mm/s: ATAQUE em 14 ms", estado_atual());
-    // longe e sumido de vista no ataque: corta (depois de RASTREIO_ATAQUE_MIN_MS de ataque), e sem pista vai para a BUSCA
+    // longe e sumido de vista no ataque: segue reto por ATAQUE_SEGURA_MS, como na DIP 4 desligada, e sem pista vai para
+    // a BUSCA (desde 13/12; antes cortava na hora, com o contrapulso de ré)
     passo(RASTREIO_ATAQUE_MIN_MS);
     oponente(false, 0); passo(4);
-    confere(estado_atual() == RASTREIO, "rastreio: oponente sumiu longe no meio do ataque: corta", estado_atual());
+    confere(estado_atual() == ATAQUE, "rastreio: oponente sumiu longe no meio do ataque: segue reto um instante", estado_atual());
     passo(300);
     confere(estado_atual() == BUSCA, "rastreio: sem pista do oponente, BUSCA", estado_atual());
 
