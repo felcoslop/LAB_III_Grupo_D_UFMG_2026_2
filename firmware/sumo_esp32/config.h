@@ -1072,14 +1072,21 @@ inline Ajustes& ajustes() {
 #define RASTREIO_PERTO_MM       250    // oponente a até isso do sensor: mira andando, ataque sem esperar a trava e sem corte
 #endif
 #ifndef RASTREIO_CORTA_DEG
-#define RASTREIO_CORTA_DEG      20     // no ataque, oponente fora disso da frente ... (era 12 até 02/12)
+#define RASTREIO_CORTA_DEG      35     // no ataque, oponente (ângulo filtrado) fora disso da frente ... (12 até 02/12, 20 até 13/12)
 #endif
 #ifndef RASTREIO_CORTA_MS
-#define RASTREIO_CORTA_MS       150    // ... por esse tempo corta o ataque (era 50 até 02/12)
+#define RASTREIO_CORTA_MS       250    // ... por esse tempo corta o ataque (50 até 02/12, 150 até 13/12)
 #endif
 #ifndef RASTREIO_FREIO_MAX_MS
-#define RASTREIO_FREIO_MAX_MS   80     // contrapulso máximo ao cortar o ataque (era 150 até 02/12)
+#define RASTREIO_FREIO_MAX_MS   0      // contrapulso ao cortar o ataque: 0 desde 13/12, o corte só para (150 até 02/12, 80 até 13/12)
 #endif
+// Ataque firme no rastreio (13/12, pedido do Felipe: com a DIP 4 o robô "fazia loucuras, dando ré"). Contra um adversário
+// preto, a medida falha por instantes e o ângulo pula entre o FE, o FC e o FD (+20, 0 e -20 graus); cada falha ("oponente
+// sumiu") ou cada pulo além de 20 graus por 150 ms cortava o ataque com um contrapulso de ré em tensão cheia, e o robô
+// mirava e atacava de novo: no teste com o adversário parado a 45 cm, 4 ou 5 cortes em 5 s, cada um com o tranco de ré.
+// Agora, depois de mirar e sair, o ataque segue como na DIP 4 desligada: a falha de medida não corta (a perda de vista é a
+// do ataque normal, ATAQUE_SEGURA_MS), o corte só vem com o ângulo filtrado (RASTREIO_FILTRO_MS) além de
+// RASTREIO_CORTA_DEG (fora dos três ToF da frente) por RASTREIO_CORTA_MS, e o corte só para, sem contrapulso.
 // Contra o vaivém (competição de 01/12: no rastreio as rodas iam para a frente e para trás muito rápido, parecendo travadas).
 // O ângulo medido do oponente pula entre os sensores (0 e 20 graus), e cada pulo cortava o ataque com um contrapulso de ré
 // em tensão cheia, que logo voltava a atacar. Agora o ataque dura pelo menos RASTREIO_ATAQUE_MIN_MS antes de poder ser
@@ -1225,6 +1232,14 @@ inline Ajustes& ajustes() {
 // do TD puxava o rastreador para trás. Na contagem e nos primeiros TRAS_IGNORA_LARGADA_MS da luta no Rush e no Fan out
 // (TRAS_IGNORA_FLANK_MS no Flank) a medida deles vira "sem informação"; os sensores seguem ligados e medindo.
 #define TRAS_IGNORA_LARGADA_MS 3000
+// Contagem em longo alcance (13/12, pedido do Felipe): com o robô parado, a contagem usa nos ToF o perfil de longo
+// alcance (o mesmo do perfil escuro: ESCURO_SINAL_MCPS, ESCURO_VCSEL_*, ESCURO_TIMING_US), que vê um robô preto até uns
+// 70 cm (ESCURO_ALCANCE_MM) em vez de 55 (ALCANCE_PRETO_MM); CONTAGEM_LONGO_FIM_MS antes do fim volta o perfil da luta,
+// com tempo de sobra para o rastreador achar de novo o adversário parado (a troca zera o rastreador). Onde o adversário
+// foi visto na contagem fica guardado: o lado da procura em pulsos e o lado do Flank usam essa medida se a da largada
+// falhar. 0 deixa a contagem com o perfil da luta.
+#define CONTAGEM_LONGO          1
+#define CONTAGEM_LONGO_FIM_MS   1200
 #define TRAS_IGNORA_FLANK_MS   1500
 #define RUSH_CONFIRMA_MS      250
 #define RUSH_ARRANCADA_MAX_MS 2000   // segurança: a arrancada acaba nesse tempo (o dojô de 77 cm cruza em uns 1,6 s)
@@ -1249,6 +1264,13 @@ inline Ajustes& ajustes() {
 #endif
 #define FLANCO_LARGADA_LADO      1      // 1 esquerda (pedido do Felipe), -1 direita, 0 o lado com mais espaço
 #define FLANCO_LARGADA_ABRE_DEG  70     // 70 (eram 50 até 10/11): no dojô, com 50 a reta ia quase até o outro lado
+// Lado da abertura pelo adversário visto na contagem (13/12, pedido do Felipe): visto à esquerda, o Flank abre para a
+// direita, e vice-versa, para sair do caminho dele; a curva soma ao FLANCO_LARGADA_ABRE_DEG o ângulo em que ele estava, até
+// FLANCO_LARGADA_ABRE_MAX_DEG (com ele a 20 graus de um lado, 90 graus para o outro). Visto a menos de FLANCO_LADO_MIN_DEG
+// da frente, ou não visto, vale o FLANCO_LARGADA_LADO. 0 volta ao lado fixo de sempre.
+#define FLANCO_LARGADA_PELO_OPONENTE 1
+#define FLANCO_LADO_MIN_DEG      4
+#define FLANCO_LARGADA_ABRE_MAX_DEG 90
 #define FLANCO_LARGADA_ABRE_MS   600    // segurança da curva (70 graus levam uns 0,35 s com a roda de dentro parada)
 #define FLANCO_LARGADA_RETA_MS   1200   // segurança: a reta acaba nesse tempo mesmo sem ver a linha
 #define FLANCO_LINHA_RE_MM       0      // ré a mais depois de a frente sair da faixa (até 05/11, 50: atrapalhava o giro)

@@ -39,6 +39,7 @@ Para voltar a uma versão anterior, basta gravar o firmware do branch dela (`est
 - **Radar e alcance do controle remoto** (desde 02/12, v2.8.1). A página `/controle` ganhou um radar ao vivo, com a medida de cada ToF 10 vezes por segundo, um vigia que reabre a conexão parada e o botão de alcance maior do Wi-Fi, que volta ao normal sozinho quando o controle sai ([Controle remoto pelo celular](#controle-remoto-pelo-celular)).
 - **Empurrão de ré, botão no boot e falta de energia** (desde 02/12, v2.8.1). Depois de encostar de ré no oponente, o robô segue empurrando de ré com tudo até a borda, como no ataque de frente, em vez de dar uma batidinha e sair girando. O botão de início apertado logo depois de ligar ou reiniciar o ESP32, ainda no boot, vale como start, e a contagem conta a partir do aperto. Se o ESP32 desligar com a luta em andamento, o boot seguinte avisa no terminal e no painel ([O robô nunca para sozinho](#o-robô-nunca-para-sozinho)).
 - **Controle remoto para celular** (desde 02/12). Em `http://192.168.4.1/controle`, com joystick de direção, gatilhos de frente e ré (desde 11/12), manobra de borda, modo de batalha, largada segurada e aviso de sinal fraco, deitado e em tela cheia ([Controle remoto pelo celular](#controle-remoto-pelo-celular)).
+- **Largada mais forte e rastreio sem ré** (desde 13/12, pedido da equipe). Na contagem os ToF ficam no longo alcance e voltam ao perfil da luta 1,2 s antes do fim, e o robô guarda onde viu o adversário. O Flank abre para o lado contrário de onde ele estava, mais aberto quanto mais de lado ele estava. Com a DIP 4, a falha de medida do adversário preto não corta mais o ataque, e o corte não dá o tranco de ré ([Posição de largada](#posição-de-largada) e [Rastreio na DIP 4](#rastreio-na-dip-4)).
 - **O robô nunca para sozinho** (desde 17/11). Só o botão de início, o `stop` e o `go` o levam à ESPERA ([O robô nunca para sozinho](#o-robô-nunca-para-sozinho)).
 
 A `main` tem o projeto final completo, igual ao `dev`: firmware, painel, CAD, documentação, as entregas da disciplina com os relatórios em LaTeX ([`doc/entregas/`](doc/entregas/README.md)), os testes ([`teste/README.md`](teste/README.md)) e os scripts que geram arquivos (`ferramentas/`). O contexto do relatório final, com as diretrizes do professor e a fonte de cada seção, fica em [`doc/entregas/07_relatorio_final/`](doc/entregas/07_relatorio_final/README.md).
@@ -266,9 +267,33 @@ A DIP 1 fica no GPIO 12, que o ESP32 lê no boot: com ela para cima na hora de l
 
 Um robô preto e fosco devolve pouca luz ao VL53L0X e, no perfil claro, some antes do fim do dojô. O perfil escuro troca velocidade e limpeza da medida por sensibilidade, e o rastreador absorve as leituras falsas a mais com o modelo de ruído do perfil.
 
+#### Posição de largada
+
+Pela regra da CoRA 2026 [PETEE UFMG, 2026], o dojô tem 77 cm de diâmetro, as linhas Shikiri ficam a 4 cm do centro pela borda de dentro, e cada robô vai inteiro na sua metade, atrás da borda de dentro da sua linha, em qualquer lugar e com qualquer orientação; uma tábua entre os dois impede que um veja onde o outro foi posto. A posição tem que servir para qualquer posição do adversário.
+
+Na conta (`ferramentas/posicao_largada.py`), o adversário foi sorteado em 6000 posições e orientações válidas na metade dele, e cada ToF soltou 9 raios no cone de 25°, com mais peso no centro do feixe; o adversário conta como visto quando cobre 35% do feixe dentro do alcance. Os três ToF da frente juntos cobrem ±32° sem buraco (o cone do FE, a 20°, encosta no do FC), e do centro da metade do Grupo D a metade do adversário cabe nesse leque:
+
+| Posição do robô (eixo das rodas, medido do centro do dojô) | Adversário visto pelos 3 da frente |
+|---|---|
+| Encostado na linha, no meio, de frente (eixo a 16 cm) | 99% |
+| No meio, de frente, com o eixo a 20, 25 ou 30 cm | 100% |
+| Eixo a 25 cm e 10 cm de lado, mirando o centro | 97% |
+| Canto: eixo a 23 cm e 20 cm de lado, mirando o centro | 91% |
+| Canto: eixo a 23 cm e 20 cm de lado, de frente reto | 73% |
+
+A face do adversário nunca fica a mais de uns 40 cm, dentro dos 55 cm em que o perfil claro vê um robô preto; o longo alcance na contagem dá folga para o adversário preto, de quina ou de face inclinada, que devolve pouca luz. A posição recomendada é **no meio, de frente para a metade do adversário, com o eixo das rodas a uns 25 cm do centro**: a ponta da rampa fica a uns 13 cm do centro (9 cm atrás da borda de dentro da linha) e a traseira a uns 28 cm, com 8 cm de preto até a faixa branca. No Flank e no Fan out, o eixo pode ir até uns 28 cm, para sobrar espaço para a curva e as pernas; mais atrás que isso, a traseira chega perto da faixa (com o eixo a 34 cm ela fica em cima dela e os sensores de linha de trás leem o branco na largada). No Rush com a DIP 4 desligada (o pulso reto), encostado na linha chega mais rápido. O canto só vale mirando o centro do dojô, e mesmo assim perde 9% das posições.
+
+Os pontos cegos ficam entre o FE e o LE e entre o FD e o LD (de uns 32° a uns 78° de cada lado). Sem ver o adversário na largada, o Rush com a DIP 4 e o Fan out giram parados em pulsos até 70° para cada lado (a procura em pulsos), começando pelo lado em que ele foi visto na contagem, e passam por esses pontos; o Flank não procura, sai em curva. Os ToF de trás não contam na contagem nem nos primeiros 3 s (1,5 s no Flank).
+
+**Contagem em longo alcance** (desde 13/12, `CONTAGEM_LONGO`). Com o robô parado, a contagem usa nos ToF o perfil de longo alcance (o do perfil escuro), que vê um robô preto até uns 70 cm; 1,2 s antes do fim (`CONTAGEM_LONGO_FIM_MS`) volta o perfil da luta, com tempo para o rastreador achar de novo o adversário parado, porque a troca zera o rastreador. Onde o adversário foi visto na contagem fica guardado: a procura começa por esse lado, e o Flank usa essa medida se a da largada falhar.
+
+**Lado do Flank pelo adversário** (desde 13/12, `FLANCO_LARGADA_PELO_OPONENTE`). Com o adversário visto à esquerda (na largada ou na contagem), a curva de saída vai para a direita, e vice-versa, para sair do caminho dele; a curva soma aos 70° de sempre o ângulo em que ele estava, até 90°. No teste: adversário a +20°, curva de 90° para a direita; a -15°, 85° para a esquerda; quase na frente (menos de 4°) ou não visto, a esquerda de sempre, com 70°.
+
 #### Rastreio na DIP 4
 
 Pedido da equipe em 17/11, a partir do robô de outro grupo. No ataque de sempre, o robô vê o oponente e sai com tudo na direção dele; se o oponente sai da frente no meio do caminho, o robô ainda segue reto por uma janela (`ATAQUE_SEGURA_MS`, 250 ms, e `ATAQUE_ABERTO_MS`, 80 ms) e às vezes chega na faixa antes de procurar de novo. No rastreio, como no robô do outro grupo, o oponente que se mexe de lado só é acompanhado com giro parado, e o ataque sai quando o rumo dele trava.
+
+**Ataque firme, sem o tranco de ré** (desde 13/12, pedido da equipe: com a DIP 4 o robô "fazia loucuras, dando ré"). Contra um adversário preto a medida falha por instantes e o ângulo pula entre o FE, o FC e o FD; cada falha ou cada pulo além de 20° por 150 ms cortava o ataque com um contrapulso de ré em tensão cheia, e o robô mirava e atacava de novo. No teste com o adversário parado a 45 cm, foram 4 ou 5 cortes em 5 s, cada um com o tranco de ré. Agora, depois de mirar e sair, o ataque segue como na DIP 4 desligada: a falha de medida não corta (a perda de vista é a do ataque normal, 250 ms), o corte só vem com o ângulo filtrado fora dos três ToF da frente (além de 35°, `RASTREIO_CORTA_DEG`) por 250 ms (`RASTREIO_CORTA_MS`), e o corte só para, sem contrapulso (`RASTREIO_FREIO_MAX_MS` 0). Na largada, a procura em pulsos já mira parada, então o robô alinhado sai direto, sem esperar a trava do rumo. O mesmo teste ficou sem nenhum corte e sem ré.
 
 O rastreio vale com a DIP 4 ligada e `DIP4_FUNCAO 1` (o padrão), em qualquer estratégia, e fica travado no start, como a estratégia. Toda entrada na MIRA, e toda entrada no ATAQUE com o oponente a mais de 25 cm e sem contato, vira o estado RASTREIO:
 
