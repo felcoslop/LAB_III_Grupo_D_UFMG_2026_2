@@ -1415,6 +1415,13 @@ inline Ajustes& ajustes() {
 // ZIG_PERTO_MM na frente continuam levando ao ataque na hora.
 #define ZIG4_MIRA_PERNAS      4
 #define ZIG4_PERNA_MIN_MM     60    // perna mais curta (sai 2,6 cm para cada lado da linha a 60 graus)
+// Balanço mínimo do zigue-zague mirado (14/12, pedido do Felipe): com o adversário achado pela procura em pulsos, no
+// ponto cego, ele fica perto (15 a 20 cm), e as 4 pernas a 60 graus saíam só 3 cm para cada lado da linha, o que no robô
+// parecia um ataque reto. Agora cada perna sai pelo menos ZIG4_MIRA_BALANCO_MM para cada lado: perto, a diagonal abre
+// além de ZIG4_DIAG_DEG, até ZIG4_MIRA_DIAG_MAX_DEG, para caberem as ZIG4_MIRA_PERNAS pernas com esse balanço; se nem assim
+// couberem, ficam menos, pelo menos 2 (uma para cada lado). A 20 cm: 4 pernas a 67 graus, 4 cm para cada lado.
+#define ZIG4_MIRA_BALANCO_MM  40
+#define ZIG4_MIRA_DIAG_MAX_DEG 72
 #define ZIG4_FIRME_MS         60    // modo 4: oponente visto sem interrupção por isso antes de a linha ir até ele ou do ataque
 #define ZIG4_SEGUE_MAX_DEG    45    // modo 4: no fim de cada perna, a linha gira no máximo isso para apontar para o oponente
 #define ZIG4_PERDE_MS         1500  // modo 4: oponente seguido e sumido por mais que isso, com as ZIG4_PERNAS feitas: busca

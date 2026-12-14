@@ -1000,6 +1000,40 @@ int main() {
         confere(vMin > -30, "LEQUE mirado: nunca de re (mm/s)", vMin);
       }
     }
+    // 3c. Adversário no ponto cego na largada (14/12): só os três ToF da frente (até 32 graus) e os laterais (90 graus,
+    // até 20 cm) o veem. A procura em pulsos acha e alinha, e o zigue-zague mirado sai até ele com pelo menos
+    // ZIG4_MIRA_BALANCO_MM para cada lado da linha (perto, a diagonal abre), e só depois o ataque
+    {
+      estados_procura_largada(true);              // a procura em pulsos da largada, como no robô
+      const float cDist[] = {150.0f, 200.0f, 260.0f}, cAng[] = {50.0f, -55.0f};
+      for (const float dist : cDist) for (const float ang : cAng) {
+        Mundo m{}; m.ve = false; comeca(m, ang, dist);
+        float dAnt = cinematica_dist(), balanco = 0, linha = 0; bool achou = false;
+        int pernas = 0, ladoAnt = 0;
+        for (int k = 0; k < 8000 && estado_atual() != ATAQUE && estado_atual() != ESPERA; k++) {
+          float dx = m.ox - m.x, dy = m.oy - m.y, a = atan2f(dy, dx) * (float)RAD_TO_DEG - cinematica_giro();
+          while (a > 180) a -= 360;
+          while (a < -180) a += 360;
+          const float d = sqrtf(dx * dx + dy * dy) - 80;
+          m.ve = fabsf(a) <= 32 || (fabsf(fabsf(a) - 90) <= 12 && d <= 200);
+          ve(m); passo(); anda(m, dAnt);
+          if (estado_atual() == LEQUE && !achou) { achou = true; linha = cinematica_giro(); m.h0 = linha; m.x = m.y = 0; }
+          if (achou && estado_atual() == LEQUE) {
+            const float r = cinematica_giro() - linha;
+            if (pwmE > 0 && pwmD > 0) { int lado = r > 0 ? 1 : -1; if (lado != ladoAnt) { pernas++; ladoAnt = lado; } }
+            if (fabsf(posLado(m)) > balanco) balanco = fabsf(posLado(m));
+          }
+        }
+        printf("        ponto cego: oponente a %+.0f graus e %.0f mm: %d pernas, %.0f mm para cada lado, estado %d\n", ang, dist, pernas, balanco, (int)estado_atual());
+        char t[170];
+        snprintf(t, sizeof(t), "Fan out com o oponente no ponto cego (%+.0f graus, %.0f mm): a procura acha e o zigue-zague sai", ang, dist);
+        confere(achou && pernas >= (dist >= 180 ? (int)ZIG4_MIRA_PERNAS : 2), t, pernas);
+        snprintf(t, sizeof(t), "Fan out do ponto cego (%+.0f graus, %.0f mm): pernas visiveis, pelo menos %d mm para cada lado", ang, dist, (int)ZIG4_MIRA_BALANCO_MM - 8);
+        confere(balanco >= ZIG4_MIRA_BALANCO_MM - 8, t, balanco);
+        confere(estado_atual() == ATAQUE, "Fan out do ponto cego: depois do zigue-zague, o ataque", estado_atual());
+      }
+      estados_procura_largada(false);
+    }
     // 4. Leitura falsa atrás na largada (o chão, a faixa, a mão de quem apertou o botão): sem giro para trás, zigue-zague
     // para a frente como sem oponente
     {
