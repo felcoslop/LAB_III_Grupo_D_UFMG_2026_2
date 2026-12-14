@@ -193,7 +193,7 @@ static uint32_t    tZ3Frente = 0;                 // começo do oponente visto n
 #endif
 // diagonal e segurança do pivô das pernas: o modo 4 tem as dele, mais abertas
 #if ZIG_MODO == 4
-#define Z3_DIAG_DEG     ZIG4_DIAG_DEG
+#define Z3_DIAG_DEG     z4DiagDeg                   // ZIG4_DIAG_DEG, ou mais aberta no zigue-zague mirado perto (config.h)
 #define Z3_PIVO_MAX_MS  ZIG4_PIVO_MAX_MS
 #else
 #define Z3_DIAG_DEG     ZIG_DIAG_DEG
@@ -205,6 +205,8 @@ static bool        z4Alinha = false, z4Segue = false, z4Final = false;   // z4Fi
 #if ZIG_MODO == 4
 static bool        z4Mirou = false;          // o zigue-zague saiu mirado no oponente (pernas pela distância, config.h)
 static float       z4PernaMm = ZIG4_PERNA_MM;   // perna inteira na diagonal, em mm de verdade
+static float       z4DiagDeg = ZIG4_DIAG_DEG;   // diagonal das pernas em relação à linha
+static int         z4MiraPernas = ZIG4_MIRA_PERNAS;   // pernas do zigue-zague mirado antes do fim por ZIG4_ATACA_MM
 static void        z4PernaPelaDistancia();   // (mais abaixo)
 #endif
 static uint32_t    tZ4Visto = 0, tZ4Chegou = 0;   // última vez com o oponente na frente da linha; começo dele perto
@@ -1267,7 +1269,7 @@ static void zigInicia() {
   bool usaOp = P.op.visto && fabsf(P.op.angulo) <= ZIG4_ALINHA_MAX_DEG;
   z4Segue = usaOp; z4Alinha = usaOp && fabsf(P.op.angulo) > ZIG4_ALINHA_TOL_DEG;
   tZ4Visto = usaOp ? marca_ms(P.t_ms) : 0; tZ4Chegou = 0; z4Final = false;
-  z4PernaMm = ZIG4_PERNA_MM; z4Mirou = false;
+  z4PernaMm = ZIG4_PERNA_MM; z4DiagDeg = ZIG4_DIAG_DEG; z4MiraPernas = ZIG4_MIRA_PERNAS; z4Mirou = false;
   if (usaOp) z4PernaPelaDistancia();
 #else
   // a linha de largada: o robô larga de frente para o adversário, então o rumo atual; com o oponente visto quase na
@@ -1398,7 +1400,7 @@ static bool z3Freio(float dt) {
 // cada lado, dividida pela escala do zigue-zague (o robô anda zigEscala vezes o que o modelo calcula).
 static float z3Lateral() {
 #if ZIG_MODO == 4
-  return z4PernaMm / 2.0f * sinf(ZIG4_DIAG_DEG * (float)DEG_TO_RAD) / zigEscala;
+  return z4PernaMm / 2.0f * sinf(z4DiagDeg * (float)DEG_TO_RAD) / zigEscala;
 #else
   return z3Pernas == 0 ? ZIG_LATERAL1_MM : ZIG_LATERAL_MM;
 #endif
@@ -1418,14 +1420,31 @@ static float anguloEntre(float a) {              // ângulo em graus levado para
   return a;
 }
 // Zigue-zague mirado no oponente: a perna sai do tamanho que a distância medida pede para caberem ZIG4_MIRA_PERNAS pernas
-// (a primeira é meia perna) até uns ZIG_PERTO_MM dele, cada uma avançando perna x cos(ZIG4_DIAG_DEG)
+// (a primeira é meia perna) até uns ZIG_PERTO_MM dele, cada uma avançando perna x cos(diagonal); perto, a diagonal abre
+// para cada perna sair pelo menos ZIG4_MIRA_BALANCO_MM para cada lado da linha, e sem espaço ficam menos pernas (config.h)
 static void z4PernaPelaDistancia() {
   const float d = distOponente();
   if (!P.op.visto || d <= 0) return;
-  const float avanco = (ZIG4_MIRA_PERNAS - 0.5f) * cosf(ZIG4_DIAG_DEG * (float)DEG_TO_RAD);
-  z4PernaMm = constrain((d - ZIG_PERTO_MM) / avanco, (float)ZIG4_PERNA_MIN_MM, (float)ZIG4_PERNA_MM);
+  const float livre = fmaxf(d - ZIG_PERTO_MM, 1.0f);     // até onde as pernas podem avançar
+  float th = ZIG4_DIAG_DEG * (float)DEG_TO_RAD;
+  int n = ZIG4_MIRA_PERNAS;
+  float perna = livre / ((n - 0.5f) * cosf(th));
+  if (perna / 2.0f * sinf(th) < ZIG4_MIRA_BALANCO_MM) {
+    // perto: a diagonal abre para o avanço de cada perna caber com o balanço mínimo para cada lado
+    const float avanco = livre / (n - 0.5f);
+    const float thMax = ZIG4_MIRA_DIAG_MAX_DEG * (float)DEG_TO_RAD;
+    const float thPede = atan2f(2.0f * ZIG4_MIRA_BALANCO_MM, avanco);
+    th = fminf(fmaxf(thPede, th), thMax);
+    perna = 2.0f * ZIG4_MIRA_BALANCO_MM / sinf(th);
+    // nem na diagonal mais aberta cabem as n pernas: menos pernas, pelo menos 2 (uma para cada lado)
+    if (thPede > thMax) n = constrain((int)floorf(livre / (perna * cosf(th)) + 0.5f), 2, (int)ZIG4_MIRA_PERNAS);
+  }
+  z4PernaMm = constrain(perna, (float)ZIG4_PERNA_MIN_MM, (float)ZIG4_PERNA_MM);
+  z4DiagDeg = th * (float)RAD_TO_DEG;
+  z4MiraPernas = n;
   z4Mirou = true;
-  Log.printf("# zigue-zague: mirado no oponente a %.0f mm, %d pernas de %.0f mm ate ele\n", d, (int)ZIG4_MIRA_PERNAS, z4PernaMm);
+  Log.printf("# zigue-zague: mirado no oponente a %.0f mm, %d pernas de %.0f mm a %.0f graus da linha ate ele (%.0f mm para cada lado)\n",
+             d, n, z4PernaMm, z4DiagDeg, z4PernaMm / 2.0f * sinf(th));
 }
 // Fim do giro parado até o oponente: a linha do zigue-zague é a frente agora, corrigida pela medida nova do oponente
 // quando ele está quase reto na frente, e começa a primeira perna, a meia perna na diagonal do lado ZIG_LADO.
@@ -1547,7 +1566,7 @@ static void leque(float dt) {
   bool encostado = P.op.contato || colados(true);
   bool perto = P.op.visto && P.op.dist_mm >= 0 && P.op.dist_mm <= ZIG_PERTO_MM && fabsf(P.op.angulo) <= 30;
   // mirado no oponente: o fim por ZIG4_ATACA_MM só depois das ZIG4_MIRA_PERNAS pernas (o zigue-zague até ele sai inteiro)
-  if (!(firme && distOponente() <= ZIG4_ATACA_MM) || (z4Mirou && z3Pernas < ZIG4_MIRA_PERNAS)) tZ4Chegou = 0;
+  if (!(firme && distOponente() <= ZIG4_ATACA_MM) || (z4Mirou && z3Pernas < z4MiraPernas)) tZ4Chegou = 0;
   else if (!tZ4Chegou) tZ4Chegou = marca_ms(P.t_ms);
   bool chegou = tZ4Chegou && P.t_ms - tZ4Chegou >= 40;   // duas ou três medidas seguidas perto
   bool sumiu = z4Segue && (!tZ4Visto || P.t_ms - tZ4Visto > ZIG4_PERDE_MS);
